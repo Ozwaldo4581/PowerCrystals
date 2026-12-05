@@ -17,7 +17,7 @@ export const select = (picker, value) => {
 export const stats = ({ attack, health, maxHealth }) => [attack, health, maxHealth];
 
 export function smokeFixture(cardsById, markup, { assert, equal }) {
-  return function fixture(run, { rng = () => 0 } = {}) {
+  return function fixture(run, { rng = () => 0, sfx } = {}) {
     const root = document.createElement('section');
     for (const id of ['combat-dialog', 'territory-dialog', 'inspector-scroll', 'spell-dialog', 'spells-btn', 'pass-spells-btn',
       'roll-btn', 'end-btn', 'turn-info', 'liquidation-panel']) {
@@ -43,7 +43,7 @@ export function smokeFixture(cardsById, markup, { assert, equal }) {
     }
     const frames = [];
     const combatView = createCombatView(combat, session, cardsById, {
-      reducedMotion: false,
+      reducedMotion: false, sfx,
       schedule(callback) { frames.push(callback); return callback; },
       cancel(callback) { const index = frames.indexOf(callback); if (index >= 0) frames.splice(index, 1); },
     });
@@ -61,7 +61,12 @@ export function smokeFixture(cardsById, markup, { assert, equal }) {
       if (status) territory.status = makeStatus(status, cardId, id, actor, state);
       return territory;
     };
-    const drain = queue => { while (queue.length) queue.shift()(); };
+    const drain = (queue, onFrame) => {
+      while (queue.length) {
+        queue.shift()();
+        onFrame?.();
+      }
+    };
     const click = (dialog, label) => {
       const control = button(dialog, label);
       assert(control && !control.disabled, `${label} is available`);
@@ -83,7 +88,7 @@ export function smokeFixture(cardsById, markup, { assert, equal }) {
         box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1,
         `${dialog.id} is open and fits (${box.left}, ${box.top}, ${box.width}×${box.height} within ${innerWidth}×${innerHeight})`);
     };
-    function invade(attacker, equipment, discard) {
+    function beginInvasion(attacker, equipment, discard) {
       move();
       fit(combat);
       select(combat.querySelector('select'), attacker.instanceId);
@@ -99,12 +104,15 @@ export function smokeFixture(cardsById, markup, { assert, equal }) {
         click(combat, button(combat, `Assist with ${name}`) ? `Assist with ${name}` : `Equip ${name}`);
       } else click(combat, 'Pass · 0 C');
       drain(work);
+    }
+    function invade(attacker, equipment, discard) {
+      beginInvasion(attacker, equipment, discard);
       assert(state.combatResult && combat.open, 'the settled battle waits for manual acknowledgment');
       return state.combatResult.record;
     }
-    const showResult = () => {
+    const showResult = onFrame => {
       const before = JSON.stringify(state);
-      drain(frames);
+      drain(frames, onFrame);
       fit(combat);
       equal(JSON.stringify(state), before, 'playing the committed sequence leaves the match unchanged');
       return combat.querySelector('.combat-transcript').textContent;
@@ -113,8 +121,8 @@ export function smokeFixture(cardsById, markup, { assert, equal }) {
       click(combat, 'Continue');
       assert(!combat.open && !state.combatResult, 'Continue closes the result and resumes the actual match');
     };
-    try { run({ get, combat, command, spell, state, place, move, openCommand, fit, invade, showResult, acknowledge, session,
-      refresh: () => render(state), drainWork: () => drain(work), drainFrames: () => drain(frames), click,
+    try { run({ get, combat, command, spell, state, place, move, openCommand, fit, beginInvasion, invade, showResult, acknowledge, session,
+      refresh: () => render(state), drainWork: () => drain(work), drainFrames: onFrame => drain(frames, onFrame), click,
       player: state.participants.player, rival: state.participants.rival }); }
     finally { session.stop(); root.remove(); }
   }

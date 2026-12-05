@@ -35,14 +35,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 444,
+    "currentlyPlayable": 448,
     "byTier": {
-      "Existing": 450,
+      "Existing": 454,
       "A": 0,
       "B": 2,
       "C": 1,
       "D": 6,
-      "E": 28
+      "E": 24
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -63,19 +63,19 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 412,
+      "ordinaryActivated": 416,
       "ordinaryRemaining": 0,
       "remainingTechnicalCandidates": 7
     },
     "playableByKind": {
-      "creature": 228,
-      "item": 74,
+      "creature": 231,
+      "item": 75,
       "spell": 142
     },
     "playableByRarity": {
-      "Common": 163,
-      "Uncommon": 147,
-      "Rare": 134
+      "Common": 165,
+      "Uncommon": 148,
+      "Rare": 135
     },
     "registeredRivalOnlyCardIds": [
       "card_240"
@@ -1073,7 +1073,7 @@
       "deferredFromEarlierIncrementCardIds": [
         "card_394"
       ],
-      "activationStatus": "partial",
+      "activationStatus": "implemented",
       "activatedOrdinaryCardIds": [
         "card_4",
         "card_37",
@@ -1139,7 +1139,8 @@
       "additionalOrdinaryCardIds": [
         "card_319"
       ],
-      "deferredOrdinaryCardIds": [
+      "deferredOrdinaryCardIds": [],
+      "laterActivationCardIds": [
         "card_22",
         "card_30",
         "card_95"
@@ -1215,7 +1216,11 @@
         "card_155",
         "card_249",
         "card_302",
-        "card_444"
+        "card_444",
+        "card_22",
+        "card_30",
+        "card_95",
+        "card_295"
       ],
       "activatedGeneratedCardIds": [
         "card_293_1",
@@ -1226,10 +1231,14 @@
       ],
       "deferredOrdinaryCardIds": [
         "card_14",
-        "card_295",
         "card_475"
       ],
-      "deferredGeneratedCardIds": []
+      "deferredGeneratedCardIds": [],
+      "additionalOrdinaryCardIds": [
+        "card_22",
+        "card_30",
+        "card_95"
+      ]
     },
     {
       "increment": 12,
@@ -4875,9 +4884,10 @@
         "rules.js#completeInvasion",
         "combat-events.js",
         "combat-followups.js",
-        "combat-victory-shares.js"
+        "combat-victory-shares.js",
+        "combat-replacements.js"
       ],
-      "requiredChanges": "Ordered physical Hit reservation, attack damage accounting, defeat and survival checkpoints and survivor effects are implemented for the registered roster. B2 adds Timed Bounty awards with terminal reflection and self-inflicted recoil attribution. B5 adds a typed controller choice that resumes a suspended victory event and applies one authoritative share change. Replacement forms and destinations are scheduled for Increment 11.",
+      "requiredChanges": "Ordered physical Hit reservation, attack damage accounting, defeat and survival checkpoints and survivor effects are implemented for the registered roster. B2 adds Timed Bounty awards with terminal reflection and self-inflicted recoil attribution. B5 adds a typed controller choice that resumes a suspended victory event and applies one authoritative share change. C5 resolves fresh defeat replacements after the full death batch and its nested immediate effects.",
       "verification": [
         "Cover valid hits, terminal packets, healing rescue and double strikes",
         "Exercise simultaneous defeats, revenge, self-destruction, suppression, surviving events, origin reservation and toll",
@@ -5004,7 +5014,10 @@
         "card_319",
         "card_394",
         "card_175",
-        "card_281"
+        "card_281",
+        "card_22",
+        "card_30",
+        "card_95"
       ],
       "activatedRivalOnlyCardIds": [
         "card_240"
@@ -5339,9 +5352,10 @@
         "combat.js#settleCombat",
         "creature-transformations.js",
         "combat-preparation.js",
-        "combat-followups.js"
+        "combat-followups.js",
+        "combat-replacements.js"
       ],
-      "requiredChanges": "Named permanent forms and ordered Golem fusion are implemented. Add ordered combat-defeat replacements with Bone Brooch priority and a single replacement per combatant.",
+      "requiredChanges": "Named permanent forms, ordered Golem fusion and ordered combat-defeat replacements are implemented. Eligible Bone Brooch takes priority over innate revival or hand return and each side has one replacement opportunity.",
       "verification": [
         "Test all five generated ID paths, exact known source IDs, fusion consumes assist once and no entry trigger",
         "Check defeat replacement, full-hand return, counters and both starting-deck exclusions"
@@ -5374,7 +5388,8 @@
       "initialCandidateIds": [],
       "activatedOrdinaryCardIds": [
         "card_23",
-        "card_51"
+        "card_51",
+        "card_295"
       ],
       "activatedGeneratedCardIds": [
         "card_293_1",
@@ -6344,37 +6359,41 @@
       "name": "Ancient Bones",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive and normal combat-death accounting.",
-        "Existing item category restrictions for Weapon, Scroll."
+        "Defensive and zero occupied-land toll. Weapon and Scroll equipment are prohibited.",
+        "Normal deployment requires one additional hand discard.",
+        "On confirmed combat defeat, creates a fresh Thunder Lizard in its current combat position."
       ],
-      "missingRequirements": [
-        "Derive zero toll while occupied by Ancient Bones.",
-        "After confirmed combat defeat, revive a fresh full-Health Thunder Lizard (card_56) into the same reserved territory. Apply death/replacement ordering and item replacement priority, no placement hooks, and verify the result’s complete playable definition.",
-        "Choose and commit 1 other hand card(s) with the crystal cost on summon, landing invasion, and hand exchange. Preview the actual sacrifice; Creature assist ignores the deployment discard."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "state-guards",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_56"
       ],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34C C5",
+        "increment": 11,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_23",
@@ -6635,35 +6654,39 @@
       "name": "Rat Bones",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive and normal combat-death accounting.",
-        "Existing item category restrictions for Weapon, Scroll."
+        "Defensive and zero occupied-land toll. Weapon and Scroll equipment are prohibited.",
+        "On confirmed combat defeat, creates a fresh Rat in its current combat position."
       ],
-      "missingRequirements": [
-        "Derive zero toll while occupied by Rat Bones.",
-        "On confirmed combat defeat, revive a fresh full-Health Rat (card_18) in the reserved territory under replacement ordering and equipment-priority rules, without an extra attack or placement trigger."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "state-guards",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_18"
       ],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34C C5",
+        "increment": 11,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_31",
@@ -9093,31 +9116,37 @@
       "name": "Ashbird",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Scroll."
+        "Scroll equipment is prohibited.",
+        "On confirmed combat defeat, creates a fresh hand card from its permanent identity after temporary reversion. A full hand automatically discards the return."
       ],
-      "missingRequirements": [
-        "On confirmed combat defeat, use the innate replacement slot to send a fresh Ashbird to its owner’s hand at printed stats. Record the death once; a full hand discards the returned card, and an equipped revival item takes priority. Other types of destruction do not qualify."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "draw-effects",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34C C5",
+        "increment": 11,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_96",
@@ -16232,34 +16261,38 @@
       "name": "Bone Brooch",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Skeleton Guard (card_50) and its regeneration are implemented"
+        "The eligible current wearer revives as a fresh Skeleton Guard on confirmed combat defeat, with priority over its innate replacement or return. The committed item is consumed once."
       ],
-      "missingRequirements": [
-        "At combat defeat, after death accounting and eligible non-replacement effects, create fresh Skeleton Guard at full printed Health in the defeated wearer's position. Clear old status and equipment.",
-        "Prioritize this item over innate replacement/return, prevent repeated revival, and preserve the reserved territory and attack opportunity semantics."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-events",
         "generated-forms"
       ],
-      "recommendedGroup": "generated-forms",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_50"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C5",
+        "increment": 11,
+        "mechanicGroup": "generated-forms",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_296",

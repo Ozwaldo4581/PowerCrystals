@@ -427,3 +427,123 @@ Petrify transformed 1,632 occupants in the first batch and 1,657 in the second. 
 | Increment 14 | The complete 244-creature general random pool and its dependent cards. |
 
 For C5, establish the replacement slot at the confirmed-death checkpoint. Record the defeated permanent identity and resolve non-replacement defeat and surviving victory effects first. Then select one legal replacement per defeated side, with Bone Brooch before innate replacements. Verify full printed Health, fresh hand returns and overflow, the reserved land, no extra attack opportunities or entry triggers, and final ownership and toll. Finish the two Bones toll rules after the replacement path settles correctly. [Death and revival ordering](Power_Crystals_GDD_v1_2.md#death-victory-and-revival) · [Implementation sequence](CARD_EXPANSION_PLAN.md#11-implement-typed-forms-and-replacement)
+
+## Fourth review — C5 ordered defeat replacement, revival and fresh hand return
+
+C5 starts from `32ae2dbd9422be2f49b7212af1cf12ca61de1610`, the completed merge of PR #18 into `main`. GitHub reports the C4 development head as `6b9af495bbd3a0cfb4df1dcad1e53c9083ef859a`. [Merged C4 revision](https://github.com/Ozwaldo4581/PowerCrystals/commit/32ae2dbd9422be2f49b7212af1cf12ca61de1610) · [PR #18](https://github.com/Ozwaldo4581/PowerCrystals/pull/18)
+
+### C5 ordinary activation
+
+| Card | ID | Printed definition and combat effect |
+| --- | --- | --- |
+| Ancient Bones | `card_22` | Rare Neutral creature. 0 Attack, 50 Health and 50 Max Health, 60 C, 120 C Tithe reference. Discards one additional card on deployment. Defensive, with Weapons and Scrolls prohibited and zero occupied-land toll. Revives as Thunder Lizard (`card_56`). |
+| Rat Bones | `card_30` | Common Neutral creature. 0 Attack, 30 Health and 30 Max Health, 40 C and 40 C Tithe reference. Defensive, with Weapons and Scrolls prohibited and zero occupied-land toll. Revives as Rat (`card_18`). |
+| Ashbird | `card_95` | Common Fire creature. 30 Attack, 30 Health and 30 Max Health, 40 C and 40 C Tithe reference. Scrolls prohibited. Its defeat effect returns a fresh card to hand. |
+| Bone Brooch | `card_295` | Uncommon Tool. 60 C and 90 C Tithe reference. Revives the eligible current wearer as Skeleton Guard (`card_50`) ahead of innate revival or return. |
+
+| Catalog | Creatures | Items | Spells | Common | Uncommon | Rare | Ordinary total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Merged C4 | 228 | 74 | 142 | 163 | 147 | 134 | 444 |
+| C5 | 231 | 75 | 142 | 165 | 148 | 135 | 448 |
+
+The new ordinary cards use the existing deck eligibility and nine uniform victory draws with replacement. Both fixed 50-card recipes and version 1 profile compatibility carry forward. The five named generated forms remain match-only. Fire Lily remains reserved for explicit Rival recipes. [Master catalog](catalog/cards.json) · [Coverage](catalog/implementation-coverage.json) · [Playable catalog](../playable-catalog.js)
+
+### C5 replacement lifecycle
+
+- A confirmed death records the destroyed permanent definition and instance, controller, attribution and combat affinity before replacement. The ordered checkpoint confirms a simultaneous batch first. Non-replacement defeat effects resolve invader before defender and creature before equipment, followed by victory effects from living eligible opponents. Nested deaths resolve their immediate consequences before that batch's replacement step. Timed Bounty attaches to the qualifying confirmed death. A later eligible death of a replacement records its own distinct instance. [Combat checkpoints](../combat-events.js) · [Destruction records](../destruction.js)
+- Each side has one replacement opportunity for the battle. The event checks the current eligible equipment and creature effect sources at defeat. Bone Brooch follows a legal transfer, uses its original committed payment, and consumes that copy once when selected. Its priority leaves ordinary non-replacement defeat effects in their normal sequence. Paralysis uses the distinct creature and equipment gates. Effect-free combat suppresses replacement effects. The eligibility boundary can support later Hush Stone integration. [Equipment](../equipment.js) · [GDD card-specific combat rulings](Power_Crystals_GDD_v1_2.md#card-specific-combat-rulings)
+- Thunder Lizard enters at 50 Attack and 60 Health, Rat at 20 Attack and 10 Health, and Skeleton Guard at 30 Attack and 40 Health. Each has a fresh instance ID, printed Max Health, the original side and controller, a clear status, and an empty equipment slot. Its base Health starts full, independent of the defeated creature's exposed, suppressed, temporary and terrain Health. The fresh creature skips preparation, ordinary deployment costs and entry effects, and receives no attack opportunity. A surviving original creature's separately scheduled strike can still target the replacement. The completed strike and its effects stay committed. Later eligible combat-end effects use the current living participant. [Combat](../combat.js) · [Named outcomes](Power_Crystals_GDD_v1_2.md#named-transformations-and-creation-paths)
+- Temporary combat forms supply their eligible innate abilities and retain the underlying permanent definition for destruction and hand returns. A permanent Hit transformation that resolves before a confirmed death supplies the updated permanent identity. Ordinary Ashbird defeat returns a fresh Ashbird. When a temporary form supplies that return, the fresh card uses the underlying permanent definition. The forced-return capacity rule automatically discards a fresh copy when the receiving hand is full. Oracle draw overflow and Gravestone's pile refill follow their own established rules. [Combat](../combat.js) · [GDD transformation state and timing](Power_Crystals_GDD_v1_2.md#transformation-state-and-timing)
+- The contested territory stays reserved through all deaths and later effects. A revived defender retains the territory at the final combat level. A surviving invader with no living defender captures at that level. If both remain, the defender retains the territory and the invader returns as a fresh card of its final permanent definition. If neither remains, final settlement applies the vacancy reset. A failed landing invasion uses the final defender and level for toll. Remote invasions do not pay ordinary landing toll. Both Bones creatures contribute zero toll as permanent occupants. [Settlement](../rules.js) · [Toll calculation](../economy.js)
+- Rakshasa and Tithe Pike choices resume at their ordered victory events with the confirmed defeated identity and affinity. Earlier payments, death records and effects stay committed. The obligation queue preserves frozen amounts while liquidation uses current values. Player and Rival share the resolver. Rival forecasts use isolated public states and account for the resulting occupant, returns and toll. Playback shows the recorded destruction, eligible effects and fresh replacement before settlement and manual Continue. [Session](../session.js) · [Rival evaluator](../rival-evaluator.js) · [Combat playback](../combat-view.js)
+
+### C5 verification
+
+#### Catalog, deterministic checks and production build
+
+Catalog validation passed for all 487 master definitions, 367 indexed references, the four new printed definitions including Tithe prices, and the three supported named revival endpoints. Vite 7.3.8 built 193 modules. The full expansion suite passed **1,949 tests**, including all 1,880 carried tests and 69 additions. The additions comprise 47 combat lifecycle, eight Rival forecast, ten card-rule and four catalog acquisition tests. The focused fixtures cover both controllers, fresh identities, printed stats, continuing strikes, nested deaths, current-slot equipment conflicts and priority, status gates, permanent and temporary forms, forced returns, reserved territory, toll and forecasts. [Catalog validator](../scripts/validate-catalog.mjs) · [Replacement fixtures](../scripts/expansion-increment-11-c5-replacements.test.mjs) · [Card rule fixtures](../scripts/expansion-increment-11-c5-card-rules.test.mjs) · [Rival fixtures](../scripts/expansion-increment-11-c5-rival.test.mjs)
+
+Initial runs exposed synthetic equipment without a nested instance, a stale card-creation call in False Summons, a missing test delimiter and a fixture that expected the original defender's separate strike to be skipped after reflection. The corrected rerun passed the full suite.
+
+#### Production Chromium
+
+Chromium 156.0.8078.79 ran the production build of exact merged C4 with zero page errors or timeouts. It passed 524 checks over all 32 regression suites, 23 layout checks, 68 inspection checks, four deployment checks and 80 layered combat checks. The carried smoke pages passed 136 historical scenario groups and 138 individual checks across 1280×720 and 393×852, including the ten C4 checks and both separate Sea Monk branches. [Regression runner](../verification.html) · [Layered checks](../layered-combat-view-checks.html) · [C4 smoke](../increment-11-c4-smoke.html)
+
+The 18 baseline regression failures were `decks/6`, `summon/10`, `summon/11`, `summon/12`, `summon/14`, `commands/K`, `debt/I`, `battle-presentation/L`, `battle-presentation/N`, `battle-presentation/P`, `creature-assist/M`, `movement-status/O`, `token-movement/7`, `card-collection/5`, `card-collection/8`, `deck-select/8`, `audio/1` and `audio/20`. The three baseline layout failures were seventh-slot discard controls at 1280×720 and 1920×1080 and the long turn prompt at 1920×1080. [Layout checks](../layout-checks.html)
+
+| Check | Merged C4 | C5 |
+| --- | --- | --- |
+| Regression across all 32 suites | 524 passes, 18 known failures | 524 passes, same 18 failures |
+| Layout | 23 passes, three known failures | 23 passes, same three failures |
+| Inspection | 68 passes | 68 passes |
+| Deployment | Four passes | Four passes |
+| Layered combat | 80 passes | All 80 carried passes |
+| Carried targeted production smoke | 136 groups, 138 individual passes | 136 groups, 138 individual passes |
+| New C5 targeted production smoke | — | 16 individual passes |
+
+The eight new scenarios passed at 1280×720 and 393×852. They cover Ancient Bones and Rat Bones revival, Ashbird returns with room and at capacity, equipped revival overriding innate return, Rakshasa and Tithe Pike choices before equipped revival, Burst Balloon's nested deaths and two Rakshasa choices separated by revival and a later strike that destroys the fresh Rat. The fixtures also check the confirmed destruction frame before the revival frame, printed stats, final defender and toll, a fresh failed-invader return, the destruction cue and replay, and separate manual Continue. Launch, Pass spells, Roll, concession cancellation and confirmation, Rematch and byte-for-byte profile retention passed both builds at desktop, mobile portrait and mobile landscape. The separate manual Play checklists were outside the automated runs. [C5 smoke scenarios](../increment-11-c5-smoke.html) · [Production fixture](../production-smoke-fixture.js)
+
+The first integrated C5 browser run exposed the same missing synthetic equipment instance in three defensive-ability assertions. Two smoke fixtures also expected incorrect owner wording and a Tithe Pike choice against a Neutral target. The corrected fixtures check the actual return destination and use a dual-affinity target with Bone Brooch for the sequential choices. The last scenario also required the shared fixture to forward its frame observer while waiting for the choices. The corrected production run restored the known failure set and passed all C5 smoke checks with zero page errors or fixture timeouts. Failure details matched after canonicalizing generated copy identifiers in `creature-assist/M` and `movement-status/O`. [Regression runner](../verification.html) · [C5 smoke fixture](../increment-11-c5-smoke.js)
+
+#### Fixed-recipe and obligation replays
+
+All 200 fixed-recipe matches and all 48 carried obligation and protection matches matched merged C4 in Node. The replay comparison covers normalized committed gameplay, winners, ending reasons, action metrics and terminal state. Normalization uses the existing generated identifier handling. All matches ended at Base with empty obligation queues. Production Chromium also matched the 200 rendered per-match rows and aggregate summaries, with zero page errors. [Replay comparison](../scripts/compare-increment-10-b4-replays.mjs) · [Obligation fixtures](../scripts/simulation-obligations.mjs) · [Browser simulation](../verification.html)
+
+| Starting seed | Fixed matches | Fixed Player / Rival wins | Obligation matches | Obligation Player / Rival wins | Bank payments P / R | Guard cancellations P / R | Liquidations P / R | Bankruptcies P / R |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `20270701` | 100 | 2 / 98 | 24 | 0 / 24 | 36 / 82 | 18 / 0 | 127 / 31 | 14 / 0 |
+| `4294967246` | 100 | 4 / 96 | 24 | 1 / 23 | 43 / 78 | 26 / 0 | 131 / 46 | 16 / 0 |
+
+#### Seeded expansion verification
+
+Two 240-match batches rotated nine directed pairings of three test-only 50-card recipes. Each used all four C5 cards plus transformation, status, defeat, share and equipment-conflict sources. The audit passed all 480 matches and 5,348 battles. Seed `20270701` audited 2,637 battles, with 8 Player and 232 Rival wins. Seed `4294967246` audited 2,711 battles, with 4 Player and 236 Rival wins. All matches ended at Base. Both participants used all four additions in both batches. These results measure interaction coverage. [Expansion runner and audit](../scripts/simulate-increment-11-c5.mjs)
+
+The audit follows permanent destruction identities and sources, event-time replacement eligibility and priority, fresh statistics and IDs, exactly-once equipment disposition, side limits, hand capacity and automatic disposal, later destruction, owner and level, actual toll, Timed Bounty and obligation settlement. It also checks the public information boundary and distinguishes autonomous card usage from committed effects. [Expansion runner and audit](../scripts/simulate-increment-11-c5.mjs)
+
+| Observed usage or committed effect | Seed `20270701` Player / Rival | Seed `4294967246` Player / Rival |
+| --- | ---: | ---: |
+| Autonomous Ancient Bones combat appearances | 59 / 48 | 30 / 52 |
+| Autonomous Rat Bones combat appearances | 29 / 121 | 47 / 123 |
+| Autonomous Ashbird combat appearances | 488 / 389 | 507 / 404 |
+| Autonomous Bone Brooch commitments | 321 / 231 | 331 / 251 |
+| Ancient Bones innate revivals | 7 / 15 | 2 / 13 |
+| Rat Bones innate revivals | 10 / 71 | 22 / 74 |
+| Ashbird returns to hand with room | 265 / 86 | 263 / 95 |
+| Ashbird full-hand disposals | 30 / 27 | 36 / 26 |
+| Off-turn fresh defeat returns | 177 / 95 | 181 / 95 |
+| Bone Brooch revivals | 104 / 210 | 123 / 225 |
+| Bone Brooch priority over Ancient Bones | 2 / 0 | 0 / 0 |
+| Bone Brooch priority over Rat Bones | 2 / 3 | 3 / 3 |
+| Bone Brooch priority over Ashbird | 34 / 62 | 40 / 65 |
+| Bone Brooch destroyed in equipment conflict | 1 / 8 | 0 / 11 |
+| Bone Brooch gifted in equipment conflict | 24 / 10 | 23 / 4 |
+| Bone Brooch stolen in equipment conflict | 1 / 16 | 5 / 14 |
+| Replacement used an acquired combat ability | 28 / 27 | 27 / 17 |
+| Permanent transformation replaced a C5 definition | 40 / 52 | 39 / 66 |
+| Replacement followed Burst Balloon destruction | 13 / 44 | 17 / 62 |
+| Distinct destruction of a revived creature | 14 / 0 | 17 / 2 |
+| Revived defender retained territory | 51 / 272 | 70 / 277 |
+| Revived defender supplied the final landing toll | 39 / 202 | 49 / 212 |
+| Revived invader returned as a fresh card | 60 / 2 | 71 / 3 |
+| Revived invader captured territory | 7 / 22 | 5 / 32 |
+| Bones prevented a failed-invasion toll | 46 / 53 | 31 / 43 |
+| Bones revival restored a positive toll | 16 / 66 | 17 / 72 |
+| Final vacancy after a replacement battle | 23 / 30 | 30 / 36 |
+| Timed Bounty awarded for a confirmed death | 56 / 132 | 54 / 140 |
+| Combat obligations in replacement battles | 1 / 0 | 1 / 6 |
+
+Rival Bone Brooch priority over Ancient Bones, a Bone Brooch displacement outcome and mandatory victory choices before a replacement were absent from the seeded runs. Focused combat fixtures cover those paths and a Burst Balloon defeat cascade that destroys a replacement already in play. The browser also exercises Rakshasa and Tithe Pike choices before equipped revival and two victory choices separated by a first revival and the replacement's new destruction. The initial seed `20270922` audit exposed an innate Rat Bones effect incorrectly granted through Creature assist. The fix keeps creature and equipment ability sources distinct. The corrected seed and both complete batches passed. The final rerun added an event-time hand-capacity assertion and produced identical results. [Focused combat fixtures](../scripts/expansion-increment-11-c5-replacements.test.mjs) · [C5 browser smoke](../increment-11-c5-smoke.html)
+
+### C5 remaining dependencies
+
+| Stage | Remaining cards or mechanisms |
+| --- | --- |
+| C6 | Dragon Egg (`card_14`) needs the exact five-dragon evolution pool. Wall Shape (`card_475`) needs the exact affinity lookup and dual-affinity controller choice. |
+| Source holds | Coal Golem (`card_70`), Pyre Hound (`card_83`), Solitude Stone (`card_38`) and Substitute (`card_438`) await their existing source decisions. |
+| Increment 12 | Scatter Scroll displacement, private pile inspection, advanced cross-zone effects and spell-driven combat. |
+| Increment 13 | Advanced global effects, including Hush Stone. |
+| Increment 14 | The complete 244-creature general random pool and its dependent cards. |
+
+C5 closes all 59 original Increment 10 candidates. Gravestone remains the separate early Increment 12 activation. [Final Increment 10 reconciliation](INCREMENT_10_COMPLETION.md#final-increment-10-reconciliation-after-c5)
+
+For C6, verify the five supported Dragon Egg endpoints and implement the uniform selection through the existing permanent evolution action. Then verify the five Wall Shape endpoints and use the target's actual affinity or the caster's mandatory selection for dual affinity. Both paths can use the existing permanent transformation operation with the documented status clear, printed-stat reset and retained match instance, controller and land. [GDD finite lookups](Power_Crystals_GDD_v1_2.md#b3-transformations-copies-and-generated-cards) · [Increment 11 plan](CARD_EXPANSION_PLAN.md#11-implement-typed-forms-and-replacement)

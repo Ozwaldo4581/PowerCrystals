@@ -3,6 +3,8 @@ import { hasGlobalEffect } from './deployed-effects.js';
 /** Status and innate board rules shared by live actions and public forecasts. */
 const CREATURE_RULES = Object.freeze({
   card_17: Object.freeze({ tollMultiplier: 0 }),
+  card_22: Object.freeze({ doesNotClaimTolls: true }),
+  card_30: Object.freeze({ doesNotClaimTolls: true }),
   card_65: Object.freeze({ tollMultiplier: 2, returnsOnEffectDestruction: true }),
   card_192: Object.freeze({ tollMultiplier: 1.5 }),
   card_234: Object.freeze({ protectsLevel: true }),
@@ -86,11 +88,11 @@ export function territoryLevelRestriction({ bedrock, areaLocked, ownerFrozen, oc
 
 export function territoryTollMultiplier(state, tile, owner) {
   const statusId = tile.status?.id;
-  const cardId = tile.creature.instance.cardId;
-  if (statusId === 'safe-haven' || statusId === 'sleep' ||
+  const rules = creatureRuleGates(tile.creature.instance.cardId);
+  if (rules?.doesNotClaimTolls || statusId === 'safe-haven' || statusId === 'sleep' ||
       state.participants[owner].status?.id === 'toll-lock') return 0;
   const statusMultiplier = statusId === 'half-toll' ? 0.5 : statusId === 'heavy-toll' ? 1.5 : 1;
-  return (creatureRuleGates(cardId)?.tollMultiplier ?? 1) * statusMultiplier;
+  return (rules?.tollMultiplier ?? 1) * statusMultiplier;
 }
 
 export function applyBankCredit(state, recipient, amount, source) {

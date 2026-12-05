@@ -49,6 +49,7 @@ const EQUIPMENT_BONUSES = {
   card_292: { attack: 20, physicalCritical: wearerAffinities('Fire', 'Earth') },
   card_293: { temporaryFormId: 'card_293_1' },
   card_294: { attack: 30, health: 10 },
+  card_295: {},
   card_296: { affinityOverride: 'Neutral' },
   card_297: { scrollAttack: 50 },
   card_299: { health: 50 },

@@ -1,7 +1,7 @@
-import { buildDrawPile, expandRecipe } from './opening-deal.js';
+import { buildDrawPile, createMatchCard } from './opening-deal.js';
 import { grantCrystals } from './direct-economy-effects.js';
 
-const DEFAULT_HAND_LIMIT = 6;
+export const DEFAULT_HAND_LIMIT = 6;
 const FULL_RECIPE_SIZE = 50;
 const cardKinds = ['creature', 'item', 'spell'];
 
@@ -32,7 +32,6 @@ const cardCountText = count => `${count} card${count === 1 ? '' : 's'}`;
 const drawPileCount = (participant, project = false) => project ? participant.drawCount ?? 0 : participant.drawPile?.length ?? 0;
 const participantIds = state => state.turnOrder?.length ? state.turnOrder : Object.keys(state.participants);
 const discardIds = discards => (discards ?? []).map(discard => typeof discard === 'string' ? discard : discard.instanceId);
-const freshCard = cardId => expandRecipe({ [cardId]: 1 })[0];
 
 export function takeHandCard(state, participantId, instanceId) {
   const { hand } = state.participants[participantId];
@@ -58,7 +57,7 @@ export function returnToHand(participant, instance, handLimit = DEFAULT_HAND_LIM
 
 /** Create an ordinary match instance without advancing the match RNG. */
 export function addFreshHandCard(participant, cardId, handLimit = DEFAULT_HAND_LIMIT) {
-  const instance = freshCard(cardId);
+  const instance = createMatchCard(cardId);
   return { instance, zone: returnToHand(participant, instance, handLimit) };
 }
 
@@ -204,7 +203,7 @@ function firstKindIndex(participant, kind, cardsById) {
 function addCreatedCard(participant, cardId, draw, ops) {
   const limit = handLimitOf(ops);
   if (ops.project) return participant.hand.length + draw.count < limit ? 'hand' : 'spent';
-  return returnToHand(participant, (ops.createCard ?? freshCard)(cardId), limit);
+  return returnToHand(participant, (ops.createCard ?? createMatchCard)(cardId), limit);
 }
 
 function requestDrawOverflow(participant, draw, ops) {
@@ -246,7 +245,7 @@ function replacePileCards(participant, spell, ops) {
   for (let i = 0; i < count; i++) {
     const index = positions.length > 1 ? Math.floor(rng() * positions.length) : 0;
     const [position] = positions.splice(index, 1);
-    participant.drawPile[position] = (ops.createCard ?? freshCard)(spell.replacementCardId);
+    participant.drawPile[position] = (ops.createCard ?? createMatchCard)(spell.replacementCardId);
   }
   return count;
 }

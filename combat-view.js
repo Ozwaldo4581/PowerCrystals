@@ -4,6 +4,7 @@ import { ABILITY, getCreatureAbility, hasAbility, INITIATIVE, INVASION, combatEf
 import { combatAttackBlockReason, combatEffectSuppressed, combatPredicateText, combatScroll, combatSuppressionSource,
   effectiveCreatureAbility } from './combat-abilities.js';
 import { hitTransformationTargetId, survivingEquipmentTransformationTargetId } from './combat-followups.js';
+import { combatReplacementDefinition } from './combat-replacements.js';
 import { checkEquipment } from './equipment.js';
 import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
 import { createDeploymentDiscardPicker } from './deployment-cost-view.js';
@@ -37,6 +38,7 @@ function equipmentEffects(item, cardName, hostCardId) {
   const rank = equipmentRank(item);
   const hitForm = hitTransformationTargetId(equipmentCardId(item));
   const wearerForm = survivingEquipmentTransformationTargetId(equipmentCardId(item));
+  const revival = combatReplacementDefinition(equipmentCardId(item));
   return [
     item.attack && `Combat ATK ${signed(item.attack)}`,
     item.health && `Temporary HP ${signed(item.health)}`,
@@ -48,6 +50,7 @@ function equipmentEffects(item, cardName, hostCardId) {
     item.hitStatus && `Applies ${statusDefinition(item.hitStatus)?.name ?? item.hitStatus} on a damaging physical hit`,
     hitForm && `Permanently transforms the opponent into ${cardName(hitForm)} on a damaging physical hit`,
     wearerForm && `Permanently transforms the surviving wearer into ${cardName(wearerForm)} after combat`,
+    revival?.kind === 'board' && `Revives the defeated wearer as ${cardName(revival.cardId)}`,
     item.statModifiers?.some(modifier => modifier.changes.attack === 'set' && modifier.value === 0) && 'Combat ATK set to 0',
     item.temporaryFormId && `Becomes ${cardName(item.temporaryFormId)} during combat`,
     item.affinityOverride && `Becomes ${item.affinityOverride} during combat`,
@@ -76,6 +79,7 @@ function creatureEffects(cardId, cardName) {
   const reflection = getCreatureAbility(cardId, ABILITY.PHYSICAL_REFLECTION);
   const paidImmunity = getCreatureAbility(cardId, ABILITY.PAID_IMMUNITY);
   const hitForm = hitTransformationTargetId(cardId);
+  const replacement = combatReplacementDefinition(cardId);
   const regenerationTerrain = regenerates?.exceptTerrain ? ` outside ${regenerates.exceptTerrain} territory` : '';
   return [
     critical && `Physical Critical Hit if ${combatPredicateText(critical)}`,
@@ -89,6 +93,8 @@ function creatureEffects(cardId, cardName) {
     hasAbility(cardId, ABILITY.PHYSICAL_HALF_REFLECTION) && 'Reflects half of incoming physical damage (round down)',
     paidImmunity && `Blocks physical damage for ${paidImmunity} C per point prevented`,
     hitForm && `Permanently transforms the opponent into ${cardName(hitForm)} on a damaging physical hit`,
+    replacement?.kind === 'board' && `Revives as ${cardName(replacement.cardId)} on defeat`,
+    replacement?.kind === 'hand' && 'Creates a fresh hand card on defeat',
     hasAbility(cardId, ABILITY.SCROLL_CRITICAL) && 'Scroll Critical Hit',
     hasAbility(cardId, ABILITY.PHYSICAL_REDUCTION) && 'Incoming physical damage halved (round down)',
     regenerates && `Regenerates persistent HP after combat if alive${regenerationTerrain}`,
@@ -111,6 +117,7 @@ const eventTitle = { equipment_reveal: 'Equipment Reveal', prepare: 'Combat Stat
   temporary_transformation: 'Temporary Transformation', temporary_reversion: 'Temporary Form Ends',
   combat_suppression: 'Effect-free Combat', attack_suppressed: 'Attack Suppressed',
   hit_effect: 'Successful Physical Hit', death_checkpoint: 'Destruction Confirmed', defeat_effect: 'On Defeat', victory_effect: 'On Victory',
+  death_replacement: 'Creature Revived', defeat_hand_return: 'Fresh Hand Return',
   timed_bounty: 'Bounty',
   after_combat: 'After Combat', poison: 'Poison', hunger_curse: 'Hunger Curse',
   death_sentence: 'Death Sentence', creature_self_destruction: 'Creature Self-Destruction', equipment_self_destruction: 'Equipment Self-Destruction',
@@ -134,10 +141,16 @@ function transformedFighter(fighter, { from, to, currentFrom, currentTo, phase, 
   return { ...transformed, ...identity };
 }
 
-function applyRecordedTransformation(fighters, event) {
+function applyRecordedIdentity(fighters, event) {
   const { role, type } = event;
   if (type === 'permanent_transformation') fighters[role] = transformedFighter(fighters[role], event);
   if (type === 'temporary_reversion') fighters[role] = reversionFighter(fighters[role], event);
+  if (type === 'death_replacement') {
+    const { cardId, cardName, instanceId, affinities, attack, health, maxHealth } = event.replacement;
+    fighters[role] = { cardId, cardName, instanceId, affinities, controller: event.controller, revived: true,
+      permanentAttack: attack, permanentCurrentHealth: health, permanentMaxHealth: maxHealth, combatAttack: attack,
+      adjacencyAttack: 0, terrainBonusHealth: 0, temporaryBonusHealth: 0, combatStatus: null, equipment: null };
+  }
 }
 
 function resetBeforeDeath(events, index) {
@@ -161,6 +174,7 @@ function followupCue(event) {
     return !event.lethal && (event.dealt ?? event.amount) > 0 ? 'combat_damage' : null;
   }
   if (event.type === 'hunger_curse' && event.count) return 'card_destroy';
+  if (event.type === 'defeat_hand_return' && event.to === 'hand') return 'card_draw';
   if (event.effect === 'destroy-hand-card') return 'card_destroy';
   if (event.effect === 'draw') return 'card_draw';
   if (event.type === 'timed_bounty' || event.effect === 'crystals' || event.effect === 'crystal-gain' || event.effect === 'steal-crystals') return 'crystal_gain';
@@ -347,7 +361,7 @@ export function createCombatView(dialog, session, cardsById, {
     const item = revealed ? fighter.equipment : null;
     const stats = node('dl', undefined, 'combat-stats');
     const combatFighter = fighter.foughtAs ? { ...fighter, cardId: fighter.foughtAs.cardId } : fighter;
-    const scroll = prepared && combatScroll(combatFighter);
+    const scroll = prepared && !fighter.revived && combatScroll(combatFighter);
     const strikeStat = scroll?.status ? ['Scroll payload', statusDefinition(scroll.status)?.name ?? scroll.status] :
       scroll ? [scroll.source === 'intrinsic' ? 'Intrinsic scroll damage' : 'Base scroll damage', scroll.attack] :
         ['Combat ATK', prepared ? fighter.combatAttack : '—'];
@@ -365,10 +379,10 @@ export function createCombatView(dialog, session, cardsById, {
     const changed = originalEquipment !== undefined && equipmentIdentity(originalEquipment) !== equipmentIdentity(item);
     const cost = changed ? '0 C transfer cost' : `${item?.cost ?? 0} C`;
     const loadout = item ? `${category}${cardName(itemId)} · ${cost}${effects ? ` · ${effects}` : ''}` :
-      changed ? 'Equipment slot empty' : 'Equipment: Pass · 0 C';
+      changed || fighter.revived ? 'Equipment slot empty' : 'Equipment: Pass · 0 C';
     card.append(stats, node('p', revealed ? loadout : 'Equipment: Not revealed', 'combat-loadout'));
     if (cannotAttack) card.append(node('p', 'Paralysis prevents attacks and ordinary creature abilities.', 'combat-notice'));
-    if (prepared) {
+    if (prepared && !fighter.revived) {
       card.append(node('p', initiativeDetails(combatFighter, fighter.combatEffectsDisabled ? null : item), 'combat-modifiers'));
       if (!fighter.combatEffectsDisabled && fighter.playerStatusId === 'gentle-chant') card.append(node('p', 'Gentle Chant halves outgoing damage', 'combat-modifiers'));
       if (!cannotAttack && !fighter.combatEffectsDisabled && fighter.attackCount > 1) card.append(node('p', `${fighter.attackCount} consecutive strikes`, 'combat-modifiers'));
@@ -626,6 +640,11 @@ export function createCombatView(dialog, session, cardsById, {
         const [first, second] = event.attackOrder;
         const ranks = `${initiativeName(fighters[first].initiative)} vs ${initiativeName(fighters[second].initiative)}`;
         const setup = bothAliveAtSetup(event);
+        const boardReplacement = roles.some(role => {
+          const fighter = fighters[role];
+          return !fighter.combatEffectsDisabled && [fighter.cardId, equipmentCardId(fighter.equipment)]
+            .some(cardId => combatReplacementDefinition(cardId)?.kind === 'board');
+        });
         const paralyzed = roles.filter(role => combatAttackBlockReason({ ...fighters[role],
           combatStatus: event.statuses ? event.statuses[role] : fighters[role].combatStatus }));
         const order = `${roleName(first)} ${setup && !paralyzed.includes(first) ? 'strikes first' : 'has initiative'}: ${ranks}.`;
@@ -635,8 +654,9 @@ export function createCombatView(dialog, session, cardsById, {
           `${paralyzed.map(roleName).join(' and ')} cannot attack because of Paralysis.` :
           roles.some(role => fighters[role].attackCount > 1) ?
           roles.map(role => `${roleName(role)} can make ${fighters[role].attackCount > 1 ? 'two consecutive strikes' : 'one strike'}.`).join(' ') +
-            ' Defeat ends any remaining strikes.' : 'Each combatant can strike once, only if still alive.') :
-          `${defeated} reached zero exposed and temporary Health during setup. No strikes occurred.`;
+            (boardReplacement ? ' A surviving original attacker can strike a replacement.' : ' Defeat ends any remaining strikes.') :
+          'Each combatant can strike once, only if still alive.') :
+          `${defeated} reached zero exposed and temporary Health during setup.${boardReplacement ? '' : ' No strikes occurred.'}`;
         return [order, tie, attacks, setupRollText(record)].filter(Boolean).join(' ');
       }
       case 'survival': {
@@ -689,7 +709,9 @@ export function createCombatView(dialog, session, cardsById, {
 
   function showCommittedChanges(panel, record) {
     for (const event of record.events) {
-      if (event.effect === 'share-loss' || event.effect === 'share-price' || event.type === 'permanent_transformation') {
+      if (event.effect === 'share-loss' || event.effect === 'share-price' || event.type === 'permanent_transformation' ||
+          (event.type === 'death_checkpoint' && event.defeated?.cardName) ||
+          event.type === 'death_replacement' || event.type === 'defeat_hand_return') {
         panel.append(node('p', eventText(event, record), 'combat-context'));
       }
     }
@@ -736,7 +758,7 @@ export function createCombatView(dialog, session, cardsById, {
     const originalEquipment = Object.fromEntries(roles.map(role => [role, reveal.fighters[role].equipment]));
     const finalFighters = { ...record.fighters };
     for (const event of record.events) {
-      if (event.phase !== 'before_combat') applyRecordedTransformation(finalFighters, event);
+      if (event.phase !== 'before_combat') applyRecordedIdentity(finalFighters, event);
     }
     screen(outcomeTitle[settlement.outcome]);
     body.append(node('p', battleLocation(result.encounter, settlement.level), 'combat-context'));
@@ -825,7 +847,7 @@ export function createCombatView(dialog, session, cardsById, {
         entering[role] = { ...entering[role], cardId: to.cardId, cardName: to.cardName, affinities: to.affinities,
           combatAttack: to.attack, currentBaseAttack: to.attack, currentMaxHealth: to.maxHealth };
       }
-      applyRecordedTransformation(event.phase === 'before_combat' ? entering : currentFighters, event);
+      applyRecordedIdentity(event.phase === 'before_combat' ? entering : currentFighters, event);
     }
     record.events.slice(0, index).forEach(applyFrame);
     function frame(i) {

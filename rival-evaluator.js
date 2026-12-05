@@ -11,6 +11,7 @@ import { playerCombatFormId } from './combat-forms.js';
 import { poisonDamage } from './combat-hostile-status.js';
 import { combatChanceOutcomes, combatDrawCount } from './combat-events.js';
 import { hitTransformationTargetId } from './combat-followups.js';
+import { combatReplacementDefinition } from './combat-replacements.js';
 import { applyCombatShareChange, applyCombatShareGrants, combatShareChangeForOption } from './combat-victory-shares.js';
 import { HAND_LIMIT, PHASES, checkSummon, commandSpacesFor, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors,
   creatureMovementTargets, planMovementRoute, previewTerritoryCommand, processArrival } from './rules.js';
@@ -19,7 +20,7 @@ import { candidates, commandCandidates, loadouts, R, P } from './rival-candidate
 import { quoteCardUseRequirements } from './card-use-requirements.js';
 import { statusAtProjectedRoll as statusAtRoll, statusDefinition } from './shared-status.js';
 import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
-import { boardEffectDamage, creatureCardUseReason, deploymentRequirements, enteringCombatStatus,
+import { boardEffectDamage, creatureCardUseReason, creatureRuleGates, deploymentRequirements, enteringCombatStatus,
   invasionBlockReason, territoryLevelChangeReason, tollShareCredit } from './status-rule-gates.js';
 import { combatStatusModifiers, deployedCombatModifier } from './combat-stat-abilities.js';
 import { activeGlobalEffects, combatModifierSources } from './deployed-effects.js';
@@ -105,7 +106,8 @@ function guard(t, id, cards, s, globals) {
   const attack = combatAttackBlockReason(effectContext) ? 0 : stats.attack;
   const aid = creatureNeighbors(id).filter(i => territoryOwner(s, i) === owner).length;
   const defensiveAbility = [ABILITY.FIRST_STRIKE, ABILITY.PHYSICAL_IMMUNITY, ABILITY.PHYSICAL_REDUCTION,
-    ABILITY.PHYSICAL_HALF_REFLECTION, ABILITY.CREATURE_ASSIST, ABILITY.REGENERATES].some(a => hasAbility(c.instance.cardId, a));
+    ABILITY.PHYSICAL_HALF_REFLECTION, ABILITY.CREATURE_ASSIST, ABILITY.REGENERATES].some(a => hasAbility(c.instance.cardId, a)) ||
+    combatReplacementDefinition(form?.id ?? c.instance.cardId)?.kind === 'board';
   const hitThreat = attack > 0 && hitTransformationTargetId(c.instance.cardId);
   const ability = !effectFree && (globals.has('defending-first-strike') ||
     (!combatEffectSuppressed(effectContext, 'creature') && (defensiveAbility || hitThreat)));
@@ -532,12 +534,34 @@ function projectCombatHandEffects(state, committedEquipment, cards, economy) {
   let score = 0;
   const size = controller => hands.get(controller)?.count ?? state.participants[controller].hand.length -
     Number(Boolean(committedEquipment[controller]));
-  function apply({ controller, count, type }) {
+  function knownHand(controller) {
+    const used = committedEquipment[controller]?.instance.instanceId;
+    return [...state.participants[controller].hand.filter(copy => copy.instanceId !== used), ...(hands.get(controller)?.added ?? [])];
+  }
+  function freshValue(controller, instance, position = state, positionEconomy = economy(), returnedEquipment = null) {
+    const participant = position.participants[controller];
+    const hand = knownHand(controller);
+    if (returnedEquipment) hand.push(returnedEquipment);
+    const projected = { ...position, participants: { ...position.participants, [controller]: {
+      ...participant, crystals: participant.crystals - (committedEquipment[controller]?.cost ?? 0), hand: [...hand, instance],
+    } } };
+    return cardValue(projected, controller, instance, cards, positionEconomy);
+  }
+  function apply({ controller, count, type, instance }) {
     if (!hands.has(controller)) {
-      hands.set(controller, { count: size(controller), drawCount: state.participants[controller].drawCount ?? 0, drawn: 0 });
+      hands.set(controller, { count: size(controller), drawCount: state.participants[controller].drawCount ?? 0, drawn: 0, added: [] });
     }
     const hand = hands.get(controller);
     const direction = directionFor(controller);
+    if (type === 'fresh-return') {
+      if (hand.count >= HAND_LIMIT) return { to: 'spent' };
+      const value = freshValue(controller, instance);
+      score += direction * value;
+      hand.count++;
+      hand.added.push(instance);
+      if (hand.value !== undefined) hand.value += value;
+      return { to: 'hand' };
+    }
     const drawCount = combatDrawCount(type, count, hand.count, HAND_LIMIT);
     if (drawCount !== null) {
       const drawn = Math.min(drawCount, hand.drawCount);
@@ -550,9 +574,8 @@ function projectCombatHandEffects(state, committedEquipment, cards, economy) {
     }
     const destroyed = Math.min(count, hand.count);
     if (destroyed) {
-      const equippedId = committedEquipment[controller]?.instance.instanceId;
-      hand.value ??= state.participants[controller].hand.reduce((total, copy) =>
-        total + (copy.instanceId === equippedId ? 0 : cardValue(state, controller, copy, cards, economy())),
+      hand.value ??= knownHand(controller).reduce((total, copy) =>
+        total + cardValue(state, controller, copy, cards, economy()),
       hand.drawn * UNKNOWN_DRAW_VALUE);
       const lost = destroyed * hand.value / hand.count;
       score -= direction * lost;
@@ -561,7 +584,7 @@ function projectCombatHandEffects(state, committedEquipment, cards, economy) {
     }
     return { count: destroyed };
   }
-  return { apply, size, get score() { return score; } };
+  return { apply, size, freshValue, get score() { return score; } };
 }
 
 /** Roll up chance and legal controller branches in event order on fresh scratch fights. */
@@ -599,7 +622,7 @@ function equipmentRecovery(destination, handSize) {
 
 function transformedRetreatValue(state, battle, fight, committedEquipment, hands, cards, economy) {
   const { invader, defender } = fight;
-  if (!invader.alive || !defender.alive || invader.instance.cardId === battle.invader.cardId) return 0;
+  if (!invader.alive || !defender.alive || invader.revived || invader.instance.cardId === battle.invader.cardId) return 0;
   const { controller } = invader;
   const returnedEquipment = equipmentReturnDestination(invader) === 'hand' ? invader.equipment.instance : null;
   if (hands.size(controller) + Number(Boolean(returnedEquipment)) >= HAND_LIMIT) return 0;
@@ -616,6 +639,14 @@ function transformedRetreatValue(state, battle, fight, committedEquipment, hands
   }
   // The ordinary retreat credit is already counted. Price the identity that actually reaches hand.
   return directionFor(controller) * (value(invader.instance) - value(battle.invader.instance));
+}
+
+function revivedRetreatValue({ after, economy }, { invader, defender }, hands) {
+  if (!invader.revived || !invader.alive || !defender.alive) return 0;
+  const { controller, instance } = invader;
+  const returnedEquipment = equipmentReturnDestination(invader) === 'hand' ? invader.equipment.instance : null;
+  return hands.size(controller) + Number(Boolean(returnedEquipment)) >= HAND_LIMIT ? 0 :
+    directionFor(controller) * hands.freshValue(controller, instance, after, economy, returnedEquipment);
 }
 
 function transformedPositionValue(after, spaceId, fight, cards) {
@@ -709,17 +740,24 @@ export function equipmentPlan(s, battle, role, cards) {
             toll: battle.kind === INVASION.LANDING && fight.defender.alive ? landingToll(after, fight.invader.controller, battle.spaceId, econ) : 0 });
         }
         const shape = shapes.get(key);
-        const loss = Number(!fight[role].alive) * W.lostCreature - Number(!fight[enemyRole].alive) * W.lostCreature * W.rivalDenial;
-        const retreat = role === 'invader' && fight.invader.alive && fight.defender.alive;
+        const loss = fight.replacements?.length ? fight.defeats.reduce((cost, death) =>
+          cost + directionFor(death.controller ?? fight[death.role].controller) * W.lostCreature, 0) :
+          Number(!fight[role].alive) * W.lostCreature - Number(!fight[enemyRole].alive) * W.lostCreature * W.rivalDenial;
+        const retreat = role === 'invader' && fight.invader.alive && fight.defender.alive && !fight.invader.revived;
         const destination = equipmentReturnDestination(fight[role]);
         const recoveredEquipment = equipmentRecovery(destination, hands.size(R));
         const returnedItem = recoveredEquipment > 0 && destination === 'hand';
         const recovery = retreat && hands.size(R) + Number(returnedItem) < HAND_LIMIT ? W.cardUse : 0;
         const transformedRecovery = transformedRetreatValue(shape.after, battle, fight, committedEquipment, hands, cards, shape.economy);
+        const revivalRecovery = revivedRetreatValue(shape, fight, hands);
         const transformedPosition = transformedPositionValue(shape.after, battle.spaceId, fight, cards);
         const itemRecovery = recoveredEquipment - W.rivalDenial * equipmentRecovery(equipmentReturnDestination(fight[enemyRole]), hands.size(P));
         const rivalFunded = rivalCash - cost;
         const equipmentCost = cost * (1 + W.cashUse) - liquidity(rivalFunded) + liquidity(rivalCash) + equipmentValue;
+        const originalRule = creatureRuleGates(originalTile.creature?.instance.cardId);
+        const finalRule = creatureRuleGates(tile.creature?.instance.cardId);
+        const replacementToll = battle.kind === INVASION.LANDING && (fight.defender.revived ||
+          Boolean(originalRule?.doesNotClaimTolls) !== Boolean(finalRule?.doesNotClaimTolls));
         let settlementEffect = 0;
         if (fight.obligations?.length) {
           const afterPayments = forkPublic({ ...s, marketAdjustments, participants: gains, territories: { ...s.territories, [battle.spaceId]: tile } });
@@ -730,7 +768,7 @@ export function equipmentPlan(s, battle, role, cards) {
           settlementEffect = projectedDebtScore(outcomes, shape.economy, true);
           const afterWallet = afterPayments.participants[R].crystals;
           settlementEffect += liquidity(afterWallet) - liquidity(rivalFunded) + W.cashUse * (afterWallet - rivalFunded);
-          if (role === 'defender' && toll.length) {
+          if (role === 'defender' && (toll.length || replacementToll)) {
             const previous = landingToll(s, P, battle.spaceId, economy());
             const funded = { ...s, participants: { ...gains, [P]: { ...gains[P], crystals: playerCash - (reply?.cost ?? 0) } } };
             settlementEffect -= cashAfterToll(funded, previous, economy(), R, P);
@@ -738,14 +776,15 @@ export function equipmentPlan(s, battle, role, cards) {
         } else if (role === 'invader' && shape.toll) {
           const funded = cost || rivalCash !== wallet ? { ...s, participants: { ...gains, [R]: { ...gains[R], crystals: rivalFunded } } } : s;
           settlementEffect = cashAfterToll(funded, shape.toll, shape.economy, battle.defender.controller);
-        } else if (role === 'defender' && battle.kind === INVASION.LANDING && fight.defender.alive &&
-          (tile.level !== originalTile.level || tile.status?.id !== originalTile.status?.id)) {
+        } else if (role === 'defender' && (replacementToll || (battle.kind === INVASION.LANDING && fight.defender.alive &&
+          (tile.level !== originalTile.level || tile.status?.id !== originalTile.status?.id)))) {
           // Board value already prices the territory's ordinary income. Add the change to this landing payment.
           const previous = landingToll(s, P, battle.spaceId, economy());
           const funded = { ...s, participants: { ...gains, [P]: { ...gains[P], crystals: playerCash - (reply?.cost ?? 0) } } };
           settlementEffect = cashAfterToll(funded, shape.toll, shape.economy, R, P) - cashAfterToll(funded, previous, economy(), R, P);
         }
-        return shape.value - loss + recovery + transformedRecovery + transformedPosition + itemRecovery + hands.score + settlementEffect - equipmentCost;
+        return shape.value - loss + recovery + transformedRecovery + revivalRecovery + transformedPosition + itemRecovery + hands.score +
+          settlementEffect - equipmentCost;
       }
       let expected = 0;
       const controllerChoiceReached = Symbol('forecast requires a controller choice');
