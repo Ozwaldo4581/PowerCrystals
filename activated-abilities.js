@@ -8,11 +8,14 @@ const economy = (cost, scope, operation, parameters) => activation(cost, 'econom
 const hand = (cost, scope, action, parameters) => activation(cost, 'hand', scope, { action, ...parameters });
 const evolution = (cost, resultCardId) => board(cost, 'caster', 'transform', { resultCardId });
 
+export const DRAGON_EGG_EVOLUTION_POOL = Object.freeze(['card_2', 'card_103', 'card_117', 'card_163', 'card_211']);
+
 const abilities = Object.freeze({
   card_1: cleanse(50, 'creature'),
   card_2: damage(70, 30, ['Neutral']),
   card_10: status(30, 'player', 'direction-choice'),
   card_12: economy(70, 'area', 'share-prices', { numerator: 80, denominator: 100 }),
+  card_14: board(100, 'caster', 'transform', { resultCardIds: DRAGON_EGG_EVOLUTION_POOL }),
   card_44: board(80, 'opposing-territory', 'take-ownership', { level: 1, sourceFate: 'destroy' }),
   card_66: status(50, 'territory', 'half-toll'),
   card_71: board(80, 'chosen-vacant', 'place', { cardId: 'card_61', sourceFate: 'destroy' }),

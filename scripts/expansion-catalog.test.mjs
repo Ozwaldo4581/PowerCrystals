@@ -29,6 +29,7 @@ const temporaryFormAdditions = validateExpansionCards(await readJson('../assets/
 const permanentFormAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-n.json'));
 const orderedTransformationAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-o.json'));
 const defeatReplacementAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-p.json'));
+const fixedTransformationAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-q.json'));
 const rivalOnly = validateRivalOnlyCards(await readJson('../assets/power-crystals-rival-only.json'));
 const generated = validateGeneratedCards(await readJson('../assets/power-crystals-generated.json'));
 const priorAdditions = [...earlierAdditions, ...layeredAdditions];
@@ -43,7 +44,8 @@ const beforeTemporaryForms = [...beforeCombatChoices, ...combatChoiceAdditions];
 const beforePermanentForms = [...beforeTemporaryForms, ...temporaryFormAdditions];
 const beforeOrderedTransformations = [...beforePermanentForms, ...permanentFormAdditions];
 const beforeDefeatReplacements = [...beforeOrderedTransformations, ...orderedTransformationAdditions];
-const additions = [...beforeDefeatReplacements, ...defeatReplacementAdditions];
+const beforeFixedTransformations = [...beforeDefeatReplacements, ...defeatReplacementAdditions];
+const additions = [...beforeFixedTransformations, ...fixedTransformationAdditions];
 const catalog = createPlayableCatalog(fixed, { ordinary: additions, rivalOnly, generated });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
@@ -65,7 +67,9 @@ test('The runtime keeps foundation definitions, fixed recipes, and prior reward 
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforePermanentForms.length), beforePermanentForms.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeOrderedTransformations.length), beforeOrderedTransformations.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeDefeatReplacements.length), beforeDefeatReplacements.map(({ id }) => id));
-  assert.deepEqual(rewardCardIds.slice(-defeatReplacementAdditions.length), defeatReplacementAdditions.map(({ id }) => id));
+  assert.deepEqual(rewardCardIds.slice(base.length + beforeDefeatReplacements.length, base.length + beforeFixedTransformations.length),
+    defeatReplacementAdditions.map(({ id }) => id));
+  assert.deepEqual(rewardCardIds.slice(-fixedTransformationAdditions.length), ['card_14', 'card_475']);
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));
@@ -139,8 +143,8 @@ test('Dual-affinity runtime definitions keep both printed affinities and deploym
 
 test('Source holds and deferred cards stay outside play, and named forms stay outside rewards and saved decks', () => {
   const starter = original.decks[original.selectedDeckId];
-  for (const id of ['card_14', 'card_38', 'card_70', 'card_83',
-    'card_257', 'card_438', 'card_475', 'card_29', 'card_41']) {
+  for (const id of ['card_3', 'card_38', 'card_48', 'card_70', 'card_83',
+    'card_257', 'card_301', 'card_425', 'card_438', 'card_29', 'card_41']) {
     assert(!Object.hasOwn(catalog.cardsById, id));
     assert(!Object.hasOwn(deckCardsById, id));
     assert(!rewardCardIds.includes(id));
@@ -450,4 +454,28 @@ test('A B4 profile retains its selected deck, audio settings, collection and rew
   assert.equal(next.selectedDeckId, stored.selectedDeckId);
   assert.deepEqual(next.matchRewards['b4-win'], stored.matchRewards['b4-win']);
   assert.deepEqual(next.audioSettings, stored.audioSettings);
+});
+
+test('A version 1 C5 profile retains its saved deck and rewards with the C6 ordinary catalog', () => {
+  const priorCatalog = createPlayableCatalog(fixed, { ordinary: beforeFixedTransformations, rivalOnly, generated });
+  const earned = 'card_295';
+  const withReward = grantVictoryReward(original, 'c5-win', Array(REWARD_CARD_COUNT).fill(earned), 100).profile;
+  const starter = withReward.decks[withReward.selectedDeckId];
+  const deck = { id: 'c5-deck', name: 'Defeat replacements', cards: { ...starter.cards, card_16: starter.cards.card_16 - 1, [earned]: 1 } };
+  const selected = selectDeck(saveDeck(withReward, deck), deck.id, priorCatalog.deckCardsById);
+  const bytes = JSON.stringify(selected);
+  const storage = { getItem: key => key === PROFILE_KEY ? bytes : null, setItem: () => assert.fail('Startup rewrote stored profile') };
+  const startup = initializeProfile(decksById, storage);
+  assert.deepEqual(startup.profile, selected);
+  assert.deepEqual(resolveSelectedDeck(startup.profile, deckCardsById), resolveSelectedDeck(selected, priorCatalog.deckCardsById));
+  assert.deepEqual(rewardCardIds.slice(0, priorCatalog.rewardCardIds.length), priorCatalog.rewardCardIds);
+
+  const pack = Array.from({ length: REWARD_CARD_COUNT }, (_, index) => fixedTransformationAdditions[index % 2].id);
+  const next = grantVictoryReward(startup.profile, 'c6-win', pack, 200).profile;
+  assert.equal(next.collection.card_14, 5);
+  assert.equal(next.collection.card_475, 4);
+  assert.equal(next.collection[earned], REWARD_CARD_COUNT);
+  assert.deepEqual(next.decks, selected.decks);
+  assert.equal(next.selectedDeckId, selected.selectedDeckId);
+  assert.deepEqual(next.matchRewards['c5-win'], selected.matchRewards['c5-win']);
 });

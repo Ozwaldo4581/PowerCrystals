@@ -1,6 +1,6 @@
 // Development-only driver. The real session owns setup, Rival, timers, and all commitments.
 import { createSession } from './session.js';
-import { PHASES, canDiscard, checkSpell, checkSummon, checkInvasion, previewTerritoryCommand,
+import { PHASES, canDiscard, checkSpell, previewSpell, checkSummon, checkInvasion, previewTerritoryCommand,
   previewLiquidation, previewDebtShareSale, previewExchange, commandSpacesFor, creatureNeighbors,
   activatedAbilityOptions, creatureMovementTargets } from './rules.js';
 import { checkEquipment } from './equipment.js';
@@ -70,7 +70,12 @@ function playerAction(s, game, cards, rng, exchangePolicy) {
       if (!initial.ok) return [];
       const discards = deploymentDiscards(initial);
       const quote = discards ? checkSpell(s, PLAYER, copy.instanceId, cards, discards) : initial;
-      return quote.ok ? quote.targets.map(target => [copy.instanceId, target.id, discards]) : [];
+      return quote.ok ? quote.targets.flatMap(target => {
+        const cast = [copy.instanceId, target.id, discards];
+        if (!target.choiceKind) return [cast];
+        const { decision } = previewSpell(s, PLAYER, copy.instanceId, target.id, cards, discards);
+        return decision ? decision.options.map(option => [...cast, { decisionId: decision.id, optionId: option.id }]) : [cast];
+      }) : [];
     });
     return choices.length && rng() < .75 ? run('cast legal Player spell', () => game.confirmSpell(game.previewSpell(...pick(choices)))) :
       run('pass Player spells', game.passSpell);
@@ -143,11 +148,17 @@ function playerAction(s, game, cards, rng, exchangePolicy) {
 }
 
 // Yield to the browser regularly without changing the order of engine callbacks.
-export function* simulateMatch(seed, { cardsById, decksById }, observe, { exchangePolicy } = {}) {
+export function* simulateMatch(seed, { cardsById, decksById }, observe, { exchangePolicy, observeMatchRandom } = {}) {
   const audit = createMatchAudit(cardsById), queue = [], recent = [];
   const policyRng = randomStream(seed ^ 0x3c6ef372);
+  const matchRng = randomStream(seed);
   let state, operations = 0, action = 'start match';
-  const game = createSession({ cardsById, decksById, rng: randomStream(seed), shuffleRng: randomStream(seed ^ 0x9e3779b9),
+  const rng = observeMatchRandom ? () => {
+    const value = matchRng();
+    observeMatchRandom(value, state?.log.length ?? 0);
+    return value;
+  } : matchRng;
+  const game = createSession({ cardsById, decksById, rng, shuffleRng: randomStream(seed ^ 0x9e3779b9),
     schedule: fn => queue.push(fn), render(s) {
       state = s;
       audit.observe(s);

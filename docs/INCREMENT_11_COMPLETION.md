@@ -547,3 +547,146 @@ Rival Bone Brooch priority over Ancient Bones, a Bone Brooch displacement outcom
 C5 closes all 59 original Increment 10 candidates. Gravestone remains the separate early Increment 12 activation. [Final Increment 10 reconciliation](INCREMENT_10_COMPLETION.md#final-increment-10-reconciliation-after-c5)
 
 For C6, verify the five supported Dragon Egg endpoints and implement the uniform selection through the existing permanent evolution action. Then verify the five Wall Shape endpoints and use the target's actual affinity or the caster's mandatory selection for dual affinity. Both paths can use the existing permanent transformation operation with the documented status clear, printed-stat reset and retained match instance, controller and land. [GDD finite lookups](Power_Crystals_GDD_v1_2.md#b3-transformations-copies-and-generated-cards) · [Increment 11 plan](CARD_EXPANSION_PLAN.md#11-implement-typed-forms-and-replacement)
+
+## Fifth review — C6 exact dragon evolution and Wall Shape
+
+C6 starts from the completed merge of PR #19 on `main` at `455463c69c7e7b830f0fdd62df25d7b196392463`. GitHub records `b22365e7d66b7d37df51e5b0de111ddb074c3c8f` as the PR head. [Merged PR #19](https://github.com/Ozwaldo4581/PowerCrystals/pull/19)
+
+### C6 ordinary activation
+
+| ID | Card | Printed rules |
+| --- | --- | --- |
+| `card_14` | Dragon Egg | Rare Neutral creature, 0 Attack, 30 Health and Max Health, 50 C deployment, 100 C Tithe reference. No additional deployment requirement. Weapon and Scroll prohibited. The 100 C activation evolves into a dragon. |
+| `card_475` | Wall Shape | Uncommon single-target instant, 80 C, 120 C Tithe reference. Permanently transforms a creature into the Defensive creature for its affinity. |
+
+| Dragon Egg result | Affinity | Attack / Health | Acquired abilities | Probability |
+| --- | --- | ---: | --- | ---: |
+| Iron Dragon (`card_2`) | Neutral | 60 / 60 | First strike, Neutral physical immunity, 70 C to deal 30 damage to a Neutral creature | 20% |
+| Magma Dragon (`card_103`) | Fire | 60 / 50 | First strike, Fire physical immunity, intrinsic numerical scroll using base Attack with no item | 20% |
+| Abyss Dragon (`card_117`) | Water | 50 / 60 | First strike, Water physical immunity, intrinsic numerical scroll using base Attack with no item | 20% |
+| Stone Dragon (`card_163`) | Earth | 50 / 60 | First strike, Earth physical immunity, 80 C to deal 30 damage to a Fire or Air creature | 20% |
+| Storm Dragon (`card_211`) | Air | 60 / 50 | First strike, Air physical immunity, 80 C to deal 30 damage to a Water or Earth creature | 20% |
+
+| Actual target affinity | Wall Shape result | Attack / Health | Acquired abilities |
+| --- | --- | ---: | --- |
+| Neutral | Prism Wall (`card_57`) | 0 / 30 | Defensive and physical immunity against all four elemental affinities |
+| Fire | Living Flame (`card_72`) | 30 / 50 | Defensive and 30 C activated movement to a legal neighboring land with its movement exception |
+| Water | Ice Wall (`card_147`) | 0 / 40 | Defensive and +30 Health during combat |
+| Earth | Stone Wall (`card_189`) | 0 / 60 | Defensive |
+| Air | Whirlwind (`card_233`) | 20 / 50 | Defensive, First strike, +30 Attack and −10 Health during combat |
+
+The master definitions and production registrations cover all ten endpoints, including their printed hand-use costs, prerequisites and equipment restrictions. Combat uses the existing typed physical immunity and intrinsic scroll rules. The C6 definitions and their Tithe references are validated against GDD v1.2. [Ordinary definitions](../assets/power-crystals-expansion-q.json) · [Catalog validator](../scripts/validate-catalog.mjs) · [GDD finite lookups](Power_Crystals_GDD_v1_2.md#b3-transformations-copies-and-generated-cards)
+
+### C6 commitment and presentation
+
+- Dragon Egg uses the occupied territory command and commits one 100 C payment and one RNG draw after legality and affordability checks. The five equal index ranges cover the authoritative RNG's unit interval. Bone Dragon, Dragonling, Flame Dragon, other creatures and Special entries are absent from the lookup. Collection ownership has no role in the outcome. Rival enumerates the same five public projections and weighs their expected board value, status removal, cost and abilities. The board and log display the one committed result. [Activation registration](../activated-abilities.js) · [Territory commands](../rules.js) · [Rival evaluator](../rival-evaluator.js)
+- Wall Shape quotes legal friendly and opposing creatures using their permanent board definition. Terrain, Terrain Bond, Terrain Break and temporary combat forms leave that lookup alone. The spell dialog lists each legal constituent and resulting form for dual-affinity targets. Selecting one option precedes confirmation, and the commitment revalidates the spell, target instance, option and price. A successful cast spends one card and the committed crystals and follows the usual spell continuation. Rival uses the same choice and commitment with a stable table-order tie-break between equal affinity scores. [Direct board effects](../direct-board-effects.js) · [Spell dialog](../spell-view.js) · [Rival candidates](../rival-candidates.js)
+- Titan Golem and Land Ward block creature selection. Sword Queen's damage immunity allows this transformation. Wall Shape's creature scope leaves player Spell Guard available for its next eligible player-targeted effect, which retains after-payment cancellation. Free Casting waives the spell crystal price and leaves the activation price intact. [Status protections](../status-protections.js) · [Pricing](../card-costs.js) · [GDD Spell Guard](Power_Crystals_GDD_v1_2.md#all-54-status-spell-entries)
+- The permanent transformation replaces the definition on the existing match instance, keeps controller, territory, terrain and level, resets Attack, Health and Max Health to the printed result and clears the old territory status. Named results waive deployment price, terrain and ownership gates and summon-only discard requirements. The shared operation adds no ordinary entry, destruction, revival, Bounty or attack opportunity. It grants no persistent collection copy. Later legal actions use the resulting definition. [Permanent transformation](../creature-transformations.js) · [GDD transformation state and timing](Power_Crystals_GDD_v1_2.md#transformation-state-and-timing)
+
+### C6 verification
+
+#### Catalog, deterministic checks and production build
+
+Catalog validation passed all 487 master definitions, 367 indexed references, both C6 registrations and Tithe references, the ten finite endpoints and both original 50-card recipes. Vite 7.3.8 built 195 modules. The full expansion suite passed **2,002 deterministic tests**, comprising the 1,949 carried cases, 30 Dragon Egg cases, 20 Wall Shape cases and three catalog and profile cases. [Catalog validator](../scripts/validate-catalog.mjs) · [Dragon Egg tests](../scripts/expansion-increment-11-c6-dragon-egg.test.mjs) · [Wall Shape tests](../scripts/expansion-increment-11-c6-wall-shape.test.mjs) · [Catalog and profile tests](../scripts/expansion-catalog.test.mjs)
+
+The paired fixtures cover every printed endpoint, Dragon Egg's equal index boundaries and commit-only RNG, Wall Shape's exact options and cast lifecycle, acquired abilities in subsequent play, and public Rival forecasts. Later combat exercises Copycat's updated entering definition, temporary reversion, separate supporting equipment and exactly-once permanent Health settlement. The final review found that Snare expiry fields could be serialized in different order in live and public Dragon Egg quotes. Both now use the same ordered status fields, and the regression verifies a stale status change still rejects before payment or RNG. [Dragon Egg tests](../scripts/expansion-increment-11-c6-dragon-egg.test.mjs) · [Wall Shape tests](../scripts/expansion-increment-11-c6-wall-shape.test.mjs)
+
+#### Production Chromium
+
+| Check | Exact merged C5 | C6 |
+| --- | ---: | ---: |
+| Regression across all 32 suites | 524 passes, 18 known failures | 524 passes, same 18 failures |
+| Layout | 23 passes, three known failures | 23 passes, same three failures |
+| Inspection | 68 passes | 68 passes |
+| Deployment | Four passes | Four passes |
+| Layered combat | 80 passes | 80 passes |
+| Carried targeted production smoke | 152 groups, 154 individual passes | 152 groups, 154 individual passes |
+| New C6 targeted production smoke | — | Five scenarios, ten individual passes |
+
+Chromium 156.0.8078.79 ran the matrix with zero page errors or fixture timeouts. All five C6 scenarios passed at 1280×720 and 393×852. They cover a canceled preview and single 100 C Magma Dragon commitment with stable result and printed statistics after repaint, an Earth creature on Air terrain with Terrain Bond and normal roll and turn continuation, choosing Fire on an opposing dual-affinity Blood Vine after canceling an Earth preview, Titan Golem and Land Ward selection protection with Sword Queen remaining eligible, and rejecting a stale choice after Land Ward appears before passing to movement. The carried checks retain both Sea Monk branches and the eligible player-targeted Spell Guard cancellation. C6 brings the future carried total to 162 groups and 164 individual checks. [C6 production smoke](../increment-11-c6-smoke.html) · [Shared smoke fixture](../production-smoke-fixture.js) · [Increment 9 protection smoke](../increment-9-smoke.html)
+
+The initial C6 smoke fixture gave an Earth expectation to Neutral Earth Golem. The passing fixture uses Earth Bone Guardian. A visibility check also verified the fix for the hidden Affinity control on single-affinity casts. Both production builds passed fresh Play, pass, roll, concession cancellation and confirmation, Rematch and byte-for-byte version 1 profile retention at 1280×720, 393×852 and 852×393. The separate manual Play checklists were outside the automated runs.
+
+The 18 known regression failures are `decks/6`, `summon/10`, `summon/11`, `summon/12`, `summon/14`, `commands/K`, `debt/I`, `battle-presentation/L`, `battle-presentation/N`, `battle-presentation/P`, `creature-assist/M`, `movement-status/O`, `token-movement/7`, `card-collection/5`, `card-collection/8`, `deck-select/8`, `audio/1` and `audio/20`. The three known layout failures are seventh-slot discard controls at 1280×720 and 1920×1080 and the long turn prompt at 1920×1080. Failure diagnostics match after normalizing generated copy namespaces in `creature-assist/M` and `movement-status/O`. [Regression runner](../verification.html) · [Layout checks](../layout-checks.html)
+
+#### Fixed-recipe and obligation replays
+
+All 200 fixed-recipe and 48 obligation and protection replays matched exact merged C5 in Node. The comparator checks committed gameplay, winners, ending reasons, action metrics and terminal state with the existing generated-identifier normalization. All 248 matches ended at Base and the obligation queues were empty at settlement. Production Chromium also matched all 200 rendered fixed-recipe rows and both aggregate reports, with zero page errors. Bank payment figures identify the debtor and Spell Guard figures identify the canceled caster. [Replay comparator](../scripts/compare-increment-10-b4-replays.mjs) · [Obligation fixtures](../scripts/simulation-obligations.mjs) · [Browser simulation](../verification.html)
+
+| Starting seed | Fixed matches | Fixed Player / Rival wins | Obligation matches | Obligation Player / Rival wins | Bank payments P / R | Guard cancellations P / R | Liquidations P / R | Bankruptcies P / R |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `20270701` | 100 | 2 / 98 | 24 | 0 / 24 | 36 / 82 | 18 / 0 | 127 / 31 | 14 / 0 |
+| `4294967246` | 100 | 4 / 96 | 24 | 1 / 23 | 43 / 78 | 26 / 0 | 131 / 46 | 16 / 0 |
+
+#### Seeded expansion verification
+
+The two 240-match batches rotated nine directed pairings of three ordinary-only, 50-card test recipes. The recipes deliberately include both C6 cards, dual affinities, targeting protections, status sources and earlier transformation and replacement sources. The production Rival evaluator and exploratory Player policy used their own decision paths. The audit passed **480 matches and 3,488 battles**. All matches ended at Base. The seed `20270701` batch audited 1,699 battles with 1 Player and 239 Rival wins. The seed `4294967246` batch audited 1,789 battles with 3 Player and 237 Rival wins. These runs measure interaction coverage. [Expansion recipes and audit](../scripts/simulate-increment-11-c6.mjs)
+
+| Autonomous use or committed effect | `20270701` Player / Rival | `4294967246` Player / Rival |
+| --- | ---: | ---: |
+| Distinct Dragon Egg instances observed occupying land | 392 / 323 | 391 / 338 |
+| Dragon Egg evolutions at 100 C | 52 / 19 | 56 / 26 |
+| Iron Dragon outcomes | 9 / 8 | 13 / 3 |
+| Magma Dragon outcomes | 12 / 5 | 10 / 4 |
+| Abyss Dragon outcomes | 10 / 1 | 14 / 6 |
+| Stone Dragon outcomes | 11 / 2 | 14 / 8 |
+| Storm Dragon outcomes | 10 / 3 | 5 / 5 |
+| Wall Shape casts | 550 / 13 | 565 / 12 |
+| Wall Shape casts at 80 C | 413 / 11 | 438 / 12 |
+| Wall Shape casts at 120 C | 137 / 2 | 127 / 0 |
+| Wall Shape friendly targets | 200 / 13 | 208 / 12 |
+| Wall Shape opposing targets | 350 / 0 | 357 / 0 |
+| Dual choice of Fire | 38 / 1 | 37 / 1 |
+| Dual choice of Water | 32 / 0 | 40 / 0 |
+| Dual choice of Earth | 40 / 0 | 47 / 0 |
+| Dual choice of Air | 37 / 4 | 48 / 6 |
+| Wall Shape differs from occupied terrain | 422 / 6 | 409 / 6 |
+| Either effect retains upgraded land | 144 / 32 | 149 / 38 |
+| Either effect resets trained permanent stats | 68 / 5 | 70 / 5 |
+| Either effect waives forbidden deployment terrain | 69 / 5 | 73 / 5 |
+
+Both participants used both cards and chose dual-affinity outcomes in each batch. Both produced all five dragons in each batch. Uniform selection follows from the exact index algorithm and deterministic boundary cases. The audit also checks one committed payment and RNG draw for Dragon Egg, one card and payment with zero RNG draws for Wall Shape, exact IDs, legal options, printed-stat reset, retained permanent instances and controllers, status and land retention rules, deployment waivers, absent death and entry effects, and later combat settlement. Public forecast checks passed for both cards, with concealed equipment, pile order and future randomness outside the evaluator's data. [Expansion audit](../scripts/simulate-increment-11-c6.mjs) · [Public Rival state](../rival-public.js)
+
+Rival's opposing Wall Shape casts and dual Fire, Water, Earth and Air eligibility are verified in focused fixtures. The autonomous runs observed Rival selecting Fire and Air. Focused fixtures also cover Titan Golem, Sword Queen, legal Special targets, Free Casting and exact behavior for every acquired form. [Wall Shape tests](../scripts/expansion-increment-11-c6-wall-shape.test.mjs) · [Dragon Egg tests](../scripts/expansion-increment-11-c6-dragon-egg.test.mjs)
+
+### Final Increment 11 reconciliation
+
+| Release | Ordinary additions | Named generated forms |
+| --- | ---: | --- |
+| C1–C2 | 4 | Reed Stalker (`card_293_1`) |
+| C3 | 13 | Twin Golem (`card_23_1`), Titan Golem (`card_6_1`), Flame Dragon (`card_76_1`), Sword Queen (`card_229_1`) |
+| C4 | 6 | 0 |
+| C5 | 4 | 0 |
+| C6 | 2 | 0 |
+| **Since merged B5** | **29** | **5** |
+
+C5 includes Ancient Bones, Rat Bones and Ashbird, the three carried Increment 10 candidates. All 59 original Increment 10 candidates and all 26 original Increment 11 candidates are active. [Increment 10 reconciliation](INCREMENT_10_COMPLETION.md#final-increment-10-reconciliation-after-c5) · [Machine-readable coverage](catalog/implementation-coverage.json)
+
+| Roster | Creatures | Items | Spells | Common | Uncommon | Rare | Ordinary total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Merged C5 | 231 | 75 | 142 | 165 | 148 | 135 | 448 |
+| C6 | 232 | 75 | 143 | 165 | 149 | 136 | 450 |
+
+The match catalog holds 456 registrations, including the five named match-only forms through their existing paths and Fire Lily (`card_240`) for explicit Rival recipes. Both original 50-card recipes remain in use. Victory rewards draw nine times uniformly with replacement from the 450 ordinary IDs. Version 1 collections, saved decks, audio settings and reward records use the existing profile format. [Playable catalog](../playable-catalog.js) · [Profile](../profile.js) · [Card status](CARD_IMPLEMENTATION_STATUS.md#coverage-totals)
+
+| Availability | Remaining definitions |
+| --- | --- |
+| Ordinary, Increment 12 (11) | Listed below by dependency, including Substitute on source hold |
+| Ordinary, Increment 13 (4) | Hush Stone (`card_5`), Sanctuary Stone (`card_21`), Solitude Stone (`card_38`), Renewal Stone (`card_43`) |
+| Ordinary, Increment 14 (4) | Chaos Spawn (`card_3`), Skinwalker (`card_48`), Shifter Ring (`card_301`), Shapeshift (`card_425`) |
+| Ordinary, earlier source holds (2) | Coal Golem (`card_70`), Pyre Hound (`card_83`) |
+| Reserved Special (10) | War Lion (`card_29`), Doomsayer (`card_41`), Rain Nymph (`card_241`), Chaos Blade (`card_256`), Emberquake (`card_334`), Storm Insight (`card_396`), Half Ransom (`card_442`), Ember Treasury (`card_446`), Storm Ruin (`card_466`), Seven Wishes (`card_482`) |
+
+### Increment 12 dependencies
+
+| Order | Ordinary cards still pending | Dependency |
+| ---: | --- | --- |
+| 1 | Foretell (`card_374`), Fate Cut (`card_424`) | Private inspection of up to six authorized pile instances, stable selection and untouched order of the other cards. Keep the effect's private observation scoped to its caster. |
+| 2 | Bone Mage (`card_172`), Void Horror (`card_186`), Seraph (`card_197`) | Reuse permanent destruction identities and ordered combat events for a new copy, an exact hand-and-pile removal, and a relocation return with the existing hand capacity and temporary-form cleanup. Chaos Blade (`card_256`) is a reserved Special with an atomic hand discard and six-draw sequence. |
+| 3 | Pollen Swarm (`card_221`), Scatter Scroll (`card_257`), Cart Ride (`card_341`), Ambush (`card_402`), Nudge (`card_462`) | Preserve origin and permanent identity in structural movement, then add reserved-land displacement and a shared spell-phase combat continuation. Cart Ride needs draw-pile return, Ambush needs remote invasion with legal entry costs, and Nudge needs separate caster and moving-creature controllers. |
+| Source hold | Substitute (`card_438`) | Resolve who selects the incoming creature and its crystal, ownership and discard requirements before implementing the occupied-land exchange. |
+
+Seven Wishes (`card_482`) is a reserved Special whose seven-option menu depends on shared spell choice, cost, targeting and composed-effect rules. Cutthroat (`card_194`) and False Summons (`card_340`) shipped earlier, and Gravestone (`card_319`) shipped early in B1. All three are outside the eleven pending ordinary cards. [Increment 12 plan](CARD_EXPANSION_PLAN.md#12-extend-hand-deck-and-conditional-action-systems) · [Machine-readable coverage](catalog/implementation-coverage.json)
+
+Coal Golem (`card_70`) still needs the Fire territory controller and destruction payout snapshot. Pyre Hound (`card_83`) still needs the physical versus numerical scroll halving ruling. Solitude Stone (`card_38`) still needs the non-summon placement and exchange ruling. These and Substitute remain source decisions. Advanced globals stay scheduled for Increment 13. Chaos Spawn, Skinwalker, Shifter Ring and Shapeshift stay pending for Increment 14's full 244-ordinary-creature readiness gate. Pack opening and persistent metagame economy remain deferred until Phase 34 is complete. [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [General-pool gate](CARD_EXPANSION_PLAN.md#14-release-complete-general-creature-pools)

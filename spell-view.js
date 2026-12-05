@@ -7,6 +7,8 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   const cardInput = dialog.querySelector('#spell-card');
   const targetInput = dialog.querySelector('#spell-target');
   const targetField = dialog.querySelector('#spell-target-field');
+  const affinityField = dialog.querySelector('#spell-affinity-field');
+  const affinityInput = dialog.querySelector('#spell-affinity');
   const note = dialog.querySelector('#spell-note');
   const printed = dialog.querySelector('#spell-printed');
   const discardPicker = document.createElement('div');
@@ -18,12 +20,19 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   let targets = [];
   let blockedNotes = '';
   let quote = null;
+  let decision;
   let discardInstanceIds;
   const option = (label, value) => new Option(label, value);
   const selectedCard = () => spells[cardInput.selectedIndex - 1];
   const destinations = target => target?.destinations ?? (target?.destination ? [target.destination] : []);
 
-  function refreshQuote() {
+  function resetAffinity() {
+    decision = undefined;
+    affinityField.hidden = true;
+    affinityInput.replaceChildren(option('Choose an affinity…', ''));
+  }
+
+  function refreshQuote(choiceSelection) {
     session.cancelSpell();
     quote = null;
     confirm.disabled = true;
@@ -32,14 +41,23 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     const target = targets[targetInput.selectedIndex - 1];
     showTargets(targets.flatMap(destinations), destinations(target));
     if (!spell || !target) return;
-    const preview = session.previewSpell(spell.instanceId, target.id, discardInstanceIds);
+    const preview = session.previewSpell(spell.instanceId, target.id, discardInstanceIds, choiceSelection);
     if (!preview.ok) { note.textContent = preview.reason; return; }
+    const cost = preview.discards.length ? ` Cost includes ${preview.discards.length} discard(s).` : '';
+    const payment = preview.automaticProtection ? ' Confirming still plays the card and pays the listed cost.' : '';
+    const next = preview.extraCast ? 'Extra cast: cast again or pass.' : preview.spell.skipRoll && !preview.negated ? '' : 'This ends your Spell phase.';
+    note.textContent = `Target: ${preview.target.label}. ${preview.summary}${cost}${payment}${next ? ` ${next}` : ''}${blockedNotes}`;
+    confirm.textContent = `Confirm cast · ${preview.cost} C`;
+    if (preview.awaitingChoice) {
+      if (decision?.id !== preview.decision.id) {
+        decision = preview.decision;
+        affinityField.hidden = false;
+        affinityInput.replaceChildren(option('Choose an affinity…', ''),
+          ...decision.options.map(({ id, label }) => option(label, id)));
+      }
+      return;
+    }
     quote = preview;
-    const cost = quote.discards.length ? ` Cost includes ${quote.discards.length} discard(s).` : '';
-    const payment = quote.automaticProtection ? ' Confirming still plays the card and pays the listed cost.' : '';
-    const next = quote.extraCast ? 'Extra cast: cast again or pass.' : quote.spell.skipRoll && !quote.negated ? '' : 'This ends your Spell phase.';
-    note.textContent = `Target: ${quote.target.label}. ${quote.summary}${cost}${payment}${next ? ` ${next}` : ''}${blockedNotes}`;
-    confirm.textContent = `Confirm cast · ${quote.cost} C`;
     confirm.disabled = false;
   }
 
@@ -49,6 +67,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     confirm.disabled = true;
     confirm.textContent = 'Confirm cast';
     targetField.hidden = true;
+    resetAffinity();
     targetInput.replaceChildren(option('Choose a target…', ''));
     showTargets();
     targets = [];
@@ -123,8 +142,10 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   cardInput.onchange = refreshCard;
   targetInput.onchange = () => {
     note.textContent = `Choose the target to preview the effect.${blockedNotes}`;
+    resetAffinity();
     refreshQuote();
   };
+  affinityInput.onchange = () => refreshQuote(affinityInput.value ? { decisionId: decision.id, optionId: affinityInput.value } : undefined);
   confirm.onclick = () => {
     const current = quote;
     if (!current) return;

@@ -118,7 +118,7 @@ body { touch-action: none; font-family: 'Rajdhani', system-ui, sans-serif; color
 .command-kicker { margin: 0 0 4px; color: #5fd3f3; letter-spacing: .12em; font-size: 14px; }
 :is(#territory-title, #spell-title, #exchange-title) { margin: 0 0 16px; color: #e8c46a; font: 700 24px 'Oxanium', system-ui, sans-serif; }
 #spell-dialog .command-fields { grid-template-columns: minmax(0, 1fr); }
-#spell-target-field[hidden] { display: none; }
+:is(#spell-target-field, #spell-affinity-field)[hidden] { display: none; }
 #spell-printed { margin: 10px 0; color: #b1bed1; }
 #spell-printed:empty { display: none; }
 #spell-note { background: #1e2633; border-radius: 8px; padding: 12px; margin: 14px 0; }

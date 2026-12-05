@@ -888,24 +888,39 @@ function spellSummary(state, actor, spell, status, target) {
   }
 }
 
-export function previewSpell(state, actor, instanceId, targetId, cardsById, discardInstanceIds) {
+export function previewSpell(state, actor, instanceId, targetId, cardsById, discardInstanceIds, choiceSelection) {
   const choice = checkSpell(state, actor, instanceId, cardsById, discardInstanceIds);
   if (!choice.ok) return choice;
   if (choice.awaitingDiscards) return reject('Choose the required cards to discard before casting.');
-  const target = choice.targets.find(option => option.id === targetId);
+  let target = choice.targets.find(option => option.id === targetId);
   if (!target) return reject(choice.blockedTargets.find(option => option.id === targetId)?.reason ?? 'Choose a legal target for this spell.');
   const { effect, definition, spell, statusId, extraCast, cost, price, instance, discards } = choice;
   const status = statusId ? makeMovementStatus(statusId, definition.id, target.id, actor, state.round, state.phase) : null;
-  const details = DIRECT_SPELL_FAMILIES[spell.family]?.preview?.(state, actor, spell, target, { instance, cost, discards });
-  if (details?.ok === false) return details;
   const automaticProtection = quoteAutomaticProtection(state, spell, target, { channel: 'spell', actor,
     cardId: definition.id, instanceId });
+  let decision;
+  let spellChoice;
+  if (target.choiceKind && !automaticProtection) {
+    const id = JSON.stringify([actor, state.round, state.turnIndex, instanceId, target.id,
+      target.controller, target.instance.instanceId, target.instance.cardId]);
+    decision = { id, kind: target.choiceKind, controller: actor, options: target.options };
+    if (choiceSelection) {
+      if (choiceSelection.decisionId !== id) return reject('This spell choice is no longer available.');
+      const option = controllerChoiceOption(decision, actor, choiceSelection.optionId);
+      if (!option) return reject('Choose a current legal spell option.');
+      target = option.plan;
+      spellChoice = Object.freeze({ kind: decision.kind, controller: actor, decisionId: id, optionId: option.id });
+    }
+  } else if (choiceSelection) return reject('This spell choice is no longer available.');
+  const details = DIRECT_SPELL_FAMILIES[spell.family]?.preview?.(state, actor, spell, target, { instance, cost, discards });
+  if (details?.ok === false) return details;
   const summary = automaticProtection?.summary ?? details?.summary ?? target.summary ?? spellSummary(state, actor, spell, status, target);
   const destination = target.destination ?? (status ? { kind: 'token', id: target.id } :
     target.controller && effect !== 'shatter' ? { kind: 'territory', id: target.id } :
     { kind: 'participant', id: target.controller ?? (Object.hasOwn(state.participants, target.id) ? target.id : actor) });
   return { ok: true, instance, definition, spell, effect, status, extraCast, cost, price, target, summary, destination, discards,
     ...(automaticProtection && { negated: true, automaticProtection }),
+    ...(decision && { decision, ...(spellChoice ? { spellChoice } : { awaitingChoice: true }) }),
     commitKey: details?.commitKey ?? target.commitKey ?? target.signature };
 }
 
@@ -918,13 +933,16 @@ export function committableSpellTarget(state, actor, instanceId, targetId, cards
 
 export function commitSpell(state, actor, instanceId, targetId, cardsById, expected, options = {}) {
   const discardInstanceIds = options.discardInstanceIds ?? expected?.discards?.map(copy => copy.instanceId);
-  const quote = previewSpell(state, actor, instanceId, targetId, cardsById, discardInstanceIds);
+  const quote = previewSpell(state, actor, instanceId, targetId, cardsById, discardInstanceIds,
+    options.choiceSelection ?? expected?.spellChoice);
   if (!quote.ok) return quote;
+  if (quote.awaitingChoice) return reject('Choose a legal spell option before casting.');
   const { instance, target, cost, effect, definition, status, extraCast, summary, spell, discards, automaticProtection } = quote;
   if (expected && (expected.instance !== instance || expected.cost !== cost || expected.target.id !== target.id ||
     expected.target.instance !== target.instance || expected.target.previousStatus !== target.previousStatus ||
     expected.target.label !== target.label || expected.summary !== summary || expected.commitKey !== quote.commitKey ||
     expected.automaticProtection?.status !== automaticProtection?.status ||
+    expected.spellChoice?.decisionId !== quote.spellChoice?.decisionId || expected.spellChoice?.optionId !== quote.spellChoice?.optionId ||
     (expected.discards ?? []).some((copy, index) => copy !== discards[index]) ||
     (expected.discards ?? []).length !== discards.length)) return reject('The spell or target changed. Preview it again.');
   const decksById = spell.requiresDeck && !options.project ? startingDecks(state, options.decksById) : undefined;
@@ -992,7 +1010,8 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
   const discardCost = discards.length ? ` and ${discards.length} discard(s)` : '';
   const transformations = effectResult?.transformations;
   const spellDetails = transformations && { action: 'cast', actor, sourceCardId: definition.id, sourceInstanceId: instanceId,
-    cost, discardedInstanceIds: discards.map(copy => copy.instanceId), transformations };
+    cost, discardedInstanceIds: discards.map(copy => copy.instanceId), transformations,
+    ...(quote.spellChoice && { spellChoice: quote.spellChoice }) };
   log(state, `${caster.name} cast ${definition.name} for ${cost} C${discardCost} → ${target.label}. ${effectResult?.summary ?? effectResult?.reason ?? summary}${extraCast ? ' Extra cast available.' : ''}`, 'spell', spellDetails);
   for (const { spaceId, controller } of defeated) {
     log(state, `${name(state, controller)} lost a creature to ${definition.name} at space ${spaceId}.`, 'destroy');
@@ -1228,6 +1247,8 @@ export function checkActivatedAbility(state, actor, spaceId, cardsById) {
   if (ability.createdCardId && !cardsById[ability.createdCardId]) return reject('The created card definition is unavailable.');
   if (ability.resultCardId && (cardsById[ability.resultCardId]?.kind !== 'creature' ||
     cardsById[ability.resultCardId].id !== ability.resultCardId)) return reject('The transformation result is unavailable.');
+  const missingResult = ability.resultCardIds?.find(id => cardsById[id]?.kind !== 'creature' || cardsById[id].id !== id);
+  if (missingResult) return reject(`The transformation result ${missingResult} is unavailable.`);
   const domain = DIRECT_SPELL_FAMILIES[ability.family];
   const blockedTargets = [];
   const options = {
@@ -1271,7 +1292,8 @@ function planActivation(state, actor, spaceId, targetId, cardsById) {
   const activationChoice = decision && Object.freeze({ kind: decision.kind, controller: decision.controller, optionId: target.id,
     options: Object.freeze(decision.options.map(option => option.reference)) });
   const commitKey = JSON.stringify([instance.instanceId, selectedId, target.instance?.instanceId, target.previousStatus, target.commitKey,
-    ...(activationChoice ? [state.round, state.turnIndex, state.phase, state.quickAction?.instanceId, actor, activationChoice.options] : [])]);
+    ...(activationChoice || target.transformationOutcomes ? [state.round, state.turnIndex, state.phase, state.quickAction?.instanceId,
+      actor, activationChoice?.options] : [])]);
   return { ok: true, cost, activation: { ability, definition, instance, spaceId }, description,
     sourceCardId: definition.id, target, commitKey, ...(activationChoice && { activationChoice }) };
 }
@@ -1354,7 +1376,9 @@ function applyCommandActivation(state, actor, plan, cardsById, options, actionDe
   const transformation = effectResult.transformation;
   const summary = transformation ? effectResult.summary : guard?.summary ?? target.summary;
   const { activationChoice } = plan;
-  const details = transformation ? { ...actionDetails, transformation, ...(activationChoice && { activationChoice }) } : actionDetails;
+  const evolution = target.transformationOutcomes && { action: 'activate', actor, sourceCardId: definition.id,
+    sourceInstanceId: instance.instanceId, spaceId, targetId: target.id, cost: plan.cost };
+  const details = transformation ? { ...actionDetails, ...evolution, transformation, ...(activationChoice && { activationChoice }) } : actionDetails;
   log(state, `${name(state, actor)} ${plan.description} for ${plan.cost} C → ${target.label}. ${summary}`, 'command', details);
   suspendForCardEffectDiscards(state, discards, state.phase);
   const obligations = effectObligations(shortages,
@@ -1423,6 +1447,8 @@ export function executeTerritoryCommand(state, actor, command, cardsById, option
     return reject('The command or target changed. Preview it again.');
   }
   if (plan.exchange?.awaitingDiscards) return reject('Choose the required cards to discard before exchanging creatures.');
+  if (options.project && options.projectResultCardId !== undefined &&
+    !plan.target?.transformationOutcomes?.includes(options.projectResultCardId)) return reject('Invalid projected transformation result.');
   const participant = state.participants[actor];
   if (plan.exchange) {
     const outgoing = state.territories[command.spaceId].creature.instance;

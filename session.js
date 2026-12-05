@@ -183,7 +183,8 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   }
 
   function commitRivalCommand(choice, onDone) {
-    const expected = choice.command.kind === 'exchange' || choice.quote?.activationChoice ? choice.quote : undefined;
+    const requiresQuote = choice.command.kind === 'exchange' || choice.quote?.activationChoice || choice.quote?.target?.transformationOutcomes;
+    const expected = requiresQuote ? choice.quote : undefined;
     const committed = executeTerritoryCommand(state, 'rival', choice.command, cardsById, { ...drawOptions, expected });
     if (!committed.ok) return false;
     if (committed.battle) return startCombat(committed, onDone);
@@ -274,8 +275,9 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     }, STEP_MS);
   }
 
-  function castSpell(actor, instanceId, targetId, expected, onDone, discardInstanceIds) {
-    const result = commitSpell(state, actor, instanceId, targetId, cardsById, expected, { ...drawOptions, discardInstanceIds });
+  function castSpell(actor, instanceId, targetId, expected, onDone, discardInstanceIds, choiceSelection) {
+    const result = commitSpell(state, actor, instanceId, targetId, cardsById, expected,
+      { ...drawOptions, discardInstanceIds, choiceSelection });
     if (!result.ok) return false;
     function complete(presented) {
       if (state.matchResult) {
@@ -332,7 +334,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
             later(rivalSpellThenMove, RIVAL_THINK_MS);
           } else if (result.movement) continueTransportation(result, presented, afterRivalMovement);
           else rivalRoll();
-        }, discardInstanceIds)) return;
+        }, discardInstanceIds, choice.choiceSelection)) return;
       }
       passSpell(state, 'rival');
     }
@@ -493,11 +495,11 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       render(state);
       return true;
     },
-    previewSpell(instanceId, targetId, discardInstanceIds) {
+    previewSpell(instanceId, targetId, discardInstanceIds, choiceSelection) {
       pendingSpell = null;
       if (cardPresentationPending) return { ok: false, reason: 'Card presentation is in progress.' };
       if (!state) return { ok: false, reason: 'No active game.' };
-      const quote = previewSpell(state, 'player', instanceId, targetId, cardsById, discardInstanceIds);
+      const quote = previewSpell(state, 'player', instanceId, targetId, cardsById, discardInstanceIds, choiceSelection);
       if (quote.ok) pendingSpell = { quote, instanceId, targetId };
       return quote;
     },
