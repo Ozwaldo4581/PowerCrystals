@@ -1,0 +1,59 @@
+# Power Crystals
+
+Power Crystals is a single-player board and card strategy game. Face the Rival on the 24-space Crystal Circuit, summon creatures, build elemental chains, and trade shares at the Exchange. Win by reaching 5,000 Total Power and then reaching or passing Base, or by finishing round 100 ahead. Between matches, use Card Collection to browse your cards and build 50-card decks.
+
+## Local development
+
+Use a maintained Node.js release at version 22.12.0 or later, with npm 10 or later. The game uses vanilla JavaScript, HTML, and CSS. Vite is a development dependency and the built game runs on a static web server.
+
+From the repository root, install the locked dependencies and start the development server.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite, normally `http://localhost:5173/`. Choose **Play Match** to start or **How to Play** for the complete rules.
+
+## Production build
+
+```sh
+npm run build
+npm run preview
+```
+
+`npm run build` writes the game and verification pages to `dist/`. `npm run preview` serves that build locally, normally at `http://localhost:4173/`. To deploy, serve the contents of `dist/` from a static web host. The build uses relative asset links, so it can also be served from a subdirectory.
+
+The original soundtrack is included in the build. See the provenance note before public distribution. [Audio Asset Reference](./AUDIO_ASSETS.md)
+
+## Verification
+
+Start the development server or preview the production build, then open these paths on that server.
+
+| Page | How to use it |
+| --- | --- |
+| [`verification.html`](./verification.html) | Select **Run All Tests** for the 32 deterministic suites. Each fixture link also opens its own page with results and any live checklist. |
+| [`layout-checks.html`](./layout-checks.html) | Runs match layout checks at 1280×720 and 1920×1080, with a separate live checklist. |
+| [`inspection-checks.html`](./inspection-checks.html) | Runs in-game inspection and card viewer checks at the same desktop sizes, with a separate live checklist. |
+
+On `verification.html`, use **Seeded match simulation** to play through the production rules and Rival with a seeded Player policy. Choose a start seed and match count, then select **Run Simulation**. The default is ten matches starting at seed `20270701`. Replay a reported seed by setting the count to one.
+
+The verification runner also links to the manual liquidation, Exchange, and match-ending checks. The independent catalog comparison on `stage2-checks.html` requires the original approved catalog JSON supplied by the tester.
+
+## Architecture
+
+| Area | Source |
+| --- | --- |
+| Entry point and presentation | `index.html` and `main.js` initialize the game. `ui.js` and view modules render the board, cards, dialogs, and animations. `game.css` loads the styles in cascade order, and `match-layout.css` handles desktop and mobile match layouts. |
+| Game logic | `config.js` defines the board and constants. `state.js` creates match state, `rules.js` applies legal transitions, and `session.js` coordinates turns and presentation. The Rival evaluator uses the public state assembled by `rival-public.js`. |
+| Cards and decks | `Power_Crystals_Fixed_Decks.json` holds the implemented 32-card catalog and approved Starter and Rival recipes. `fixed-decks.js` loads and validates them. `match-deck.js` resolves the saved Player deck for a new match. |
+| Profile and audio | `profile.js` handles stored progress. `audio-registry.js` defines the local soundtrack and synthesized cues, and `audio.js` applies saved settings and unlocks playback after the first gesture. See [Audio Asset Reference](./AUDIO_ASSETS.md). |
+| Verification | `verification.js` runs the fixture pages. `match-simulation.js` and `simulation-audit.js` drive and check seeded matches. |
+
+Oxanium and Rajdhani are bundled locally with their SIL Open Font License notices. [Oxanium](./public/font-licenses/Oxanium-OFL.txt) · [Rajdhani](./public/font-licenses/Rajdhani-OFL.txt)
+
+## Persistent storage
+
+The game stores a version 1 profile in browser `localStorage` under `power-crystals.profile`. It holds the card collection, saved decks, selected deck, claimed victory rewards, and audio settings. Each match starts fresh. On the first visit to an origin, the game creates a profile with the Starter Deck. If storage is unavailable or saved data is unreadable, the game uses an in-memory starter profile and leaves any stored data intact.
+
+Storage belongs to the browser and origin, which includes the protocol, hostname, and port. A profile on the original hosted game stays there. Local development, build preview, and a new deployment each use their own profile whenever their origins differ.

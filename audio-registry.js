@@ -1,14 +1,16 @@
 // Central audio asset registry. Gameplay and UI code refer only to these stable IDs.
-// To add or replace a sound, set `src` to an `assets/...` path; no other code changes.
-// `src: null` means no asset has been supplied yet: the ID is valid and plays silently.
+// For a file-backed sound, use a literal path in `new URL('./assets/...', import.meta.url).href`.
+// `src: null` uses a synthesized cue when `synth` is present and is silent otherwise.
 //
 // BGM fields: src, loop (default true), gain (0–1 per-track trim).
 // SFX fields: src, gain, preload (load at startup), cooldownMs (minimum gap between
 // starts of the same ID), maxVoices (simultaneous copies of the same ID).
 
+const menuMusic = new URL('./assets/gentlejammer-menu.mp3', import.meta.url).href;
+
 export const BGM = Object.freeze({
-  'bgm.title': { src: 'assets/gentlejammer-menu.mp3', loop: true, gain: 0.7, startAt: 5 },
-  'bgm.match': { src: 'assets/gentlejammer-menu.mp3', loop: true, gain: 0.7, startAt: 5 },
+  'bgm.title': { src: menuMusic, loop: true, gain: 0.7, startAt: 5 },
+  'bgm.match': { src: menuMusic, loop: true, gain: 0.7, startAt: 5 },
 });
 
 const GAME_SFX = Object.freeze({
