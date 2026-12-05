@@ -6,6 +6,7 @@ import { CHAIN_ELEMENTS, deriveEconomy, ownedTerrainCount } from './economy.js';
 import { expandRecipe } from './opening-deal.js';
 import { creatureTerrainReason } from './creature-movement.js';
 import { returnSpentToDrawPile } from './direct-hand-effects.js';
+import { changePermanentStat, trainPermanentStats } from './permanent-stats.js';
 import { clearStatus } from './shared-status.js';
 import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
 import { boardEffectDamage, territoryLevelChangeReason, territoryTransformationReason } from './status-rule-gates.js';
@@ -22,6 +23,7 @@ const targetLabels = {
   'opposing-territory': 'One opposing territory', 'owned-territory': 'One occupied territory',
   'territory-pair': 'One equal-level pair of territories, one owned by each player',
   'owned-creature-pair': 'Two eligible creatures on territories you own',
+  'chosen-vacant': 'One legal vacant territory',
   'random-vacant': 'One uniformly chosen legal vacant territory', caster: 'Caster and, if vacant and legal, the caster’s current territory',
 };
 const board = (operation, scope, parameters = {}) => Object.freeze({ effect: 'board', operation, scope, targetLabel: targetLabels[scope], ...parameters });
@@ -135,20 +137,12 @@ function matchesSpell(context, land) {
     (!spell.mismatchedTerrain || (definition && !matchingTerrain(definition, element))));
 }
 
-function changeBy(value, delta, cap = Infinity) {
-  return delta > 0 ? Math.max(value, Math.min(cap, value + delta)) : Math.max(0, value + delta);
-}
-
 const statEffects = {
-  attack: ({ attack }, spell) => ({ attack: spell.attack ?? changeBy(attack, spell.delta, spell.cap) }),
+  attack: ({ attack }, spell) => ({ attack: spell.attack ?? changePermanentStat(attack, spell.delta, spell.cap) }),
   damage: ({ health }, spell) => ({ health: Math.max(0, health - spell.amount) }),
   'halve-health': ({ health }) => ({ health: Math.floor(health / 2) }),
   heal: ({ health, maxHealth }, spell) => ({ health: Math.min(maxHealth, health + (spell.amount ?? Infinity)) }),
-  train: ({ attack, health, maxHealth }, spell) => {
-    const nextMax = spell.maxHealth ?? changeBy(maxHealth, spell.maxHealthDelta ?? 0, spell.maxHealthCap);
-    const nextHealth = nextMax >= maxHealth ? health + nextMax - maxHealth : Math.min(health, nextMax);
-    return { attack: changeBy(attack, spell.attackDelta ?? 0), health: nextHealth, maxHealth: nextMax };
-  },
+  train: trainPermanentStats,
   'swap-stats': ({ attack, health }) => ({ attack: health, health: attack, maxHealth: attack }),
   restore: (_, __, definition) => definition && ({ attack: definition.attack, health: definition.health, maxHealth: definition.maxHealth }),
 };
@@ -311,6 +305,11 @@ function quotePlacementTargets(context, lands, cardsById) {
     !placementDefinition.forbiddenTerrains.includes(land.element) && !blocked(context, land, BOARD_PROTECTION.PLACEMENT));
   const caster = state.participants[playerId];
   const name = placementDefinition.name;
+  if (spell.scope === 'chosen-vacant') {
+    return candidates.map(({ id, element }) => quoteTarget(id, `Space ${id} · ${element}`, boardTarget(id), [], {
+      summary: `Place ${name} on Space ${id}.`, location: id, placementDefinition,
+    }));
+  }
   if (spell.scope === 'random-vacant') {
     if (!candidates.length) return [];
     const vacantSpaceIds = candidates.map(land => land.id);

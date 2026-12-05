@@ -209,6 +209,12 @@ function requestDrawOverflow(participant, draw, ops) {
   return { actor: participant.id, drawId };
 }
 
+export function applyCardEffectDraw(participant, count, ops = {}, createdCardId) {
+  const draw = drawCards(participant, count, ops.project);
+  const creation = createdCardId ? addCreatedCard(participant, createdCardId, draw, ops) : null;
+  return { drawn: draw.count, creation, pendingDiscard: requestDrawOverflow(participant, draw, ops) };
+}
+
 function eraseCardCopies(state, cardId, ops) {
   let hand = 0;
   let pile = 0;
@@ -276,9 +282,7 @@ export function applyHandSpell(state, actor, spell, target, ops) {
         destroyed = 1;
         if (spell.crystals) gained = grantCrystals(state, controller, spell.crystals);
         if (spell.replacementDraw) {
-          const draw = drawCards(participant, 1, project);
-          drawn = draw.count;
-          pendingDiscard = requestDrawOverflow(participant, draw, ops);
+          ({ drawn, pendingDiscard } = applyCardEffectDraw(participant, 1, ops));
         }
       } else {
         ({ hand: destroyed, pile: pileDestroyed } = eraseCardCopies(state, card.cardId, ops));
@@ -317,14 +321,10 @@ export function applyHandSpell(state, actor, spell, target, ops) {
         for (const card of rest) discardHandCard(state, actor, card.instanceId);
         destroyed = rest.length;
       }
-      const draw = drawCards(participant, count, project);
-      drawn = draw.count;
-      if (spell.createdCardId) {
-        const zone = addCreatedCard(participant, spell.createdCardId, draw, ops);
-        created = Number(zone === 'hand');
-        overflowed = Number(zone === 'spent');
-      }
-      pendingDiscard = requestDrawOverflow(participant, draw, ops);
+      const draw = applyCardEffectDraw(participant, count, ops, spell.createdCardId);
+      ({ drawn, pendingDiscard } = draw);
+      created = Number(draw.creation === 'hand');
+      overflowed = Number(draw.creation === 'spent');
       break;
     }
     case 'renew':

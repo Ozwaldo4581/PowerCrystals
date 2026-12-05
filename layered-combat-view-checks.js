@@ -3,13 +3,15 @@ import { createCombatView } from './combat-view.js';
 import { expandRecipe } from './opening-deal.js';
 import { loadPlayableCatalog } from './playable-catalog.js';
 import { checkInvasion, chooseTurnOrder, commitEquipment, commitInvasion, commitRoll, completeInvasion, passSpell, stepMovement } from './rules.js';
+import { makeStatus } from './shared-status.js';
 import { createInitialState } from './state.js';
 
 const { check, assert, equal, finish, fail } = createCheckReport();
 const copy = cardId => expandRecipe({ [cardId]: 1 })[0];
 
 function run(cardsById, markup) {
-  function battle({ invaderId, defenderId, defenderStats, terrain, level, invaderItem, defenderItem, watch, roll = 0 }, test) {
+  function battle({ invaderId, defenderId, defenderStats, defenderStatus, terrain, level,
+    invaderItem, defenderItem, invaderDraw, watch, roll = 0 }, test) {
     const state = createInitialState();
     const tile = state.territories[1];
     const defender = cardsById[defenderId];
@@ -24,9 +26,12 @@ function run(cardsById, markup) {
     const discards = Array.from({ length: cardsById[invaderId].summonRequirements?.discardCount ?? 0 }, () => copy('card_19'));
     const equipment = { invader: invaderItem && copy(invaderItem), defender: defenderItem && copy(defenderItem) };
     player.hand.push(invader, ...discards);
+    const drawCopy = invaderDraw && copy(invaderDraw);
+    if (drawCopy) player.drawPile.push(drawCopy);
     if (equipment.invader) player.hand.push(equipment.invader);
     if (equipment.defender) rival.hand.push(equipment.defender);
     chooseTurnOrder(state, () => 0);
+    if (defenderStatus) tile.status = makeStatus(...defenderStatus, 1, 'player', state);
     assert(passSpell(state, 'player').ok && commitRoll(state, 'player', () => 0).ok && stepMovement(state).ok, 'land on the defender');
 
     const dialog = document.importNode(markup.getElementById('combat-dialog'), true);
@@ -54,7 +59,7 @@ function run(cardsById, markup) {
       return state.combatEncounter;
     }
     function resolve(encounter) {
-      assert(completeInvasion(state, encounter).ok, 'record the resolved fight');
+      assert(completeInvasion(state, encounter, { cardsById, rng: () => 0 }).ok, 'record the resolved fight');
       view.render(state);
       return state.combatResult.record;
     }
@@ -68,7 +73,7 @@ function run(cardsById, markup) {
       }
     }
     try { test({ dialog, state, player, tile, cues, shown, equipment, discards, view, text, button, prepare, resolve, drainFrames,
-      invader, get samples() { return samples; } }); }
+      invader, drawCopy, get samples() { return samples; } }); }
     finally { dialog.remove(); }
   }
 
@@ -166,6 +171,76 @@ function run(cardsById, markup) {
       h.resolve(h.prepare());
       h.drainFrames();
       assert(h.text('.combat-transcript').includes('Flame Newt converted 30 damage into Health.') && h.cues.includes('combat_block'), 'absorption has its own outcome and prevented-hit sound');
+    });
+  });
+
+  check('Temptress shows the successful hit and the reduced counterattack on replay', () => {
+    battle({ invaderId: 'card_228', defenderId: 'card_16', defenderStats: { attack: 50, health: 80, maxHealth: 80 } }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      const transcript = h.text('.combat-transcript');
+      assert(/Temptress.{0,150}Attack.{0,50}0/i.test(transcript), 'Temptress’s hit reports the combat Attack change');
+      assert(transcript.includes('Defender Physical Strike') && transcript.includes('0 physical damage'), 'the counterattack uses the updated Attack');
+      equal(h.tile.creature.attack, 50, 'the defender retains its original persistent Attack');
+      const snapshot = JSON.stringify(h.state);
+      h.button('Replay presentation').click();
+      h.drainFrames();
+      equal([h.text('.combat-transcript'), h.state.battleHistory[0], JSON.stringify(h.state)], [transcript, record, snapshot], 'replay uses the same committed hit and record');
+    });
+  });
+
+  check('Lethal Poison is shown before regeneration and the final capture', () => {
+    battle({ invaderId: 'card_18', defenderId: 'card_188', defenderStats: { attack: 0, health: 35 },
+      defenderStatus: ['poison', 'card_422'], terrain: 'Fire' }, h => {
+      h.resolve(h.prepare());
+      h.drainFrames();
+      const transcript = h.text('.combat-transcript');
+      assert(/Poison.{0,140}15|15.{0,140}Poison/i.test(transcript), 'the Poison damage is reported as a separate combat event');
+      assert(!transcript.includes('regenerated') && h.tile.owner === 'player', 'Poison prevents regeneration and the settlement shows capture');
+      assert(h.dialog.open && h.button('Continue'), 'the completed result awaits dismissal');
+    });
+  });
+
+  check('Death Sentence distinguishes an armed status from one newly applied', () => {
+    const defender = { defenderId: 'card_16', defenderStats: { attack: 0, health: 80, maxHealth: 80 } };
+    battle({ invaderId: 'card_18', ...defender, defenderStatus: ['death-sentence', 'card_447'] }, h => {
+      h.resolve(h.prepare());
+      h.drainFrames();
+      assert(h.text('.combat-transcript').includes('Death Sentence') && h.tile.owner === 'player', 'armed Death Sentence is shown and affects settlement');
+    });
+    battle({ invaderId: 'card_18', ...defender, invaderItem: 'card_270' }, h => {
+      h.resolve(h.prepare());
+      h.drainFrames();
+      assert(h.text('.combat-transcript').includes('Death Sentence') && h.tile.owner === 'rival' &&
+        h.tile.status?.id === 'death-sentence', 'the newly applied status is shown and waits for a later battle');
+    });
+  });
+
+  check('Merman shows the committed after-combat draw exactly once', () => {
+    battle({ invaderId: 'card_145', defenderId: 'card_16', defenderStats: { attack: 0, health: 80, maxHealth: 80 },
+      invaderItem: 'card_269', invaderDraw: 'card_19' }, h => {
+      h.resolve(h.prepare());
+      h.drainFrames();
+      const transcript = h.text('.combat-transcript');
+      assert(/Merman.{0,150}(?:drew|draw)|(?:drew|draw).{0,150}Merman/i.test(transcript), 'the log identifies Merman’s after-combat draw');
+      assert(h.player.hand.includes(h.drawCopy) && !h.player.drawPile.includes(h.drawCopy), 'the exact drawn card is in hand');
+      h.button('Replay presentation').click();
+      h.drainFrames();
+      assert(h.player.hand.filter(card => card === h.drawCopy).length === 1 && h.text('.combat-transcript') === transcript, 'replaying does not draw again');
+    });
+  });
+
+  check('Harvest Plow reports the contested land change before the final toll', () => {
+    battle({ invaderId: 'card_18', defenderId: 'card_16', defenderStats: { attack: 0, health: 80, maxHealth: 80 },
+      level: 2, invaderItem: 'card_306' }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      const transcript = h.text('.combat-transcript');
+      const change = transcript.indexOf('Harvest Plow');
+      const toll = transcript.lastIndexOf('Landing toll');
+      assert(change >= 0 && toll > change, 'the transcript reports Harvest Plow before the toll');
+      equal([h.tile.level, record.events.find(event => event.type === 'settlement').level, h.tile.owner], [3, 3, 'rival'],
+        'the occupied territory keeps the increased level through settlement');
     });
   });
 }

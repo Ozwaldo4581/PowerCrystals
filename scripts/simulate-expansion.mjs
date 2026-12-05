@@ -28,7 +28,7 @@ function createRecipe(index, recipeCount, additions, fillerCards, copiesByKind, 
   return Object.freeze(recipe);
 }
 
-function createCoverage(additions, observeEntryEffects) {
+function createCoverage(additions, observeEntryEffects, observeBattle) {
   const usage = Object.fromEntries(additions.map(({ id, kind }) => [id, {
     kind, drawn: new Set(), played: new Set(), fought: new Set(), equipped: new Set(), activated: new Set(), moved: new Set(),
     entryStatus: new Set(), globalSource: new Set(), quickGranted: new Set(), quickUsed: new Set(), quickDeclined: new Set(),
@@ -50,7 +50,9 @@ function createCoverage(additions, observeEntryEffects) {
       }
       observeEntry?.(state, logIndex);
       for (; battleIndex < state.battleHistory.length; battleIndex++) {
-        for (const fighter of Object.values(state.battleHistory[battleIndex].fighters)) {
+        const battle = state.battleHistory[battleIndex];
+        observeBattle?.(battle);
+        for (const fighter of Object.values(battle.fighters)) {
           record(fighter.cardId, 'played', fighter.controller);
           record(fighter.cardId, 'fought', fighter.controller);
           if (fighter.equipment) {
@@ -102,7 +104,7 @@ function createCoverage(additions, observeEntryEffects) {
 }
 
 export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, copiesByKind, defaultCount = 100,
-  showCombatUsage = false, showCommandUsage = false, additionCopies = 1, observeEntryEffects }) {
+  showCombatUsage = false, showCommandUsage = false, additionCopies = 1, observeEntryEffects, observeBattle }) {
   const seed = Number(process.argv[2] ?? FIRST_SIMULATION_SEED);
   const count = Number(process.argv[3] ?? defaultCount);
   assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Expected a 32-bit unsigned start seed.');
@@ -119,7 +121,7 @@ export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, 
   // Every recipe faces every other and appears on both sides.
   const pairings = Array.from({ length: recipeCount - 1 }, (_, offset) =>
     recipes.map((recipe, index) => [recipe, recipes[(index + offset + 1) % recipeCount]])).flat();
-  const coverage = createCoverage(additions, observeEntryEffects);
+  const coverage = createCoverage(additions, observeEntryEffects, observeBattle);
   const outcomes = { player: 0, rival: 0, draw: 0 };
   const endings = {};
   let completed = 0;

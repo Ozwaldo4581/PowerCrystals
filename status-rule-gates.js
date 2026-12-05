@@ -56,13 +56,19 @@ export function invasionBlockReason(state, actor, spaceId) {
 }
 
 export function territoryLevelChangeReason(state, spaceId, delta) {
-  if (!delta) return null;
-  if (delta < 0 && hasGlobalEffect(state, 'bedrock')) return 'Bedrock Stone prevents lowering territory levels.';
   const tile = state.territories[spaceId];
-  if (state.areaStatuses?.['land-lock']) return 'Land Lock prevents territory level changes in Crystal Circuit.';
-  if (state.participants[tile?.owner]?.status?.id === 'land-freeze') return 'Land Freeze prevents changing the level of this territory.';
-  if (creatureRuleGates(tile?.creature?.instance.cardId)?.protectsLevel) return 'Tangleweed prevents changing the level of its territory.';
-  if (delta < 0 && tile?.status?.id === 'sanctum') return 'Sanctum prevents lowering the level of this territory.';
+  return territoryLevelRestriction({ bedrock: delta < 0 && hasGlobalEffect(state, 'bedrock'),
+    areaLocked: Boolean(state.areaStatuses?.['land-lock']), ownerFrozen: state.participants[tile?.owner]?.status?.id === 'land-freeze',
+    occupantCardId: tile?.creature?.instance.cardId, statusId: tile?.status?.id }, delta);
+}
+
+export function territoryLevelRestriction({ bedrock, areaLocked, ownerFrozen, occupantCardId, statusId }, delta) {
+  if (!delta) return null;
+  if (delta < 0 && bedrock) return 'Bedrock Stone prevents lowering territory levels.';
+  if (areaLocked) return 'Land Lock prevents territory level changes in Crystal Circuit.';
+  if (ownerFrozen) return 'Land Freeze prevents changing the level of this territory.';
+  if (creatureRuleGates(occupantCardId)?.protectsLevel) return 'Tangleweed prevents changing the level of its territory.';
+  if (delta < 0 && statusId === 'sanctum') return 'Sanctum prevents lowering the level of this territory.';
   return null;
 }
 

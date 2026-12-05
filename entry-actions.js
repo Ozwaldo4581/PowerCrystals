@@ -5,6 +5,7 @@ const entryStatuses = new Map([
   ['card_130', 'land-ward'],
   ['card_140', 'heavy-toll'],
   ['card_200', 'snare'],
+  ['card_215', 'death-sentence'],
 ]);
 
 const quickActionCards = new Set([

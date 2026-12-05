@@ -17,10 +17,15 @@ export function publicBattle(battle) {
     ({ controller, cardId, cardName, instanceId, instance: copyCard(instance), affinity,
       ...(affinities && { affinities: [...affinities] }), permanentAttack,
       permanentCurrentHealth, permanentMaxHealth, adjacencyAttack, terrainBonusHealth });
-  const { kind, spaceId, level, terrain, cost, activationCost, originId, landing, setupSnapshot, territoryStatus } = battle;
+  const { kind, spaceId, level, terrain, cost, activationCost, originId, landing, setupSnapshot,
+    territoryStatus, territoryLevelRules, statusTiming } = battle;
   return { kind, spaceId, level, terrain, cost, activationCost, originId, landing: copyLanding(landing),
     invader: fighter(battle.invader), defender: fighter(battle.defender),
-    ...(territoryStatus && { territoryStatus: { id: territoryStatus.id, sourceCardId: territoryStatus.sourceCardId } }),
+    ...(territoryStatus && { territoryStatus: copyStatus(territoryStatus) }),
+    ...(territoryLevelRules && { territoryLevelRules: {
+      areaLocked: territoryLevelRules.areaLocked, ownerFrozen: territoryLevelRules.ownerFrozen,
+    } }),
+    ...(statusTiming && { statusTiming: { round: statusTiming.round, phase: statusTiming.phase } }),
     ...(setupSnapshot && { setupSnapshot }) };
 }
 const copyLanding = landing => landing && { id: landing.id, visitor: landing.visitor, spaceId: landing.spaceId };

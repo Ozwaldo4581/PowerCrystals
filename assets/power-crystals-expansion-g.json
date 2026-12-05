@@ -1,0 +1,388 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_61",
+      "name": "Fire Demon",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 80,
+      "printedText": "First strike / After combat: Destroys a random card from user's hand.",
+      "element": "Fire",
+      "attack": 50,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire"
+        ],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_71",
+      "name": "Summoner",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "Activated ability (80 C): Summons Fire Demon to vacant land of user's choice, then is destroyed. / Scroll Critical Hit",
+      "element": "Fire",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon"
+      ]
+    },
+    {
+      "id": "card_81",
+      "name": "Clay Golem",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "After combat: Base Attack & Base Health-10",
+      "element": "Fire",
+      "attack": 40,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_110",
+      "name": "Gulp Whale",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 90,
+      "printedText": "Last strike / After combat: Destroys a single card at random from user's hand.",
+      "element": "Water",
+      "attack": 60,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [
+        "Fire"
+      ],
+      "forbiddenEquipment": [
+        "Armor",
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_120",
+      "name": "Mushroom",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "After combat: Max Health+10 (up to a maximum of 100).",
+      "element": "Water",
+      "attack": 30,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_121",
+      "name": "Gold Slime",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Defensive / After combat: User gains (damage received x5) crystals (excludes scroll attacks).",
+      "element": "Water",
+      "attack": 10,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_145",
+      "name": "Merman",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "After combat: User draws a card if an item was equipped on Merman during combat.",
+      "element": "Water",
+      "attack": 30,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_168",
+      "name": "Grove Warden",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Defensive / After combat: Raises level of combat territory by 1.",
+      "element": "Earth",
+      "attack": 30,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_188",
+      "name": "Poison Cap",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 10,
+      "printedText": "Defensive / Regenerates / Activated ability (100 C): Mass Poison",
+      "element": "Earth",
+      "attack": 10,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_210",
+      "name": "Sapper",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 100,
+      "printedText": "After combat: Lowers level of combat territory by 1 unless it's an Air land.",
+      "element": "Air",
+      "attack": 40,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air"
+        ],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_215",
+      "name": "Doom Giant",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Status: Death Sentence",
+      "element": "Air",
+      "attack": 50,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_222",
+      "name": "Iron Eater",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 90,
+      "printedText": "After combat: Attack & Max Health+10 if opponent equipped an item (up to a maximum of 100).",
+      "element": "Air",
+      "attack": 40,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_228",
+      "name": "Temptress",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Hit effect: Opponent's Attack=0.",
+      "element": "Air",
+      "attack": 40,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [
+        "Earth"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_235",
+      "name": "Mist Stalker",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 70,
+      "printedText": "After combat: Adds Half Toll to defending creature if Mist Stalker is not equipped with an item.",
+      "element": "Air",
+      "attack": 30,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_270",
+      "name": "Wither Needle",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 30,
+      "printedText": "Attack+20 / After combat: Adds Death Sentence to opponent.",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_303",
+      "name": "Drain Ring",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "First strike / Hit effect: Opponent's base Attack=0.",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_306",
+      "name": "Harvest Plow",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "After combat: Raises level of combat territory by 1.",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_337",
+      "name": "Hunger Curse",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 50,
+      "printedText": "Destroys a single card at random from hand of target creature's owner after combat. / Extra cast",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_416",
+      "name": "Growth Curse",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Max Health+20 to target creature (up to a maximum of 100). / Adds Poison.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_422",
+      "name": "Mass Poison",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 100,
+      "printedText": "Adds Poison to all creatures in target area.",
+      "spellType": "Multi-target status"
+    },
+    {
+      "id": "card_447",
+      "name": "Death Sentence",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "Target creature is destroyed after combat.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_63",
+      "name": "Dusk Wight",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 50,
+      "printedText": "Hit effect: Sleep",
+      "element": "Fire",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_116",
+      "name": "Blood Midge",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "First strike / Hit effect: Destroys a card at random from opponent player's hand.",
+      "element": "Water",
+      "attack": 30,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_166",
+      "name": "Venom Troll",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 80,
+      "printedText": "Hit effect: Poison / Combat modifier: Attack-10 to Air creatures.",
+      "element": "Earth",
+      "attack": 50,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [
+        "Air"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth"
+        ],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_268",
+      "name": "Doom Necklace",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "Attack+30 / Terrain bypass / After combat: Equipped creature is destroyed.",
+      "itemType": "Tool"
+    }
+  ]
+}

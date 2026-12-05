@@ -57,6 +57,10 @@ const definitions = {
   'long-march': territory('Long March', 'movement', 'A normal Move command may reach any legal vacant territory.'),
   snare: { ...territory('Snare', 'movement', 'The first moving participant to enter must stop here.', 'phase'),
     rounds: 2, consumeOn: 'route-entry' },
+  sleep: territory('Sleep', 'economy', 'This territory collects no toll.'),
+  poison: territory('Poison', 'combat', 'After the attack sequence, lose 30% of permanent Max Health, rounded down, from exposed base Health.'),
+  'hunger-curse': territory('Hunger Curse', 'combat', 'After the attack sequence, destroy one random card from this creature’s controller’s hand.'),
+  'death-sentence': territory('Death Sentence', 'combat', 'Destroy this creature at the armed self-destruction stage.', 'combat-end'),
   'death-bounty': territory('Death Bounty', 'economy', 'If a spell or activated ability destroys this creature, the caster of Death Bounty gains 5 C per point of its permanent Max Health.', 'spell-destruction'),
   'land-lock': { name: 'Land Lock', classification: 'restriction', scope: 'area', duration: 'phase', rounds: 2,
     effect: 'Territories in Crystal Circuit cannot increase or decrease in level.' },
@@ -96,6 +100,7 @@ export function statusDeadline(status, participants) {
     case 'until-base': return 'Expires at the next Base arrival';
     case 'next-complete-turn': return `Expires at the end of ${recipient}’s Round ${expiry.round} turn`;
     case 'negated-target-effect': return 'Consumed when it negates an eligible effect';
+    case 'combat-end': return 'Triggers at the end of the next battle in which the creature participates';
     case 'spell-destruction': return 'Consumed when a spell or activated ability destroys the creature';
     default: return 'Persists until removed or replaced';
   }

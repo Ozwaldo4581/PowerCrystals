@@ -1,18 +1,19 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through Prompt 33F. Active ID lists record implementation separately from planned increments and source holds.",
+  "scope": "Live card coverage through Prompt 33G. Active ID lists record implementation separately from planned increments, deferred cards and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "c3ba077 with Prompt 33F entry actions, global gates and card-cost modifiers",
+    "implementationBase": "5376760 with Prompt 33G bounded combat follow-ups",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
     "expansionCDefinitions": "../../assets/power-crystals-expansion-c.json",
     "expansionDDefinitions": "../../assets/power-crystals-expansion-d.json",
     "expansionEDefinitions": "../../assets/power-crystals-expansion-e.json",
-    "expansionFDefinitions": "../../assets/power-crystals-expansion-f.json"
+    "expansionFDefinitions": "../../assets/power-crystals-expansion-f.json",
+    "expansionGDefinitions": "../../assets/power-crystals-expansion-g.json"
   },
   "tierLabels": {
     "Existing": "Existing",
@@ -24,14 +25,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 339,
+    "currentlyPlayable": 364,
     "byTier": {
-      "Existing": 339,
+      "Existing": 364,
       "A": 0,
       "B": 2,
       "C": 1,
-      "D": 31,
-      "E": 114
+      "D": 10,
+      "E": 110
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -52,19 +53,19 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 307,
-      "ordinaryRemaining": 22,
-      "remainingTechnicalCandidates": 32
+      "ordinaryActivated": 332,
+      "ordinaryRemaining": 1,
+      "remainingTechnicalCandidates": 11
     },
     "playableByKind": {
-      "creature": 158,
-      "item": 50,
-      "spell": 131
+      "creature": 175,
+      "item": 54,
+      "spell": 135
     },
     "playableByRarity": {
-      "Common": 135,
-      "Uncommon": 114,
-      "Rare": 90
+      "Common": 146,
+      "Uncommon": 119,
+      "Rare": 99
     }
   },
   "increments": [
@@ -898,6 +899,42 @@
       "candidateNamedGeneratedCardIds": [],
       "earlierActivationCardIds": [
         "card_196"
+      ],
+      "activatedOrdinaryCardIds": [
+        "card_61",
+        "card_71",
+        "card_81",
+        "card_110",
+        "card_120",
+        "card_121",
+        "card_145",
+        "card_168",
+        "card_188",
+        "card_210",
+        "card_215",
+        "card_222",
+        "card_228",
+        "card_235",
+        "card_270",
+        "card_303",
+        "card_306",
+        "card_337",
+        "card_416",
+        "card_422",
+        "card_447",
+        "card_63",
+        "card_116",
+        "card_166",
+        "card_268"
+      ],
+      "additionalOrdinaryCardIds": [
+        "card_63",
+        "card_116",
+        "card_166",
+        "card_268"
+      ],
+      "deferredOrdinaryCardIds": [
+        "card_394"
       ]
     },
     {
@@ -951,19 +988,16 @@
         "card_53",
         "card_54",
         "card_58",
-        "card_63",
         "card_95",
         "card_100",
         "card_105",
         "card_115",
-        "card_116",
         "card_119",
         "card_124",
         "card_138",
         "card_139",
         "card_148",
         "card_149",
-        "card_166",
         "card_171",
         "card_175",
         "card_178",
@@ -986,7 +1020,6 @@
         "card_264",
         "card_265",
         "card_267",
-        "card_268",
         "card_279",
         "card_281",
         "card_282",
@@ -1000,14 +1033,24 @@
         "card_371",
         "card_418",
         "card_432",
-        "card_450"
+        "card_450",
+        "card_394"
       ],
       "sourceReviewCardIds": [],
       "technicallySupportedRivalOnlyCardIds": [
         "card_41",
         "card_240"
       ],
-      "candidateNamedGeneratedCardIds": []
+      "candidateNamedGeneratedCardIds": [],
+      "earlierActivationCardIds": [
+        "card_63",
+        "card_116",
+        "card_166",
+        "card_268"
+      ],
+      "deferredFromEarlierIncrementCardIds": [
+        "card_394"
+      ]
     },
     {
       "increment": 11,
@@ -4489,9 +4532,12 @@
       "currentSupport": [
         "combat.js#resolveCombat",
         "combat.js#settleCombat",
-        "rules.js#completeInvasion"
+        "combat-followups.js",
+        "shared-status.js",
+        "rules.js#completeInvasion",
+        "session.js"
       ],
-      "requiredChanges": "Provide narrow hooks for immediate combat-only Attack assignment on a damaging physical hit, survivor-only returns or stat/level changes, and bounded changes to a surviving combatant. Use the documented reserved territory and already-resolved equipment-use fact. Record affected state and result events before final tolls. Run bounded Poison and armed Death Sentence at their documented hostile or end stages, with one death record and correct Regenerates eligibility. An off-turn draw suspends and resumes its current continuation through the same owner-choice overflow path.",
+      "requiredChanges": "Implemented ordered positive physical-hit, hostile status, regeneration, ordinary survivor, armed self-destruction, return and settlement hooks. Reserve the combat territory until the result is final. Apply half toll, persistent and combat-only statistics, equipment reveal conditions, card outcomes and Poison through shared state transitions.",
       "verification": [
         "Test physical hit with zero damage, scroll exclusion and reply changes",
         "Exercise survivor-only triggers, level/Health protection and current-versus-base changes",
@@ -4527,10 +4573,15 @@
         "card_394",
         "card_416",
         "card_422",
-        "card_447"
+        "card_447",
+        "card_63",
+        "card_116",
+        "card_166",
+        "card_268"
       ],
       "incrementalOrdinaryCardIds": [
         "card_61",
+        "card_71",
         "card_81",
         "card_110",
         "card_120",
@@ -4547,10 +4598,13 @@
         "card_303",
         "card_306",
         "card_337",
-        "card_394",
         "card_416",
         "card_422",
-        "card_447"
+        "card_447",
+        "card_63",
+        "card_116",
+        "card_166",
+        "card_268"
       ],
       "initialCandidateIds": [
         "card_61",
@@ -4575,7 +4629,33 @@
         "card_422",
         "card_447"
       ],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_61",
+        "card_71",
+        "card_81",
+        "card_110",
+        "card_120",
+        "card_121",
+        "card_145",
+        "card_168",
+        "card_188",
+        "card_210",
+        "card_215",
+        "card_222",
+        "card_228",
+        "card_235",
+        "card_270",
+        "card_303",
+        "card_306",
+        "card_337",
+        "card_416",
+        "card_422",
+        "card_447",
+        "card_63",
+        "card_116",
+        "card_166",
+        "card_268"
+      ]
     },
     "advanced-economy": {
       "title": "General debt, creditor and settlement events",
@@ -4679,18 +4759,15 @@
         "card_47",
         "card_54",
         "card_58",
-        "card_63",
         "card_95",
         "card_100",
         "card_105",
-        "card_116",
         "card_119",
         "card_132",
         "card_138",
         "card_148",
         "card_149",
         "card_155",
-        "card_166",
         "card_171",
         "card_175",
         "card_176",
@@ -4718,13 +4795,13 @@
         "card_264",
         "card_265",
         "card_267",
-        "card_268",
         "card_279",
         "card_281",
         "card_295",
         "card_302",
         "card_312",
-        "card_319"
+        "card_319",
+        "card_394"
       ],
       "incrementalOrdinaryCardIds": [
         "card_4",
@@ -4732,11 +4809,9 @@
         "card_30",
         "card_37",
         "card_47",
-        "card_63",
         "card_95",
         "card_100",
         "card_105",
-        "card_116",
         "card_119",
         "card_138",
         "card_148",
@@ -4755,9 +4830,9 @@
         "card_263",
         "card_264",
         "card_267",
-        "card_268",
         "card_279",
-        "card_281"
+        "card_281",
+        "card_394"
       ],
       "initialCandidateIds": [],
       "activatedOrdinaryCardIds": []
@@ -4838,7 +4913,6 @@
         "card_58",
         "card_124",
         "card_139",
-        "card_166",
         "card_176",
         "card_218",
         "card_226",
@@ -4852,7 +4926,6 @@
         "card_58",
         "card_124",
         "card_139",
-        "card_166",
         "card_218",
         "card_226",
         "card_371",
@@ -7487,34 +7560,38 @@
       "name": "Fire Demon",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike (+1 intrinsic initiative)."
+        "First strike / After combat: Destroys a random card from user's hand."
       ],
-      "missingRequirements": [
-        "If Fire Demon survives to its ordinary creature After combat effect, destroy one uniformly random card from its controller’s current hand; an empty hand yields no discard. Resolve RNG once on commit and log the selected stable instance.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Fire territory and discard 1 other hand card. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "hand-effects",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Named Summoner creation is a separate B3 path and must honor the legal vacant destination, card identity and no entry-trigger ruling. The bounded surviving After combat hook can choose one uniformly random instance from the already-public hand on authoritative commit.",
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_62",
@@ -7556,32 +7633,38 @@
       "name": "Dusk Wight",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "After a physical hit deals at least 1 actual damage, apply persistent Sleep to the opposing creature’s battle status. Sleep sets its territory’s toll to zero and leaves attacks, equipment and abilities available. Resolve the status through reservation and settlement.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Fire territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
+      "supportedAbilities": [
+        "Hit effect: Sleep"
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "status-slots",
         "state-guards",
-        "combat-events"
+        "standalone-combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 10,
+      "technicalIncrement": 8,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_64",
@@ -7843,22 +7926,19 @@
       "name": "Summoner",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Weapon."
+        "Activated ability (80 C): Summons Fire Demon to vacant land of user's choice, then is destroyed. / Scroll Critical Hit"
       ],
-      "missingRequirements": [
-        "For 80 C, place Fire Demon (card_61) on a chosen legal vacant territory at full printed stats, then destroy Summoner. Use the GDD named placement policy, no entry Status or Quick action, and require card_61 to be enabled for that generation path.",
-        "Apply Scroll Critical Hit without an affinity filter to numerical scroll attacks. Use at most one 1.5× multiplier."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads",
@@ -7866,14 +7946,21 @@
         "destruction-record",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_61"
       ],
       "notes": "Use a bounded named placement with a shared self-destruction record. Fire Demon card_61 is an earlier requirement within the same release increment.",
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_72",
@@ -8184,30 +8271,37 @@
       "name": "Clay Golem",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "At the surviving ordinary creature After combat step, reduce permanent Attack and persistent current Health by 10. Clamp Attack at zero, leave Max Health intact and resolve a resulting lethal Health loss before settlement."
+      "supportedAbilities": [
+        "After combat: Base Attack & Base Health-10"
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "The GDD’s Clay Golem ruling explicitly excludes a Max Health reduction. The deterministic after-combat hook must persist stats for both sides and correctly record self-inflicted death.",
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_82",
@@ -9229,24 +9323,19 @@
       "name": "Gulp Whale",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden deployment and movement terrain: Fire.",
-        "Forbidden equipment categories: Armor, Scroll."
+        "Last strike / After combat: Destroys a single card at random from user's hand."
       ],
-      "missingRequirements": [
-        "Grant intrinsic Last strike, rank −1, with equal-rank invader priority and later initiative overrides.",
-        "If Gulp Whale survives to its ordinary after-combat event, randomly destroy one card from controller’s current hand. Do not discard if the hand is empty. Use authoritative RNG and render the committed result.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Water territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -9254,12 +9343,19 @@
         "hand-effects",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "A single survivor-only random discard from a public hand reuses Fire Demon’s hook.",
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_111",
@@ -9435,32 +9531,36 @@
       "name": "Blood Midge",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike (+1 intrinsic initiative).",
-        "Forbidden equipment categories: Scroll."
+        "First strike / Hit effect: Destroys a card at random from opponent player's hand."
       ],
-      "missingRequirements": [
-        "After Blood Midge deals at least 1 actual physical damage, destroy a uniformly random card in the opposing player’s current hand. Resolve before the next attack and after the preparation snapshot. Scrolls and prevented hits do not trigger it."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects",
-        "combat-events"
+        "standalone-combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 10,
+      "technicalIncrement": 8,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_117",
@@ -9576,62 +9676,71 @@
       "name": "Mushroom",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Scroll."
+        "After combat: Max Health+10 (up to a maximum of 100)."
       ],
-      "missingRequirements": [
-        "If Mushroom survives to its ordinary creature After combat effect, add 10 permanent Max Health to cap 100 and add the actual increase to exposed current Health. Later settlement must write the new Health and Max Health for either side."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_121",
       "name": "Gold Slime",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive: no normal Move or invasion from hand.",
-        "Forbidden equipment categories: Weapon, Scroll."
+        "Defensive / After combat: User gains (damage received x5) crystals (excludes scroll attacks)."
       ],
-      "missingRequirements": [
-        "If Gold Slime survives to its creature After combat effect, grant its controller 5 C × fixed actual received attack-stage non-scroll damage. Count qualifying damage only up to available Health; exclude prevention, overkill, scroll-tagged damage and later end effects."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_122",
@@ -10450,30 +10559,37 @@
       "name": "Merman",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "If Merman survives to its ordinary creature After combat effect and it used equipment at reveal, draw one from the current pile for its controller. Keep the reveal fact even if the slot later changes. Resolve mandatory overflow for the owner, potentially a defending non-active player."
+      "supportedAbilities": [
+        "After combat: User draws a card if an item was equipped on Merman during combat."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "draw-effects",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "The reveal-time equipment flag, the fixed surviving After combat hook and the owner-choice draw continuation together cover this effect. Test overflow for a non-active defender before enabling.",
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_146",
@@ -11170,33 +11286,37 @@
       "name": "Venom Troll",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory and discard 1 additional hand card. Preserve the separate Creature assist rules.",
-        "On successful physical hit apply persistent Poison to opponent; resolve Poison's floor(30% of underlying Max Health) exposed-base damage before regeneration.",
-        "At setup other deployed Air combatants receive −10 Attack from the deployed source."
+      "supportedAbilities": [
+        "Hit effect: Poison / Combat modifier: Attack-10 to Air creatures."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation",
-        "combat-events",
-        "status-events"
+        "standalone-combat-events"
       ],
-      "recommendedGroup": "status-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 10,
+      "technicalIncrement": 8,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_167",
@@ -11239,31 +11359,36 @@
       "name": "Grove Warden",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive"
+        "Defensive / After combat: Raises level of combat territory by 1."
       ],
-      "missingRequirements": [
-        "While surviving at its ordinary after-combat event, raise the reserved combat territory by one, bounded at level 5 and respecting level protections; settle capture and landing toll against the final level."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "state-guards",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_169",
@@ -11911,23 +12036,19 @@
       "name": "Poison Cap",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive",
-        "Regenerates"
+        "Defensive / Regenerates / Activated ability (100 C): Mass Poison"
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory. Preserve the separate Creature assist rules.",
-        "Activated ability for 100 C: apply persistent Poison individually to eligible deployed creatures in the only area. Resolve Poison on exposed B before Regenerates and record qualifying deaths normally."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -11936,12 +12057,19 @@
         "command-targets",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "The rule and area application are shared with Mass Poison. The activated command still requires its own target validation and payment.",
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_189",
@@ -12637,31 +12765,37 @@
       "name": "Sapper",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory and discard 1 additional hand card. Preserve the separate Creature assist rules.",
-        "At surviving ordinary after-combat event, lower the reserved non-Air territory by one unless already at Level 1 or protected. Recompute final landing toll after the level change."
+      "supportedAbilities": [
+        "After combat: Lowers level of combat territory by 1 unless it's an Air land."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "state-guards",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_211",
@@ -12814,20 +12948,19 @@
       "name": "Doom Giant",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory. Preserve the separate Creature assist rules.",
-        "Apply Death Sentence on normal placement. Arm for that creature's next combat and destroy it at the scheduled combat-end self-destruction phase only if the pre-existing status remains; settle from final survivors."
+      "supportedAbilities": [
+        "Status: Death Sentence"
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -12835,12 +12968,19 @@
         "entry-actions",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Death Sentence’s freshly applied and pre-armed cases become available with the spell and entry-status hooks.",
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_216",
@@ -13055,31 +13195,36 @@
       "name": "Iron Eater",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Committed equipment snapshot"
+        "After combat: Attack & Max Health+10 if opponent equipped an item (up to a maximum of 100)."
       ],
-      "missingRequirements": [
-        "At surviving ordinary after-combat event, check opponent equipment at reveal including a Creature assist and even if removed later. If equipped, add 10 permanent Attack and Max Health to separate caps of 100; increase current Health by actual Max Health gain."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_223",
@@ -13259,30 +13404,36 @@
       "name": "Temptress",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: discard 1 additional hand card. Preserve the separate Creature assist rules.",
-        "After successful physical damage, set opponent's current combat Attack to zero, leaving permanent Attack unchanged. Apply before its reply, including in multi-hit sequences; scrolls, reflection and prevented hits do not trigger this."
+      "supportedAbilities": [
+        "Hit effect: Opponent's Attack=0."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_229",
@@ -13505,32 +13656,37 @@
       "name": "Mist Stalker",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing revealed equipment and defender role"
+        "After combat: Adds Half Toll to defending creature if Mist Stalker is not equipped with an item."
       ],
-      "missingRequirements": [
-        "At Mist Stalker's surviving ordinary after-combat event, if it meets the printed no-item condition, apply Half Toll to a surviving defending creature's territory. Use the single status slot and clear under applicable removal rules; compute landing toll from final settlement."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "state-guards",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_236",
@@ -14655,32 +14811,36 @@
       "name": "Doom Necklace",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment Attack +30"
+        "Attack+30 / Terrain bypass / After combat: Equipped creature is destroyed."
       ],
-      "missingRequirements": [
-        "Add unconditional physical terrain bypass. Preserve terrain Health while applying damage to T then B.",
-        "Destroy the equipped creature in the armed self-destruction phase after ordinary After combat effects and before territory settlement. Recheck eligibility, process the death atomically, and allow apparent capture to become vacant."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads",
-        "combat-events"
+        "standalone-combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 10,
+      "technicalIncrement": 8,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_269",
@@ -14721,33 +14881,37 @@
       "name": "Wither Needle",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment Attack +20"
+        "Attack+20 / After combat: Adds Death Sentence to opponent."
       ],
-      "missingRequirements": [
-        "Apply persistent Death Sentence to the opposing creature in the surviving wearer's equipment After combat phase, replacing its existing slot.",
-        "A newly applied Death Sentence waits for the next actual battle. Track arming and resolution in the separate end phase with destruction checks."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Apply a fresh Death Sentence to the legal surviving opponent so that it does not arm against the just-completed fight.",
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_271",
@@ -15769,33 +15933,37 @@
       "name": "Drain Ring",
       "kind": "item",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment First strike"
+        "First strike / Hit effect: Opponent's base Attack=0."
       ],
-      "missingRequirements": [
-        "After actual physical damage, set the opponent's permanent base Attack to 0 and remove the old base contribution from its current combat Attack without erasing surviving modifiers.",
-        "Persist the change for a surviving deployed creature and use the changed value during subsequent strikes and predicates."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Use the same successful physical-hit stage as Temptress. Drain Ring instead changes permanent base Attack, removing the current base contribution while retaining modifiers.",
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_304",
@@ -15868,34 +16036,38 @@
       "name": "Harvest Plow",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Territory valuation, levels and normal improvement actions"
+        "After combat: Raises level of combat territory by 1."
       ],
-      "missingRequirements": [
-        "In the surviving wearer's equipment After combat phase, raise the reserved combat territory's level by one. Respect applicable level protection and the 1–5 limits.",
-        "Keep level changes through capture or defense and compute landing toll from the final level. Reset only if final settlement actually leaves the land vacant."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "state-guards",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Reuse the same survivor-only level raise as Grove Warden and recompute the final toll against the changed level.",
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_307",
@@ -16906,33 +17078,38 @@
       "name": "Hunger Curse",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Shatter proves Extra cast and spent-zone removal; combat has a post-strike stage."
+        "Destroys a single card at random from hand of target creature's owner after combat. / Extra cast"
       ],
-      "missingRequirements": [
-        "After every qualifying battle of the affected surviving participant, destroy one uniformly sampled card from its current owner's hand in the hostile status phase before regeneration; preserve status and handle empty hand, early exit and both combatants. Keep Extra cast."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects",
         "status-slots",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Resolve the shared public-hand random destruction in the hostile end-status phase with exact Extra cast behavior.",
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_338",
@@ -18875,23 +19052,24 @@
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Shared scoped status clocks and confirmed lethal strike provenance cover the duration and directly attributed strike cases."
+        "Shared status clocks support the duration. Destruction records distinguish attributed strikes and bounded combat-end sources from noncombat and hand outcomes."
       ],
       "missingRequirements": [
-        "Attribute eligible opposing pre-strike and later combat deaths to the responsible combat source. A lethal Fever or Heavy Toll setup currently records a combat-preparation death without a source controller. Verify attribution and one payout per death before enabling this status."
+        "Attribute every qualifying combat death to the responsible controller, including pre-strike defeats due to Fever or Heavy Toll and applicable later combat sources. Verify opposing identity and one 200 C payout per eligible death."
       ],
       "implementationGroups": [
         "register",
         "destruction-record",
         "status-slots",
-        "standalone-combat-events"
+        "standalone-combat-events",
+        "combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": "combat-events",
       "targetDependencies": [],
-      "notes": "Use the first-wave qualifying combat-death record and one bounded 200 C payment per event.",
-      "technicalIncrement": 8,
+      "notes": "Held after Increment 8. Death Bounty uses separate spell or activated-ability provenance and stays enabled.",
+      "technicalIncrement": 10,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 10
     },
     {
       "id": "card_395",
@@ -19618,32 +19796,37 @@
       "name": "Growth Curse",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Persistent Health and Max Health are separate. The resolver has a regeneration stage after both strikes."
+        "Max Health+20 to target creature (up to a maximum of 100). / Adds Poison."
       ],
-      "missingRequirements": [
-        "Increase permanent Max Health by 20 up to 100 and current Health by the actual gain, respecting Health protection. Apply Poison in the slot independently; before Regenerates, subtract floor(30% of underlying permanent Max Health) from B only, preserve S/T/L, and settle lethal B=0. Cleansing Poison leaves the stat increase."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "status-slots",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_417",
@@ -19824,32 +20007,37 @@
       "name": "Mass Poison",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Occupied board territories can be enumerated and combat already resolves regeneration after its strike sequence."
+        "Adds Poison to all creatures in target area."
       ],
-      "missingRequirements": [
-        "Snapshot occupied board targets in order and apply Poison individually to each eligible creature, retaining mass-effect targeting rules. Resolve Poison before regeneration for floor(30% of underlying permanent Max Health) to B, preserving S/T/L; confirm all deaths in that status stage before regeneration."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "area-effects",
         "status-slots",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_423",
@@ -20699,32 +20887,37 @@
       "name": "Death Sentence",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Combat already separates strikes, regeneration and final settlement. Territory statuses can be cleared alongside vacancy."
+        "Target creature is destroyed after combat."
       ],
-      "missingRequirements": [
-        "Apply persistent Death Sentence and snapshot whether it is armed before the battle. Resolve explicit surviving-target destruction after ordinary After combat and before returns/cleanup. Ignore any copy applied during that battle, and skip replaced or removed statuses."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "destruction-record",
         "status-slots",
         "standalone-combat-events"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 8,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "proposedOrdinaryIncrement": 8,
+      "activation": {
+        "release": "Prompt 33G",
+        "increment": 8,
+        "mechanicGroup": "standalone-combat-events",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_448",

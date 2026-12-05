@@ -40,7 +40,7 @@ export function createMatchAudit(cards) {
         const { drawId, resumePhase, subsequentDrawIds } = s.pendingDiscard;
         check(s.phase === PHASES.DRAW && typeof drawId === 'string' && drawId.length > 0, `Invalid discard choice for ${side}`);
         if (resumePhase) {
-          check(p.hand.length > HAND_LIMIT && [PHASES.SPELL, PHASES.MOVE, PHASES.LANDING].includes(resumePhase),
+          check(p.hand.length > HAND_LIMIT && [PHASES.SPELL, PHASES.MOVE, PHASES.LANDING, PHASES.COMBAT].includes(resumePhase),
             `Invalid card-effect overflow for ${side}`);
         } else if (subsequentDrawIds) {
           const decisions = [drawId, ...subsequentDrawIds];

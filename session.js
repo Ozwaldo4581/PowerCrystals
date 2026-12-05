@@ -5,7 +5,7 @@ import { chooseTurnOrder, commitRoll, chooseMovementDirection, stepMovement, end
   previewTerritoryCommand, executeTerritoryCommand, previewLiquidation, liquidateTerritory,
   payLandingToll, checkInvasion, commitInvasion, commitEquipment, completeInvasion, acknowledgeCombat,
   canUseSpellPhase, passSpell, previewSpell, commitSpell, committableSpellTarget, previewExchange, commitExchange,
-  previewDebtShareSale, liquidateShares, concedeMatch, devSkipToVictory, declineQuickAction } from './rules.js';
+  previewDebtShareSale, liquidateShares, concedeMatch, devSkipToVictory, declineQuickAction, PHASES } from './rules.js';
 import { evaluateRival, pickRival } from './rival-evaluator.js';
 import { rivalPublicState } from './rival-public.js';
 
@@ -118,15 +118,19 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
         const committed = commitEquipment(state, 'rival', decision, choice?.instanceId ?? null, cardsById, rng, expected);
         if (committed.ok || state.equipmentDecision !== decision) advanceEquipment(committed.encounter);
       }, RIVAL_THINK_MS);
-    } else if (encounter) {
-      later(() => {
-        const settled = completeInvasion(state, encounter, drawOptions);
-        if (!settled.ok) return;
-        resumeAfterCombat = { settled, onDone: onBattleDone };
-        onBattleDone = undefined;
-        render(state);
-      }, STEP_MS);
+    } else if (encounter) later(() => finishCombat(encounter), STEP_MS);
+  }
+
+  function finishCombat(encounter) {
+    const settled = completeInvasion(state, encounter, { ...drawOptions, cardsById });
+    if (!settled.ok) return;
+    if (settled.awaitingDiscard) {
+      continueAfterDiscards(() => finishCombat(encounter));
+      return;
     }
+    resumeAfterCombat = { settled, onDone: onBattleDone };
+    onBattleDone = undefined;
+    render(state);
   }
 
   function startCombat(committed, onDone) {
@@ -407,7 +411,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     if (!choice || !discardCard(state, 'rival', choice.instanceId, pending.drawId).ok) return;
     if (state.pendingDiscard) later(() => continueAfterDiscards(onDone), RIVAL_THINK_MS);
     else {
-      if (pending.resumePhase) render(state);
+      if (pending.resumePhase && pending.resumePhase !== PHASES.COMBAT) render(state);
       onDone();
     }
   }
@@ -627,9 +631,10 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       return true;
     },
     confirmDiscard(instanceId, drawId) {
+      const pausedCombat = state?.pendingDiscard?.resumePhase === PHASES.COMBAT;
       if (!state || cardPresentationPending || state.selectedInstanceId !== instanceId || !discardCard(state, 'player', instanceId, drawId).ok) return false;
-      render(state);
       const onDone = resumeAfterPlayerDraw;
+      if (!pausedCombat || !onDone) render(state);
       if (onDone) {
         resumeAfterPlayerDraw = undefined;
         continueAfterDiscards(onDone);
