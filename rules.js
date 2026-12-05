@@ -1,6 +1,6 @@
 // Authoritative rules layer. Every action validates legality and returns { ok, reason?, ... }.
 import { MAP, SPACE_TYPES, CONFIG } from './config.js';
-import { buildDrawPile, startingDecks } from './opening-deal.js';
+import { buildDrawPile, createMatchCard, startingDecks } from './opening-deal.js';
 import { CHAIN_ELEMENTS, deriveEconomy, landingToll, ownedTerrainCount, ownedTerritoryCount, territoryOwner } from './economy.js';
 import { deriveShareMarket, qualifyingShareDividend, quoteShareTrade, shareValue } from './shares.js';
 import { applyObligationCash, enqueueObligations, hasPendingObligations, projectObligations } from './obligations.js';
@@ -21,18 +21,18 @@ import { transportationTargets } from './transportation-spells.js';
 import { applyStatus, clearStatus, consumeStatus, expirePhaseStatuses, finishStatusTurn, statusDefinition } from './shared-status.js';
 import { DIRECT_SPELL_FAMILIES, spellCanTargetAffinity, spellEffect, spellTargetLabel } from './spell-effects.js';
 import { AFTER_PAYMENT, checkStatusTarget, quoteAutomaticProtection, resolveAutomaticProtection, territoryProtectionReason } from './status-protections.js';
-import { addFreshHandCard, applyCardEffectDraw, discardHandCard, returnToHand } from './direct-hand-effects.js';
+import { DEFAULT_HAND_LIMIT, addFreshHandCard, applyCardEffectDraw, discardHandCard, returnToHand } from './direct-hand-effects.js';
 import { destroyBoardCreature } from './destruction.js';
 import { creatureMovementActivationOptions, creatureMovementOptions, planCreatureMovementActivation, planCreatureRelocation } from './creature-movement.js';
 import { hasGlobalEffect } from './deployed-effects.js';
 import { activatedAbilityBlockReason, applyBankCredit, applyBonusShare, applyTurnStatusPayment, boardEffectDamage,
-  creatureCardUseReason, deploymentRequirements, enteringCombatStatus, hasRemoteCommand, invasionBlockReason, territoryCommandBlockReason,
-  territoryLevelChangeReason, tollShareCredit } from './status-rule-gates.js';
+  creatureCardUseReason, creatureRuleGates, deploymentRequirements, enteringCombatStatus, hasRemoteCommand, invasionBlockReason,
+  territoryCommandBlockReason, territoryLevelChangeReason, tollShareCredit } from './status-rule-gates.js';
 
 export { ownedTerritoryCount, creatureNeighbors };
 export { enqueueObligations };
 export { planMovementRoute, traverse } from './participant-movement.js';
-export const HAND_LIMIT = 6;
+export const HAND_LIMIT = DEFAULT_HAND_LIMIT;
 let nextLandingId = 0;
 // Only the rules coordinator can read sealed choices. Public state carries the matchup and current role, not their commitments.
 const sealedEquipment = new WeakMap();
@@ -365,6 +365,9 @@ function chargeLandingToll(state, { id, visitor, spaceId }, drawOptions, deferRo
   const creditor = territoryOwner(state, spaceId);
   if (!creditor || creditor === visitor) return { toll: null, blocked: false, turnEnded: false };
   const amount = landingToll(state, visitor, spaceId);
+  if (creatureRuleGates(state.territories[spaceId].creature.instance.cardId)?.doesNotClaimTolls) {
+    return { toll: amount, blocked: false, turnEnded: false };
+  }
   const [obligation] = enqueueObligations(state, [{ kind: 'toll', landingId: id, debtor: visitor, creditor, spaceId, amount,
     source: { name: 'Landing toll', controller: creditor, spaceId }, trigger: { kind: 'landing', landingId: id, spaceId } }],
   { kind: queueOnly ? 'combat' : 'landing', phase: state.phase });
@@ -485,8 +488,9 @@ export function commitEquipment(state, actor, decision, instanceId, cardsById, r
   return { ok: true, encounter: state.combatEncounter };
 }
 
-function resolveCombatHandEffect(state, { type, controller, count = 1 }, discardDecisions, rng) {
+function resolveCombatHandEffect(state, { type, controller, count = 1, instance }, discardDecisions, rng) {
   const participant = state.participants[controller];
+  if (type === 'fresh-return') return { to: returnToHand(participant, instance, HAND_LIMIT) };
   const drawCount = combatDrawCount(type, count, participant.hand.length, HAND_LIMIT);
   if (drawCount !== null) {
     const { drawn, pendingDiscard } = applyCardEffectDraw(participant, drawCount, { handLimit: HAND_LIMIT });
@@ -517,11 +521,12 @@ export function completeInvasion(state, encounter, drawOptions) {
     const discardDecisions = [];
     const rng = drawOptions?.rng ?? Math.random;
     const battleId = `${state.matchId}:combat:${state.battleHistory.length + 1}`;
-    const resolution = startCombatResolution(encounter, {
-      rng, shareState: state, battleId,
+    combat = { encounter, discardDecisions, drawOptions, loggedEvents: 0 };
+    combat.resolution = startCombatResolution(encounter, {
+      rng, shareState: state, battleId, createReplacementCard: createMatchCard,
+      commitDeathBatch: progress => { combat.committed = commitCombatProgress(state, encounter, progress, combat.committed); },
       applyHandEffect: effect => resolveCombatHandEffect(state, effect, discardDecisions, rng),
     });
-    combat = { encounter, resolution, discardDecisions, drawOptions, loggedEvents: 0 };
     combatBeforeSettlement.set(state, combat);
     const cardName = id => drawOptions?.cardsById?.[id]?.name;
     for (const event of [...(encounter.equipmentEvents ?? []), ...(encounter.formEvents ?? [])]) {
@@ -566,10 +571,11 @@ function advanceCombat(state, combat, optionId) {
     const cardName = id => drawOptions?.cardsById?.[id]?.name;
     const newEvents = resolved.events.slice(combat.loggedEvents);
     for (const event of newEvents) {
-      // The standard loss record is written during settlement. The playback owns the checkpoint frame.
-      if (event.type === 'death_checkpoint') continue;
+      // Replacement battles log their confirmed deaths before the replacement can enter the log.
+      const destruction = event.type === 'death_checkpoint';
+      if (destruction && !event.defeated?.cardName) continue;
       const text = combatEffectText(event, encounter, false, cardName);
-      if (text) log(state, text, 'combat-effect');
+      if (text) log(state, text, destruction ? 'destroy' : 'combat-effect');
     }
     combat.loggedEvents = resolved.events.length;
     if (step.choice) {
@@ -595,6 +601,10 @@ function advanceCombat(state, combat, optionId) {
   const settlement = settleCombat(state, encounter, fight, HAND_LIMIT, drawOptions?.rng, combat.committed);
   const equipmentReturns = new Set(settlement.equipmentReturns.map(item => item.instanceId));
   const consumed = [...(encounter.equipmentConsumedBeforeCombat ?? [])];
+  for (const entry of fight.replacementEquipment ?? []) {
+    state.participants[entry.controller].spent.push(entry.instance);
+    consumed.push(entry);
+  }
   for (const role of ['invader', 'defender']) {
     const { equipment, controller } = fight[role];
     if (equipment && !equipmentReturns.has(equipment.instance.instanceId)) {
@@ -607,7 +617,9 @@ function advanceCombat(state, combat, optionId) {
   state.phase = PHASES.LANDING;
   const { spaceId, defender } = encounter;
   const { outcome, returned, deaths, owner } = settlement;
-  for (const death of deaths) log(state, `${name(state, death.controller)} lost a creature in combat at space ${spaceId}.`, 'destroy');
+  for (const death of deaths) {
+    if (!death.defeated?.cardName) log(state, `${name(state, death.controller)} lost a creature in combat at space ${spaceId}.`, 'destroy');
+  }
   for (const item of settlement.equipmentReturns) {
     const destination = { deck: 'its draw pile', hand: 'its hand', spent: 'spent cards because its hand was full' }[item.to];
     log(state, `${name(state, item.controller)} returned its equipment to ${destination}.`, 'combat-effect');

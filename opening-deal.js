@@ -22,6 +22,8 @@ export function expandRecipe(recipe) {
     Array.from({ length: quantity }, () => Object.freeze({ cardId, instanceId: `${namespace}-${++nextCopy}` })));
 }
 
+export const createMatchCard = cardId => expandRecipe({ [cardId]: 1 })[0];
+
 export function buildDrawPile(participantId, decksById, rng = Math.random) {
   const pile = expandRecipe(decksById[DECK_IDS[participantId]].recipe);
   // Fisher–Yates, with a new sample selecting an index in [0, i] each step.

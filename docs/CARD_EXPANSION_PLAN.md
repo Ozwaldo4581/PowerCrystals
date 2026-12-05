@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–9 and releases B1–B5 of Increment 10 are implemented. B1 extends ordered combat events. B2 adds ordered defensive responses and Timed Bounty. B3 adds cross-phase statuses and effect-free combat. B4 adds ordered equipment conflicts. B5 adds resumable combat-time controller choices. Increment 11 C1–C2 introduces typed combat identities and temporary forms. C3 implements named permanent evolution and Golem fusion. C4 adds permanent Hit and surviving equipment transformations, Elder Mimic and Petrify, bringing the ordinary catalog to 444 cards. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 report](INCREMENT_10_COMPLETION.md#b5-resumable-combat-time-controller-choices) · [Increment 11 report](INCREMENT_11_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
+Increments 1–9 and releases B1–B5 of Increment 10 are implemented. B1 extends ordered combat events. B2 adds ordered defensive responses and Timed Bounty. B3 adds cross-phase statuses and effect-free combat. B4 adds ordered equipment conflicts. B5 adds resumable combat-time controller choices. Increment 11 C1–C2 introduces typed combat identities and temporary forms. C3 implements named permanent evolution and Golem fusion. C4 adds permanent Hit and surviving equipment transformations, Elder Mimic and Petrify. C5 adds ordered defeat replacement, fresh hand return and the Bones toll rules, bringing the ordinary catalog to 448 cards and completing all 59 original Increment 10 candidates. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 reconciliation](INCREMENT_10_COMPLETION.md#final-increment-10-reconciliation-after-c5) · [Increment 11 report](INCREMENT_11_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–9 and releases B1–B5 of Increment 10 are implemented. B1 extend
 
 ## Recommended increments
 
-Counts through C1–C2 record actual ordinary card activations. Pending counts depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
+Counts through C5 record actual ordinary card activations. Pending counts depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -24,13 +24,13 @@ Counts through C1–C2 record actual ordinary card activations. Pending counts d
 | 7 | Wire entry actions, global gates and price rules ✓ | 24 | — |
 | 8 | Complete bounded combat follow-ups ✓ | 25 | — |
 | 9 | Generalize economy obligations and the card-cost lifecycle ✓ | 0 | — |
-| 10 | Extend the ordered combat event pipeline | 26 active in B1, ten in B2, eight in B3, 11 in B4 and two in B5. Three original candidates pending. | Fire Lily supported, Doomsayer pending |
-| 11 | Implement typed forms and replacement | Four active in C1–C2. 22 original Increment 11 and three carried Increment 10 candidates pending. | Reed Stalker active. Four named forms pending. |
+| 10 | Extend the ordered combat event pipeline | 25 original candidates active in B1, ten in B2, eight in B3, 11 in B4, two in B5 and three in C5. Gravestone shipped early from Increment 12. | Fire Lily supported, Doomsayer pending |
+| 11 | Implement typed forms and replacement | 24 original Increment 11 candidates active. C5 also completes three carried Increment 10 candidates. Dragon Egg and Wall Shape remain for C6. | All five named forms active. |
 | 12 | Extend hand, deck and conditional action systems | 11 pending (1 source hold) | 2 Rival-only |
 | 13 | Finish shared global rules and cross-system cards | 4 (1 source hold) | — |
 | 14 | Release complete general creature pools | 4 | — |
 
-Ordered combat supplies the death, status and equipment events that transformations rely on. Next complete typed forms and explicit replacements, then private deck choices and spell continuations. Finish cross-system global restrictions and general random pools after their target cohorts and event consumers are verified.
+Ordered combat supplies the death, status and equipment events that transformations rely on. Next complete the bounded form lookups, then private deck choices and spell continuations. Finish cross-system global restrictions and general random pools after their target cohorts and event consumers are verified.
 
 The general random effects stay behind the full 244-card ordinary creature pool. Fixed named pools can ship earlier once their exact endpoints work. When ordinary creature cards depend on each other’s forms, ship the verified connected set together. Require every documented outcome to be supported before enabling a general random effect. [GDD transformation rules](Power_Crystals_GDD_v1_2.md#b3-transformations-copies-and-generated-cards)
 
@@ -296,11 +296,11 @@ The 42 remaining projected cards plus Cutthroat, Storm Lord and Rune Mage are ac
 
 Implement in focused, dependency-ordered slices. First define strike, death and reserved-territory checkpoints and source attribution. Add the ordered attack responses through those checkpoints and route paid immunity to the shared obligation queue. Wire cross-phase status hooks at their documented checkpoints, then add the original-source equipment conflict stage before stat preparation. Verify combinations and enable cards only after their complete behavior passes. [Increment 10 implementation sequence](INCREMENT_9_COMPLETION.md#increment-10-implementation-sequence)
 
-B1 activates 23 candidates from the ordered-event group, Headsman and Banshee from the status group, and Gravestone ahead of Increment 12. B2 activates the nine defensive response candidates and Timed Bounty. B3 activates the eight remaining status candidates. B4 activates all 11 equipment candidates. B5 activates Rakshasa and Tithe Pike with resumable controller choices, completing 56 of the 59 original candidates. Ancient Bones, Rat Bones and Ashbird require Increment 11 replacement handling. [Increment 10 reconciliation](INCREMENT_10_COMPLETION.md#b5-increment-10-reconciliation) · [Coverage](catalog/implementation-coverage.json)
+B1 activates 23 candidates from the ordered-event group, Headsman and Banshee from the status group, and Gravestone ahead of Increment 12. B2 activates the nine defensive response candidates and Timed Bounty. B3 activates the eight remaining status candidates. B4 activates all 11 equipment candidates. B5 activates Rakshasa and Tithe Pike with resumable controller choices, completing 56 of the 59 original candidates. C5 completes the three carried candidates with Ancient Bones, Rat Bones and Ashbird. [Increment 10 reconciliation](INCREMENT_10_COMPLETION.md#final-increment-10-reconciliation-after-c5) · [Coverage](catalog/implementation-coverage.json)
 
-| Shared mechanic | Needed by | Original candidates | Active through B5 | Complexity / interaction risk | Depends on |
+| Shared mechanic | Needed by | Original candidates | Active through C5 | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | ---: | --- | --- |
-| Ordered hit, death, victory and after-combat events | 55 | 29 | 26 | High / High | Bounded combat follow-ups, Shared destruction count and simple provenance |
+| Ordered hit, death, victory and after-combat events | 55 | 29 | 29 | High / High | Bounded combat follow-ups, Shared destruction count and simple provenance |
 | Reflection, absorption and status-only scrolls | 11 | 9 | 9 | High / High | Ordered hit, death, victory and after-combat events, General debt, creditor and settlement events |
 | Cross-phase status triggers and suppression | 12 | 10 | 10 | High / High | Ordered hit, death, victory and after-combat events, Extended card-cost and automatic protection ordering, Scoped status slots and clocks |
 | Ordered equipment conflicts and permission checks | 14 | 11 | 11 | High / High | Ordered hit, death, victory and after-combat events, Bounded attack and defensive payloads |
@@ -335,7 +335,7 @@ B1 activates 23 candidates from the ordered-event group, Headsman and Banshee fr
 
 ### 11. Implement typed forms and replacement
 
-C1–C2 implements temporary creature, player and equipment transformations on the typed identity lifecycle. C3 adds named evolutions, permanent preparation fusion and four permanent match-only forms. C4 implements ordered Hit transformations, Statue Tome's surviving wearer effect, Elder Mimic's controller selection and Petrify's board snapshot. C5 covers defeat replacement and C6 covers finite lookups. [C1–C2 activation](INCREMENT_11_COMPLETION.md#ordinary-activation) · [C3 activation](INCREMENT_11_COMPLETION.md#c3-ordinary-activation) · [C4 activation](INCREMENT_11_COMPLETION.md#c4-ordinary-activation) · [Remaining roster](INCREMENT_11_COMPLETION.md#c4-remaining-dependencies)
+C1–C2 implements temporary creature, player and equipment transformations on the typed identity lifecycle. C3 adds named evolutions, permanent preparation fusion and four permanent match-only forms. C4 implements ordered Hit transformations, Statue Tome's surviving wearer effect, Elder Mimic's controller selection and Petrify's board snapshot. C5 implements fresh revival and hand return at the confirmed-death checkpoint. C6 covers finite lookups. [C1–C2 activation](INCREMENT_11_COMPLETION.md#ordinary-activation) · [C3 activation](INCREMENT_11_COMPLETION.md#c3-ordinary-activation) · [C4 activation](INCREMENT_11_COMPLETION.md#c4-ordinary-activation) · [C5 activation](INCREMENT_11_COMPLETION.md#c5-ordinary-activation) · [Remaining roster](INCREMENT_11_COMPLETION.md#c5-remaining-dependencies)
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
@@ -350,10 +350,10 @@ C1–C2 implements temporary creature, player and equipment transformations on t
 - Verify permanent transformations ignore deployment-only requirements where specified.
 - Reuse the B5 event continuation for documented form or affinity choices. Give each decision the authoritative entering, current and permanent identities its ruling needs. Verify the retained defeated-affinity snapshot before processing any replacement. [B5 continuation](INCREMENT_10_COMPLETION.md#b5-mechanics)
 
-**Named form generation and defeat replacements.** C3 completes all five generated definitions and their named paths. Permanent generated forms retain their definition through hand returns and temporary combat cleanup. C5 adds ordered revival and return at confirmed defeat, with one replacement per defeated creature and Bone Brooch priority. [Playable catalog](../playable-catalog.js) · [Opening deal](../opening-deal.js) · [Combat settlement](../combat.js)
+**Named form generation and defeat replacements.** C3 completes all five generated definitions and their named paths. Permanent generated forms retain their definition through hand returns and temporary combat cleanup. C5 adds revival and return after confirmed destruction and ordered defeat and victory consequences. Each battle side can receive at most one replacement, with eligible current-slot Bone Brooch before the innate effect. [Playable catalog](../playable-catalog.js) · [Opening deal](../opening-deal.js) · [Combat settlement](../combat.js)
 
-- Test all five generated ID paths, exact known source IDs, fusion consumes assist once and no entry trigger.
-- Check defeat replacement, full-hand return, counters and both starting-deck exclusions.
+- Verify the named generation paths, exact stable IDs and one assist consumption on fusion.
+- Check fresh instance statistics, full-hand disposal, event-time effect eligibility, each side's replacement limit and final ownership and toll.
 
 **Bounded named transformation lookups.** Implement the exact five-card Dragon Egg draw and Wall Shape’s fixed creature-affinity lookup. Validate every target and use uniform sampling or the caster’s legal constituent-affinity choice as specified. [Playable catalog](../playable-catalog.js) · [GDD named lookups](Power_Crystals_GDD_v1_2.md#b3-transformations-copies-and-generated-cards)
 

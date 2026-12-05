@@ -595,3 +595,17 @@ The autonomous runs observed a three-way Rakshasa tie, a Pike selection at the p
 Gravestone remains a separate early Increment 12 activation. Coal Golem's Fire territory payout, Pyre Hound's scroll halving, Solitude Stone's placement and exchange, and Substitute's selection and payment remain source decisions. Scatter Scroll retains its Increment 12 displacement dependency. Unsupported Special entries and named generated forms remain held. [Coverage](catalog/implementation-coverage.json) · [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation)
 
 Increment 11 can reuse the typed event continuation for documented form and affinity selections. Preserve the entering, current and permanent identities separately and give each effect the snapshot specified by its ruling. Retain the ordered checkpoint, current-controller validation and one settlement path when adding replacement handling. [Increment 11 plan](CARD_EXPANSION_PLAN.md#11-implement-typed-forms-and-replacement) · [GDD transformations](Power_Crystals_GDD_v1_2.md#b3-transformations-copies-and-generated-cards)
+
+## Final Increment 10 reconciliation after C5
+
+Ancient Bones (`card_22`), Rat Bones (`card_30`) and Ashbird (`card_95`) activate in Increment 11 C5 with their confirmed-defeat effects and secondary rules. This closes all 59 original Increment 10 candidates. [C5 activation](INCREMENT_11_COMPLETION.md#c5-ordinary-activation) · [Coverage](catalog/implementation-coverage.json)
+
+| Original candidate group | Original count | Active through C5 |
+| --- | ---: | ---: |
+| Ordered combat events, including Bounty | 29 | 29 |
+| Defensive responses | 9 | 9 |
+| Cross-phase statuses | 10 | 10 |
+| Equipment conflicts | 11 | 11 |
+| **Original total** | **59** | **59** |
+
+Gravestone (`card_319`) remains the separate early Increment 12 activation from B1. Bone Brooch (`card_295`) is an original Increment 11 candidate. The existing source decisions and deferred Increment 12 interactions retain their scheduled reviews. [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [Remaining work](INCREMENT_11_COMPLETION.md#c5-remaining-dependencies)

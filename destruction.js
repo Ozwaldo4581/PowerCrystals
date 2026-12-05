@@ -4,13 +4,13 @@ import { clearStatus, consumeStatus } from './shared-status.js';
 import { applyBankCredit, creatureRuleGates } from './status-rule-gates.js';
 
 /** Record a confirmed death, preserving the legacy instance ledger for match audits. */
-export function recordCreatureDestruction(state, death, { source, previousStats }) {
+export function recordCreatureDestruction(state, death, { source, previousStats, defeated }) {
   const { instance } = death;
   if (state.creatureDeaths.some(record => record.instance.instanceId === instance.instanceId)) return null;
   state.creatureDeaths.push(Object.freeze(death));
   state.destructionCount++;
   const record = Object.freeze({ ...death, cardId: instance.cardId,
-    source: Object.freeze(source), previousStats: Object.freeze(previousStats) });
+    source: Object.freeze(source), previousStats: Object.freeze(previousStats), ...(defeated && { defeated }) });
   state.destructionHistory.push(record);
   return record;
 }

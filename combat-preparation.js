@@ -52,14 +52,14 @@ export function captureCombatSetup(state, cardsById) {
   });
 }
 
-export function combatDeployedSources(snapshot, defender) {
+export function combatDeployedSources(snapshot, defender, originalInstanceId = defender.instanceId) {
   const sources = snapshot?.deployed ?? empty;
   const definition = defender.identity?.permanentDefinition;
   return sources.flatMap(source => {
-    if (source.instanceId !== defender.instanceId) return [source];
+    if (source.instanceId !== originalInstanceId) return [source];
     if (defender.alive === false) return [];
-    if (!definition || source.cardId === definition.id) return [source];
-    return [Object.freeze({ ...source, cardId: definition.id, cardName: definition.name,
+    if (!definition || (source.cardId === definition.id && source.instanceId === defender.instanceId)) return [source];
+    return [Object.freeze({ ...source, instanceId: defender.instanceId, cardId: definition.id, cardName: definition.name,
       affinities: Object.freeze([...affinitiesOf(definition)]) })];
   });
 }

@@ -9,10 +9,13 @@ export function combatDrawCount(type, count, handSize, handLimit) {
 }
 
 /** A checkpoint confirms the whole batch before making defeat or victory effects eligible. */
-export function combatDeathCheckpoints(fighters, persistentStats, { onDefeat, onVictory, onDeath }) {
+export function combatDeathCheckpoints(fighters, persistentStats, {
+  onDefeat, onVictory, onDeath, onDeathBatch, describeDefeat, quoteReplacement, onReplacement,
+}) {
   const pending = new Map();
   const confirmed = [];
   const destroyed = new Set();
+  const replaced = new Set();
   const identity = role => fighters[role].instanceId ?? fighters[role].instance?.instanceId ?? role;
 
   function stage(role, source, previousStats = persistentStats(fighters[role]), explicit = false) {
@@ -20,28 +23,39 @@ export function combatDeathCheckpoints(fighters, persistentStats, { onDefeat, on
     if (destroyed.has(identity(role))) return;
     fighter.alive = false;
     if (pending.has(role) && (!explicit || pending.get(role).explicit)) return;
-    const defeated = Object.freeze({ cardId: fighter.cardId ?? fighter.instance?.cardId, instanceId: identity(role),
+    const identityAtDeath = Object.freeze({ cardId: fighter.cardId ?? fighter.instance?.cardId, instanceId: identity(role),
       permanentCardId: fighter.instance?.cardId ?? fighter.cardId, affinities: Object.freeze([...affinitiesOf(fighter)]) });
-    pending.set(role, { role, source, previousStats, explicit, defeated,
+    const defeated = describeDefeat?.(role, identityAtDeath) ?? identityAtDeath;
+    pending.set(role, { role, source, previousStats, explicit, defeated, identityAtDeath,
       controller: fighter.controller, instance: fighter.instance });
   }
 
   function* confirm() {
+    const replacements = [];
     while (pending.size) {
       const batch = combatRoles.flatMap(role => pending.has(role) ? [pending.get(role)] : []);
       pending.clear();
-      for (const { role, source, previousStats, controller, instance, defeated } of batch) {
+      for (const { role, source, previousStats, controller, instance, defeated, identityAtDeath } of batch) {
         destroyed.add(defeated.instanceId);
         const record = Object.freeze({ role, source: Object.freeze(source), previousStats,
-          controller, instance });
+          controller, instance, ...(defeated !== identityAtDeath && { defeated }) });
         confirmed.push(record);
-        onDeath(record, defeated);
+        onDeath(record, identityAtDeath);
       }
-      for (const { role } of batch) onDefeat(role);
+      onDeathBatch?.();
       for (const { role, defeated } of batch) {
-        const victor = opposingRole(role);
-        if (fighters[victor].alive) yield* onVictory(victor, defeated);
+        onDefeat(role);
+        const replacement = !replaced.has(role) && quoteReplacement?.(role, defeated);
+        if (replacement) replacements.push({ role, defeated, replacement });
       }
+      for (const { role, identityAtDeath } of batch) {
+        const victor = opposingRole(role);
+        if (fighters[victor].alive) yield* onVictory(victor, identityAtDeath);
+      }
+    }
+    for (const { role, defeated, replacement } of replacements) {
+      replaced.add(role);
+      onReplacement(role, defeated, replacement);
     }
   }
 

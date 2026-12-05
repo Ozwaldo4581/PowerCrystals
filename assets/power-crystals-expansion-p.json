@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_22",
+      "name": "Ancient Bones",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "Defensive / Does not claim tolls. / On defeat: Transforms into Thunder Lizard.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_30",
+      "name": "Rat Bones",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Defensive / Does not claim tolls. / On defeat: Transforms into Rat.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_95",
+      "name": "Ashbird",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "On defeat: Returns to user's hand.",
+      "element": "Fire",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_295",
+      "name": "Bone Brooch",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "On defeat: Transforms equipped creature into Skeleton Guard.",
+      "itemType": "Tool"
+    }
+  ]
+}

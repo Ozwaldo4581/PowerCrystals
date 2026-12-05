@@ -1,7 +1,7 @@
 import { CONFIG, MAP, nextSpaceId } from './config.js';
 import { territoryOwner } from './economy.js';
 import { affinitiesOf, hasAffinity } from './affinities.js';
-import { addFreshHandCard, returnToDrawPile, returnToHand } from './direct-hand-effects.js';
+import { DEFAULT_HAND_LIMIT, addFreshHandCard, returnToDrawPile, returnToHand } from './direct-hand-effects.js';
 import { recordCreatureDestruction } from './destruction.js';
 import { captureCreatureIdentity, creatureWithPrintedStats, transformCombatCreature, withCreatureIdentity } from './creature-transformations.js';
 import { hasGlobalEffect } from './deployed-effects.js';
@@ -15,6 +15,7 @@ import { combatFollowupText, reserveSuccessfulHit, resolveCreatureAfterCombat, r
   resolveDefeatEffects, resolveVictoryEffects, resolveAntiRegeneration, resolveArmedCreatureDestruction } from './combat-followups.js';
 import { applyCombatStatus, resolveHostileCombatStatuses, resolveArmedDeathSentences } from './combat-hostile-status.js';
 import { combatRoles as roles, opposingRole, combatDeathCheckpoints, createAttackAccounting } from './combat-events.js';
+import { combatReplacementDefinition, quoteDefeatReplacement, replacementSnapshot, revivedFighter } from './combat-replacements.js';
 import { applyCombatShareChange, applyCombatShareGrants, combatShareChangeForOption, combatShareRewardText,
   quoteVictoryShareOptions, resolveVictoryShareRewards, victoryShareChoiceSource } from './combat-victory-shares.js';
 import { applyStatus, clearStatus, statusDefinition } from './shared-status.js';
@@ -299,6 +300,8 @@ export function resolveCombat(encounter, { shareState, chooseCombatOption = choi
 }
 
 function* combatSteps(encounter, { shareState, liveShareState = true, battleId = 'forecast', applyHandEffect, rng = Math.random,
+  createReplacementCard = (cardId, defeated) => Object.freeze({ cardId, instanceId: `projected:replacement:${defeated.instanceId}` }),
+  commitDeathBatch,
   checkChance = percent => rng() * 100 < percent }) {
   const initialStatuses = Object.fromEntries(roles.map(role => [role, enteringCombatStatus(encounter, role)]));
   const fighters = Object.fromEntries(roles.map(role => {
@@ -313,10 +316,17 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
   const shareGrants = [];
   const shareChanges = [];
   const obligations = [];
+  const replacements = [];
+  const replacementEquipment = [];
   const regenerated = new Set();
   const transformed = new Set();
   const attack = createAttackAccounting();
   const participants = encounter.setupSnapshot?.participants;
+  const usesReplacementRules = roles.some(role => {
+    const fighter = fighters[role];
+    return [fighter.cardId, fighter.instance?.cardId, fighter.equipment?.instance?.cardId, fighter.equipmentAtReveal?.instance?.cardId]
+      .some(combatReplacementDefinition);
+  });
   const wallets = Object.fromEntries(roles.map(role => [role,
     (participants?.[fighters[role].controller]?.crystals ?? 0) - (fighters[role].equipmentAtReveal?.cost ?? 0)]));
   let level = encounter.level;
@@ -344,6 +354,10 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
   }
   const checkpoints = combatDeathCheckpoints(fighters, persistentStats, {
     onDefeat: role => resolveDefeatEffects(fighters, role, context),
+    describeDefeat: usesReplacementRules ? describeDefeat : undefined,
+    onDeathBatch: usesReplacementRules && commitDeathBatch ? () => commitDeathBatch(progress()) : undefined,
+    quoteReplacement: (role, defeated) => quoteDefeatReplacement(context, role, defeated),
+    onReplacement: replaceDefeated,
     *onVictory(role, defeated) {
       resolveVictoryEffects(fighters, role, context);
       for (const stage of ['creature', 'equipment']) {
@@ -354,7 +368,8 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
     onDeath: (record, defeated) => {
       const { role, source, instance } = record;
       emit({ type: 'death_checkpoint', role, source,
-        ...((transformed.has(role) || defeated.cardId !== defeated.permanentCardId) && { defeated }) });
+        ...(record.defeated ? { defeated: record.defeated } :
+          (transformed.has(role) || defeated.cardId !== defeated.permanentCardId) && { defeated }) });
       const beneficiary = opposingRole(role);
       const fighter = fighters[beneficiary];
       if (fighter.playerStatusId !== 'bounty' || source.actor !== fighter.controller || !instance?.instanceId ||
@@ -363,7 +378,39 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
       emit({ type: 'timed_bounty', role: beneficiary, target: role, amount: 200, instanceId: instance.instanceId });
     },
   });
-  const deployed = () => combatDeployedSources(encounter.setupSnapshot, fighters.defender);
+  const deployed = () => combatDeployedSources(encounter.setupSnapshot, fighters.defender, encounter.defender.instanceId);
+  const progress = () => ({ attackOrder, events, defeats: checkpoints.confirmed, cashGains });
+  const fighterInstance = role => fighters[role].instanceId ?? role;
+  function describeDefeat(role, defeated) {
+    const { cardName, equipment } = fighters[role];
+    return Object.freeze({ ...defeated, cardName, equipment: equipment?.instance ?? null });
+  }
+  function replaceDefeated(role, defeated, { kind, definition, source, equipment }) {
+    const fighter = fighters[role];
+    const { controller } = fighter;
+    const instance = createReplacementCard(definition.id, defeated);
+    const replacement = replacementSnapshot(instance, definition);
+    const event = { role, controller, spaceId: encounter.spaceId, source, defeated, replacement };
+    if (kind === 'hand') {
+      const result = applyHandEffect?.({ type: 'fresh-return', role, controller, count: 1, sourceCardId: source.cardId, instance });
+      const handCount = (participants?.[controller]?.handCount ?? 0) - Number(Boolean(fighter.equipmentAtReveal));
+      const to = result?.to ?? (handCount < DEFAULT_HAND_LIMIT ? 'hand' : 'spent');
+      const returned = Object.freeze({ type: 'defeat_hand_return', ...event, to });
+      replacements.push(returned);
+      emit(returned);
+      return;
+    }
+    if (equipment) {
+      replacementEquipment.push(Object.freeze({ role, controller, instance: equipment,
+        reason: source.kind === 'equipment' ? 'revival' : 'defeat-replacement' }));
+    }
+    fighters[role] = revivedFighter(fighter, instance, definition, replacement);
+    reportCombatIdentities = true;
+    reportStatuses = true;
+    const revived = Object.freeze({ type: 'death_replacement', ...event, equipment, clearedStatusId: fighter.combatStatus?.id ?? null });
+    replacements.push(revived);
+    emit(revived);
+  }
   function credit(role, amount, deathInstanceId) {
     if (amount === 0) return;
     wallets[role] += amount;
@@ -402,7 +449,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
       target.exposedBaseHealth = Math.max(0, target.exposedBaseHealth - amount);
       if (!target.exposedBaseHealth) checkpoints.stage(role, source, before);
     },
-    regenerated: role => regenerated.has(role),
+    regenerated: role => regenerated.has(fighterInstance(role)),
     grantShares: (role, element, amount) => shareGrants.push({ controller: fighters[role].controller, element, amount }),
     steal(role, target, amount) {
       const taken = Math.min(amount, Math.max(0, wallets[target]));
@@ -455,7 +502,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
         const current = quote().find(candidate => candidate.id === id);
         return current && Object.keys(requested).every(key => requested[key] === current[key]);
       };
-      const id = yield { choice, isCurrentOption, progress: { attackOrder, events, defeats: checkpoints.confirmed, cashGains } };
+      const id = yield { choice, isCurrentOption, progress: progress() };
       option = options.find(candidate => candidate.id === id);
     }
     const change = combatShareChangeForOption(choice, option);
@@ -475,7 +522,8 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
     const attackCount = effectFree ? 1 : current.attackCount ?? combatAttackCount(current.cardId, combatEquipmentForEffects(current));
     for (let attempt = 1; attempt <= attackCount; attempt++) {
       const attacker = fighters[role], target = fighters[other];
-      if (!attacker.alive || !target.alive) break;
+      // A fresh occupant has no attack opportunity. An outstanding original strike remains eligible.
+      if (!attacker.alive || !target.alive || attacker.revived) break;
       updateSuppression();
       const reason = effectFree && attempt > 1 ? 'effect-free' : combatAttackBlockReason(attacker);
       if (reason) {
@@ -509,7 +557,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
     const regenerates = effectiveCreatureAbility(fighter, ABILITY.REGENERATES);
     if (!fighter.alive || !regenerates || (regenerates.exceptTerrain && regenerates.exceptTerrain === encounter.terrain)) continue;
     const { from, to } = restoreCombatHealth(fighter);
-    regenerated.add(role);
+    regenerated.add(fighterInstance(role));
     if (from >= to) continue;
     const healing = Object.freeze({ role, from, to, health: healthFrame(fighters) });
     regeneration.push(healing);
@@ -542,6 +590,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
     yield* checkpoints.confirm();
   }
   return { ...fighters, attackOrder, strikes, regeneration, events, defeats: checkpoints.confirmed, cashGains, level,
+    ...(replacements.length && { replacements: Object.freeze(replacements), replacementEquipment: Object.freeze(replacementEquipment) }),
     attackTotals: attack.totals, ...(shareGrants.length && { shareGrants }),
     ...(liveShareState && committedShareGrants > 0 && { committedShareGrants }),
     ...(shareChanges.length && { shareChanges, shareChangesCommitted: liveShareState }),
@@ -621,11 +670,19 @@ export function combatEffectText(event, fighters, includePools = false, cardName
   }
   if (event.type === 'death_sentence') return `Death Sentence destroyed ${actor.cardName} after combat.`;
   if (event.type === 'equipment_self_destruction') return `${actor.cardName} was destroyed by Doom Necklace after combat.`;
+  if (event.type === 'death_replacement' || event.type === 'defeat_hand_return') {
+    const { defeated, replacement, source } = event;
+    const { cardName, attack, health, maxHealth } = replacement;
+    const name = source.kind === 'creature' ? defeated.cardName : cardNameById?.(source.cardId) ?? 'Bone Brooch';
+    if (event.type === 'death_replacement') return `${name} revived ${defeated.cardName} as a fresh ${cardName} (${attack} ATK, ${health}/${maxHealth} HP).`;
+    return `${name} returned a fresh ${cardName} ${event.to === 'hand' ? 'to its owner’s hand.' : 'to spent because its owner’s hand was full.'}`;
+  }
   if (event.type === 'death_checkpoint') {
     const source = event.source;
-    if (source?.kind === 'combat-reflection') return `${actor.cardName}'s destruction from ${sourceName(source)}'s reflection was confirmed.`;
-    if (source?.kind === 'combat-recoil') return `${actor.cardName}'s destruction from Confusion recoil was confirmed.`;
-    return `${actor.cardName}'s destruction was confirmed.`;
+    const name = event.defeated?.cardName ?? actor.cardName;
+    if (source?.kind === 'combat-reflection') return `${name}'s destruction from ${sourceName(source)}'s reflection was confirmed.`;
+    if (source?.kind === 'combat-recoil') return `${name}'s destruction from Confusion recoil was confirmed.`;
+    return `${name}'s destruction was confirmed.`;
   }
   if (event.type === 'timed_bounty') {
     const beneficiary = actor.controller === 'player' ? 'Player' : 'Rival';
@@ -777,7 +834,7 @@ export function recordBattle(encounter, fight, settlement, tile, payment) {
   events.push(event('survival', { health: healthFrame(fight), ...changedStatFrame(encounter, fight), outcome: settlement.outcome, ...final }));
   for (const role of roles) {
     const transformed = encounter.formEvents?.findLast(entry => entry.role === role);
-    if (!transformed) continue;
+    if (!transformed || fight[role].revived) continue;
     const fighter = fight[role];
     const definition = fighter.identity?.permanentDefinition ?? encounter.enteringFighters[role];
     const { alive, permanentMaxHealth, instance } = fighter;
@@ -803,7 +860,7 @@ export function combatTerritory(tile, { invader, defender, level }) {
   if (defender.alive) {
     const survivingStatus = Object.hasOwn(defender, 'combatStatus') ? defender.combatStatus : status;
     return { ...rest, level: finalLevel, ...(survivingStatus && { status: survivingStatus }),
-      creature: { ...tile.creature, instance: defender.instance ?? tile.creature.instance, ...persistentStats(defender) } };
+      creature: { ...(!defender.revived && tile.creature), instance: defender.instance ?? tile.creature.instance, ...persistentStats(defender) } };
   }
   if (!invader.alive) return { ...rest, owner: null, creature: null, level: CONFIG.territoryStartLevel };
   return { ...rest, level: finalLevel, owner: invader.controller, ...(invader.combatStatus && { status: invader.combatStatus }),
@@ -839,12 +896,12 @@ function returnCombatEquipment(state, fight, handLimit, rng) {
   }));
 }
 
-function recordCombatDeath(state, encounter, { role, source, previousStats, controller, instance }) {
+function recordCombatDeath(state, encounter, { role, source, previousStats, controller, instance, defeated }) {
   const fighter = encounter[role];
   const death = { controller: controller ?? fighter.controller, instance: instance ?? fighter.instance, kind: encounter.kind,
     spaceId: encounter.spaceId, ...(encounter.kind === INVASION.LANDING ?
       { landingId: encounter.landing.id } : { originId: encounter.originId }) };
-  return recordCreatureDestruction(state, death, { source, previousStats });
+  return recordCreatureDestruction(state, death, { source, previousStats, defeated });
 }
 
 export function commitCombatProgress(state, encounter, fight, progress = { deaths: [], deathCount: 0, cashCount: 0 }) {
@@ -875,9 +932,9 @@ export function settleCombat(state, encounter, fight, handLimit, rng = Math.rand
   if (!fight.shareChangesCommitted) for (const change of fight.shareChanges ?? []) applyCombatShareChange(state, change);
   const equipmentReturns = returnCombatEquipment(state, fight, handLimit, rng);
   const { status, creature, ...land } = combatTerritory(tile, fight);
-  if (!defender.alive) clearStatus(state, 'territory', spaceId, 'when its creature was defeated');
+  if (!defender.alive || defender.revived) clearStatus(state, 'territory', spaceId, 'when its creature was defeated');
   Object.assign(tile, land);
-  if (defender.alive) Object.assign(tile.creature, creature);
+  if (defender.alive && !defender.revived) Object.assign(tile.creature, creature);
   else tile.creature = creature;
   if (status && (status !== encounter.territoryStatus || !defender.alive)) applyStatus(state, status);
   else if (!status) clearStatus(state, 'territory', spaceId, 'during combat');

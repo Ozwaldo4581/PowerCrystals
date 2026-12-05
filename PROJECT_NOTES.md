@@ -3,6 +3,16 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34C5 — Increment 11 ordered defeat replacements
+
+C5 starts from merged PR #18 at `32ae2dbd9422be2f49b7212af1cf12ca61de1610`. Ancient Bones, Rat Bones, Ashbird and Bone Brooch bring the ordinary catalog to **448 cards**, with 231 creatures, 75 items and 142 spells, and 165 Common, 148 Uncommon and 135 Rare. All five named forms remain match-only, and Fire Lily remains reserved for explicit Rival recipes. [C5 roster](docs/INCREMENT_11_COMPLETION.md#c5-ordinary-activation) · [Machine-readable coverage](docs/catalog/implementation-coverage.json)
+
+The ordered combat checkpoint records confirmed death before eligible defeat and victory effects and up to one replacement per battle side. Bone Brooch takes precedence over innate revival or return. Board replacements start at printed statistics with clean status and equipment. Ashbird uses the forced fresh-card return, including automatic discard at hand capacity. The reserved territory settles from the final occupants and level. Ancient Bones and Rat Bones use zero toll as permanent occupants. [C5 lifecycle](docs/INCREMENT_11_COMPLETION.md#c5-replacement-lifecycle) · [Rules](docs/RULES_OVERRIDES.md#ordered-defeat-replacements)
+
+Catalog validation and the Vite build passed. All 1,949 deterministic tests passed. Chromium passed all 80 carried layered checks, 138 individual historical smoke checks across 136 groups, and 16 new desktop and mobile smoke checks. It reproduced the 18 known regression failures and the three known layout failures. All 200 fixed-recipe and 48 obligation replays matched merged C4. The two expansion batches audited 5,348 battles in 480 matches and observed committed effects from all four C5 additions for both participants. [C5 verification](docs/INCREMENT_11_COMPLETION.md#c5-verification)
+
+All 59 original Increment 10 candidates are active. Dragon Egg and Wall Shape are the remaining ordinary Increment 11 candidates for C6. [Reconciliation](docs/INCREMENT_10_COMPLETION.md#final-increment-10-reconciliation-after-c5) · [Remaining dependencies](docs/INCREMENT_11_COMPLETION.md#c5-remaining-dependencies)
+
 ## Prompt 34C4 — Increment 11 permanent Hit and board transformations
 
 C4 starts from merged PR #17 at `62e43d5c8aa208f15965b475ded01fbbe96db51c`. Gorgon, Basilisk, Rat Charm and Statue Tome add permanent transformations to the ordered physical Hit queue. Statue Tome also transforms its surviving current wearer. Elder Mimic chooses among deployed creatures with the highest current permanent Max Health. Petrify applies a board-order area snapshot using permanent Max Health and commits one additional discard. [C4 rules and roster](docs/INCREMENT_11_COMPLETION.md#third-review--c4-permanent-hit-and-board-transformations) · [Rules](docs/RULES_OVERRIDES.md#permanent-hit-and-board-transformations)
