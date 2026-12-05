@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–7 are implemented. The 339-card ordinary catalog includes 24 Increment 7 additions. Mender, Goblin Chief and Watch Stone were in the original Increment 7 projection and shipped in Increment 3. Increment 8 covers bounded combat follow-ups. [Actual activation roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33f-activation) · [Increment 7 completion report](INCREMENT_7_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
+Increments 1–8 are implemented. The 364-card ordinary catalog includes 25 Increment 8 additions. The next increment generalizes economy obligations and card costs so paid combat responses can share the same settlement rules. [Actual activation roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33g-activation) · [Increment 8 completion report](INCREMENT_8_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–7 are implemented. The 339-card ordinary catalog includes 24 Incr
 
 ## Recommended increments
 
-The first seven counts record actual ordinary card activations. Later counts estimate additions after earlier releases, assuming preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
+The first eight counts record actual ordinary card activations. Later counts estimate additions after earlier releases, assuming preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -22,9 +22,9 @@ The first seven counts record actual ordinary card activations. Later counts est
 | 5 | Add shared statuses and rule gates ✓ | 48 | — |
 | 6 | Expand move, arrival and command options ✓ | 45 | 1 Rival-only, reserved |
 | 7 | Wire entry actions, global gates and price rules ✓ | 24 | — |
-| 8 | Complete bounded combat follow-ups | 22 | — |
+| 8 | Complete bounded combat follow-ups ✓ | 25 | — |
 | 9 | Generalize economy obligations and the card-cost lifecycle | 0 | — |
-| 10 | Extend the ordered combat event pipeline | 62 | 2 Rival-only |
+| 10 | Extend the ordered combat event pipeline | 59 | 2 Rival-only |
 | 11 | Implement typed forms and replacement | 26 | 5 named forms |
 | 12 | Extend hand, deck and conditional action systems | 12 (1 source hold) | 2 Rival-only |
 | 13 | Finish shared global rules and cross-system cards | 4 (1 source hold) | — |
@@ -267,9 +267,9 @@ The 42 remaining projected cards plus Cutthroat, Storm Lord and Rune Mage are ac
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
-| Bounded combat follow-ups | 22 | 21 | Medium / High | Consecutive attacks per opportunity, Bounded attack and defensive payloads, Permanent board stats and ordinary land effects, Public hand operations and ordinary card return, Target, Health, toll, level and invasion gates |
+| Bounded combat follow-ups | 26 | 25 | Medium / High | Consecutive attacks per opportunity, Bounded attack and defensive payloads, Permanent board stats and ordinary land effects, Public hand operations and ordinary card return, Target, Health, toll, level and invasion gates |
 
-**Bounded combat follow-ups.** Provide narrow hooks for immediate combat-only Attack assignment on a damaging physical hit, survivor-only returns or stat/level changes, and bounded changes to a surviving combatant. Use the documented reserved territory and already-resolved equipment-use fact. Record affected state and result events before final tolls. Run bounded Poison and armed Death Sentence at their documented hostile or end stages, with one death record and correct Regenerates eligibility. An off-turn draw suspends and resumes its current continuation through the same owner-choice overflow path. [combat.js](../combat.js) `resolveCombat` · [combat.js](../combat.js) `settleCombat` · [rules.js](../rules.js) `completeInvasion`
+**Bounded combat follow-ups.** Immediate hooks handle positive physical-hit Attack changes, hand destruction and status application. The combat-end steps handle hostile statuses, regeneration, surviving creature and equipment effects, armed destruction, item returns and settlement. The reserved combat territory retains its level and status until the applicable effects finish. An off-turn draw uses the same owner-choice overflow path and can suspend the current battle continuation. [Combat rules](../combat.js) · [Session](../session.js)
 
 - Test physical hit with zero damage, scroll exclusion and reply changes.
 - Exercise survivor-only triggers, level/Health protection and current-versus-base changes.
@@ -296,13 +296,13 @@ The 42 remaining projected cards plus Cutthroat, Storm Lord and Rune Mage are ac
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
-| Ordered hit, death, victory and after-combat events | 58 | 31 | High / High | Bounded combat follow-ups, Shared destruction count and simple provenance |
+| Ordered hit, death, victory and after-combat events | 55 | 29 | High / High | Bounded combat follow-ups, Shared destruction count and simple provenance |
 | Reflection, absorption and status-only scrolls | 11 | 9 | High / High | Ordered hit, death, victory and after-combat events, General debt, creditor and settlement events |
-| Cross-phase status triggers and suppression | 13 | 11 | High / High | Ordered hit, death, victory and after-combat events, Extended card-cost and automatic protection ordering, Scoped status slots and clocks |
+| Cross-phase status triggers and suppression | 12 | 10 | High / High | Ordered hit, death, victory and after-combat events, Extended card-cost and automatic protection ordering, Scoped status slots and clocks |
 | Ordered equipment conflicts and permission checks | 14 | 11 | High / High | Ordered hit, death, victory and after-combat events, Bounded attack and defensive payloads |
 | Reserved territory changes during combat | 1 | 0 | Medium / High | Ordered hit, death, victory and after-combat events, Permanent board stats and ordinary land effects, Target, Health, toll, level and invasion gates |
 
-**Ordered hit, death, victory and after-combat events.** Extend bounded follow-ups into the full attack checkpoint and combat-end rules. Reserve eligible source effects after positive physical damage, order hit payloads, confirm simultaneous deaths, run victory/defeat once, and preserve final occupancy, aftermath and toll timing. Track actual damage separately from prevented, reflected and overkill amounts. [combat.js](../combat.js) `resolveCombat` · [combat.js](../combat.js) `recordBattle` · [rules.js](../rules.js) `completeInvasion`
+**Ordered hit, death, victory and after-combat events.** Extend bounded follow-ups into the full attack checkpoint and combat-end rules. Reserve eligible source effects after positive physical damage, order hit payloads, confirm simultaneous deaths, run victory and defeat effects once, and preserve final occupancy, aftermath and toll timing. Track actual damage separately from prevented, reflected and overkill amounts. Attribute pre-strike defeats from hostile Health suppression and other qualifying combat deaths to their source controller before enabling Timed Bounty. [Combat rules](../combat.js) · [Destruction records](../destruction.js) · [Settlement](../rules.js)
 
 - Cover valid hits, terminal packets, healing rescue and double strikes.
 - Exercise simultaneous defeats, revenge, self-destruction, suppression, surviving events, origin reservation and toll.
@@ -768,6 +768,8 @@ The initial projection below includes Mender, Goblin Chief and Watch Stone, whic
 | `card_476` | Double Cost | D | Spell |
 
 ### Increment 8 — Complete bounded combat follow-ups
+
+The original appendix listed 23 candidates. Centaur Archer shipped in Increment 4 and Timed Bounty still requires full combat attribution. The 21 remaining planned cards and four additional releases form the actual Increment 8 roster. [Actual roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33g-activation) · [Deferred dependencies](INCREMENT_8_COMPLETION.md#remaining-catalog)
 
 | ID | Card | Tier | Kind |
 | --- | --- | --- | --- |

@@ -17,7 +17,7 @@ import { transportationTargets } from './transportation-spells.js';
 import { applyStatus, clearStatus, consumeStatus, expirePhaseStatuses, finishStatusTurn, statusDefinition } from './shared-status.js';
 import { DIRECT_SPELL_FAMILIES, spellCanTargetAffinity, spellEffect, spellTargetLabel } from './spell-effects.js';
 import { checkStatusTarget, negateGuardedEffect, spellGuardReason, territoryProtectionReason } from './status-protections.js';
-import { addFreshHandCard, discardHandCard, returnToHand } from './direct-hand-effects.js';
+import { addFreshHandCard, applyCardEffectDraw, discardHandCard, returnToHand } from './direct-hand-effects.js';
 import { destroyBoardCreature } from './destruction.js';
 import { creatureMovementActivationOptions, creatureMovementOptions, planCreatureMovementActivation, planCreatureRelocation } from './creature-movement.js';
 import { hasGlobalEffect } from './deployed-effects.js';
@@ -31,6 +31,7 @@ export const HAND_LIMIT = 6;
 let nextLandingId = 0;
 // Only the rules coordinator can read sealed choices. Public state carries the matchup and current role, not their commitments.
 const sealedEquipment = new WeakMap();
+const combatBeforeSettlement = new WeakMap();
 
 function vacateTerritory(state, spaceId) {
   const tile = state.territories[spaceId];
@@ -130,6 +131,14 @@ export const PHASES = {
 function enterPhase(state, phase) {
   expirePhaseStatuses(state, phase);
   state.phase = phase;
+}
+
+function suspendForCardEffectDiscards(state, decisions, resumePhase) {
+  if (!decisions.length) return false;
+  state.pendingDiscard = { ...decisions[0], remaining: decisions.slice(1), resumePhase };
+  state.selectedInstanceId = null;
+  state.phase = PHASES.DRAW;
+  return true;
 }
 
 /** Quote the toll once from the board at this landing, before any transfer. */
@@ -452,31 +461,61 @@ export function commitEquipment(state, actor, decision, instanceId, cardsById, r
   return { ok: true, encounter: state.combatEncounter };
 }
 
+function resolveCombatHandEffect(state, { type, controller, count = 1 }, discardDecisions, rng) {
+  const participant = state.participants[controller];
+  if (type === 'draw') {
+    const { drawn, pendingDiscard } = applyCardEffectDraw(participant, count, { handLimit: HAND_LIMIT });
+    if (pendingDiscard) discardDecisions.push(pendingDiscard);
+    return { count: drawn };
+  }
+  const destroyed = [];
+  while (destroyed.length < count && participant.hand.length) {
+    const { hand } = participant;
+    const selected = hand[hand.length === 1 ? 0 : Math.floor(rng() * hand.length)];
+    destroyed.push(discardHandCard(state, controller, selected.instanceId));
+  }
+  return { count: destroyed.length, destroyed: Object.freeze(destroyed) };
+}
+
 export function completeInvasion(state, encounter, drawOptions) {
   if (!encounter || state.phase !== PHASES.COMBAT || state.combatEncounter !== encounter) return reject('This encounter is no longer pending.');
-  const fight = resolveCombat(encounter);
+  let fight = combatBeforeSettlement.get(state);
+  if (!fight) {
+    const discardDecisions = [];
+    const rng = drawOptions?.rng ?? Math.random;
+    fight = resolveCombat(encounter, {
+      applyHandEffect: effect => resolveCombatHandEffect(state, effect, discardDecisions, rng),
+    });
+    for (const fighter of [encounter.invader, encounter.defender]) {
+      if (fighter.beforeCombatMaxHealthIncrease) {
+        log(state, `${fighter.cardName} increased its permanent Max Health by ${fighter.beforeCombatMaxHealthIncrease} before combat.`, 'combat-effect');
+      }
+    }
+    const cardName = id => drawOptions?.cardsById?.[id]?.name;
+    for (const event of fight.events) log(state, combatEffectText(event, encounter, false, cardName), 'combat-effect');
+    if (suspendForCardEffectDiscards(state, discardDecisions, PHASES.COMBAT)) {
+      combatBeforeSettlement.set(state, fight);
+      return { ok: true, awaitingDiscard: true };
+    }
+  }
+  combatBeforeSettlement.delete(state);
   const settlement = settleCombat(state, encounter, fight, HAND_LIMIT, drawOptions?.rng);
   const equipmentReturns = new Set(settlement.equipmentReturns.map(item => item.instanceId));
   for (const fighter of [encounter.invader, encounter.defender]) {
     if (fighter.equipment && !equipmentReturns.has(fighter.equipment.instance.instanceId)) {
       state.participants[fighter.controller].spent.push(fighter.equipment.instance);
     }
-    if (fighter.beforeCombatMaxHealthIncrease) {
-      log(state, `${fighter.cardName} increased its permanent Max Health by ${fighter.beforeCombatMaxHealthIncrease} before combat.`, 'combat-effect');
-    }
   }
   state.combatEncounter = null;
   state.phase = PHASES.LANDING;
   const { spaceId, defender } = encounter;
   const { outcome, returned, deaths, owner } = settlement;
-  for (const strike of fight.strikes) log(state, combatEffectText({ type: 'strike', ...strike }, encounter), 'combat-effect');
-  for (const healing of fight.regeneration) log(state, combatEffectText({ type: 'regeneration', ...healing }, encounter), 'combat-effect');
   for (const death of deaths) log(state, `${name(state, death.controller)} lost a creature in combat at space ${spaceId}.`, 'destroy');
   for (const item of settlement.equipmentReturns) {
     const destination = { deck: 'its draw pile', hand: 'its hand', spent: 'spent cards because its hand was full' }[item.to];
     log(state, `${name(state, item.controller)} returned its equipment to ${destination}.`, 'combat-effect');
   }
-  const summary = outcome === 'captured' ? `${name(state, owner)} captured space ${spaceId} at level ${encounter.level}.` :
+  const summary = outcome === 'captured' ? `${name(state, owner)} captured space ${spaceId} at level ${state.territories[spaceId].level}.` :
     outcome === 'vacant' ? `Space ${spaceId} became vacant.` : `${name(state, defender.controller)} held space ${spaceId}.`;
   log(state, summary + (returned ? ` The invader returned as a fresh card ${returned === 'spent' ? 'and was discarded.' : 'in hand.'}` : ''), 'combat');
   const { invader } = encounter;
@@ -520,6 +559,7 @@ function commitMatchResult(state, reason, winner = null, economy = deriveEconomy
   state.spellDebtQueue = null;
   state.equipmentDecision = state.combatEncounter = state.combatResult = null;
   sealedEquipment.delete(state);
+  combatBeforeSettlement.delete(state);
   log(state, `${winner ? `${name(state, winner)} wins` : 'Match drawn'} · ${reason}.`, 'system');
   return result;
 }
@@ -839,11 +879,7 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
   }
   // A spell draw may need a decision even on the other participant's turn.
   const resumePhase = extraCast ? PHASES.SPELL : PHASES.MOVE;
-  if (discardDecisions.length) {
-    state.pendingDiscard = { ...discardDecisions[0], remaining: discardDecisions.slice(1), resumePhase };
-    state.selectedInstanceId = null;
-    state.phase = PHASES.DRAW;
-  } else if (!extraCast) enterPhase(state, PHASES.MOVE);
+  if (!suspendForCardEffectDiscards(state, discardDecisions, resumePhase) && !extraCast) enterPhase(state, PHASES.MOVE);
   const payment = settleDirectSpellLosses(state, definition, shortages, options);
   return { ...quote, ...payment, effectResult, ...(effectResult?.transport && spell.skipRoll && { movement: state.movement }) };
 }
@@ -871,7 +907,7 @@ export function discardCard(state, actor, instanceId, drawId) {
       state.selectedInstanceId = null;
     } else if (resumePhase) {
       state.pendingDiscard = null;
-      if (resumePhase === PHASES.SPELL) state.phase = resumePhase;
+      if (resumePhase === PHASES.SPELL || resumePhase === PHASES.COMBAT) state.phase = resumePhase;
       else enterPhase(state, resumePhase);
     } else finishDraw(state);
   }

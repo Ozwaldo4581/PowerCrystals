@@ -15,8 +15,12 @@ const permitted = Object.freeze({ ok: true });
 const blocked = reason => ({ ok: false, reason });
 
 export function hasStatusProtection(cardId) {
-  return cardId === 'card_11' || untargetableCreatures.has(cardId) || healthProtectedCreatures.has(cardId) ||
+  return hasStatusTargetingImmunity(cardId) || untargetableCreatures.has(cardId) || healthProtectedCreatures.has(cardId) ||
     damageProtectedCreatures.has(cardId);
+}
+
+export function hasStatusTargetingImmunity(cardId) {
+  return cardId === 'card_11';
 }
 
 /** Selection rules are separate from effects on targets already selected. */
@@ -30,7 +34,7 @@ export function checkStatusTarget({ state, target, kind, channel = 'spell', appl
   if (cleansing) return permitted;
   if (tile?.status?.id === 'land-ward') return blocked('Land Ward prevents single-target selection.');
   if (!appliesStatus) return permitted;
-  if (cardId === 'card_11') return blocked('Stone Giant cannot be selected by status effects.');
+  if (hasStatusTargetingImmunity(cardId)) return blocked('Stone Giant cannot be selected by status effects.');
   if (tile?.status && state.participants[tile.owner]?.status?.id === 'curse-ward') {
     return blocked('Curse Ward protects this status-bearing territory from targeted status application.');
   }

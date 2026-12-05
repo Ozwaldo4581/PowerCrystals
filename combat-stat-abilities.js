@@ -87,6 +87,7 @@ const auras = {
   card_135: { role: 'defender', modifiers: [health(20)] },
   card_137: { affinities: ['Water', 'Air'], modifiers: [health(10)] },
   card_153: { affinities: ['Fire', 'Earth'], modifiers: [health(10)] },
+  card_166: { affinities: ['Air'], modifiers: [attack(-10)] },
   card_212: { affinities: ['Water', 'Air'], modifiers: [attack(10)] },
 };
 

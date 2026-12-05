@@ -3,6 +3,16 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 33G — Bounded combat follow-ups
+
+Increment 8 adds 25 ordinary cards and brings the catalog to 364. The roster contains 21 planned additions and four earlier releases from Increment 10. Centaur Archer already shipped in Increment 4, and Timed Bounty still requires source attribution for pre-strike combat deaths. The new pool contains 175 creatures, 54 items and 135 spells, with 146 Common, 119 Uncommon and 99 Rare. Both fixed recipes, saved profiles and nine-card victory rewards carry forward. [Exact roster](docs/CARD_IMPLEMENTATION_STATUS.md#prompt-33g-activation) · [Coverage JSON](docs/catalog/implementation-coverage.json)
+
+- Each qualifying physical hit resolves its bounded follow-up before the next attack. Combat end resolves hostile statuses, regeneration, surviving creature and equipment effects, armed destruction, and equipment returns before deciding the final territory and landing toll.
+- Level and status changes use the reserved combat territory and final survivors. Off-turn draws can require the owner to discard and then continue the original battle. The combat view replays committed events and keeps manual dismissal.
+- Coal Golem and Pyre Hound retain their source holds. Later increments cover general obligations, ordered combat events, transformations and revival, hidden-pile effects, and cross-system or random-pool rules. [Combat rules](docs/RULES_OVERRIDES.md#bounded-combat-follow-ups) · [Completion report and remaining catalog](docs/INCREMENT_8_COMPLETION.md)
+
+The deterministic suite passed **1,221 tests**. Vite built 170 modules and catalog validation passed. Chromium repeated 524 passes, the same 18 regression failures and the same three layout failures. All 22 layered combat checks and 22 reconstructed targeted production smoke checks passed. The 200 fixed-deck replays matched the merged Prompt 33F normalized records, outcomes and ending reasons. The two 240-match expansion batches passed the audit, and each participant played all 25 additions across both batches. [Executed verification](docs/INCREMENT_8_COMPLETION.md#verification)
+
 ## Prompt 33F — Entry actions, global gates and card-cost modifiers
 
 Increment 7 added all 24 ordinary cards projected in the latest coverage report. Mender, Goblin Chief and Watch Stone were in the original 27-card projection and shipped in Increment 3. Review of the complete catalog found no additional fully supported ordinary cards for this release. The 339-card pool has 158 creatures, 50 items and 131 spells, with 135 Common, 114 Uncommon and 90 Rare. Both original 50-card recipes, the saved profile format and nine-card victory rewards carry forward. [Exact roster](docs/CARD_IMPLEMENTATION_STATUS.md#prompt-33f-activation) · [Coverage JSON](docs/catalog/implementation-coverage.json)

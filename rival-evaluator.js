@@ -6,7 +6,8 @@ import { movementDirectionOptions, movementRollRule } from './movement-status.js
 import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
 import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatSetupOutcomes,
   equipmentReturnDestination, prepareCombat, resolveCombat } from './combat.js';
-import { PHASES, checkSummon, commandSpacesFor, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors,
+import { poisonDamage } from './combat-hostile-status.js';
+import { HAND_LIMIT, PHASES, checkSummon, commandSpacesFor, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors,
   creatureMovementTargets, planMovementRoute, previewTerritoryCommand, processArrival } from './rules.js';
 import { forkPublic } from './rival-public.js';
 import { candidates, commandCandidates, loadouts, R, P } from './rival-candidates.js';
@@ -42,6 +43,8 @@ const mean = xs => xs.reduce((sum, x) => sum + x, 0) / xs.length;
 const clamp01 = value => Math.max(0, Math.min(1, value));
 const baseDistance = (position, direction) => direction === 'counterclockwise' ? position : (MAP.spaces.length - position) % MAP.spaces.length;
 const liquidity = wallet => -W.lowCash * Math.max(0, W.reserve - wallet);
+const directionFor = controller => controller === R ? 1 : -W.rivalDenial;
+const UNKNOWN_DRAW_VALUE = 34;
 
 // Strategic signal only. Prompt 26 owns victory timing and match termination.
 function objective(power, position, direction) {
@@ -130,6 +133,18 @@ function forecastDestinations(s, pid, startId = s.participants[pid].position) {
     planMovementRoute(s, pid, value, { startId, status, direction }).destination));
 }
 
+function hostileStatusCost(tile, land, canInvade, exposed, handSize) {
+  const exposure = exposed ? .75 : canInvade ? .35 : .12;
+  const { health, maxHealth } = tile.creature;
+  const stake = land.value * .65 + land.toll * W.tollReturn + W.lostCreature;
+  switch (tile.status?.id) {
+    case 'death-sentence': return stake * exposure;
+    case 'poison': return stake * exposure * clamp01(poisonDamage(maxHealth) / Math.max(1, health));
+    case 'hunger-curse': return UNKNOWN_DRAW_VALUE * Math.min(handSize, 3) * exposure;
+    default: return 0;
+  }
+}
+
 function boardValue(s, econ, cards) {
   const { rival: r, player: p } = econ.participants;
   const globals = new Map(activeGlobalEffects(s, cards).map(effect => [effect.id, effect]));
@@ -151,9 +166,10 @@ function boardValue(s, econ, cards) {
     const freeze = s.participants[land.owner].status;
     const lock = s.areaStatuses?.['land-lock'] ?? (freeze?.id === 'land-freeze' ? freeze : null);
     const growth = s.territories[id].level < 5 && territoryLevelChangeReason(s, id, 1) ? 17 * durationWeight(s, land.owner, lock) : 0;
-    const asset = W.futureLapLand + bonus + land.toll * W.tollReturn - land.value * risk - growth;
-    total += land.owner === R ? asset : -W.rivalDenial * asset;
     const status = s.territories[id].status;
+    const statusCost = status ? hostileStatusCost(s.territories[id], land, canInvade, exposed, s.participants[land.owner].hand.length) : 0;
+    const asset = W.futureLapLand + bonus + land.toll * W.tollReturn - land.value * risk - growth - statusCost;
+    total += land.owner === R ? asset : -W.rivalDenial * asset;
     if (status?.id === 'death-bounty') {
       const stake = s.territories[id].creature.maxHealth * (exposed ? 1 : .5);
       total += status.appliedBy === R ? stake : -W.rivalDenial * stake;
@@ -203,14 +219,17 @@ function deployedGlobalValue(s, econ, cards, globals) {
   return effectValue(R) - W.rivalDenial * effectValue(P);
 }
 
-function cashAfterToll(s, amount, economy, creditor) {
-  const wallet = s.participants[R].crystals;
+function cashAfterToll(s, amount, economy, creditor, payer = R) {
+  const wallet = s.participants[payer].crystals;
   const shortfall = Math.max(0, amount - wallet);
-  const assets = economy.participants[R].ownedValue + economy.participants[R].shareValue;
+  const assets = economy.participants[payer].ownedValue + economy.participants[payer].shareValue;
   const credit = creditor && tollShareCredit(s, creditor, shortfall > assets ? 0 : amount);
   // Value the transfer itself plus illiquidity and the potential loss of assets.
-  return -amount * (1 + W.rivalDenial) + liquidity(wallet - amount) - liquidity(wallet) - W.cashUse * amount -
-    shortfall * W.debtShortfall - (shortfall > assets ? W.bankruptcy : 0) + (credit?.recipient === R ? credit.amount : 0);
+  const transfer = amount * (1 + W.rivalDenial) * (payer === R ? -1 : 1);
+  const direction = directionFor(payer);
+  return transfer + direction * liquidity(wallet - amount) - direction * liquidity(wallet) - direction * W.cashUse * amount -
+    direction * shortfall * W.debtShortfall - direction * (shortfall > assets ? W.bankruptcy : 0) +
+    (credit ? directionFor(credit.recipient) * credit.amount : 0);
 }
 
 function routeScore(s, pid, steps, cards, economy, { status: rollStatus, offset = 0, direction, landingOnly = false } = {}) {
@@ -423,13 +442,15 @@ function projectedDebtScore(unpaid, economy) {
   }, 0);
 }
 
-function unknownDrawScore(after, owner, quantity, kind) {
-  const direction = owner === R ? 1 : -W.rivalDenial;
-  const space = Math.max(0, 6 - after.participants[owner].hand.length);
+function unknownDrawValue(handSize, quantity, kind) {
+  const space = Math.max(0, HAND_LIMIT - handSize);
   const overflow = Math.max(0, quantity - space);
-  const drawValue = { creature: 41, item: 25, spell: 28 }[kind] ?? 34;
-  return direction * drawValue * (quantity - overflow * .65);
+  const drawValue = { creature: 41, item: 25, spell: 28 }[kind] ?? UNKNOWN_DRAW_VALUE;
+  return drawValue * (quantity - overflow * .65);
 }
+
+const unknownDrawScore = (after, owner, quantity, kind) =>
+  directionFor(owner) * unknownDrawValue(after.participants[owner].hand.length, quantity, kind);
 
 function directSpellScore(state, action, ctx, projectSpaceId) {
   const { quote, discardInstanceIds, instanceId, targetId } = action;
@@ -463,6 +484,47 @@ function directSpellScore(state, action, ctx, projectSpaceId) {
     changedStopScore(state, after, ctx) + transportationScore(state, after, resolution, ctx);
 }
 
+function projectCombatHandEffects(state, equipmentByController, cards, economy) {
+  const hands = new Map();
+  let score = 0;
+  const size = controller => hands.get(controller)?.count ?? state.participants[controller].hand.length -
+    Number(Boolean(equipmentByController[controller]));
+  function apply({ controller, count, type }) {
+    if (!hands.has(controller)) {
+      hands.set(controller, { count: size(controller), drawCount: state.participants[controller].drawCount ?? 0, drawn: 0 });
+    }
+    const hand = hands.get(controller);
+    const direction = directionFor(controller);
+    if (type === 'draw') {
+      const drawn = Math.min(count, hand.drawCount);
+      score += direction * unknownDrawValue(hand.count, drawn);
+      hand.drawCount -= drawn;
+      hand.count += drawn;
+      hand.drawn += drawn;
+      if (hand.value !== undefined) hand.value += drawn * UNKNOWN_DRAW_VALUE;
+      return { count: drawn };
+    }
+    const destroyed = Math.min(count, hand.count);
+    if (destroyed) {
+      const equippedId = equipmentByController[controller]?.instance.instanceId;
+      hand.value ??= state.participants[controller].hand.reduce((total, copy) =>
+        total + (copy.instanceId === equippedId ? 0 : cardValue(state, controller, copy, cards, economy())),
+      hand.drawn * UNKNOWN_DRAW_VALUE);
+      const lost = destroyed * hand.value / hand.count;
+      score -= direction * lost;
+      hand.value -= lost;
+      hand.count -= destroyed;
+    }
+    return { count: destroyed };
+  }
+  return { apply, size, get score() { return score; } };
+}
+
+function equipmentRecovery(destination, handSize) {
+  if (destination === 'deck') return W.cardUse / 2;
+  return destination === 'hand' && handSize < HAND_LIMIT ? W.cardUse : 0;
+}
+
 // Build a matrix using only public legal replies. Redundant opposing copies are
 // equivalent; our own exact instances are all checked. Cache shape by outcome
 // and persistent Health, before charging the contemplated equipment.
@@ -471,53 +533,77 @@ export function equipmentPlan(s, battle, role, cards) {
   const own = loadouts(s.participants[R], battle[role], cards, false, s);
   const replies = loadouts(s.participants[P], battle[enemyRole], cards, true, s);
   const wallet = s.participants[R].crystals, shapes = new Map();
+  const originalTile = s.territories[battle.spaceId];
+  let baseEconomy;
+  const economy = () => baseEconomy ??= deriveEconomy(s);
   let best;
   for (const equipment of own) {
-    const cost = equipment?.cost ?? 0, cash = wallet - cost;
-    const funded = cost ? { ...s, participants: { ...s.participants, [R]: { ...s.participants[R], crystals: cash } } } : s;
-    const equipmentCost = cost * (1 + W.cashUse) - liquidity(cash) + liquidity(wallet) +
-      (equipment ? W.cardUse + (equipment.assist ? W.cardUse : 0) : 0);
+    const cost = equipment?.cost ?? 0;
+    const equipmentValue = equipment ? W.cardUse + (equipment.assist ? W.cardUse : 0) : 0;
     const values = replies.map(reply => {
       const loadout = { [role]: equipment, [enemyRole]: reply };
+      const equipmentByController = { [R]: equipment, [P]: reply };
       let expected = 0;
       // Treat setup rolls as chance outcomes within each opponent choice.
       // The existing cautious reply weighting applies to the choices, not the draws.
       for (const { setupRolls, probability } of combatSetupOutcomes(battle, loadout)) {
-        const fight = resolveCombat(prepareCombat(battle, loadout, { setupRolls }));
-        const tile = combatTerritory(s.territories[battle.spaceId], fight);
+        const hands = projectCombatHandEffects(s, equipmentByController, cards, economy);
+        const fight = resolveCombat(prepareCombat(battle, loadout, { setupRolls }), { applyHandEffect: hands.apply });
+        const tile = combatTerritory(originalTile, fight);
+        let gains = s.participants;
+        for (const { controller, amount } of fight.cashGains ?? []) {
+          const recipient = gains[controller];
+          gains = { ...gains, [controller]: { ...recipient, crystals: recipient.crystals + amount } };
+        }
+        const { crystals: rivalCash } = gains[R], { crystals: playerCash } = gains[P];
         const capture = battle.kind === INVASION.LANDING && fight.invader.alive && !fight.defender.alive;
         const hasEntry = capture && (entryStatusFor(fight.invader.cardId) || hasQuickAction(fight.invader.cardId));
-        const key = `${tile.owner}/${tile.creature?.health}/${tile.creature?.maxHealth}/${tile.creature?.attack}/${tile.status?.id}` +
+        const key = `${tile.owner}/${tile.level}/${tile.creature?.health}/${tile.creature?.maxHealth}/${tile.creature?.attack}/` +
+          `${tile.status?.id}/${tile.status?.appliedBy}/${rivalCash}/${playerCash}` +
           (hasEntry ? `/${equipment?.instance.instanceId}/${reply?.instance.instanceId}` : '');
         if (!shapes.has(key)) {
-          const after = { ...s, territories: { ...s.territories, [battle.spaceId]: tile } };
+          const after = { ...s, territories: { ...s.territories, [battle.spaceId]: tile }, participants: gains };
           if (hasEntry) {
             const controller = fight.invader.controller;
             Object.assign(after, { log: [], phase: PHASES.LANDING, activeParticipant: controller, movement: null,
               boardActionUsed: true, combatResult: false, equipmentDecision: null, quickAction: null,
               participants: Object.fromEntries([R, P].map(pid => {
-                const used = pid === R ? equipment : reply;
-                const participant = s.participants[pid];
+                const used = equipmentByController[pid];
+                const participant = gains[pid];
                 return [pid, used ? { ...participant, crystals: participant.crystals - used.cost,
                   hand: participant.hand.filter(copy => copy.instanceId !== used.instance.instanceId) } : participant];
               })) });
             resolveNormalEntry(after, controller, battle.spaceId, cards[fight.invader.cardId]);
           }
           const econ = deriveEconomy(after);
-          // Equipment is charged separately below, so use public pre-payment wallets in the board value.
-          const priced = hasEntry ? { ...after, participants: s.participants } : after;
+          // Equipment is charged separately from the final position and combat gains.
+          const priced = hasEntry ? { ...after, participants: gains } : after;
           const pricedEconomy = hasEntry ? deriveEconomy(priced) : econ;
           shapes.set(key, { value: boardValue(priced, pricedEconomy, cards) + quickFollowUpValue(after, econ, cards), economy: econ,
-            toll: battle.kind === INVASION.LANDING && role === 'invader' && fight.defender.alive ? landingToll(after, R, battle.spaceId, econ) : 0 });
+            toll: battle.kind === INVASION.LANDING && fight.defender.alive ? landingToll(after, fight.invader.controller, battle.spaceId, econ) : 0 });
         }
         const shape = shapes.get(key);
         const loss = Number(!fight[role].alive) * W.lostCreature - Number(!fight[enemyRole].alive) * W.lostCreature * W.rivalDenial;
         const retreat = role === 'invader' && fight.invader.alive && fight.defender.alive;
-        const recovery = retreat && s.participants[R].hand.length - Number(Boolean(equipment)) < 6 ? W.cardUse : 0;
-        const tollEffect = shape.toll ? cashAfterToll(funded, shape.toll, shape.economy, battle.defender.controller) : 0;
-        const retained = equipmentReturnDestination(fight[role]);
-        const itemRecovery = retained === 'hand' ? W.cardUse : retained === 'deck' ? W.cardUse / 2 : 0;
-        expected += probability * (shape.value - loss + recovery + itemRecovery + tollEffect - equipmentCost);
+        const destination = equipmentReturnDestination(fight[role]);
+        const recoveredEquipment = equipmentRecovery(destination, hands.size(R));
+        const returnedItem = recoveredEquipment > 0 && destination === 'hand';
+        const recovery = retreat && hands.size(R) + Number(returnedItem) < HAND_LIMIT ? W.cardUse : 0;
+        const itemRecovery = recoveredEquipment - W.rivalDenial * equipmentRecovery(equipmentReturnDestination(fight[enemyRole]), hands.size(P));
+        const rivalFunded = rivalCash - cost;
+        const equipmentCost = cost * (1 + W.cashUse) - liquidity(rivalFunded) + liquidity(rivalCash) + equipmentValue;
+        let tollEffect = 0;
+        if (role === 'invader' && shape.toll) {
+          const funded = cost || rivalCash !== wallet ? { ...s, participants: { ...gains, [R]: { ...gains[R], crystals: rivalFunded } } } : s;
+          tollEffect = cashAfterToll(funded, shape.toll, shape.economy, battle.defender.controller);
+        } else if (role === 'defender' && battle.kind === INVASION.LANDING && fight.defender.alive &&
+          (tile.level !== originalTile.level || tile.status?.id !== originalTile.status?.id)) {
+          // Board value already prices the territory's ordinary income. Add the change to this landing payment.
+          const previous = landingToll(s, P, battle.spaceId, economy());
+          const funded = { ...s, participants: { ...gains, [P]: { ...gains[P], crystals: playerCash - (reply?.cost ?? 0) } } };
+          tollEffect = cashAfterToll(funded, shape.toll, shape.economy, R, P) - cashAfterToll(funded, previous, economy(), R, P);
+        }
+        expected += probability * (shape.value - loss + recovery + itemRecovery + hands.score + tollEffect - equipmentCost);
       }
       return expected;
     });

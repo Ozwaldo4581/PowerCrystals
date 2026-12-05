@@ -24,13 +24,13 @@ The v1.2 companion spreadsheet and name-conversion key mentioned in the Word doc
 
 ## Playable definitions and eligibility
 
-The browser loads the 32 approved foundation definitions and the two original 50-card recipes, plus 54 ordinary definitions verified in Prompt 33A, 70 in Prompt 33B, 66 in Prompt 33C, 48 in Prompt 33D, 45 in Prompt 33E and 24 in Prompt 33F. Single-affinity runtime cards keep their `element` field. Dual-affinity runtime cards use the `affinities` array. The full master data and reference index remain outside the browser import graph. [Fixed definitions and recipes](../../Power_Crystals_Fixed_Decks.json) · [Prompt 33A definitions](../../assets/power-crystals-expansion-a.json) · [Prompt 33B definitions](../../assets/power-crystals-expansion-b.json) · [Prompt 33C definitions](../../assets/power-crystals-expansion-c.json) · [Prompt 33D definitions](../../assets/power-crystals-expansion-d.json) · [Prompt 33E definitions](../../assets/power-crystals-expansion-e.json) · [Prompt 33F definitions](../../assets/power-crystals-expansion-f.json) · [Implementation status](../CARD_IMPLEMENTATION_STATUS.md)
+The browser loads the 32 approved foundation definitions and the two original 50-card recipes, plus 54 ordinary definitions verified in Prompt 33A, 70 in Prompt 33B, 66 in Prompt 33C, 48 in Prompt 33D, 45 in Prompt 33E, 24 in Prompt 33F and 25 in Prompt 33G. Single-affinity runtime cards keep their `element` field. Dual-affinity runtime cards use the `affinities` array. The full master data and reference index remain outside the browser import graph. [Fixed definitions and recipes](../../Power_Crystals_Fixed_Decks.json) · [Prompt 33A definitions](../../assets/power-crystals-expansion-a.json) · [Prompt 33B definitions](../../assets/power-crystals-expansion-b.json) · [Prompt 33C definitions](../../assets/power-crystals-expansion-c.json) · [Prompt 33D definitions](../../assets/power-crystals-expansion-d.json) · [Prompt 33E definitions](../../assets/power-crystals-expansion-e.json) · [Prompt 33F definitions](../../assets/power-crystals-expansion-f.json) · [Prompt 33G definitions](../../assets/power-crystals-expansion-g.json) · [Implementation status](../CARD_IMPLEMENTATION_STATUS.md)
 
 | Runtime output | Use |
 | --- | --- |
 | `cardsById` | Definitions available to the match rules and presentation. |
 | `deckCardsById` | Ordinary registered cards available for the collection and Player deckbuilding. The editor, selection dialog, and match start use this eligibility alongside ownership and deck size. |
-| `rewardCardIds` | The 339 ordinary IDs, with the foundation IDs first. The existing victory routine samples nine times with replacement at equal odds. |
+| `rewardCardIds` | The 364 ordinary IDs, with the foundation IDs first. The existing victory routine samples nine times with replacement at equal odds. |
 | `rivalOnlyCardIds` | Supported Special entries eligible for explicit Rival recipe inclusion. Currently empty. |
 | `generatedCardIds` | Supported generated forms eligible through their named creation handlers. Currently empty. |
 

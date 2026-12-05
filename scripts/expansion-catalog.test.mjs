@@ -18,9 +18,11 @@ const directAdditions = validateExpansionCards(await readJson('../assets/power-c
 const statusAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-d.json'));
 const movementAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-e.json'));
 const entryAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-f.json'));
+const combatAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-g.json'));
 const priorAdditions = [...earlierAdditions, ...layeredAdditions];
 const beforeEntry = [...priorAdditions, ...directAdditions, ...statusAdditions, ...movementAdditions];
-const additions = [...beforeEntry, ...entryAdditions];
+const beforeCombat = [...beforeEntry, ...entryAdditions];
+const additions = [...beforeCombat, ...combatAdditions];
 const catalog = createPlayableCatalog(fixed, { ordinary: additions });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
@@ -32,6 +34,7 @@ test('The runtime keeps foundation definitions, fixed recipes, and prior reward 
   const base = Object.keys(fixed.cardsById);
   assert.deepEqual(rewardCardIds.slice(0, base.length), base);
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeEntry.length), beforeEntry.map(({ id }) => id));
+  assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeCombat.length), beforeCombat.map(({ id }) => id));
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));
@@ -280,4 +283,31 @@ test('An Increment 6 selected deck, collection and reward record survive Increme
   assert.equal(next.selectedDeckId, selected.selectedDeckId);
   assert.deepEqual(next.matchRewards['legacy-movement-win'], selected.matchRewards['legacy-movement-win']);
   assert.deepEqual(grantVictoryReward(next, 'entry-win', [], 201).cards, pack);
+});
+
+test('An Increment 7 selected deck, collection and reward record survive Increment 8', () => {
+  const priorCatalog = createPlayableCatalog(fixed, { ordinary: beforeCombat });
+  const earned = entryAdditions[0].id;
+  const profile = grantVictoryReward(original, 'legacy-entry-win', Array(REWARD_CARD_COUNT).fill(earned), 100).profile;
+  const starter = profile.decks[profile.selectedDeckId];
+  const deck = {
+    id: 'entry-deck', name: 'Entry deck',
+    cards: { ...starter.cards, card_16: starter.cards.card_16 - 1, [earned]: 1 },
+  };
+  const selected = selectDeck(saveDeck(profile, deck), deck.id, priorCatalog.deckCardsById);
+  const bytes = JSON.stringify(selected);
+  const storage = { getItem: key => key === PROFILE_KEY ? bytes : null, setItem: () => assert.fail('Startup rewrote stored profile') };
+  const startup = initializeProfile(decksById, storage);
+  assert.deepEqual(startup.profile, selected);
+  assert.deepEqual(resolveSelectedDeck(startup.profile, deckCardsById), resolveSelectedDeck(selected, priorCatalog.deckCardsById));
+
+  const newId = combatAdditions[0].id;
+  assert(!priorCatalog.rewardCardIds.includes(newId));
+  const pack = Array(REWARD_CARD_COUNT).fill(newId);
+  const next = grantVictoryReward(startup.profile, 'combat-win', pack, 200).profile;
+  assert.deepEqual(next.collection, { ...selected.collection, [newId]: REWARD_CARD_COUNT });
+  assert.deepEqual(next.decks, selected.decks);
+  assert.equal(next.selectedDeckId, selected.selectedDeckId);
+  assert.deepEqual(next.matchRewards['legacy-entry-win'], selected.matchRewards['legacy-entry-win']);
+  assert.deepEqual(grantVictoryReward(next, 'combat-win', [], 201).cards, pack);
 });

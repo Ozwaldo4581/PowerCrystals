@@ -56,6 +56,8 @@ Run `node scripts/simulate-expansion-e.mjs 20270701 240` to exercise the Increme
 
 Run `node scripts/simulate-expansion-f.mjs 20270701 240` to exercise the Increment 7 additions with six rotating test recipes. The results report Player and Rival usage separately, including entry statuses, Quick actions, and deployed global effects. [Increment 7 report](docs/INCREMENT_7_COMPLETION.md)
 
+Run `node scripts/simulate-expansion-g.mjs 20270701 240` to exercise the Increment 8 additions in six test-only recipes. Results report use by each participant and which combat follow-ups appeared in seeded play. [Increment 8 report](docs/INCREMENT_8_COMPLETION.md)
+
 Use a separate browser profile or a different local origin when checking saved progress, rewards, or audio settings. The baseline results and outstanding checks are recorded in the [M02 project notes](./PROJECT_NOTES.md#m02--post-migration-verification).
 
 ## Status effects
@@ -69,6 +71,12 @@ Truce, Safe Haven and Toll Lock affect landing choices and tolls. Far Command an
 Some creatures apply a printed entry Status when summoned from hand, exchanged from hand or placed by a successful landing invasion. Quick action offers one immediate command at the new territory after those same events. Choose an available improvement, terrain change, move or activation, or decline to continue the turn. The original placement uses the normal board action. [Entry and command rules](docs/RULES_OVERRIDES.md#entry-actions-deployed-effects-and-prices)
 
 The Inspector shows active global effects and their deployed sources. The hand and action previews show the effective crystal cost alongside the printed cost when a modifier applies. Tithe Stone changes prices by rarity, and Double Cost increases creature and item prices until Base. Free Summons waives the crystal price of a hand deployment when any deployed creature has a strictly higher printed cost. Terrain, ownership and discard conditions still apply unless a separate effect waives them. [Cost and global rules](docs/RULES_OVERRIDES.md#entry-actions-deployed-effects-and-prices)
+
+## Combat follow-ups
+
+Hit effects require a physical attack to deal damage. A surviving creature or wearer can resolve its After combat effects. Follow-up effects can change a creature's persistent stats, draw or destroy cards, apply statuses or change the contested land’s level. The combat result lists the effects that resolved. [Combat rules](docs/RULES_OVERRIDES.md#bounded-combat-follow-ups)
+
+Poison damages exposed base Health before Regenerates in a battle. Death Sentence destroys its bearer at the end of a qualifying fight when it was already armed at that battle's start. The final survivors determine who holds the territory and whether a landing toll applies. A draw that creates a seventh hand card prompts its owner to discard before the original turn continues. [Status and battle timing](docs/Power_Crystals_GDD_v1_2.md#after-combat-resolution)
 
 ## Creature movement
 

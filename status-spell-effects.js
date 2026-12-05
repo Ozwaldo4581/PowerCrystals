@@ -1,7 +1,8 @@
 import { MAP } from './config.js';
 import { returnSpentToDrawPile } from './direct-hand-effects.js';
+import { trainPermanentStats } from './permanent-stats.js';
 import { applyStatus, clearStatus, makeStatus, statusDeadline, statusDefinition } from './shared-status.js';
-import { checkStatusTarget } from './status-protections.js';
+import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
 
 function apply(applyStatusId, scope, parameters = {}) {
   return Object.freeze({ effect: 'status', operation: 'apply', applyStatusId, scope, ...parameters });
@@ -16,6 +17,7 @@ export const STATUS_SPELLS = Object.freeze({
   card_329: apply('spell-guard', 'player'),
   card_335: apply('toll-lock', 'opposing-player'),
   card_336: apply('war-chant', 'player'),
+  card_337: apply('hunger-curse', 'creature', { extraCast: true }),
   card_342: clear('creature', { extraCast: true }),
   card_344: apply('free-summons', 'caster'),
   card_351: apply('land-lock', 'area'),
@@ -35,10 +37,13 @@ export const STATUS_SPELLS = Object.freeze({
   card_406: apply('wild-form', 'creature'),
   card_412: apply('life-ward', 'area'),
   card_414: apply('terrain-bond', 'creature', { extraCast: true }),
+  card_416: apply('poison', 'creature', { growth: Object.freeze({ maxHealthDelta: 20, maxHealthCap: 100 }) }),
   card_419: apply('safe-haven', 'territory'),
   card_421: apply('life-ward', 'creature'),
+  card_422: apply('poison', 'area'),
   card_429: apply('snare', 'territory'),
   card_439: apply('far-command', 'caster'),
+  card_447: apply('death-sentence', 'creature'),
   card_449: apply('summon-ban', 'opposing-player'),
   card_452: apply('gentle-chant', 'player'),
   card_455: apply('death-bounty', 'creature'),
@@ -76,12 +81,24 @@ function changeSummary(changes, state, spell, batch) {
 
 function statusTarget(state, spell, id, label, destination, changes, details = {}) {
   const batch = spell.scope === 'area' || spell.scope === 'all-players';
+  const { growth } = details;
+  const summary = changeSummary(changes, state, spell, batch);
   return { id, label, destination, statusChanges: changes, ...details,
     previousStatus: batch ? undefined : changes[0]?.previousStatus,
     commitKey: batch ? JSON.stringify(changes.map(change => [
       change.id, change.previousStatus, state.territories[change.id]?.creature?.instance?.instanceId,
-    ])) : undefined,
-    summary: changeSummary(changes, state, spell, batch) };
+    ])) : growth ? JSON.stringify(growth) : undefined,
+    summary: growth ? `${growth.summary} ${summary}` : summary };
+}
+
+function quoteGrowth(state, id, modifiers, channel) {
+  const { attack, health, maxHealth } = state.territories[id].creature;
+  const before = { attack, health, maxHealth };
+  const protection = territoryProtectionReason(state, id, 'max-health', { channel });
+  const after = protection ? before : trainPermanentStats(before, modifiers);
+  const summary = protection ?? (after.maxHealth === maxHealth ? `Max Health remains ${maxHealth}.` :
+    `Permanent Max Health ${maxHealth} → ${after.maxHealth} and Health ${health} → ${after.health}.`);
+  return { before, after, summary };
 }
 
 function territoryOptions(state, actor, spell, cardsById, sourceCardId, { onTargetBlocked, channel, instance: sourceInstance }) {
@@ -99,8 +116,10 @@ function territoryOptions(state, actor, spell, cardsById, sourceCardId, { onTarg
       if (!area) onTargetBlocked?.(id, gate.reason, label);
       return [];
     }
+    const growth = spell.growth && quoteGrowth(state, id, spell.growth, channel);
     return [statusTarget(state, spell, id, label, { kind: 'territory', id },
-      [statusChange(state, actor, spell, sourceCardId, 'territory', id)], { instance, controller: tile.owner })];
+      [statusChange(state, actor, spell, sourceCardId, 'territory', id)],
+      { instance, controller: tile.owner, ...(growth && { growth }) })];
   });
 }
 
@@ -131,10 +150,12 @@ export function statusSpellTargets(state, actor, spell, cardsById, options = {})
 }
 
 export function applyStatusSpell(state, actor, spell, target, { instance, rng, project }) {
+  const { growth } = target;
+  if (growth) Object.assign(state.territories[target.id].creature, growth.after);
   for (const { scope, id, status } of target.statusChanges) {
     if (status) applyStatus(state, status);
     else clearStatus(state, scope, id, 'by status cleansing');
   }
   if (spell.returnsToDeck) returnSpentToDrawPile(state.participants[actor], instance, { rng, project });
-  return { ok: true, summary: target.summary, statusChanges: target.statusChanges };
+  return { ok: true, summary: target.summary, statusChanges: target.statusChanges, ...(growth && { growth }) };
 }
