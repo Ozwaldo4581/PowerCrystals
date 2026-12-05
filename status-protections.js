@@ -1,4 +1,4 @@
-import { consumeStatus } from './shared-status.js';
+import { clearStatus, consumeStatus, statusDefinition } from './shared-status.js';
 
 const untargetableCreatures = new Map([
   ['card_6', 'Beast Golem'], ['card_6_1', 'Titan Golem'], ['card_68', 'Ember Cat'],
@@ -11,6 +11,10 @@ const healthWards = new Map([['life-ward', 'Life Ward'], ['sanctum', 'Sanctum']]
 const magicalSources = new Set(['spell', 'activated']);
 const playerTargetScopes = new Set(['player', 'opposing-player', 'player-share']);
 const directHealthChanges = new Set(['health', 'max-health', 'damage', 'healing']);
+export const AFTER_PAYMENT = 'after-payment';
+const automaticPlayerProtections = Object.freeze({
+  'spell-guard': Object.freeze({ timing: AFTER_PAYMENT, consumeOn: 'negated-target-effect' }),
+});
 const permitted = Object.freeze({ ok: true });
 const blocked = reason => ({ ok: false, reason });
 
@@ -54,23 +58,34 @@ export function territoryProtectionReason(state, spaceId, mutation, { channel = 
   return null;
 }
 
-function targetedPlayer(spell, target) {
-  if (spell.cleansing || !playerTargetScopes.has(spell.scope)) return null;
-  return target.playerId ?? target.id;
+/** Predict automatic cancellation without changing target legality or consuming a status. */
+export function quoteAutomaticProtection(state, effect, target, action) {
+  if (!magicalSources.has(action.channel) || effect.cleansing || !playerTargetScopes.has(effect.guardScope ?? effect.scope)) return null;
+  const playerId = effect.guardScope ? target.controller : target.playerId;
+  const id = playerId ?? target.id;
+  const participant = state.participants[id];
+  const status = participant?.status;
+  if (!Object.hasOwn(automaticPlayerProtections, status?.id)) return null;
+  const { timing } = automaticPlayerProtections[status.id];
+  const { name } = statusDefinition(status.id);
+  return {
+    type: 'cancel-effect', timing, status, action,
+    target: { scope: 'player', id }, source: { actor: status.appliedBy, cardId: status.sourceCardId },
+    summary: `${name} will negate the effect on ${participant.name}.`,
+    resolvedSummary: `${name} negated the effect.`,
+  };
 }
 
-/** Pure interception prediction. A protected participant remains a legal choice. */
-export function spellGuardReason(state, spell, target) {
-  const id = targetedPlayer(spell, target);
-  if (id && state.participants[id]?.status?.id === 'spell-guard') {
-    return `Spell Guard will negate the effect on ${state.participants[id].name}.`;
+/** Resolve the quoted protection at the action's payment boundary. */
+export function resolveAutomaticProtection(state, quote, timing, { project = false } = {}) {
+  if (!quote || quote.timing !== timing) return null;
+  const { scope, id } = quote.target;
+  if (state.participants[id]?.status !== quote.status) return null;
+  const { consumeOn } = automaticPlayerProtections[quote.status.id];
+  if (consumeOn) {
+    // Rival forecasts see the predicted slot on their private scratch state without issuing a consumption event.
+    if (project) clearStatus(state, scope, id);
+    else if (!consumeStatus(state, scope, id, consumeOn)) return null;
   }
-  return null;
-}
-
-/** Resolve the one-shot guard after commitment, including on a projected scratch state. */
-export function negateGuardedEffect(state, spell, target) {
-  const id = targetedPlayer(spell, target);
-  if (!id || state.participants[id]?.status?.id !== 'spell-guard') return null;
-  return consumeStatus(state, 'player', id, 'negated-target-effect') ? 'Spell Guard negated the effect.' : null;
+  return { ok: true, summary: quote.resolvedSummary, negated: true, automaticProtection: quote };
 }

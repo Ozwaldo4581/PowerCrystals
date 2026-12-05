@@ -41,7 +41,7 @@ export function renderBoard(boardEl, state, onSelect, cardsById, tokenPulse) {
     const territory = state.territories[space.id];
     const type = SPACE_TYPES[territory?.element.toLowerCase()] ?? SPACE_TYPES[space.type];
     const eligible = tokenPulse?.stage !== 'arrival' && state.activeParticipant !== null && checkCommandSite(state, state.activeParticipant, space.id).ok;
-    const releasable = state.tollObligation?.status === 'pending' && state.tollObligation.debtor === 'player' && territoryOwner(state, space.id) === 'player';
+    const releasable = !state.combatResult && state.tollObligation?.status === 'pending' && state.tollObligation.debtor === 'player' && territoryOwner(state, space.id) === 'player';
     const cell = document.createElement('button');
     cell.dataset.spaceId = space.id;
     cell.className = 'space' + (type.special ? ' special' : '');
@@ -148,16 +148,24 @@ function renderParticipantStatus(container, state, participant, cardsById) {
 export function renderTurn(el, state) {
   const obligation = state.tollObligation;
   const die = state.lastRoll ? `${state.lastRoll.value} · ${movementRule(state.lastRoll.source).name} (${state.participants[state.lastRoll.participant].name})` : '—';
-  if (obligation?.status === 'pending') {
+  if (!state.combatResult && obligation?.status === 'pending') {
     const { debtor, creditor, spaceId, amount, paid, remaining } = obligation;
-    const spell = obligation.kind === 'spell';
+    const labels = { toll: 'Original toll', spell: 'Spell obligation' };
     const recipient = state.participants[creditor]?.name ?? 'the bank';
-    el.innerHTML = `
-      <p class="debt-notice" role="status"><b>${debtor === 'player' ? 'Liquidation required' : 'Rival is liquidating'}</b><br>${state.participants[debtor].name} owes ${recipient} ${spell ? `for ${obligation.sourceName}` : `at space ${spaceId}`}.</p>
-      <div class="row"><span>${spell ? 'Spell obligation' : 'Original toll'}</span><b>${amount} crystals</b></div>
-      <div class="row"><span>Already paid</span><b>${paid} crystals</b></div>
-      <div class="row"><span>Remaining debt</span><b>${remaining} crystals</b></div>
-      <div class="row"><span>Last die</span><b>${die}</b></div>`;
+    const source = obligation.kind === 'toll' ? `at space ${spaceId}` : `for ${obligation.sourceName ?? 'a mandatory payment'}`;
+    const notice = node('p', undefined, 'debt-notice');
+    notice.setAttribute('role', 'status');
+    notice.append(node('b', debtor === 'player' ? 'Liquidation required' : 'Rival is liquidating'), node('br'),
+      `${state.participants[debtor].name} owes ${recipient} ${source}.`);
+    const waiting = state.pendingObligations?.length ?? 0;
+    if (waiting) notice.append(node('br'), `${waiting} more ${waiting === 1 ? 'payment' : 'payments'} queued.`);
+    const rows = [[labels[obligation.kind] ?? 'Original obligation', `${amount} crystals`], ['Already paid', `${paid} crystals`],
+      ['Available cash', `${state.participants[debtor].crystals} crystals`], ['Remaining debt', `${remaining} crystals`], ['Last die', die]];
+    el.replaceChildren(notice, ...rows.map(([label, value]) => {
+      const row = node('div', undefined, 'row');
+      row.append(node('span', label), node('b', value));
+      return row;
+    }));
     return;
   }
   const active = state.activeParticipant ? state.participants[state.activeParticipant] : null;
@@ -404,7 +412,7 @@ export function renderInspector(el, state, cardsById, onCommands) {
           return quote.ok ? [quote.cost] : [];
         })) : new Set();
         const action = costs.size ? `Summon: ${[...costs].sort((a, b) => a - b).join(' / ')} C. ` :
-          state.tollObligation?.status === 'pending' && valuation?.owner === 'player' && state.tollObligation.debtor === 'player' ? `Release for ${valuation.value} C in Sell Assets. ` : '';
+          !state.combatResult && state.tollObligation?.status === 'pending' && valuation?.owner === 'player' && state.tollObligation.debtor === 'player' ? `Release for ${valuation.value} C in Sell Assets. ` : '';
         el.append(node('p', action + site.reason, 'hint command-hint'));
       }
     }

@@ -163,10 +163,13 @@ function resolveStrike(fighters, role, attempt, attackCount) {
   const absorption = getCreatureAbility(target.cardId, ABILITY.ABSORPTION);
   const absorbs = !scroll && !immunity && Boolean(matchingCombatPredicate([absorption], target, attacker));
   const absorbed = absorbs ? outgoing : 0;
-  const reduction = !scroll && !immunity && !absorbs &&
+  const paidProtection = target.paidImmunity;
+  const paidImmunity = !scroll && !immunity && !absorbs && outgoing > 0 && paidProtection?.costPerPoint > 0 ?
+    Object.freeze({ amount: outgoing * paidProtection.costPerPoint, source: paymentSource(target, paidProtection.source) }) : null;
+  const reduction = !scroll && !immunity && !absorbs && !paidImmunity &&
     (hasAbility(target.cardId, ABILITY.PHYSICAL_REDUCTION) || Boolean(target.equipment?.physicalReduction));
   if (absorbed > 0) healCombatHealth(target, absorbed);
-  const receivedDamage = immunity || absorbs ? 0 : reduction ? Math.floor(outgoing / 2) : outgoing;
+  const receivedDamage = immunity || absorbs || paidImmunity ? 0 : reduction ? Math.floor(outgoing / 2) : outgoing;
   const previousStats = persistentStats(target);
   const damage = applyDamage(target, receivedDamage, Boolean(scroll) || terrainBypass);
   const dealt = Object.values(damage).reduce((sum, value) => sum + value, 0);
@@ -175,7 +178,7 @@ function resolveStrike(fighters, role, attempt, attackCount) {
     scrollAttack, scrollCriticalHit, scrollCriticalAffinity: matchingScrollAffinity ?? null,
     scrollSource: scroll?.source ?? null, terrainBypass, damageType: scroll ? 'scroll' : 'physical',
     physicalDamage: scroll ? null : outgoing, outgoing, ...(gentleChant && { gentleChant }), immunity, immunityMatch, absorbed,
-    reduction, receivedDamage, overkill: receivedDamage - dealt, dealt, damage: Object.freeze(damage),
+    ...(paidImmunity && { paidImmunity }), reduction, receivedDamage, overkill: receivedDamage - dealt, dealt, damage: Object.freeze(damage),
     defeated: !target.alive, ...(!target.alive && { previousStats }), health: healthFrame(fighters) });
 }
 
@@ -183,6 +186,31 @@ function strikeSource(attacker, strike) {
   return { kind: 'combat-strike', actor: attacker.controller, cardId: attacker.instance?.cardId ?? attacker.cardId,
     instanceId: attacker.instanceId, equipmentCardId: attacker.equipment?.instance?.cardId ?? null,
     attackType: strike.damageType, attempt: strike.attempt };
+}
+
+function paymentSource(fighter, source, item) {
+  const instance = item?.instance ?? fighter.instance;
+  const cardId = instance?.cardId ?? fighter.cardId;
+  return Object.freeze({ name: (item ? null : fighter.cardName) ?? cardId, cardId,
+    instanceId: instance?.instanceId ?? fighter.instanceId, controller: fighter.controller, ...source });
+}
+
+function combatObligation(encounter, { kind, debtor, creditor = null, amount, source, trigger }) {
+  const { spaceId, landing, originId } = encounter;
+  return Object.freeze({ kind, debtor, creditor, amount, source: Object.freeze({ ...source, spaceId }),
+    trigger: Object.freeze({ spaceId, ...(landing && { landingId: landing.id }), ...(originId != null && { originId }), ...trigger }) });
+}
+
+function collectAfterCombatPayments(encounter, fighters, role, stage, obligations) {
+  const fighter = fighters[role];
+  if (!fighter.alive) return;
+  const item = stage === 'equipment' ? fighter.equipment : null;
+  const payments = stage === 'equipment' ? item?.afterCombatPayments : fighter.afterCombatPayments;
+  for (const { amount, debtorRole = role, creditorRole, source } of payments ?? []) {
+    obligations.push(combatObligation(encounter, { kind: 'post-combat', debtor: fighters[debtorRole].controller,
+      creditor: fighters[creditorRole]?.controller, amount, source: paymentSource(fighter, source, item),
+      trigger: { kind: 'after-combat', stage, role } }));
+  }
 }
 
 export function resolveCombat(encounter, { applyHandEffect } = {}) {
@@ -196,6 +224,7 @@ export function resolveCombat(encounter, { applyHandEffect } = {}) {
   const events = [];
   const defeats = new Map();
   const cashGains = [];
+  const obligations = [];
   let level = encounter.level;
   const emit = event => events.push(Object.freeze({ health: healthFrame(fighters), ...event, ...changedStatFrame(encounter, fighters) }));
   const defeat = (role, source, previousStats = persistentStats(fighters[role])) => {
@@ -233,6 +262,8 @@ export function resolveCombat(encounter, { applyHandEffect } = {}) {
       const strike = resolveStrike(fighters, role, attempt, attackCount);
       strikes.push(strike);
       emit({ type: 'strike', ...strike });
+      if (strike.paidImmunity) obligations.push(combatObligation(encounter, { kind: 'combat-immunity', debtor: target.controller,
+        ...strike.paidImmunity, trigger: { kind: 'combat-strike', role, target: strike.target, attempt } }));
       resolveSuccessfulHit(fighters, strike, context);
       if (!target.alive) defeat(strike.target, strikeSource(attacker, strike), strike.previousStats);
     }
@@ -249,8 +280,14 @@ export function resolveCombat(encounter, { applyHandEffect } = {}) {
     regeneration.push(healing);
     emit({ type: 'regeneration', ...healing });
   }
-  for (const role of roles) resolveCreatureAfterCombat(fighters, role, context);
-  for (const role of roles) resolveEquipmentAfterCombat(fighters, role, context);
+  for (const role of roles) {
+    resolveCreatureAfterCombat(fighters, role, context);
+    collectAfterCombatPayments(encounter, fighters, role, 'creature', obligations);
+  }
+  for (const role of roles) {
+    resolveEquipmentAfterCombat(fighters, role, context);
+    collectAfterCombatPayments(encounter, fighters, role, 'equipment', obligations);
+  }
   resolveArmedDeathSentences(context);
   for (const role of roles) {
     const { alive, controller, instanceId, equipment } = fighters[role];
@@ -259,7 +296,8 @@ export function resolveCombat(encounter, { applyHandEffect } = {}) {
     defeat(role, { kind: 'combat-equipment', actor: controller, cardId, instanceId, equipmentInstanceId });
     emit({ type: 'equipment_self_destruction', role, sourceCardId: cardId });
   }
-  return { ...fighters, attackOrder, strikes, regeneration, events, defeats: [...defeats.values()], cashGains, level };
+  return { ...fighters, attackOrder, strikes, regeneration, events, defeats: [...defeats.values()], cashGains, level,
+    ...(obligations.length && { obligations: Object.freeze(obligations) }) };
 }
 
 // The live log and replay describe resolved values, never recalculate outcomes.
@@ -282,7 +320,7 @@ export function combatEffectText(event, fighters, includePools = false, cardName
   if (event.type !== 'strike') return combatFollowupText(event, fighters, cardNameById);
   const target = fighters[event.target];
   const { damageType, attack, criticalHit, criticalMatch, scrollCriticalHit, scrollCriticalAffinity, scrollAttack, outgoing,
-    gentleChant, immunity, immunityMatch, terrainBypass, absorbed, reduction, receivedDamage, dealt, overkill, damage, defeated,
+    gentleChant, immunity, immunityMatch, paidImmunity, terrainBypass, absorbed, reduction, receivedDamage, dealt, overkill, damage, defeated,
     attempt, attackCount } = event;
   const scroll = damageType === 'scroll';
   const scrollCriticalMatch = scrollCriticalAffinity ? ` vs ${scrollCriticalAffinity}` : '';
@@ -292,6 +330,7 @@ export function combatEffectText(event, fighters, includePools = false, cardName
       (criticalHit ? `Critical Hit ${criticalMatch}: ATK ${attack} × 1.5, rounded down to ${outgoing}` : `ATK ${attack}`);
   const response = immunity ? ` ${scroll ? 'Scroll' : 'Physical'} immunity ${immunityMatch}: ${outgoing} → 0.` :
     absorbed > 0 ? ` ${target.cardName} converted ${absorbed} damage into Health.` :
+    paidImmunity ? ` ${paidImmunity.source.name} prevented all ${outgoing} damage and incurred a ${paidImmunity.amount} C obligation.` :
     reduction ? ` Physical damage reduction: floor(${outgoing} ÷ 2) = ${receivedDamage}.` : '';
   const pools = includePools ? ` ${scroll || terrainBypass ? 'Terrain bypassed' : `${damage.terrainBonusHealth} absorbed by terrain`}, ` +
     `${damage.temporaryBonusHealth} absorbed by temporary Health, ${damage.exposedBaseHealth} lost from persistent Health.` : '';
@@ -325,6 +364,7 @@ export function recordBattle(encounter, fight, settlement, tile, payment) {
     event('settlement', { health: cleanup, ...changedStatFrame(encounter, fight), outcome: settlement.outcome, returned: settlement.returned,
       owner: tile.owner, level: tile.level, terrain: tile.element, occupant, returnedCopy: settlement.returnedCopy,
       ...(settlement.equipmentReturns?.length && { equipmentReturns: settlement.equipmentReturns }) })];
+  for (const item of payment.combatObligationOutcomes ?? []) events.push(event('combat_obligation', { health: cleanup, ...item }));
   if (payment.toll !== null) events.push(event('landing_toll', { health: cleanup, amount: payment.toll, ...payment.tollResolution }));
   return Object.freeze({ kind: encounter.kind, landingId: encounter.landing?.id ?? null, originId: encounter.originId ?? null,
     spaceId: encounter.spaceId, deploymentCost: encounter.cost, activationCost: encounter.activationCost ?? 0,

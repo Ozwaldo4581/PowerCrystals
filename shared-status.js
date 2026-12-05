@@ -42,6 +42,7 @@ const definitions = {
   'bonus-share': player('Bonus Share', 'economy', 'The bank copies the other player’s qualifying Base bonus to you.', 2),
   'lap-boost': player('Lap Boost', 'economy', 'Your next Base arrival pays 1.5 times the bonus if you qualify for one.', undefined, 'until-base'),
   'free-summons': player('Free Summons', 'economy', 'Pay 0 C to deploy a hand creature if a deployed creature has a higher printed crystal cost.', undefined, 'until-base'),
+  'free-casting': player('Free Casting', 'economy', 'Your hand cards cost 0 C. Ownership requirements, additional discards, and activated-ability costs still apply.', 3),
   'double-cost': player('Double Cost', 'economy', 'Your creature and item cards cost twice as many crystals.', undefined, 'until-base'),
   'terrain-break': territory('Terrain Break', 'combat', 'The creature receives no terrain Health bonus in combat.'),
   'half-toll': territory('Half Toll', 'economy', 'The territory collects half its usual toll.'),

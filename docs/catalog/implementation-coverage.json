@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through Prompt 33G. Active ID lists record implementation separately from planned increments, deferred cards and source holds.",
+  "scope": "Live card coverage through Prompt 34A. Active ID lists record implementation separately from planned increments, deferred cards and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "5376760 with Prompt 33G bounded combat follow-ups",
+    "implementationBase": "4c3f946 with Prompt 34A general obligations, settlement, card-cost and protection infrastructure",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
@@ -962,7 +962,9 @@
         "card_354",
         "card_357",
         "card_417"
-      ]
+      ],
+      "activationStatus": "implemented",
+      "activatedOrdinaryCardIds": []
     },
     {
       "increment": 10,
@@ -4662,9 +4664,12 @@
       "complexity": "High",
       "interactionRisk": "High",
       "currentSupport": [
-        "rules.js#settleDebtCash",
+        "obligations.js#enqueueObligations",
+        "rules.js#settleObligations",
         "rules.js#previewLiquidation",
         "rules.js#previewDebtShareSale",
+        "rules.js#completeInvasion",
+        "session.js",
         "shares.js"
       ],
       "requiredChanges": "Generalize pending debt from a landing toll to explicit creditors or the bank, including area losses, combat immunity debt and post-combat compulsory effects. Queue simultaneous obligations, retain continuations and expose both to matched Rival and Player liquidations.",
@@ -4699,8 +4704,10 @@
       "complexity": "Medium",
       "interactionRisk": "High",
       "currentSupport": [
+        "card-costs.js#quoteCardCost",
+        "status-protections.js#quoteAutomaticProtection",
+        "status-protections.js#resolveAutomaticProtection",
         "rules.js#checkSpell",
-        "rules.js#enterPhase",
         "equipment.js"
       ],
       "requiredChanges": "Build on shared quotes for wider free-casting and protective cancellation. Preserve explicitly eligible targets, costs locked at commitment, surcharge ordering and the exact automatic consumption stage.",

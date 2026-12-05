@@ -17,6 +17,7 @@ export function createLiquidationView(panel, session, cardsById, endButton) {
   let debt = null;
   let quote = null;
   let holdings = {};
+  let currentState;
 
   function updatePreview() {
     const selling = field.value.startsWith('shares:');
@@ -35,7 +36,8 @@ export function createLiquidationView(panel, session, cardsById, endButton) {
     const { spaceId, element, level, cardId, proceeds, payment, remaining, excess, chainsBefore, chainsAfter, changes, priceChanges, bankrupt } = quote;
     details.append(node('strong', selling ? `${quote.quantity} ${element} shares · ${quote.price} C each` :
       `Space ${spaceId} · ${element} · Lv ${level} · ${cardsById[cardId]?.name ?? cardId}`));
-    const obligationLabel = quote.obligation.kind === 'spell' ? 'Applied to spell debt' : 'Applied to toll';
+    const labels = { toll: 'Applied to toll', spell: 'Applied to spell debt' };
+    const obligationLabel = labels[quote.obligation.kind] ?? 'Applied to debt';
     for (const [label, value] of [[selling ? 'Sale proceeds' : 'Release proceeds', proceeds], [obligationLabel, payment], ['Debt after payment', remaining], [selling ? 'Cash left from sale' : 'Cash left from release', excess]]) {
       const row = node('div', undefined, 'row');
       row.append(node('span', label), node('b', `${value} C`));
@@ -51,36 +53,14 @@ export function createLiquidationView(panel, session, cardsById, endButton) {
       } else details.append(node('p', 'No other territory values change.'));
       if (priceChanges.length) details.append(node('p', `Share prices · ${priceChanges.map(p => `${p.element} ${p.before}→${p.after} C`).join(' / ')}`));
     }
-    if (bankrupt) details.append(node('p', 'Last asset: unpaid debt will be forgiven and you will recover at Base with 200 crystals.', 'debt-notice'));
+    if (bankrupt) {
+      const turnEnds = currentState.activeParticipant === quote.obligation.debtor ? ' Your turn ends after any required decisions.' : '';
+      details.append(node('p', `Last asset sale. Any unpaid balance is forgiven. Your token returns to Base with 200 crystals and faces clockwise. Your checkpoints and status clear.${turnEnds}`, 'debt-notice'));
+    }
     details.scrollTop = 0;
   }
 
-  field.addEventListener('change', () => { quantity.value = '1'; updatePreview(); });
-  quantity.addEventListener('input', updatePreview);
-  confirm.addEventListener('click', () => {
-    if (!quote?.ok) return;
-    if (session.confirmRelease(quote)) {
-      if (!panel.hidden) field.focus();
-      else if (!endButton.disabled) endButton.focus();
-      else document.getElementById('match-menu-btn')?.focus();
-    } else {
-      field.value = '';
-      updatePreview();
-      details.replaceChildren(node('p', 'That quote is no longer current. Choose an asset again.', 'debt-notice'));
-    }
-  });
-  return { render(state) {
-    const obligation = state.tollObligation;
-    const pending = !state.combatResult && obligation?.status === 'pending';
-    const next = pending && obligation.debtor === 'player' ? obligation : null;
-    panel.hidden = !next;
-    panel.parentElement.classList.toggle('liquidating', Boolean(next));
-    panel.parentElement.classList.toggle('debt-active', pending);
-    if (next === debt) return;
-    debt = next;
-    quote = null;
-    confirm.disabled = true;
-    if (!debt) return;
+  function refreshAssets(state) {
     const { territories, market } = deriveEconomy(state);
     holdings = state.participants.player.shares;
     field.replaceChildren(new Option('Select an asset…', ''));
@@ -94,5 +74,33 @@ export function createLiquidationView(panel, session, cardsById, endButton) {
     }
     field.value = '';
     updatePreview();
+  }
+
+  field.addEventListener('change', () => { quantity.value = '1'; updatePreview(); });
+  quantity.addEventListener('input', updatePreview);
+  confirm.addEventListener('click', () => {
+    if (!quote?.ok) return;
+    if (session.confirmRelease(quote)) {
+      if (!panel.hidden) field.focus();
+      else if (!endButton.disabled) endButton.focus();
+      else document.getElementById('match-menu-btn')?.focus();
+    } else {
+      refreshAssets(currentState);
+      details.replaceChildren(node('p', 'Asset values or the balance due changed. Choose an asset again.', 'debt-notice'));
+    }
+  });
+  return { render(state) {
+    currentState = state;
+    const obligation = state.tollObligation;
+    const pending = !state.combatResult && obligation?.status === 'pending';
+    const next = pending && obligation.debtor === 'player' ? obligation : null;
+    panel.hidden = !next;
+    panel.parentElement.classList.toggle('liquidating', Boolean(next));
+    panel.parentElement.classList.toggle('debt-active', pending);
+    if (next === debt) return;
+    debt = next;
+    quote = null;
+    confirm.disabled = true;
+    if (debt) refreshAssets(state);
   } };
 }

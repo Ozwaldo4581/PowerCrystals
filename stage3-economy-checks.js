@@ -185,7 +185,14 @@ function run(reference) {
       h.queue.shift()(); // Landing hop; leave any scheduled Rival release untouched.
       if (debtor === 'player') assert(h.game.payToll(s.lastLanding), 'Player chooses to pay');
       const debt = s.tollObligation;
-      equal(debt, { id: `toll-${s.lastLanding.id}`, landingId: s.lastLanding.id, debtor, creditor, spaceId: 1, amount: 30, paid: 10, remaining: 20, status: 'pending', resumePhase: PHASES.LANDING }, 'exact obligation');
+      const landingId = s.lastLanding.id;
+      equal(debt, {
+        id: `toll-${landingId}`, kind: 'toll', debtor, creditor, amount: 30, paid: 10, remaining: 20, status: 'pending',
+        source: { name: 'Landing toll', controller: creditor, spaceId: 1 }, sourceName: 'Landing toll',
+        trigger: { kind: 'landing', landingId, spaceId: 1 },
+        continuation: { kind: 'landing', phase: PHASES.LANDING }, resumePhase: PHASES.LANDING, spaceId: 1, landingId,
+      }, 'exact obligation');
+      assert([debt, debt.source, debt.trigger, debt.continuation].every(Object.isFrozen), 'obligation and provenance are immutable');
       equal([s.phase, s.activeParticipant, s.round, s.movement, tollLogs(s).length], [PHASES.PENDING_DEBT, debtor, 1, null, 0], 'turn blocked before full payment');
       equal([s.participants[debtor].crystals, s.participants[creditor].crystals], [0, 210], 'cash applied without negative balance');
       const before = JSON.stringify(s);

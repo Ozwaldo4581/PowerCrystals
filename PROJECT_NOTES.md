@@ -3,6 +3,16 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34A — General debt, settlement and automatic protection
+
+Increment 9 generalizes compulsory payments and their settlement, extends committed card prices and formalizes automatic protection timing. It adds zero cards to the 364-card ordinary catalog. The original fixed decks and version 1 profile carry forward. [Completion report](docs/INCREMENT_9_COMPLETION.md) · [Coverage JSON](docs/catalog/implementation-coverage.json)
+
+- A compulsory payment records a frozen amount with the debtor, creditor, source event and continuation. Bank and participant payments share the existing liquidation and bankruptcy path. Asset values remain current at each sale. Combat obligations reach the financial decision flow after combat settles.
+- The same card-cost and protection rules serve both participants. Free Casting provides a final zero-cost override for future cards with this effect. Spell Guard cancels one eligible single-target effect after payment. The existing decision panels show the creditor, source and outstanding amount. [Gameplay rules](docs/RULES_OVERRIDES.md#compulsory-obligations-and-automatic-protection)
+- Coal Golem and Pyre Hound remain on source hold. Timed Bounty still needs source-controller attribution for eligible pre-strike combat deaths. Increment 10 covers the remaining ordered combat events, defensive responses, cross-phase statuses and equipment conflicts. [Increment 10 sequence](docs/INCREMENT_9_COMPLETION.md#increment-10-implementation-sequence)
+
+The deterministic suite passed **1,258 tests**. Catalog validation passed and Vite built 171 modules. Chromium repeated 524 regression passes, the same 18 known regression failures and the same three layout failures. All 22 layered combat checks, 22 reconstructed baseline smoke checks and six new targeted production checks passed. All 200 fixed-deck matches reproduced the Prompt 33G normalized records and outcomes. The 48 obligation and protection matches passed the simulation audit. [Executed verification](docs/INCREMENT_9_COMPLETION.md#verification)
+
 ## Prompt 33G — Bounded combat follow-ups
 
 Increment 8 adds 25 ordinary cards and brings the catalog to 364. The roster contains 21 planned additions and four earlier releases from Increment 10. Centaur Archer already shipped in Increment 4, and Timed Bounty still requires source attribution for pre-strike combat deaths. The new pool contains 175 creatures, 54 items and 135 spells, with 146 Common, 119 Uncommon and 99 Rare. Both fixed recipes, saved profiles and nine-card victory rewards carry forward. [Exact roster](docs/CARD_IMPLEMENTATION_STATUS.md#prompt-33g-activation) · [Coverage JSON](docs/catalog/implementation-coverage.json)
