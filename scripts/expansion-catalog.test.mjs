@@ -32,6 +32,8 @@ const defeatReplacementAdditions = validateExpansionCards(await readJson('../ass
 const fixedTransformationAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-q.json'));
 const crossZoneAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-r.json'));
 const structuralAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-s.json'));
+const completionAdditions = (await Promise.all(['t', 'u', 'v'].map(suffix =>
+  readJson(`../assets/power-crystals-expansion-${suffix}.json`)))).flatMap(validateExpansionCards);
 const rivalOnly = validateRivalOnlyCards(await readJson('../assets/power-crystals-rival-only.json'));
 const generated = validateGeneratedCards(await readJson('../assets/power-crystals-generated.json'));
 const priorAdditions = [...earlierAdditions, ...layeredAdditions];
@@ -49,7 +51,8 @@ const beforeDefeatReplacements = [...beforeOrderedTransformations, ...orderedTra
 const beforeFixedTransformations = [...beforeDefeatReplacements, ...defeatReplacementAdditions];
 const beforeCrossZones = [...beforeFixedTransformations, ...fixedTransformationAdditions];
 const beforeStructural = [...beforeCrossZones, ...crossZoneAdditions];
-const additions = [...beforeStructural, ...structuralAdditions];
+const d3Additions = [...beforeStructural, ...structuralAdditions];
+const additions = [...d3Additions, ...completionAdditions];
 const catalog = createPlayableCatalog(fixed, { ordinary: additions, rivalOnly, generated });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
@@ -57,7 +60,7 @@ const original = createProfile(decksById, 0);
 test('The runtime keeps foundation definitions, fixed recipes, and prior reward order', () => {
   assert.equal(decksById, fixed.decksById);
   assert.deepEqual(catalog.generatedCardIds, ['card_293_1', 'card_23_1', 'card_6_1', 'card_76_1', 'card_229_1']);
-  assert.deepEqual(catalog.rivalOnlyCardIds, ['card_240', 'card_256']);
+  assert.deepEqual(catalog.rivalOnlyCardIds.slice(0, 2), ['card_240', 'card_256']);
   const base = Object.keys(fixed.cardsById);
   assert.deepEqual(rewardCardIds.slice(0, base.length), base);
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeEntry.length), beforeEntry.map(({ id }) => id));
@@ -76,7 +79,9 @@ test('The runtime keeps foundation definitions, fixed recipes, and prior reward 
   assert.deepEqual(rewardCardIds.slice(base.length + beforeFixedTransformations.length, base.length + beforeCrossZones.length), ['card_14', 'card_475']);
   assert.deepEqual(rewardCardIds.slice(base.length + beforeCrossZones.length, base.length + beforeStructural.length),
     ['card_374', 'card_424', 'card_172', 'card_186', 'card_197']);
-  assert.deepEqual(rewardCardIds.slice(base.length + beforeStructural.length), ['card_221', 'card_257', 'card_341', 'card_402', 'card_462']);
+  assert.deepEqual(rewardCardIds.slice(base.length + beforeStructural.length, base.length + d3Additions.length),
+    ['card_221', 'card_257', 'card_341', 'card_402', 'card_462']);
+  assert.deepEqual(rewardCardIds.slice(base.length + d3Additions.length), completionAdditions.map(({ id }) => id));
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));
@@ -173,17 +178,18 @@ test('Dual-affinity runtime definitions keep both printed affinities and deploym
 });
 
 test('Source holds and deferred cards stay outside play, and named forms stay outside rewards and saved decks', () => {
+  const d3 = createPlayableCatalog(fixed, { ordinary: d3Additions, rivalOnly: rivalOnly.slice(0, 2), generated });
   const starter = original.decks[original.selectedDeckId];
   for (const id of ['card_3', 'card_38', 'card_48', 'card_70', 'card_83',
     'card_301', 'card_425', 'card_438', 'card_482', 'card_29', 'card_41']) {
-    assert(!Object.hasOwn(catalog.cardsById, id));
-    assert(!Object.hasOwn(deckCardsById, id));
-    assert(!rewardCardIds.includes(id));
+    assert(!Object.hasOwn(d3.cardsById, id));
+    assert(!Object.hasOwn(d3.deckCardsById, id));
+    assert(!d3.rewardCardIds.includes(id));
     const profile = { ...original, collection: { ...original.collection, [id]: 1 } };
     const cards = { ...starter.cards, card_16: starter.cards.card_16 - 1, [id]: 1 };
     const draft = { id: 'held-card-deck', name: 'Held card deck', cards };
     const saved = saveDeck(profile, draft);
-    assert.throws(() => selectDeck(saved, draft.id, deckCardsById), /not a legal deck/);
+    assert.throws(() => selectDeck(saved, draft.id, d3.deckCardsById), /not a legal deck/);
   }
   for (const id of catalog.generatedCardIds) {
     assert(Object.hasOwn(catalog.cardsById, id));
@@ -195,6 +201,26 @@ test('Source holds and deferred cards stay outside play, and named forms stay ou
     assert.throws(() => saveDeck(original, { id: 'generated-form', name: 'Generated form', cards }), new RegExp(`invalid card ID ${id}`));
   }
 });
+
+for (const { id, name } of rivalOnly.slice(2)) {
+  test(`${name} is available in an explicit Rival recipe outside the reward and saved-deck pools`, () => {
+    assert.equal(catalog.cardsById[id].rarity, 'Special');
+    assert(!Object.hasOwn(deckCardsById, id));
+    assert(!rewardCardIds.includes(id));
+    const { starter_fire_earth: starter, rival_fixed: rival } = decksById;
+    for (const { recipe } of [starter, rival]) assert(!Object.hasOwn(recipe, id));
+    const recipe = { ...rival.recipe, card_16: rival.recipe.card_16 - 1, [id]: 1 };
+    const explicit = { ...decksById, rival_fixed: { ...rival, recipe } };
+    const state = createInitialState();
+    dealOpeningHands(state, explicit, () => 0.999);
+    assert.equal(state.participants.rival.hand.filter(copy => copy.cardId === id).length, 1);
+    assert(!state.participants.player.hand.some(copy => copy.cardId === id));
+    const profile = { ...original, collection: { ...original.collection, [id]: 1 } };
+    const cards = { ...starter.recipe, card_16: starter.recipe.card_16 - 1, [id]: 1 };
+    const saved = saveDeck(profile, { id: 'reserved-deck', name: 'Reserved card', cards });
+    assert.throws(() => selectDeck(saved, 'reserved-deck', deckCardsById), /not a legal deck/);
+  });
+}
 
 test('Deck Renewal stays unavailable before Increment 4 and retains its extra discard when enabled', () => {
   const deckRenewal = 'card_440';

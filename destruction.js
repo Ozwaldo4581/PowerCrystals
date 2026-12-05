@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { addFreshHandCard, returnToHand } from './direct-hand-effects.js';
+import { ownedTerrainCount } from './economy.js';
 import { clearStatus, consumeStatus } from './shared-status.js';
 import { applyBankCredit, creatureRuleGates } from './status-rule-gates.js';
 
@@ -9,13 +10,14 @@ export function lastDestroyedCreature(state) {
 }
 
 /** Record a confirmed death, preserving the legacy instance ledger for match audits. */
-export function recordCreatureDestruction(state, death, { source, previousStats, defeated }) {
+export function recordCreatureDestruction(state, death, { source, previousStats, defeated, coalGolemAward }) {
   const { instance } = death;
   if (state.creatureDeaths.some(record => record.instance.instanceId === instance.instanceId)) return null;
   state.creatureDeaths.push(Object.freeze(death));
   state.destructionCount++;
   const record = Object.freeze({ ...death, cardId: instance.cardId,
-    source: Object.freeze(source), previousStats: Object.freeze(previousStats), ...(defeated && { defeated }) });
+    source: Object.freeze(source), previousStats: Object.freeze(previousStats), ...(defeated && { defeated }),
+    ...(coalGolemAward && { coalGolemAward: Object.freeze(coalGolemAward) }) });
   state.destructionHistory.push(record);
   return record;
 }
@@ -25,11 +27,15 @@ export function destroyBoardCreature(state, spaceId, { kind = 'spell', actor, ca
   const tile = state.territories[spaceId];
   if (!tile?.creature || !tile.owner) return null;
   const { instance, attack, health, maxHealth } = tile.creature;
+  const effectDestruction = kind === 'spell' || kind === 'activated-ability';
+  const fireCount = effectDestruction && instance.cardId === 'card_70' ? ownedTerrainCount(state, tile.owner, 'Fire') : null;
+  const coalGolemAward = fireCount === null ? null : { controller: tile.owner, fireCount, amount: 50 * fireCount };
   const death = { controller: tile.owner, instance, kind, ...(kind === 'spell' && { spellId: cardId }), spaceId };
   const record = recordCreatureDestruction(state, death, { source: { kind, actor, cardId },
-    previousStats: previousStats ?? { attack, health, maxHealth } });
+    previousStats: previousStats ?? { attack, health, maxHealth }, coalGolemAward });
   if (!record) return null;
-  if (kind === 'spell' || kind === 'activated-ability') {
+  if (effectDestruction) {
+    if (coalGolemAward) applyBankCredit(state, coalGolemAward.controller, coalGolemAward.amount, 'Coal Golem');
     if (tile.status?.id === 'death-bounty') {
       applyBankCredit(state, tile.status.appliedBy, 5 * record.previousStats.maxHealth, 'Death Bounty');
       consumeStatus(state, 'territory', spaceId, 'spell-destruction', 'on destruction');

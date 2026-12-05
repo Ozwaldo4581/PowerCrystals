@@ -3,6 +3,7 @@ import { ABILITY, INITIATIVE, beforeCombatEquipment, getCreatureAbility, hasAbil
 import { equipmentStatModifiers } from './combat-stat-abilities.js';
 import { creatureCardUseReason, equipmentSelectionBlockReason } from './status-rule-gates.js';
 import { CARD_USE, quoteCardCost } from './card-costs.js';
+import { generalCreaturePoolIssue } from './general-creature-pool.js';
 import { SHARE_ELEMENTS } from './shares.js';
 
 // Only items whose entire printed effect is supported are eligible.
@@ -55,6 +56,7 @@ const EQUIPMENT_BONUSES = {
   card_296: { affinityOverride: 'Neutral' },
   card_297: { scrollAttack: 50 },
   card_299: { health: 50 },
+  card_301: { randomCreatureForm: true },
   card_302: {},
   card_303: { firstStrike: true },
   card_304: { health: 40 },
@@ -107,6 +109,8 @@ export function checkEquipment(participant, creatureId, instanceId, cardsById,
     attack: card.attack, health: card.maxHealth, ...(transfer ? { equipmentCreature: true, ...transfer } : { assist: true }),
   } : equipmentBonuses(card.id);
   if (!bonuses) return { ok: false, reason: 'This equipment is unavailable in this version of the game.' };
+  const poolIssue = bonuses.randomCreatureForm && generalCreaturePoolIssue(cardsById);
+  if (poolIssue) return { ok: false, reason: poolIssue };
   const forbidden = !supportingCreature && cardsById[creatureId]?.forbiddenEquipment.includes(card.itemType);
   const price = quoteCardCost(state, participant.id, card, cardsById, CARD_USE.EQUIPMENT);
   const { cost } = price;

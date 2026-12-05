@@ -3,6 +3,8 @@ import { deployedCombatModifier } from './combat-stat-abilities.js';
 import { territoryOwner } from './economy.js';
 
 const effects = Object.freeze({
+  hush: { cards: { card_5: 'Hush Stone' }, label: 'Combat followups blocked',
+    description: 'Neither creature can begin new After combat or On defeat effects.' },
   bounty: { cards: { card_8: 'Bounty Stone' }, label: 'Two turn-start draws',
     description: 'Either participant draws two cards at the start of their turn.' },
   ward: { cards: { card_9: 'Ward Stone' }, label: 'Magical damage reduced',
@@ -11,6 +13,8 @@ const effects = Object.freeze({
     description: 'Creatures controlled by either participant cannot use activated abilities.' },
   'summon-requirements': { cards: { card_20: 'Gate Stone' }, label: 'Summoning requirements waived',
     description: 'Either participant may deploy a hand creature without meeting its terrain ownership or additional discard requirements.' },
+  sanctuary: { cards: { card_21: 'Sanctuary Stone' }, label: 'Instant player targeting blocked',
+    description: 'Neither participant can be targeted by instant spells or activated abilities, except for status cleansing.' },
   stride: { cards: { card_25: 'Stride Stone' }, label: 'Normal rolls restricted to 4–6',
     description: 'Either participant’s normal die yields only 4, 5 or 6.' },
   tithe: { cards: { card_26: 'Tithe Stone' }, label: 'Tithe prices',
@@ -19,6 +23,10 @@ const effects = Object.freeze({
     description: 'Spell and activated terrain changes and effects that lower territory levels are blocked.' },
   anchor: { cards: { card_28: 'Anchor Stone' }, label: 'Move and Exchange blocked',
     description: 'Either participant’s Move Creature and Exchange Creature commands are blocked.' },
+  solitude: { cards: { card_38: 'Solitude Stone' }, label: 'Duplicate hand deployment blocked',
+    description: 'A hand creature can deploy only if another copy of its permanent definition will not remain on the board.' },
+  renewal: { cards: { card_43: 'Renewal Stone' }, label: 'Combat regeneration',
+    description: 'Surviving creatures regenerate during combat while an active Renewal Stone remains on the board.' },
   'defending-first-strike': { cards: { card_49: 'Watch Stone' }, label: 'Defending First strike',
     description: 'All defending creatures gain First strike during combat preparation.' },
   'combat-modifier': { label: 'Combat stat modifiers',

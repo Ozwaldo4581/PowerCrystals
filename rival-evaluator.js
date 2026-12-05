@@ -4,10 +4,11 @@ import { deriveShareMarket, qualifyingShareDividend, SHARE_ELEMENTS } from './sh
 import { activatedAbility } from './activated-abilities.js';
 import { movementDirectionOptions, movementRollRule } from './movement-status.js';
 import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
-import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatRelocationTerritories, combatSetupOutcomes,
-  equipmentReturnDestination, landingCaptureEntryDefinition, prepareCombat, resolveBeforeCombat, resolveCombat } from './combat.js';
+import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatRelocationTerritories, combatFormOutcomes, combatSetupOutcomes,
+  equipmentReturnDestination, landingCaptureEntryDefinition, prepareCombat, resolveCombat } from './combat.js';
 import { combatAttackBlockReason, combatEffectSuppressed, combatSuppressionSource } from './combat-abilities.js';
 import { playerCombatFormId } from './combat-forms.js';
+import { transformBoardCreature } from './creature-transformations.js';
 import { poisonDamage } from './combat-hostile-status.js';
 import { combatChanceOutcomes, combatDrawCount } from './combat-events.js';
 import { hitTransformationTargetId } from './combat-followups.js';
@@ -131,6 +132,7 @@ function playerStatusValue(s, pid, economy, cards) {
   const weight = durationWeight(s, pid, status);
   switch (status.id) {
     case 'spell-guard': return 28;
+    case 'open-roads': return weight * Math.min(70, enemyTerritories.reduce((sum, t) => sum + t.toll, 0) / 9);
     case 'truce': return weight * (Math.min(70, enemyTerritories.reduce((sum, t) => sum + t.toll, 0) / 9) - 5 * availableCreatures);
     case 'summon-ban': return -weight * Math.min(80, 24 * availableCreatures + 4 * ownTerritories.length);
     case 'hand-stipend': return (p.position === 0 ? 24 : baseDistance(p.position, p.direction)) * p.hand.length * 1.9;
@@ -440,6 +442,17 @@ function vacantMovementValue(s, actor, spaceId, cards) {
 function spellScore(s, action, ctx) {
   const { economy, cards, baseline } = ctx, { quote: q } = action;
   if (q.spell.family) {
+    if (q.target.transformationOutcomes) {
+      const after = forkPublic(s);
+      const resolution = commitSpell(after, R, action.instanceId, action.targetId, cards, undefined, {
+        project: true, discardInstanceIds: action.discardInstanceIds,
+        rng: () => { throw new Error('Rival projections cannot sample match randomness.'); },
+      });
+      if (!resolution.ok) return -Infinity;
+      const cost = handChangeScore(s, after, cards, economy, economy, action.instanceId);
+      return generalTransformedPosition(after, q.target.destination.id, q.target.transformationOutcomes, cards,
+        (position, updated) => boardValue(position, updated, cards) + changedStopScore(s, position, ctx)) - baseline - W.cardUse + cost;
+    }
     const outcomes = q.target.vacantSpaceIds ?? [undefined];
     return mean(outcomes.map(spaceId => directSpellScore(s, action, ctx, spaceId)));
   }
@@ -722,7 +735,19 @@ function transformedPositionValue(after, spaceId, fight, cards) {
 // Build a matrix using only public legal replies. Redundant opposing copies are
 // equivalent; our own exact instances are all checked. Cache shape by outcome
 // and persistent Health, before charging the contemplated equipment.
+function* preparedCombatOutcomes(battle, loadout) {
+  for (const { beforeCombat, probability: formProbability } of combatFormOutcomes(battle, loadout)) {
+    for (const { setupRolls, probability } of combatSetupOutcomes(battle, loadout, beforeCombat)) {
+      yield { encounter: prepareCombat(battle, loadout, { setupRolls, beforeCombat }), probability: formProbability * probability };
+    }
+  }
+}
+
 export function equipmentPlan(s, battle, role, cards) {
+  // A landing preview may already have applied known forms. General form forecasts begin at entry.
+  if (battle.enteringBattle && (battle.unresolvedForms || [R, P].some(id => s.participants[id].hand.some(copy => copy.cardId === 'card_301')))) {
+    battle = battle.enteringBattle;
+  }
   // A projected matchup carries public creature IDs. Resolve forms with the public definition map.
   if (!battle.cardDefinitions) battle = Object.defineProperty({ ...battle }, 'cardDefinitions', { value: cards });
   const enemyRole = role === 'invader' ? 'defender' : 'invader';
@@ -739,7 +764,6 @@ export function equipmentPlan(s, battle, role, cards) {
     const values = replies.map(reply => {
       const loadout = { [role]: equipment, [enemyRole]: reply };
       const committedEquipment = { [R]: equipment, [P]: reply };
-      const beforeCombat = resolveBeforeCombat(battle, loadout);
       function scoreFight({ hands, fight }) {
         const tile = combatTerritory(originalTile, fight);
         const granted = applyCombatShareGrants(s.participants, fight.shareGrants);
@@ -846,8 +870,7 @@ export function equipmentPlan(s, battle, role, cards) {
       const controllerChoiceReached = Symbol('forecast requires a controller choice');
       // Treat setup rolls as chance outcomes within each opponent equipment choice.
       // The existing cautious reply weighting applies to the equipment choices.
-      for (const { setupRolls, probability: setupProbability } of combatSetupOutcomes(battle, loadout, beforeCombat)) {
-        const encounter = prepareCombat(battle, loadout, { setupRolls, beforeCombat });
+      for (const { encounter, probability: setupProbability } of preparedCombatOutcomes(battle, loadout)) {
         const run = ({ checkChance, chooseCombatOption, chooseRelocationSpace }) => {
           const hands = projectCombatHandEffects(s, committedEquipment, cards, economy);
           const fight = resolveCombat(encounter, { shareState: s, applyHandEffect: hands.apply, checkChance, chooseCombatOption,
@@ -947,15 +970,32 @@ function debtScore(s, q, ctx) {
     Math.min(q.excess, W.reserve - Math.min(W.reserve, r.crystals)) * W.cashUse + waitingScore;
 }
 
+function generalTransformedPosition(after, spaceId, outcomes, cards, scorePosition) {
+  const tile = after.territories[spaceId];
+  const creature = tile.creature;
+  // Costs and clearance were projected once. Each possible result starts from the same public resident.
+  return mean(outcomes.map(id => {
+    tile.creature = { ...creature };
+    transformBoardCreature(after, spaceId, cards[id]);
+    return scorePosition(after, deriveEconomy(after));
+  }));
+}
+
 function evolutionPositionValue(state, action, actor, cards, scorePosition) {
   const outcomes = action.quote?.target?.transformationOutcomes ?? [undefined];
+  const { spaceId } = action.command;
+  if (action.quote?.target?.generalRandom) {
+    const after = forkPublic(state);
+    const applied = executeTerritoryCommand(after, actor, action.command, cards, { project: true });
+    if (!applied.ok) return -Infinity;
+    return generalTransformedPosition(after, spaceId, outcomes, cards, scorePosition);
+  }
   return mean(outcomes.map(projectResultCardId => {
     const after = forkPublic(state);
     const applied = executeTerritoryCommand(after, actor, action.command, cards, { project: true, projectResultCardId });
     if (!applied.ok) return -Infinity;
-    const next = scorePosition(after, applied);
+    const next = scorePosition(after, deriveEconomy(after));
     if (!projectResultCardId) return next;
-    const { spaceId } = action.command;
     const territory = after.territories[spaceId];
     const fighter = { cardId: projectResultCardId, combatStatus: territory.status,
       combatEffectsDisabled: Boolean(combatSuppressionSource({ invader: {}, defender: { combatStatus: territory.status } })) };
@@ -987,8 +1027,7 @@ function score(s, a, ctx) {
     case 'summon':
     case 'command': {
       if (a.quote?.target?.transformationOutcomes) {
-        return evolutionPositionValue(s, a, R, cards, after => {
-          const updated = deriveEconomy(after);
+        return evolutionPositionValue(s, a, R, cards, (after, updated) => {
           return boardValue(after, updated, cards) + handChangeScore(s, after, cards, economy, updated) + changedStopScore(s, after, ctx);
         }) - baseline - W.commandFriction;
       }
@@ -1034,7 +1073,7 @@ function quickFollowUpValue(state, economy, cards) {
     for (const action of commandCandidates(state, P, cards, undefined, true)) {
       const { command, quote } = action;
       if (quote.target?.transformationOutcomes) {
-        const next = evolutionPositionValue(state, action, P, cards, after => boardValue(after, deriveEconomy(after), cards));
+        const next = evolutionPositionValue(state, action, P, cards, (after, updated) => boardValue(after, updated, cards));
         worst = Math.min(worst, next - baseline);
         continue;
       }

@@ -153,6 +153,7 @@ const equipmentHitEffects = Object.freeze({
 
 const atMost30Health = fighter => (fighter.currentMaxHealth ?? fighter.permanentMaxHealth) <= 30;
 const creatureInstantDeath = Object.freeze({
+  card_41: [50],
   card_46: [60, atMost30Health],
   card_58: [50],
   card_138: [80, fighter => hasAffinity(fighter, 'Neutral')],
@@ -331,8 +332,7 @@ const equipmentAfterCombat = Object.freeze({
 });
 
 const antiRegenerationEffects = Object.freeze({
-  card_264: (fighters, role, source, context) => context.regenerated(opponent(role)) &&
-    destroyCombatant(fighters, role, opponent(role), source, 'equipment', context),
+  card_264: (fighters, role, source, context) => destroyCombatant(fighters, role, opponent(role), source, 'equipment', context),
 });
 
 const armedCreatureEffects = Object.freeze({
@@ -348,7 +348,9 @@ function resolveEffect(fighters, role, context, { type, kind, registry }, defeat
   const sourceCardId = kind === 'equipment' ? equipmentId(fighter) : fighter.cardId;
   const effect = registry[sourceCardId];
   if (!effect || (type !== 'defeat_effect' && !fighter.alive) || effectsSuppressed(context, role, type, kind)) return;
-  if ((type === 'after_combat' || type === 'defeat_effect') && context.afterCombatBlocked?.(role, type, kind)) return;
+  const afterCombat = type === 'after_combat' || type === 'anti_regeneration' || type === 'creature_self_destruction';
+  if ((afterCombat || type === 'defeat_effect') &&
+    context.afterCombatBlocked?.(role, afterCombat ? 'after_combat' : type, kind, sourceCardId)) return;
 
   const result = effect(fighters, role, sourceCardId, context, permanentStats(fighter), defeated);
   if (!result) return;
@@ -387,6 +389,7 @@ export function resolveVictoryEffects(fighters, role, context, defeated) {
 }
 
 export function resolveAntiRegeneration(fighters, role, context) {
+  if (!context.regenerated(opponent(role))) return;
   resolveEffect(fighters, role, context, { type: 'anti_regeneration', kind: 'equipment', registry: antiRegenerationEffects });
 }
 

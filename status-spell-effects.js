@@ -110,6 +110,7 @@ function quoteGrowth(state, id, modifiers, channel) {
 function territoryOptions(state, actor, spell, cardsById, sourceCardId, { onTargetBlocked, channel, instance: sourceInstance }) {
   return Object.entries(state.territories).flatMap(([key, tile]) => {
     if (!tile.owner || !tile.creature || (spell.cleansing && !tile.status)) return [];
+    if (spell.ownedByActor && tile.owner !== actor) return [];
     const id = Number(key);
     const { instance } = tile.creature;
     if (spell.selfOnly && instance !== sourceInstance) return [];

@@ -1,4 +1,5 @@
 import { loadFixedDecks } from './fixed-decks.js';
+import { assertCompleteGeneralCreaturePool, GENERAL_TRANSFORMATION_SOURCE_IDS } from './general-creature-pool.js';
 
 const ordinaryRarities = ['Common', 'Uncommon', 'Rare'];
 const ordinaryElements = ['Fire', 'Water', 'Earth', 'Air'];
@@ -68,6 +69,13 @@ export function createPlayableCatalog(fixedDecks, { ordinary = [], rivalOnly = [
     }
   }
 
+  if (GENERAL_TRANSFORMATION_SOURCE_IDS.some(id => Object.hasOwn(cardsById, id))) {
+    if (!GENERAL_TRANSFORMATION_SOURCE_IDS.every(id => Object.hasOwn(deckCardsById, id))) {
+      throw new Error('Register all four general transformation sources together.');
+    }
+    assertCompleteGeneralCreaturePool(cardsById);
+  }
+
   return Object.freeze({
     cardsById: Object.freeze(cardsById),
     deckCardsById: Object.freeze(deckCardsById),
@@ -110,6 +118,9 @@ export function loadPlayableCatalog() {
     loadExpansionCards(new URL('./assets/power-crystals-expansion-q.json', import.meta.url)),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-r.json', import.meta.url)),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-s.json', import.meta.url)),
+    loadExpansionCards(new URL('./assets/power-crystals-expansion-t.json', import.meta.url)),
+    loadExpansionCards(new URL('./assets/power-crystals-expansion-u.json', import.meta.url)),
+    loadExpansionCards(new URL('./assets/power-crystals-expansion-v.json', import.meta.url)),
   ]).then(([fixedDecks, rivalOnly, generated, ...expansions]) => createPlayableCatalog(fixedDecks, { ordinary: expansions.flat(), rivalOnly, generated })).catch((error) => {
     pending = undefined;
     throw error;

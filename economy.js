@@ -22,6 +22,14 @@ export function ownedTerrainCount(state, participantId, element) {
     tile.element === element && territoryOwner(state, id) === participantId).length;
 }
 
+/** An effect condition can fail after a legal cast without changing the board. */
+export function unmetOwnedTerrainThreshold(state, participantId, threshold) {
+  if (!threshold) return null;
+  const { terrains, count } = threshold;
+  const owned = terrains.reduce((total, terrain) => total + ownedTerrainCount(state, participantId, terrain), 0);
+  return owned >= count ? null : `No effect. Own at least ${count} ${terrains.join(' or ')} territories in total (${owned} owned).`;
+}
+
 /** Pure snapshot: no values are stored on a territory or carried forward between decisions. */
 export function deriveEconomy(state) {
   const market = deriveShareMarket(state);
@@ -56,6 +64,7 @@ export function deriveEconomy(state) {
 /** Actual amount due from this visitor, including participant-specific exemptions. */
 export function landingToll(state, visitor, spaceId, economy = deriveEconomy(state)) {
   const land = economy.territories[spaceId];
-  if (!land || land.owner === visitor || state.participants[visitor]?.status?.id === 'truce') return 0;
+  const statusId = state.participants[visitor]?.status?.id;
+  if (!land || land.owner === visitor || statusId === 'truce' || statusId === 'open-roads') return 0;
   return land.toll;
 }

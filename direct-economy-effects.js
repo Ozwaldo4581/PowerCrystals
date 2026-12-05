@@ -1,7 +1,7 @@
 import { resetDestructionCount } from './destruction.js';
 import { hasAffinity } from './affinities.js';
 import { deployedCreatureSources } from './deployed-effects.js';
-import { ownedTerritoryCount } from './economy.js';
+import { deriveEconomy, ownedTerritoryCount, unmetOwnedTerrainThreshold } from './economy.js';
 import { applySharePriceChange, applyShareReduction, deriveShareMarket, quoteSharePriceChange, SHARE_ELEMENTS, shareQuantity } from './shares.js';
 
 const economy = (scope, operation, parameters) => Object.freeze({ effect: 'economy', scope, operation, ...parameters });
@@ -16,7 +16,9 @@ export const ECONOMY_SPELLS = Object.freeze({
   card_417: economy('opposing-player', 'fixed-loss', { amount: 100 }),
   card_420: economy('caster', 'checkpoint-pass'),
   card_426: economy('area', 'share-prices', { numerator: 70, denominator: 100 }),
+  card_442: economy('opposing-player', 'crystal-transfer', { numerator: 50, denominator: 100 }),
   card_443: economy('area', 'status-tax', { numerator: 30, denominator: 100 }),
+  card_446: economy('caster', 'bank-income', { amount: 500, ownedTerrainThreshold: { terrains: Object.freeze(['Fire', 'Earth']), count: 5 } }),
 });
 
 const orderedParticipants = state => (state.turnOrder?.length ? state.turnOrder : Object.keys(state.participants))
@@ -55,6 +57,8 @@ const plan = (summary, changes) => ({ ok: true, summary, ...changes, commitKey: 
 export function previewEconomySpell(state, actor, spell, target, { cost = 0, cardsById } = {}) {
   const selected = economySpellTargets(state, actor, spell).find(option => option.id === target?.id);
   if (!selected) return reject('Choose a current legal target.');
+  const noEffect = unmetOwnedTerrainThreshold(state, actor, spell.ownedTerrainThreshold);
+  if (noEffect) return plan(noEffect, {});
   const affected = spell.scope === 'area' ? orderedParticipants(state) : [state.participants[selected.playerId]];
   switch (spell.operation) {
     case 'share-prices': {
@@ -86,9 +90,25 @@ export function previewEconomySpell(state, actor, spell, target, { cost = 0, car
       return plan(`Steal ${amount} C from ${target.name} (${count} spell and item cards at ${spell.amount} C each, limited by their wallet).`,
         { theft: { playerId: target.id, count, amount } });
     }
+    case 'crystal-transfer': {
+      const target = state.participants[selected.playerId];
+      const amount = Math.floor(Math.max(0, target.crystals) * spell.numerator / spell.denominator);
+      return plan(`Steal ${amount} C from ${target.name} (${target.crystals} → ${target.crystals - amount} C).`,
+        { theft: { playerId: target.id, amount } });
+    }
+    case 'bank-income':
+      return plan(`Gain ${spell.amount} C from the bank.`, { gains: [{ playerId: actor, amount: spell.amount }] });
     case 'territory-income': {
       const gains = affected.map(player => ({ playerId: player.id, amount: ownedTerritoryCount(state, player.id) * spell.amount }));
       return plan(gains.map(({ playerId, amount }) => `${state.participants[playerId].name} gains ${amount} C from the bank.`).join(' '), { gains });
+    }
+    case 'standing-income': {
+      const { participants } = deriveEconomy(state);
+      const ownPower = participants[actor].totalPower - cost;
+      const leadingPower = Math.max(...Object.entries(participants).filter(([id]) => id !== actor).map(([, totals]) => totals.totalPower));
+      const standing = ownPower >= leadingPower ? 1 : 2;
+      const amount = standing * spell.amount;
+      return plan(`Gain ${amount} C from the bank at standing ${standing}.`, { gains: [{ playerId: actor, amount }], standing });
     }
     case 'creature-income': {
       const count = deployedCreatureSources(state).filter(({ cardId }) => hasAffinity(cardsById?.[cardId], spell.affinity)).length;

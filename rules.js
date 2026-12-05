@@ -13,15 +13,17 @@ import { activatedAbility } from './activated-abilities.js';
 import { entryEffects, makeEntryStatus, resolveNormalEntry } from './entry-actions.js';
 import { forkPublic } from './rival-public.js';
 import { checkEquipment } from './equipment.js';
+import { generalCreaturePoolIssue, sampleCreatureOutcome } from './general-creature-pool.js';
 import { quoteCardUseRequirements } from './card-use-requirements.js';
 import { CARD_USE, quoteCardCost } from './card-costs.js';
-import { checkDeployment, payDeployment } from './creature-deployment.js';
+import { checkDeployment, exchangeDeployedCreature, payDeployment } from './creature-deployment.js';
 import { movementDirectionOptions, movementRollRule, movementRule, makeMovementStatus, statusDeadline } from './movement-status.js';
 import { planMovementRoute } from './participant-movement.js';
 import { transportationTargets } from './transportation-spells.js';
 import { applyStatus, clearStatus, consumeStatus, expirePhaseStatuses, finishStatusTurn, statusDefinition } from './shared-status.js';
 import { DIRECT_SPELL_FAMILIES, spellCanTargetAffinity, spellEffect, spellTargetLabel } from './spell-effects.js';
-import { AFTER_PAYMENT, checkStatusTarget, quoteAutomaticProtection, resolveAutomaticProtection, territoryProtectionReason } from './status-protections.js';
+import { AFTER_PAYMENT, checkStatusTarget, instantPlayerTargetRestriction, quoteAutomaticProtection,
+  resolveAutomaticProtection, territoryProtectionReason } from './status-protections.js';
 import { DEFAULT_HAND_LIMIT, PRIVATE_PILE_LIMIT, addFreshHandCard, applyCardEffectDraw, discardHandCard, removeMatchingCardCopies,
   returnSpentToDrawPile, returnToHand, takeDrawPileCard } from './direct-hand-effects.js';
 import { destroyBoardCreature, lastDestroyedCreature } from './destruction.js';
@@ -510,7 +512,7 @@ export function commitEquipment(state, actor, decision, instanceId, cardsById, r
     }
     loadout.invader = current.equipment;
   }
-  const beforeCombat = resolveBeforeCombat(battle, loadout);
+  const beforeCombat = resolveBeforeCombat(battle, loadout, ({ outcomes }) => sampleCreatureOutcome(outcomes, rng));
   const setupRolls = sampleCombatSetup(battle, loadout, rng, beforeCombat);
   const encounter = prepareCombat(battle, loadout, { setupRolls, beforeCombat });
   // Both commitments are now locked. Apply them without any intermediate render.
@@ -918,6 +920,10 @@ export function checkSpell(state, actor, instanceId, cardsById, discardInstanceI
   if (definition?.kind !== 'spell') return reject('Choose a spell from your hand.');
   const spell = spellEffect(definition.id);
   if (!spell) return reject('This spell does not have a registered effect.');
+  const poolIssue = spell.randomCreature && generalCreaturePoolIssue(cardsById);
+  if (poolIssue) return reject(poolIssue);
+  const targetRestriction = instantPlayerTargetRestriction(state, spell, { channel: 'spell', definition });
+  if (targetRestriction) return reject(targetRestriction);
   const price = quoteCardCost(state, actor, definition, cardsById, CARD_USE.SPELL);
   const { cost } = price;
   if (caster.crystals < cost) return { ...reject(`Requires ${cost} C; only ${caster.crystals} C available.`), cost, price };
@@ -935,6 +941,22 @@ export function checkSpell(state, actor, instanceId, cardsById, discardInstanceI
   }
   return { ...requirements, instance, definition, spell, effect: spell.effect, statusId: spell.statusId, cost, price, targets,
     blockedTargets, extraCast: Boolean(spell.extraCast) };
+}
+
+function reservedEffectRecord(definition, effect) {
+  if (definition.rarity !== 'Special' || !effect) return undefined;
+  const { changes, drawn, gains, theft, marketChanges, statusChanges, negated, sourceDestroyed } = effect;
+  return {
+    ...(changes && { board: changes.map(({ id, owner, kind, before, after }) => ({ id, owner, kind, before, after })) }),
+    ...(drawn !== undefined && { drawn }),
+    ...(gains && { gains }),
+    ...(theft && { theft }),
+    ...(marketChanges && { marketChanges }),
+    ...(statusChanges && { statuses: statusChanges.map(({ id, scope, previousStatus, status }) =>
+      ({ id, scope, from: previousStatus?.id ?? null, to: status?.id ?? null })) }),
+    ...(negated && { negated }),
+    ...(sourceDestroyed && { sourceDestroyed }),
+  };
 }
 
 const vacantSpellTerritory = 'Destroy the creature and reset its territory to vacant Level 1, preserving terrain.';
@@ -975,10 +997,14 @@ export function previewSpell(state, actor, instanceId, targetId, cardsById, disc
   let spellChoice;
   if (target.choiceKind && !automaticProtection) {
     const id = JSON.stringify([actor, state.round, state.turnIndex, instanceId, target.id,
-      target.controller, target.instance.instanceId, target.instance.cardId]);
+      target.controller, target.instance?.instanceId, target.instance?.cardId]);
     decision = { id, kind: target.choiceKind, controller: actor, options: target.options };
     if (choiceSelection) {
-      if (choiceSelection.decisionId !== id) return reject('This spell choice is no longer available.');
+      if (choiceSelection.decisionId !== id ||
+        (choiceSelection.controller !== undefined && choiceSelection.controller !== actor) ||
+        (choiceSelection.kind !== undefined && choiceSelection.kind !== decision.kind)) {
+        return reject('This spell choice is no longer available.');
+      }
       const option = controllerChoiceOption(decision, actor, choiceSelection.optionId);
       if (!option) return reject('Choose a current legal spell option.');
       target = option.plan;
@@ -1079,9 +1105,12 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
     options.choiceSelection ?? expected?.spellChoice);
   if (!quote.ok) return quote;
   if (quote.awaitingChoice) return reject('Choose a legal spell option before casting.');
+  if (options.project && options.projectResultCardId !== undefined &&
+    !quote.target.transformationOutcomes?.includes(options.projectResultCardId)) return reject('Invalid projected transformation result.');
   const { instance, target, cost, effect, definition, status, extraCast, summary, spell, discards, automaticProtection } = quote;
   if (expected && (expected.instance !== instance || expected.cost !== cost || expected.target.id !== target.id ||
     expected.target.instance !== target.instance || expected.target.previousStatus !== target.previousStatus ||
+    expected.target.exchange?.instance !== target.exchange?.instance ||
     expected.target.label !== target.label || expected.summary !== summary || expected.commitKey !== quote.commitKey ||
     expected.automaticProtection?.status !== automaticProtection?.status ||
     expected.spellChoice?.decisionId !== quote.spellChoice?.decisionId || expected.spellChoice?.optionId !== quote.spellChoice?.optionId ||
@@ -1154,9 +1183,13 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
   const privatePileSpell = spell.action === 'inspect-take' || spell.action === 'inspect-destroy';
   const awaitsPrivatePileChoice = !options.project && effectResult?.inspected > 0;
   const structuralSpell = spell.family === 'structural';
-  const spellDetails = (transformations || privatePileSpell || structuralSpell) && { action: 'cast', actor, sourceCardId: definition.id, sourceInstanceId: instanceId,
+  const reservedEffect = reservedEffectRecord(definition, effectResult);
+  const spellDetails = (transformations || privatePileSpell || structuralSpell || quote.spellChoice || reservedEffect) && { action: 'cast', actor, sourceCardId: definition.id, sourceInstanceId: instanceId,
     cost, discardedInstanceIds: discards.map(copy => copy.instanceId), ...(transformations && { transformations }),
     ...(quote.spellChoice && { spellChoice: quote.spellChoice }),
+    ...(effectResult?.creatureExchange && { creatureExchange: effectResult.creatureExchange }),
+    ...(effectResult?.wishId && { wishId: effectResult.wishId }),
+    ...(reservedEffect && { reservedEffect }),
     ...(effectResult?.battle?.spellCombat && { spellCombat: {
       ...effectResult.battle.spellCombat, controller: effectResult.battle.invader.controller,
       creature: effectResult.battle.invader.instance, spaceId: effectResult.battle.spaceId,
@@ -1365,6 +1398,8 @@ export function checkActivatedAbility(state, actor, spaceId, cardsById) {
   const { cost } = ability;
   const blockReason = activatedAbilityBlockReason(state, site.territory);
   if (blockReason) return { ...reject(blockReason), definition, cost };
+  const targetRestriction = instantPlayerTargetRestriction(state, ability, { channel: 'activated', definition });
+  if (targetRestriction) return { ...reject(targetRestriction), definition, cost };
   const wallet = state.participants[actor].crystals;
   if (wallet < cost) return { ...reject(`Requires ${cost} crystals; you have ${wallet}.`), definition, cost };
   if (ability.family === 'movement') {
@@ -1376,6 +1411,8 @@ export function checkActivatedAbility(state, actor, spaceId, cardsById) {
     cardsById[ability.resultCardId].id !== ability.resultCardId)) return reject('The transformation result is unavailable.');
   const missingResult = ability.resultCardIds?.find(id => cardsById[id]?.kind !== 'creature' || cardsById[id].id !== id);
   if (missingResult) return reject(`The transformation result ${missingResult} is unavailable.`);
+  const poolIssue = ability.randomCreature && generalCreaturePoolIssue(cardsById);
+  if (poolIssue) return reject(poolIssue);
   const domain = DIRECT_SPELL_FAMILIES[ability.family];
   const blockedTargets = [];
   const options = {
@@ -1456,7 +1493,8 @@ function planCommand(state, actor, command, cardsById) {
       description = `changed space ${spaceId} from ${element} to ${target}`;
       break;
     case 'exchange': {
-      exchange = checkDeployment(state, actor, site, target, cardsById, command.discardInstanceIds);
+      exchange = checkDeployment(state, actor, site, target, cardsById, command.discardInstanceIds, false,
+        { outgoingCreatureId: creature.instance.instanceId });
       if (!exchange.ok) return exchange;
       const { instance, definition } = exchange;
       cost = exchange.cost;
@@ -1493,7 +1531,12 @@ function applyCommandActivation(state, actor, plan, cardsById, options, actionDe
     destroyCreature,
     releaseTerritory: (id, proceeds) => releaseOwnedTerritory(state, actor, id, proceeds),
   });
-  if (!guard && ability.sourceFate === 'destroy') destroyCreature(spaceId);
+  const destroysSource = !guard && ability.sourceFate === 'destroy';
+  if (destroysSource && state.territories[spaceId]?.creature?.instance === instance) {
+    destroyCreature(spaceId);
+    if (definition.rarity === 'Special') effectResult.sourceDestroyed = true;
+    effectResult.summary += ` ${definition.name} is then destroyed.`;
+  }
   if (!guard && ability.sourceFate === 'return' && state.territories[spaceId]?.creature?.instance === instance) {
     vacateTerritory(state, spaceId);
     const owner = state.participants[actor];
@@ -1502,14 +1545,18 @@ function applyCommandActivation(state, actor, plan, cardsById, options, actionDe
       addFreshHandCard(owner, definition.id, HAND_LIMIT).zone;
   }
   const transformation = effectResult.transformation;
-  const summary = transformation || effectResult.createdCardId ? effectResult.summary : guard?.summary ?? target.summary;
+  const reportsCommittedEffect = transformation || effectResult.createdCardId || destroysSource;
+  const summary = reportsCommittedEffect ? effectResult.summary : guard?.summary ?? target.summary;
   const { activationChoice } = plan;
   const evolution = target.transformationOutcomes && { action: 'activate', actor, sourceCardId: definition.id,
     sourceInstanceId: instance.instanceId, spaceId, targetId: target.id, cost: plan.cost };
   const creation = effectResult.createdInstance && Object.freeze({ actor, sourceCardId: definition.id, sourceInstanceId: instance.instanceId,
     spaceId, cost: plan.cost, destructionReference: target.destructionReference, card: effectResult.createdInstance, zone: effectResult.creationZone });
+  const reservedEffect = reservedEffectRecord(definition, effectResult);
   const details = transformation ? { ...actionDetails, ...evolution, transformation, ...(activationChoice && { activationChoice }) } :
-    creation ? { ...actionDetails, activationCreation: creation } : actionDetails;
+    creation ? { ...actionDetails, activationCreation: creation } :
+      reservedEffect ? { ...actionDetails, action: 'activate', actor, sourceCardId: definition.id,
+        sourceInstanceId: instance.instanceId, spaceId, cost: plan.cost, reservedEffect } : actionDetails;
   log(state, `${name(state, actor)} ${plan.description} for ${plan.cost} C → ${target.label}. ${summary}`, 'command', details);
   suspendForCardEffectDiscards(state, discards, state.phase);
   const obligations = effectObligations(shortages,
@@ -1583,11 +1630,7 @@ export function executeTerritoryCommand(state, actor, command, cardsById, option
     !plan.target?.transformationOutcomes?.includes(options.projectResultCardId)) return reject('Invalid projected transformation result.');
   const participant = state.participants[actor];
   if (plan.exchange) {
-    const outgoing = state.territories[command.spaceId].creature.instance;
-    payDeployment(state, actor, plan.exchange);
-    // The instance stores identity only. Dropping its board wrapper discards
-    // injuries, permanent stat changes and any creature status.
-    participant.hand.push(outgoing);
+    exchangeDeployedCreature(state, command.spaceId, plan.exchange);
   } else participant.crystals -= plan.cost;
   const actionDetails = state.quickAction ? { quickAction: true, ...state.quickAction } : undefined;
   state.quickAction = null;
@@ -1597,10 +1640,9 @@ export function executeTerritoryCommand(state, actor, command, cardsById, option
     source: { kind: command.kind === 'activate' ? 'activated-ability' : 'command', actor, spaceId: command.spaceId,
       ...(plan.sourceCardId && { cardId: plan.sourceCardId }) } });
   if (relocation && !relocation.ok) return relocation;
-  if (!relocation) {
+  if (!relocation && !plan.exchange) {
     for (const [id, change] of Object.entries(plan.changes)) {
       const tile = state.territories[id];
-      if (plan.clearsStatus) clearStatus(state, 'territory', id, 'when the creature left');
       Object.assign(tile, change);
     }
   }

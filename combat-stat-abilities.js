@@ -8,7 +8,8 @@ const setBoth = (value, when) => add({ attack: 'set', health: 'set' }, value, wh
 const measure = (type, fields = {}) => Object.freeze({ type, ...fields });
 const cardsInPlay = (...cardIds) => measure('inPlay', { cardIds: Object.freeze(cardIds) });
 const countAffinity = (affinity, factor) => measure('creatureCount', { affinity, factor });
-const countTerrains = (terrains, factor) => measure('territoryCount', { terrains: Object.freeze(terrains), factor });
+const countTerrains = (terrains, factor, ownership) =>
+  measure('territoryCount', { terrains: terrains && Object.freeze(terrains), factor, ownership });
 const poor = measure('fewerCrystals');
 const round = measure('round');
 const hand = measure('handCount', { factor: 10 });
@@ -19,12 +20,14 @@ const destructionValue = measure('destructionCount', { factor: 5 });
 const statusOnBattlefield = measure('statusOnBattlefield');
 
 const creatureStats = {
+  card_29: [setAttack(countTerrains(undefined, 10, 'opposing')), setHealth(countTerrains(undefined, 10))],
   card_39: [attack(30, poor), health(-30, poor)],
   card_42: [attack(30, cardsInPlay('card_96', 'card_238')), health(30, cardsInPlay('card_112', 'card_161'))],
   card_45: [setBoth(measure('cardCount', { cardId: 'card_19', factor: 20 }))],
   card_60: [both(measure('standing', { factor: 10 }))],
   card_64: [both(30, measure('opponentAssisted'))],
   card_67: [both(-30, measure('atLeastTerritories', { count: 5 }))],
+  card_70: [both(countTerrains(['Fire'], 10))],
   card_87: [both(measure('cardCount', { cardId: 'card_87', factor: 10 }))],
   card_88: [both(20, statusOnBattlefield)],
   card_90: [setBoth(hand)],
@@ -52,6 +55,7 @@ const creatureStats = {
   card_225: [setBoth(randomStat)],
   card_233: [attack(30), health(-10)],
   card_240: [setAttack(countTerrains(['Fire', 'Earth'], 10))],
+  card_241: [setHealth(countTerrains(['Water', 'Air'], 10))],
   card_245: [setBoth(countTerrains(['Fire', 'Earth'], 15))],
   card_246: [setBoth(countTerrains(['Water', 'Air'], 15))],
   card_293_1: [attack(measure('opponentHandCount', { factor: 10 }))],

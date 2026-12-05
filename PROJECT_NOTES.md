@@ -3,6 +3,14 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34 FINAL — Complete card catalog
+
+Phase 34 starts at merged D3 `3a1ecf1920781ab94d86005a1f25fba6c8f62e4f`. D4 adds Substitute and Seven Wishes. Increment 13 completes Hush Stone, Sanctuary Stone, Solitude Stone, Renewal Stone, Coal Golem and Pyre Hound. Increment 14 releases the four general transformation sources with all 244 eligible ordinary creatures and registers the eight remaining reserved Specials. [D4 implementation](docs/INCREMENT_12_COMPLETION.md#d4-substitute-and-seven-wishes) · [Increment 13](docs/INCREMENT_13_COMPLETION.md) · [Increment 14](docs/INCREMENT_14_COMPLETION.md)
+
+The registry contains **471 ordinary collectibles**, five named match forms and eleven Specials for explicit Rival recipes. The original 50-card production recipes, version 1 profile and nine uniform victory draws remain the current rules. [Catalog reconciliation](docs/PHASE_34_FINAL_COMPLETION.md#catalog-reconciliation) · [Coverage](docs/catalog/implementation-coverage.json)
+
+All 2,398 deterministic cases passed and the production build completed. Chromium matched D3's 18 regression and three layout failures, passed the carried smoke, 24 new desktop and mobile smoke checks and nine live Play Match checks. The 200 fixed-recipe and 48 obligation replays matched exact D3. The ordinary expansion audit passed 480 matches and observed all 244 general creature results across four sources. The reserved audit passed 180 matches across three explicit Rival recipes. [Final verification](docs/PHASE_34_FINAL_COMPLETION.md#verification)
+
 ## Prompt 34D3 — Increment 12 structural movement and spell-phase combat
 
 D3 starts from merged PR #21 at `74e4bee8dac130ff7bc39146d2cc533a254589b0`. Pollen Swarm moves a distinct copy and retains its original. Cart Ride moves a caster-owned creature two spaces and returns the committed spell to its current pile. Scatter Scroll can displace a combatant through the ordered combat exit. Ambush and Nudge share the same remote combat continuation as Cart Ride, with equipment and mandatory decisions assigned to the combatants' controllers. The result and any compulsory settlement finish before the caster resumes their turn. [D3 completion](docs/INCREMENT_12_COMPLETION.md#d3-structural-movement-and-spell-phase-combat) · [D3 rules](docs/RULES_OVERRIDES.md#structural-movement-displacement-and-spell-phase-combat)

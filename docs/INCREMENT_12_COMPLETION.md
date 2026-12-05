@@ -235,3 +235,15 @@ Substitute (`card_438`) is the only remaining ordinary Increment 12 candidate. A
 1. For D4, enumerate Seven Wishes (`card_482`) using the seven documented options, each option's scope and eligible targets, and the two player-status outcomes.
 2. Compose the selected option through the shared spell payment, target protection, mandatory choice and settlement paths. Verify stale selections, one committed cost, and correct continuation in each option.
 3. Exercise Rival forecasts, the legal menu presentation and each committed option. Verify the explicit Rival recipe gate and ordinary deck, collection and reward availability before registering the Special. [Seven Wishes rulings](Power_Crystals_GDD_v1_2.md#b5-seven-wishes) · [Special availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
+
+## D4 Substitute and Seven Wishes
+
+### Implementation
+
+Gate A started from canonical `main` at `3a1ecf1920781ab94d86005a1f25fba6c8f62e4f`, the merge of PR #22. Substitute (`card_438`, Rare, 120 C, Tithe 240 C) uses a creature target and an exact hand-instance choice. The caster can select creatures of either controller. The exchange preserves the land and controller, charges the caster's modified spell price, replaces the creature at printed permanent stats with a clear status, and returns a fresh outgoing card to the owner. The placement keeps terrain and applicable protection checks. Gate B supplies the permanent-ID duplicate check for Solitude Stone. [Owner ruling](RULES_OVERRIDES.md#phase-34-owner-rulings) · [Structural spell rules](../structural-spells.js) · [Shared exchange](../creature-deployment.js)
+
+Seven Wishes (`card_482`, Special, 100 C, Tithe 200 C) commits one payment and one of Market Collapse, Worldquake, Clean Slate, Standing Dividend, Full Recovery, Open Roads or Free Casting. Standing uses Total Power at resolution after payment. Only Open Roads and Free Casting replace the player status. All seven choices use public quotes and shared rule operations. [Composed spells](../composed-spells.js) · [Seven Wishes rules](Power_Crystals_GDD_v1_2.md#b5-seven-wishes)
+
+### Verification
+
+The initial focused run passed 163 cases including 36 new tests and carried D3, deployment, status, economy and entry checks. Catalog validation reported 461 ordinary cards, five generated forms and three reserved Specials. Gate B repeated Gate A tests after Solitude Stone joined the catalog. Browser and simulation results are in the consolidated report. [Focused cases](../scripts/expansion-phase34-gate-a.test.mjs) · [Phase 34 verification](PHASE_34_FINAL_COMPLETION.md#verification)

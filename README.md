@@ -37,6 +37,7 @@ Start the development server or preview the production build, then open these pa
 | [`inspection-checks.html`](./inspection-checks.html) | Runs in-game inspection and card viewer checks at the same desktop sizes, with a separate live checklist. |
 | [`deployment-cost-checks.html`](./deployment-cost-checks.html) | Exercises the exact discard picker in summon, landing invasion and hand exchange. |
 | [`layered-combat-view-checks.html`](./layered-combat-view-checks.html) | Exercises setup previews, Health pools, initiative overrides, consecutive strikes and replay. |
+| [`phase-34-final-smoke.html`](./phase-34-final-smoke.html) | Runs the final catalog's production smoke cases. Use `?gate=A`, `?gate=B`, `?gate=C` or `?gate=D` to run one cohort. |
 
 On `verification.html`, use **Seeded match simulation** to play through the production rules and Rival with a seeded Player policy. Choose a start seed and match count, then select **Run Simulation**. The default is ten matches starting at seed `20270701`. Replay a reported seed by setting the count to one.
 

@@ -24,7 +24,7 @@ export function quoteDefeatReplacement(context, role, defeated) {
   for (const source of options) {
     const rule = ruleFor(source.kind === 'equipment' ? equipmentReplacements : innateReplacements, source.cardId);
     if (!rule || context.effectSuppressed(role, 'defeat_effect', source.kind) ||
-      context.afterCombatBlocked?.(role, 'defeat_effect', source.kind)) continue;
+      context.afterCombatBlocked?.(role, 'defeat_effect', source.kind, source.cardId)) continue;
     // An acquired self-return restores the destroyed instance's underlying definition.
     const definition = context.encounter.cardDefinitions?.[rule.cardId ?? defeated.permanentCardId];
     if (definition?.kind === 'creature') return { kind: rule.kind, definition, source: Object.freeze(source), equipment };

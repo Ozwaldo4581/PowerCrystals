@@ -6,6 +6,10 @@
 | [Rules overrides](RULES_OVERRIDES.md) | Differences between established implementation and GDD v1.2, including decisions for review before adopting the corresponding expansion behavior. |
 | [Master and playable catalogs](catalog/README.md) | Normalized card data, stable reference IDs, and the path from definition to activation. |
 | [Card implementation status](CARD_IMPLEMENTATION_STATUS.md) · [Expansion plan](CARD_EXPANSION_PLAN.md) | Engine audit, per-card tier and availability, initial candidates, and the remaining mechanics roadmap. |
+| [Phase 34 final completion](PHASE_34_FINAL_COMPLETION.md) | Complete catalog reconciliation and verification against merged D3. |
+| [Increment 14 completion](INCREMENT_14_COMPLETION.md) | General transformations and reserved Special effects. |
+| [Increment 13 completion](INCREMENT_13_COMPLETION.md) | Shared global rules, Coal Golem and Pyre Hound. |
+| [Increment 12 completion](INCREMENT_12_COMPLETION.md) | Private choices, structural movement, remote combat, Substitute and Seven Wishes. |
 | [Increment 11 completion report](INCREMENT_11_COMPLETION.md) | Typed combat identities, temporary forms, verification and the remaining named transformation and replacement work. |
 | [Increment 10 completion report](INCREMENT_10_COMPLETION.md) | Ordered combat events through B5, activation rosters and merged B5 verification. |
 | [Increment 9 completion report](INCREMENT_9_COMPLETION.md) | Shared obligations, card prices, automatic protection, verification and the next combat implementation sequence. |
