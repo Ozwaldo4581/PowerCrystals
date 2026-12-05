@@ -1,3 +1,5 @@
+import { lastDestroyedCreature } from './destruction.js';
+
 // This is the only adapter allowed to read live match state for the evaluator.
 // Copy fields explicitly: do not pass the state, UI selection, RNG, card piles,
 // sealed/revealed combat records, or private match capabilities across this boundary.
@@ -53,9 +55,11 @@ function copyObligation(debt) {
 export function rivalPublicState(state) {
   const { round, phase, activeParticipant, turnIndex, turnOrder, hasRolled, boardActionUsed, commandSpaces,
     pendingDiscard, lastLanding, tollObligation, pendingObligations, movement, exchangeVisit, equipmentDecision, quickAction } = state;
+  const latestDeath = lastDestroyedCreature(state);
   return {
     round, phase, activeParticipant, turnIndex, turnOrder: [...turnOrder], hasRolled, boardActionUsed,
     destructionCount: state.destructionCount ?? state.creatureDeaths.length,
+    ...(latestDeath && { lastDestroyedCreature: copyCard(latestDeath) }),
     marketAdjustments: { ...state.marketAdjustments },
     areaStatuses: Object.fromEntries(Object.entries(state.areaStatuses ?? {}).map(([id, status]) => [id, copyStatus(status)])),
     commandSpaces: [...commandSpaces], pendingDiscard: pendingDiscard && {
@@ -86,7 +90,9 @@ export function rivalPublicState(state) {
 // Isolated scratch state for authoritative, deterministic transitions. Simulations
 // never call draw, live movement stepping, equip commitment or combat settlement.
 export function forkPublic(state) {
+  const latestDeath = lastDestroyedCreature(state);
   return { ...state, log: [], creatureDeaths: [], destructionHistory: [], marketAdjustments: { ...state.marketAdjustments }, commandSpaces: [...state.commandSpaces],
+    ...(latestDeath && { lastDestroyedCreature: copyCard(latestDeath) }),
     areaStatuses: { ...state.areaStatuses }, pendingObligations: [...(state.pendingObligations ?? [])],
     territories: Object.fromEntries(Object.entries(state.territories).map(([id, tile]) => [id,
       { ...tile, creature: tile.creature && { ...tile.creature } }])),

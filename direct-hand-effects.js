@@ -15,7 +15,9 @@ export const HAND_SPELLS = Object.freeze({
   card_348: handEffect('destroy-filtered', 'all-hands', { kind: 'item' }),
   card_362: handEffect('destroy-duplicates', 'all-hands'),
   card_370: handEffect('draw', 'caster', { count: 1, createdCardId: 'card_370' }),
+  card_374: handEffect('inspect-take', 'caster'),
   card_379: handEffect('draw', 'player', { count: 1, crystals: 100 }),
+  card_424: handEffect('inspect-destroy', 'opposing-player', { extraCast: true }),
   card_427: handEffect('seek', 'pile-kind'),
   card_431: handEffect('destroy-filtered', 'all-hands', { minimumCost: 100 }),
   card_434: handEffect('draw', 'caster', { count: 0, crystals: 80, createdCardId: 'card_434' }),
@@ -30,6 +32,7 @@ export const HAND_SPELLS = Object.freeze({
 const handLimitOf = options => options?.handLimit ?? DEFAULT_HAND_LIMIT;
 const cardCountText = count => `${count} card${count === 1 ? '' : 's'}`;
 const drawPileCount = (participant, project = false) => project ? participant.drawCount ?? 0 : participant.drawPile?.length ?? 0;
+export const PRIVATE_PILE_LIMIT = 6;
 const participantIds = state => state.turnOrder?.length ? state.turnOrder : Object.keys(state.participants);
 const discardIds = discards => (discards ?? []).map(discard => typeof discard === 'string' ? discard : discard.instanceId);
 
@@ -159,7 +162,9 @@ export function handSpellTargets(state, actor, spell, cardsById, options = {}) {
         ? 'Replace the remaining draw pile with the shuffled full starting recipe.'
         : spell.action === 'replace-pile'
           ? `Replace up to ${cardCountText(spell.count)} at random in the remaining pile with fresh ${cardsById[spell.replacementCardId].name} cards.`
-          : drawPreview(spell, participant, spell.count, cardsById);
+          : spell.action === 'inspect-destroy'
+            ? 'Privately inspect up to six cards from the top of this draw pile, then choose one to destroy.'
+            : drawPreview(spell, participant, spell.count, cardsById);
       return { id, label: participant.name, summary, destination: { kind: 'participant', id } };
     });
   }
@@ -170,13 +175,27 @@ export function handSpellTargets(state, actor, spell, cardsById, options = {}) {
       destination: { kind: 'participant', id: actor } }];
   }
   const count = hands[actor].length;
+  if (spell.action === 'recreate-last-destroyed') {
+    const { destructionReference } = options;
+    const definition = cardsById[destructionReference?.cardId];
+    if (definition?.kind !== 'creature' || definition.id !== destructionReference.cardId) {
+      const reason = destructionReference ? 'The last destroyed creature is unavailable.' : 'No creature has been destroyed.';
+      onTargetBlocked?.('self', reason, caster.name);
+      return [];
+    }
+    const destination = count < handLimitOf(options) ? 'Add it to your hand.' : 'Discard it because your hand is full.';
+    return [{ id: 'self', label: caster.name, summary: `Create a fresh ${definition.name}. ${destination}`,
+      destructionReference, commitKey: destructionReference.instanceId, destination: { kind: 'participant', id: actor } }];
+  }
   if (spell.needsHandSpace && count >= handLimitOf(options)) {
     onTargetBlocked?.('self', 'This ability requires space in your hand.', caster.name);
     return [];
   }
   const summary = spell.action === 'redraw'
     ? `Discard the remaining ${cardCountText(count)} in your hand and draw up to ${count} from the current pile.`
-    : drawPreview(spell, caster, spell.count, cardsById);
+    : spell.action === 'inspect-take'
+      ? 'Privately inspect up to six cards from the top of your draw pile, then choose one to take into your hand.'
+      : drawPreview(spell, caster, spell.count, cardsById);
   const commitKey = spell.action === 'redraw' ? JSON.stringify(hands[actor].map(card => card.instanceId)) : undefined;
   return [{ id: 'self', label: caster.name, summary, commitKey, destination: { kind: 'participant', id: actor } }];
 }
@@ -213,26 +232,40 @@ function requestDrawOverflow(participant, draw, ops) {
   return { actor: participant.id, drawId };
 }
 
+/** Move an existing pile card into hand and use the receiving owner's draw overflow rule. */
+export function takeDrawPileCard(participant, index, ops = {}) {
+  const [instance] = participant.drawPile.splice(index, 1);
+  participant.hand.push(instance);
+  return { instance, pendingDiscard: requestDrawOverflow(participant, { lastInstance: instance }, ops) };
+}
+
 export function applyCardEffectDraw(participant, count, ops = {}, createdCardId) {
   const draw = drawCards(participant, count, ops.project);
   const creation = createdCardId ? addCreatedCard(participant, createdCardId, draw, ops) : null;
   return { drawn: draw.count, creation, pendingDiscard: requestDrawOverflow(participant, draw, ops) };
 }
 
+export function removeMatchingCardCopies(state, controller, cardId, { project } = {}) {
+  const participant = state.participants[controller];
+  const handRemoved = participant.hand.filter(copy => copy.cardId === cardId);
+  for (const card of handRemoved) discardHandCard(state, controller, card.instanceId);
+  let pileRemoved = 0;
+  if (!project) {
+    const destroyed = participant.drawPile.filter(copy => copy.cardId === cardId);
+    participant.drawPile = participant.drawPile.filter(copy => copy.cardId !== cardId);
+    participant.spent.push(...destroyed);
+    pileRemoved = destroyed.length;
+  }
+  return { handRemoved: Object.freeze(handRemoved), pileRemoved };
+}
+
 function eraseCardCopies(state, cardId, ops) {
   let hand = 0;
   let pile = 0;
-  for (const id of participantIds(state)) {
-    const player = state.participants[id];
-    const matches = player.hand.filter(copy => copy.cardId === cardId);
-    for (const card of matches) discardHandCard(state, id, card.instanceId);
-    hand += matches.length;
-    if (!ops.project) {
-      const destroyed = player.drawPile.filter(copy => copy.cardId === cardId);
-      player.drawPile = player.drawPile.filter(copy => copy.cardId !== cardId);
-      player.spent.push(...destroyed);
-      pile += destroyed.length;
-    }
+  for (const controller of participantIds(state)) {
+    const { handRemoved, pileRemoved } = removeMatchingCardCopies(state, controller, cardId, ops);
+    hand += handRemoved.length;
+    pile += pileRemoved;
   }
   return { hand, pile };
 }
@@ -268,9 +301,20 @@ export function applyHandSpell(state, actor, spell, target, ops) {
   let replaced = 0;
   let renewed = 0;
   let gained = 0;
+  let inspected;
   let pendingDiscard = null;
 
   switch (spell.action) {
+    case 'recreate-last-destroyed': {
+      const { cardId } = target.destructionReference;
+      const limit = handLimitOf(ops);
+      const { zone, instance } = project ? { zone: participant.hand.length < limit ? 'hand' : 'spent' } :
+        addFreshHandCard(participant, cardId, limit);
+      const name = cardsById[cardId].name;
+      const summary = zone === 'hand' ? `Added a fresh ${name} to hand.` : `Discarded a fresh ${name} because the hand was full.`;
+      return { ok: true, summary, createdCardId: cardId, creationZone: zone, ...(instance && { createdInstance: instance }),
+        created: Number(zone === 'hand'), overflowed: Number(zone === 'spent') };
+    }
     case 'steal':
     case 'destroy':
     case 'erase': {
@@ -308,11 +352,21 @@ export function applyHandSpell(state, actor, spell, target, ops) {
       if (project) {
         caster.drawCount = drawPileCount(caster, true) - 1;
       } else {
-        const [card] = caster.drawPile.splice(index, 1);
-        caster.hand.push(card);
-        pendingDiscard = requestDrawOverflow(caster, { lastInstance: card }, ops);
+        ({ pendingDiscard } = takeDrawPileCard(caster, index, ops));
       }
       drawn = 1;
+      break;
+    }
+    case 'inspect-take':
+    case 'inspect-destroy': {
+      const count = drawPileCount(participant, project);
+      inspected = Math.min(count, PRIVATE_PILE_LIMIT);
+      // The public forecast values one outcome without reading any actual cards.
+      if (project && inspected) {
+        participant.drawCount = count - 1;
+        if (spell.action === 'inspect-take') drawn = 1;
+        else pileDestroyed = 1;
+      }
       break;
     }
     case 'redraw':
@@ -358,6 +412,9 @@ export function applyHandSpell(state, actor, spell, target, ops) {
     overflowed && 'Discarded the incoming card because the hand was full.',
     renewed && `Renewed the draw pile with ${cardCountText(renewed)}.`,
     spell.action === 'replace-pile' && `Replaced ${cardCountText(replaced)} in the draw pile.`,
+    inspected === 0 && 'The draw pile was empty.',
+    inspected > 0 && !project && 'The caster inspects the draw pile privately.',
   ].filter(Boolean).join(' ') || 'Resolved with zero affected cards.';
-  return { ok: true, summary, drawn, destroyed, pileDestroyed, created, overflowed, transferred, replaced, renewed, gained, pendingDiscard };
+  return { ok: true, summary, drawn, destroyed, pileDestroyed, created, overflowed, transferred, replaced, renewed, gained, pendingDiscard,
+    ...(inspected !== undefined && { inspected }) };
 }

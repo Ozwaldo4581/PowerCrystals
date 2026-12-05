@@ -378,6 +378,14 @@ function cardValue(s, pid, copy, cards, econ) {
   return value * (affordable ? 1 : H.unaffordable) / (1 + H.repeat * (repeats - 1)) + (alternatives === 1 && def.kind === 'creature' ? H.lastCreature : 0);
 }
 
+export function scoreKnownHandAddition(state, controller, copy, cards) {
+  const participant = state.participants[controller];
+  const after = { ...state, participants: { ...state.participants, [controller]: {
+    ...participant, hand: [...participant.hand, copy],
+  } } };
+  return cardValue(after, controller, copy, cards, deriveEconomy(state));
+}
+
 function movementChangeScore(s, after, ctx) {
   const { economy, cards, routes } = ctx;
   let value = 0;
@@ -525,6 +533,12 @@ function directSpellScore(state, action, ctx, projectSpaceId) {
     const direction = owner === R ? 1 : -W.rivalDenial;
     value += unknownDrawScore(after, owner, result.drawn, quote.target.kind) + direction * (result.created * W.cardUse - result.replaced * 11);
     if (result.renewed) value += direction * Math.min(3, Math.max(0, 6 - state.participants[owner].drawCount)) * 6;
+    // More options improve the likely best choice. The estimate uses the public pile count.
+    const selectionPremium = 4 * Math.max(0, (result.inspected ?? 0) - 1);
+    if (quote.spell.action === 'inspect-take') value += result.drawn * selectionPremium;
+    if (quote.spell.action === 'inspect-destroy') {
+      value += result.pileDestroyed * W.rivalDenial * (UNKNOWN_DRAW_VALUE + selectionPremium);
+    }
   }
   return value + projectedDebtScore(resolution.outcomes, nextEconomy) + movementChangeScore(state, after, ctx) +
     changedStopScore(state, after, ctx) + transportationScore(state, after, resolution, ctx);
@@ -537,7 +551,9 @@ function projectCombatHandEffects(state, committedEquipment, cards, economy) {
     Number(Boolean(committedEquipment[controller]));
   function knownHand(controller) {
     const used = committedEquipment[controller]?.instance.instanceId;
-    return [...state.participants[controller].hand.filter(copy => copy.instanceId !== used), ...(hands.get(controller)?.added ?? [])];
+    const hand = hands.get(controller);
+    const initial = hand?.redrawn ? [] : state.participants[controller].hand.filter(copy => copy.instanceId !== used);
+    return [...initial, ...(hand?.added ?? [])].filter(copy => !hand?.removed?.has(copy.instanceId));
   }
   function freshValue(controller, instance, position = state, positionEconomy = economy(), returnedEquipment = null) {
     const participant = position.participants[controller];
@@ -548,7 +564,7 @@ function projectCombatHandEffects(state, committedEquipment, cards, economy) {
     } } };
     return cardValue(projected, controller, instance, cards, positionEconomy);
   }
-  function apply({ controller, count, type, instance }) {
+  function apply({ controller, count, type, instance, cardId }) {
     if (!hands.has(controller)) {
       hands.set(controller, { count: size(controller), drawCount: state.participants[controller].drawCount ?? 0, drawn: 0, added: [] });
     }
@@ -563,6 +579,30 @@ function projectCombatHandEffects(state, committedEquipment, cards, economy) {
       if (hand.value !== undefined) hand.value += value;
       return { to: 'hand' };
     }
+    const valueOf = copy => cardValue(state, controller, copy, cards, economy());
+    if (type === 'remove-matching-copies') {
+      const handRemoved = knownHand(controller).filter(copy => copy.cardId === cardId).slice(0, hand.count);
+      const lost = handRemoved.reduce((total, copy) => total + valueOf(copy), 0);
+      hand.removed ??= new Set();
+      for (const copy of handRemoved) hand.removed.add(copy.instanceId);
+      hand.count -= handRemoved.length;
+      score -= direction * lost;
+      if (hand.value !== undefined) hand.value = Math.max(0, hand.value - lost);
+      // The defeated creature's identity provides no information about unseen pile copies.
+      return { handRemoved: Object.freeze(handRemoved), pileRemoved: 0 };
+    }
+    if (type === 'redraw-hand') {
+      const discarded = knownHand(controller).slice(0, hand.count);
+      const lost = hand.value ?? discarded.reduce((total, copy) => total + valueOf(copy), hand.drawn * UNKNOWN_DRAW_VALUE);
+      const drawn = Math.min(count, hand.drawCount);
+      score += direction * (unknownDrawValue(0, drawn) - lost);
+      hand.redrawn = true;
+      hand.added = [];
+      hand.count = hand.drawn = drawn;
+      hand.drawCount -= drawn;
+      hand.value = drawn * UNKNOWN_DRAW_VALUE;
+      return { discarded, drawn: [] };
+    }
     const drawCount = combatDrawCount(type, count, hand.count, HAND_LIMIT);
     if (drawCount !== null) {
       const drawn = Math.min(drawCount, hand.drawCount);
@@ -575,9 +615,7 @@ function projectCombatHandEffects(state, committedEquipment, cards, economy) {
     }
     const destroyed = Math.min(count, hand.count);
     if (destroyed) {
-      hand.value ??= knownHand(controller).reduce((total, copy) =>
-        total + cardValue(state, controller, copy, cards, economy()),
-      hand.drawn * UNKNOWN_DRAW_VALUE);
+      hand.value ??= knownHand(controller).reduce((total, copy) => total + valueOf(copy), hand.drawn * UNKNOWN_DRAW_VALUE);
       const lost = destroyed * hand.value / hand.count;
       score -= direction * lost;
       hand.value -= lost;
@@ -741,7 +779,8 @@ export function equipmentPlan(s, battle, role, cards) {
             toll: battle.kind === INVASION.LANDING && fight.defender.alive ? landingToll(after, fight.invader.controller, battle.spaceId, econ) : 0 });
         }
         const shape = shapes.get(key);
-        const loss = fight.replacements?.length ? fight.defeats.reduce((cost, death) =>
+        const tracksConfirmedLoss = fight.replacements?.length || fight.invader.escaped || fight.defender.escaped;
+        const loss = tracksConfirmedLoss ? fight.defeats.reduce((cost, death) =>
           cost + directionFor(death.controller ?? fight[death.role].controller) * W.lostCreature, 0) :
           Number(!fight[role].alive) * W.lostCreature - Number(!fight[enemyRole].alive) * W.lostCreature * W.rivalDenial;
         const retreat = role === 'invader' && fight.invader.alive && fight.defender.alive && !fight.invader.revived;
@@ -947,7 +986,7 @@ function score(s, a, ctx) {
         value += handChangeScore(s, after, cards, economy, updated) + movementChangeScore(s, after, ctx) + changedStopScore(s, after, ctx);
         if (applied.effectResult?.drawn) value += unknownDrawScore(after, applied.target.controller ?? R, applied.effectResult.drawn);
         if (applied.effectResult?.created) {
-          const card = { cardId: activatedAbility(applied.sourceCardId).createdCardId };
+          const card = { cardId: applied.effectResult.createdCardId ?? activatedAbility(applied.sourceCardId).createdCardId };
           after.participants[R].hand.push(card);
           value += cardValue(after, R, card, cards, updated);
         }

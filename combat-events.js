@@ -20,7 +20,7 @@ export function combatDeathCheckpoints(fighters, persistentStats, {
 
   function stage(role, source, previousStats = persistentStats(fighters[role]), explicit = false) {
     const fighter = fighters[role];
-    if (destroyed.has(identity(role))) return;
+    if (fighter.escaped || destroyed.has(identity(role))) return;
     fighter.alive = false;
     if (pending.has(role) && (!explicit || pending.get(role).explicit)) return;
     const identityAtDeath = Object.freeze({ cardId: fighter.cardId ?? fighter.instance?.cardId, instanceId: identity(role),

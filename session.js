@@ -5,8 +5,9 @@ import { chooseTurnOrder, commitRoll, chooseMovementDirection, stepMovement, end
   previewTerritoryCommand, executeTerritoryCommand, previewLiquidation, liquidateTerritory,
   payLandingToll, checkInvasion, commitInvasion, commitEquipment, completeInvasion, commitCombatChoice, acknowledgeCombat,
   canUseSpellPhase, passSpell, previewSpell, commitSpell, committableSpellTarget, previewExchange, commitExchange,
-  previewDebtShareSale, liquidateShares, concedeMatch, devSkipToVictory, declineQuickAction, PHASES } from './rules.js';
-import { evaluateRival, pickRival, pickRivalCombatChoice } from './rival-evaluator.js';
+  getPrivatePileDecision, commitPrivatePileChoice, previewDebtShareSale, liquidateShares, concedeMatch, devSkipToVictory,
+  declineQuickAction, PHASES } from './rules.js';
+import { evaluateRival, pickRival, pickRivalCombatChoice, scoreKnownHandAddition } from './rival-evaluator.js';
 import { rivalPublicState } from './rival-public.js';
 
 export function chooseRivalRelease(state, cards) {
@@ -38,6 +39,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   let resumeAfterPlayerQuick;
   let resumeAfterPlayerDebt;
   let resumeAfterPlayerDraw;
+  let resumeAfterPrivatePile;
   const drawOptions = { decksById, shuffleRng, rng };
   let concession = null;
   let menuPaused = false;
@@ -183,7 +185,8 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   }
 
   function commitRivalCommand(choice, onDone) {
-    const requiresQuote = choice.command.kind === 'exchange' || choice.quote?.activationChoice || choice.quote?.target?.transformationOutcomes;
+    const requiresQuote = choice.command.kind === 'exchange' || choice.quote?.activationChoice ||
+      choice.quote?.target?.transformationOutcomes || choice.quote?.target?.destructionReference;
     const expected = requiresQuote ? choice.quote : undefined;
     const committed = executeTerritoryCommand(state, 'rival', choice.command, cardsById, { ...drawOptions, expected });
     if (!committed.ok) return false;
@@ -279,18 +282,32 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     const result = commitSpell(state, actor, instanceId, targetId, cardsById, expected,
       { ...drawOptions, discardInstanceIds, choiceSelection });
     if (!result.ok) return false;
-    function complete(presented) {
+    function complete(result, presented) {
       if (state.matchResult) {
         const transport = result.effectResult?.transport;
         if (transport && transport.from !== transport.to && presentTokenPulse(transport.participant, 'arrival', afterTurnChange)) return;
         afterTurnChange();
         return;
       }
+      if (result.awaitingPrivatePileChoice) {
+        const decision = getPrivatePileDecision(state, actor);
+        resumeAfterPrivatePile = complete;
+        render(state);
+        if (actor === 'rival') later(() => {
+          if (getPrivatePileDecision(state, 'rival') !== decision) return;
+          const publicState = rivalPublicState(state);
+          const best = decision.cards.map(card => ({ card,
+            value: scoreKnownHandAddition(publicState, decision.pileOwnerId, card, cardsById),
+          })).reduce((best, candidate) => candidate.value > best.value + 1e-8 ? candidate : best);
+          resolvePrivatePileChoice('rival', decision.id, best.card.instanceId);
+        }, RIVAL_THINK_MS);
+        return;
+      }
       const continueSpell = () => continueAfterDiscards(() => onDone(result, presented));
       if (result.turnEnded || result.blocked) finishLanding(result, continueSpell);
       else continueSpell();
     }
-    if (state.matchResult || !summonView?.playSpell) { complete(false); return true; }
+    if (state.matchResult || !summonView?.playSpell) { complete(result, false); return true; }
 
     const { destination, definition } = result;
     // Rules settle once; the old DOM provides the origin and stays visible until impact.
@@ -298,8 +315,18 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     summonView.playSpell(Object.freeze({ actor, name: state.participants[actor].name, instanceId, definition,
       target: destination }), guardWork(() => {
       cardPresentationPending = false;
-      complete(true);
+      complete(result, true);
     }), guardWork(() => render(state)));
+    return true;
+  }
+
+  function resolvePrivatePileChoice(actor, decisionId, instanceId) {
+    if (!resumeAfterPrivatePile || cardPresentationPending || concession || menuPaused) return false;
+    const result = commitPrivatePileChoice(state, actor, decisionId, instanceId, cardsById);
+    if (!result.ok) return false;
+    const resume = resumeAfterPrivatePile;
+    resumeAfterPrivatePile = undefined;
+    resume(result, false);
     return true;
   }
 
@@ -386,6 +413,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     resumeAfterPlayerLanding = undefined;
     resumeAfterPlayerQuick = undefined;
     resumeAfterPlayerDebt = undefined;
+    resumeAfterPrivatePile = undefined;
   }
 
   // Session-level presentation pause: never edits the match or pending decisions.
@@ -505,6 +533,13 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     },
     cancelSpell() {
       pendingSpell = null;
+    },
+    getPrivatePileDecision(actor) {
+      if (actor !== 'player' || !state || !resumeAfterPrivatePile || cardPresentationPending) return null;
+      return getPrivatePileDecision(state, actor);
+    },
+    submitPrivatePileChoice(actor, decisionId, instanceId) {
+      return actor === 'player' && resolvePrivatePileChoice(actor, decisionId, instanceId);
     },
     confirmSpell(quote, onDone) {
       if (cardPresentationPending || !pendingSpell || pendingSpell.quote !== quote) return false;
