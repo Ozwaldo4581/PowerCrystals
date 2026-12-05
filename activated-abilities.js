@@ -8,6 +8,7 @@ const economy = (cost, scope, operation, parameters) => activation(cost, 'econom
 const hand = (cost, scope, action, parameters) => activation(cost, 'hand', scope, { action, ...parameters });
 
 const abilities = Object.freeze({
+  card_1: cleanse(50, 'creature'),
   card_2: damage(70, 30, ['Neutral']),
   card_10: status(30, 'player', 'direction-choice'),
   card_12: economy(70, 'area', 'share-prices', { numerator: 80, denominator: 100 }),

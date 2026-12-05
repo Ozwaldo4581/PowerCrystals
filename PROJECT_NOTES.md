@@ -3,6 +3,18 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34B4 — Increment 10 ordered equipment conflicts
+
+B4 starts from merged PR #13 at `b9ce8e3b69cccbb5c8f0a9f0d4debb0279257ab9`. The 11 ordinary additions bring the pool to **419 cards**, with 209 creatures, 70 items and 140 spells, and 156 Common, 139 Uncommon and 124 Rare cards. Both fixed 50-card recipes and the reserved Fire Lily registration carry forward. [B4 roster](docs/INCREMENT_10_COMPLETION.md#b4-activation) · [Coverage](docs/catalog/implementation-coverage.json)
+
+- Combat keeps original equipment commitments and current slots separately. Creature Before combat effects resolve before the two original equipment sources. Current-slot protection and literal categories govern destruction, theft and forced gifting. Transfer keeps the same card copy, and final return and spending use the current controller. [Equipment rules](docs/RULES_OVERRIDES.md#ordered-equipment-conflicts) · [Combat preparation](combat-preparation.js)
+- Blood Slime grows from the eligible surviving ordinary assist at its own Before combat stage. Combat preparation uses current equipment for stats and the original commitments for snapshot counts and costs. Priest adds a 50 C cleanse and Halo Scroll resolves its wearer-based critical in the existing numerical scroll pipeline. [B4 mechanics](docs/INCREMENT_10_COMPLETION.md#b4-mechanics)
+- The Rival uses the same rules on hypothetical public loadouts. Committed playback shows revealed equipment, slot changes and settlement before manual Continue. All 200 fixed replays and 48 obligation matches matched merged B3. Both participants used every B4 addition across the two audited 240-match expansion batches. [Seeded verification](docs/INCREMENT_10_COMPLETION.md#b4-seeded-verification)
+
+Catalog validation, the production build and all **1,586 deterministic tests** passed. Chromium reproduced the same 18 known regression failures and three layout failures. It passed all 48 carried layered checks, eight new layered checks, 60 carried targeted smoke checks and 20 new targeted desktop and mobile smoke checks. [B4 deterministic verification](docs/INCREMENT_10_COMPLETION.md#b4-deterministic-verification) · [B4 production checks](docs/INCREMENT_10_COMPLETION.md#b4-production-chromium)
+
+B4 brings the original Increment 10 candidate total to **54 of 59**. Gravestone shipped early from Increment 12. Three held candidates need replacement handling and two need resumable combat-time controller choices. [Reconciliation](docs/INCREMENT_10_COMPLETION.md#b4-increment-10-reconciliation)
+
 ## Prompt 34B3 — Increment 10 cross-phase statuses
 
 B3 starts from merged PR #12 at `a84e0cf85aa26f74e3208e3eac7577023c72c86d`. The eight releases bring the active ordinary pool to **408 cards**, with 204 creatures, 64 items and 140 spells, and 153 Common, 135 Uncommon and 120 Rare cards. [B3 roster and verification](docs/INCREMENT_10_COMPLETION.md#b3-cross-phase-statuses-and-combat-suppression) · [Coverage](docs/catalog/implementation-coverage.json)

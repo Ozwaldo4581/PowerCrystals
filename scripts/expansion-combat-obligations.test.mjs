@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { resolveCombat } from '../combat.js';
+import { prepareCombat, resolveCombat } from '../combat.js';
 import { CONFIG } from '../config.js';
 import { landingToll } from '../economy.js';
 import { expandRecipe } from '../opening-deal.js';
-import { PHASES, acknowledgeCombat, commitEquipment, commitInvasion, completeInvasion, endTurn,
+import { HAND_LIMIT, PHASES, acknowledgeCombat, commitEquipment, commitInvasion, completeInvasion, discardCard, endTurn,
   liquidateTerritory, previewLiquidation } from '../rules.js';
 import { makeStatus } from '../shared-status.js';
 import { createInitialState } from '../state.js';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
-const cardsById = Object.fromEntries(['../Power_Crystals_Fixed_Decks.json', ...Array.from('abcdefg', wave =>
+const cardsById = Object.fromEntries(['../Power_Crystals_Fixed_Decks.json', ...Array.from('abcdefgk', wave =>
   `../assets/power-crystals-expansion-${wave}.json`)].flatMap(path => read(path).cards.map(card => [card.id, card])));
 const fresh = cardId => expandRecipe({ [cardId]: 1 })[0];
 const noSample = () => { throw new Error('This combat fixture has no random outcomes'); };
@@ -46,7 +46,7 @@ function commitBattle(actor = 'player', { invaderId = 'card_16', defenderId = 'c
   assert(picked.ok, picked.reason);
   const revealed = commitEquipment(state, other, state.equipmentDecision, defenderItem?.instanceId ?? null, cardsById, noSample);
   assert(revealed.ok, revealed.reason);
-  return { state, tile, invader, defender, defending, encounter: revealed.encounter };
+  return { state, tile, invader, defender, defending, battle: invasion.battle, encounter: revealed.encounter };
 }
 
 function fixtureEncounter(fixture, invaderEffects = {}, defenderEffects = {}) {
@@ -97,6 +97,65 @@ for (const [reason, invaderId, defenderId, invaderEquipment, defenderEquipment] 
 }
 
 for (const actor of ['player', 'rival']) {
+  test(`${actor} equipment destruction survives an off-turn Merman discard continuation exactly once`, () => {
+    const { state, defender, encounter } = commitBattle(actor, { invaderId: 'card_204', defenderId: 'card_145',
+      defenderEquipment: 'card_258' });
+    const item = encounter.originalEquipment.defender.instance;
+    assert.equal(encounter.defender.equipment, null);
+    assert.deepEqual(defender.spent, [item]);
+    const drawn = fresh('card_19');
+    defender.hand.push(...expandRecipe({ card_16: HAND_LIMIT }));
+    defender.drawPile = [drawn];
+
+    const interrupted = completeInvasion(state, encounter, options);
+    assert(interrupted.ok && interrupted.awaitingDiscard);
+    assert.equal(state.phase, PHASES.DRAW);
+    assert.equal(state.pendingDiscard.actor, defender.id);
+    assert.equal(state.pendingDiscard.resumePhase, PHASES.COMBAT);
+    assert.equal(state.combatEncounter, encounter);
+    assert.equal(state.battleHistory.length, 0);
+    assert.deepEqual(defender.spent, [item]);
+    assert.equal(completeInvasion(state, encounter, options).ok, false);
+
+    assert(discardCard(state, defender.id, drawn.instanceId, drawn.instanceId).ok);
+    assert(completeInvasion(state, encounter, options).ok);
+    const { record, equipmentReturns } = state.combatResult;
+    assert.equal(state.battleHistory.length, 1);
+    assert.deepEqual(equipmentReturns, []);
+    assert.deepEqual(defender.spent, [item, drawn]);
+    assert.deepEqual(record.events.filter(event => event.type === 'equipment_conflict' || event.effect === 'draw')
+      .map(event => [event.type, event.outcome ?? event.effect]), [['equipment_conflict', 'destroyed'], ['after_combat', 'draw']]);
+    assert.equal(record.events.find(event => event.type === 'settlement').equipmentConsumptions.length, 1);
+    assert.equal(completeInvasion(state, encounter, options).ok, false);
+  });
+
+  test(`${actor} paid equipment response follows a stolen copy and bills its current controller`, () => {
+    const { state, battle, invader, defender, encounter } = commitBattle(actor, {
+      defenderId: 'card_53', invaderEquipment: 'card_258',
+    });
+    const item = encounter.originalEquipment.invader;
+    const eligible = { ...item, paidImmunity: { costPerPoint: 2 } };
+    const prepared = prepareCombat(battle, { invader: eligible });
+    assert.equal(prepared.invader.equipment, null);
+    assert.equal(prepared.defender.equipment, eligible);
+    assert.equal(invader.crystals, 400 - cardsById.card_16.costCrystals - item.cost);
+    assert.equal(defender.crystals, 400);
+
+    state.combatEncounter = prepared;
+    const completed = completeInvasion(state, prepared, options);
+    assert(completed.ok && !completed.blocked);
+    const { fight, record, toll } = state.combatResult;
+    const attack = fight.strikes.find(strike => strike.role === 'invader');
+    const amount = 2 * attack.outgoing;
+    assert.equal(attack.dealt, 0);
+    assert.equal(fight.obligations.length, 1);
+    const [{ debtor, source }] = fight.obligations;
+    assert.deepEqual({ debtor, ...source }, { debtor: defender.id, kind: 'equipment', controller: defender.id,
+      cardId: item.instance.cardId, instanceId: item.instance.instanceId, name: item.instance.cardId, spaceId });
+    assert.equal(record.events.find(event => event.type === 'combat_obligation').paid, amount);
+    assert.equal(defender.crystals, 400 - amount + toll);
+  });
+
   test(`${actor} invasion settles both debtors and a frozen toll after the defending creditor liquidates its final territory`, () => {
     const fixture = commitBattle(actor);
     const { state, tile, invader, defender, defending } = fixture;

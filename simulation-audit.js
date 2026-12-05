@@ -96,6 +96,9 @@ export function createMatchAudit(cards) {
       add(battle.invader.instance, 'invading');
       check(zones.get(battle.defender.instance.instanceId) === `territory ${battle.spaceId}`, 'Reserved defender is not on its land');
       for (const f of [battle.invader, battle.defender]) if (f.equipment) add(f.equipment.instance, 'revealed equipment');
+      for (const { controller, instance } of battle.equipmentConsumedBeforeCombat ?? []) {
+        check(zones.get(instance.instanceId) === `${controller}.spent`, 'Consumed equipment copy was not placed in its recorded spent zone');
+      }
     }
     const waiting = s.pendingObligations ?? [];
     const obligations = s.tollObligation ? [s.tollObligation, ...waiting] : waiting;
@@ -192,9 +195,10 @@ export function createMatchAudit(cards) {
           amount === payment.paid + payment.remaining + (payment.forgiven ?? 0), 'Invalid combat obligation settlement');
       }
       if (record.events.find(e => e.type === 'settlement')?.outcome === 'captured') stats[committed.side].captures++;
-      for (const f of Object.values(record.fighters)) if (f.equipment) {
-        check(natural(f.equipment.cost), 'Non-integer or negative equipment cost');
-        stats[f.controller].equipment++;
+      const revealed = record.events.find(e => e.type === 'equipment_reveal');
+      for (const { controller, cost } of revealed.equipmentCommitments ?? []) {
+        check(natural(cost), 'Non-integer or negative equipment cost');
+        stats[controller].equipment++;
       }
     }
     if (s.matchResult) {

@@ -23,6 +23,7 @@ const combatAdditions = validateExpansionCards(await readJson('../assets/power-c
 const orderedCombatAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-h.json'));
 const defensiveCombatAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-i.json'));
 const crossPhaseAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-j.json'));
+const equipmentConflictAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-k.json'));
 const rivalOnly = validateRivalOnlyCards(await readJson('../assets/power-crystals-rival-only.json'));
 const priorAdditions = [...earlierAdditions, ...layeredAdditions];
 const beforeEntry = [...priorAdditions, ...directAdditions, ...statusAdditions, ...movementAdditions];
@@ -30,7 +31,8 @@ const beforeCombat = [...beforeEntry, ...entryAdditions];
 const beforeOrderedCombat = [...beforeCombat, ...combatAdditions];
 const beforeDefensiveCombat = [...beforeOrderedCombat, ...orderedCombatAdditions];
 const beforeCrossPhase = [...beforeDefensiveCombat, ...defensiveCombatAdditions];
-const additions = [...beforeCrossPhase, ...crossPhaseAdditions];
+const beforeEquipmentConflicts = [...beforeCrossPhase, ...crossPhaseAdditions];
+const additions = [...beforeEquipmentConflicts, ...equipmentConflictAdditions];
 const catalog = createPlayableCatalog(fixed, { ordinary: additions, rivalOnly });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
@@ -46,6 +48,7 @@ test('The runtime keeps foundation definitions, fixed recipes, and prior reward 
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeOrderedCombat.length), beforeOrderedCombat.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeDefensiveCombat.length), beforeDefensiveCombat.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeCrossPhase.length), beforeCrossPhase.map(({ id }) => id));
+  assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeEquipmentConflicts.length), beforeEquipmentConflicts.map(({ id }) => id));
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));

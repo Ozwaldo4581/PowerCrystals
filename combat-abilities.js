@@ -11,6 +11,7 @@ export const ABILITY = Object.freeze({ DEFENSIVE: 'defensive', FIRST_STRIKE: 'fi
   SCROLL_REFLECTION: 'scroll_reflection', PHYSICAL_REFLECTION: 'physical_reflection', PAID_IMMUNITY: 'paid_immunity',
   ABSORPTION: 'absorption', TERRAIN_COMPATIBILITY: 'terrain_compatibility', NO_LAP_RECOVERY: 'no_lap_recovery',
   LAP_ATTACK_GROWTH: 'lap_attack_growth', ASSIST_MAX_HEALTH_GROWTH: 'assist_max_health_growth',
+  BEFORE_COMBAT_EQUIPMENT: 'before_combat_equipment', EQUIPMENT_PROTECTION: 'equipment_protection',
   RETURN_EQUIPPED_ITEMS_TO_DECK: 'return_equipped_items_to_deck', EFFECT_FREE_COMBAT: 'effect_free_combat' });
 
 export const INITIATIVE = Object.freeze({ LAST: -1, ORDINARY: 0, FIRST: 1 });
@@ -20,8 +21,10 @@ const ordinaryAffinities = ['Fire', 'Water', 'Earth', 'Air'];
 export const opponentAffinities = (...affinities) => Object.freeze({ subject: 'opponent', affinities: Object.freeze(affinities) });
 export const wearerAffinities = (...affinities) => Object.freeze({ subject: 'wearer', affinities: Object.freeze(affinities) });
 export const opponentStat = (stat, comparison, value) => Object.freeze({ subject: 'opponent', stat, comparison, value });
+export const beforeCombatEquipment = (operation, options) => Object.freeze([Object.freeze({ operation, ...options })]);
 
 const abilitiesByCard = {
+  card_1: { [ABILITY.EQUIPMENT_PROTECTION]: true },
   card_2: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities('Neutral') },
   card_4: { [ABILITY.CREATURE_ASSIST]: true },
   card_6: { [ABILITY.SCROLL_IMMUNITY]: true },
@@ -49,6 +52,7 @@ const abilitiesByCard = {
   card_49: { [ABILITY.DEFENSIVE]: true },
   card_50: { [ABILITY.REGENERATES]: true },
   card_52: { [ABILITY.DEFENSIVE]: true, [ABILITY.NO_LAP_RECOVERY]: true },
+  card_53: { [ABILITY.BEFORE_COMBAT_EQUIPMENT]: beforeCombatEquipment('steal', { requiresEmptySlot: true }) },
   card_55: { [ABILITY.TERRAIN_BYPASS]: true, [ABILITY.CREATURE_ASSIST]: true },
   card_57: { [ABILITY.DEFENSIVE]: true, [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities(...ordinaryAffinities) },
   card_61: { [ABILITY.FIRST_STRIKE]: true },
@@ -103,6 +107,7 @@ const abilitiesByCard = {
   card_168: { [ABILITY.DEFENSIVE]: true },
   card_171: { [ABILITY.DEFENSIVE]: true },
   card_173: { [ABILITY.CREATURE_ASSIST]: true },
+  card_178: { [ABILITY.CREATURE_ASSIST]: true, [ABILITY.EQUIPMENT_PROTECTION]: true },
   card_183: { [ABILITY.CREATURE_ASSIST]: true },
   card_185: { [ABILITY.TERRAIN_BYPASS]: opponentAffinities('Air') },
   card_187: { [ABILITY.FIRST_STRIKE]: true },
@@ -114,8 +119,10 @@ const abilitiesByCard = {
   card_196: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.RETURN_EQUIPPED_ITEMS_TO_DECK]: true },
   card_199: { [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities('Earth') },
   card_202: { [ABILITY.DEFENSIVE]: true },
+  card_204: { [ABILITY.BEFORE_COMBAT_EQUIPMENT]: beforeCombatEquipment('destroy') },
   card_206: { [ABILITY.FIRST_STRIKE]: true },
   card_208: { [ABILITY.CRITICAL_HIT]: opponentStat('permanentMaxHealth', 'atLeast', 50) },
+  card_209: { [ABILITY.BEFORE_COMBAT_EQUIPMENT]: beforeCombatEquipment('gift') },
   card_211: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities('Air') },
   card_214: { [ABILITY.FIRST_STRIKE]: true },
   card_216: { [ABILITY.FIRST_STRIKE]: true },
