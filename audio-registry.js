@@ -9,8 +9,8 @@
 const menuMusic = new URL('./assets/gentlejammer-menu.mp3', import.meta.url).href;
 
 export const BGM = Object.freeze({
-  'bgm.title': { src: menuMusic, loop: true, gain: 0.7, startAt: 5 },
-  'bgm.match': { src: menuMusic, loop: true, gain: 0.7, startAt: 5 },
+  'bgm.title': { src: menuMusic, loop: true, gain: 0.7, startAt: 0 },
+  'bgm.match': { src: menuMusic, loop: true, gain: 0.7, startAt: 0 },
 });
 
 const GAME_SFX = Object.freeze({
