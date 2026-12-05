@@ -2,8 +2,9 @@
 
 Reference for replacing temporary sounds with final production audio.
 
-- **Registry:** `audio-registry.js` is the only place audio files are named. To ship a final file, put it under `assets/audio/` and set that entry's `src` (e.g. `src: 'assets/audio/crystal_gain.mp3'`). The `synth` fallback is then ignored. No other code changes are needed.
-- **Current state:** no audio files are supplied. Every `src` is `null`. All SFX below play their **synthesized Web Audio fallback** (`synth`). Both BGM tracks are silent.
+- **Registry** — `audio-registry.js` is the only place audio files are named. For a new file under `assets/audio/`, set the entry's `src` to a Vite-resolvable URL such as `new URL('./assets/audio/crystal_gain.mp3', import.meta.url).href`. That file takes precedence over the `synth` fallback.
+- **Current state** — both BGM entries use the bundled `assets/gentlejammer-menu.mp3`. The active SFX below use synthesized Web Audio cues (`synth`).
+- **Soundtrack provenance** — `gentlejammer-menu.mp3` comes from the original source and its embedded title reads `Music: menu music - Envato - Google Chrome`. The repository has no author credit or license for the track. Verify redistribution rights before publishing a build that includes it.
 - **Volume:** effective level = Master × channel (BGM or SFX) × entry `gain`. Mute silences everything and pauses music. Settings persist in the profile (`audioSettings`).
 - **Limits:** per-ID `cooldownMs` and `maxVoices`, plus a global cap of 8 simultaneous SFX (`MAX_SFX_VOICES`). Missing, failing or refused files are swallowed with one console warning per ID and never affect gameplay.
 - **Playback:** audio starts only after the first user gesture. Gameplay never awaits audio.
@@ -15,8 +16,8 @@ Each table below lists the ID, its current source and gain, its trigger and the 
 
 | ID | Current | Trigger | Direction |
 |---|---|---|---|
-| `bgm.title` | none (silent) | Title screen; Return to Title; invalid-deck return | Calm, mysterious crystalline ambient loop |
-| `bgm.match` | none (silent) | Match start (continues across Rematch/Restart, never stacks) | Understated ambient loop that leaves room for SFX |
+| `bgm.title` | `gentlejammer-menu.mp3`, gain 0.7, starts at 5 s | Title screen, Return to Title, invalid-deck return | Calm, mysterious crystalline ambient loop |
+| `bgm.match` | `gentlejammer-menu.mp3`, gain 0.7, starts at 5 s | Match start (continues across Rematch) | Understated ambient loop that leaves room for SFX |
 
 ## Interface (`UI_SFX`, via `ui-sounds.js`)
 
@@ -77,11 +78,11 @@ Each table below lists the ID, its current source and gain, its trigger and the 
 
 | ID | Current | Trigger | Direction |
 |---|---|---|---|
-| `match_start` | synth, 0.45 | New match ID first rendered (first match, Rematch, Restart) | Brief elegant crystalline flourish |
+| `match_start` | synth, 0.45 | New match ID first rendered (first match or Rematch) | Brief elegant crystalline flourish |
 | `turn_start` | synth, 0.36 | `turn` log entry with the human Player active | Soft recognizable two-tone chime |
 | `checkpoint_reach` | synth, 0.36 | Checkpoint A/B marker set (either participant); replaces that commit's `crystal_gain` | Delicate glass bell |
 | `lap_complete` | synth, 0.46 | `lapsCompleted` increases (qualified lap); replaces `crystal_gain` | Warm ascending crystalline flourish |
-| `victory` | synth, 0.55 (~1.4 s) | Player wins (incl. dev Skip to Victory); once per match ID | Triumphant but restrained fanfare |
+| `victory` | synth, 0.55 (~1.4 s) | Player wins, once per match ID | Triumphant but restrained fanfare |
 | `defeat` | synth, 0.48 (~1.8 s) | Rival wins (incl. concession); once per match ID | Subdued descending phrase |
 | `draw` | synth, 0.45 (~1.25 s) | Match drawn; once per match ID | Gentle neutral resolution |
 | `reward_open` | synth, 0.45 | Reward pack presentation, 1.1 s after `victory` | Crystalline build-up and release |

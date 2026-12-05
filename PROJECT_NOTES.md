@@ -3,6 +3,18 @@
 Design references: **Power Crystals GDD v1.2** and **Foundation GDD v0.01**.
 Rules profile: **foundation_v0_1** (unchanged).
 
+## M01 — Standalone Vite migration
+
+- Vite builds the game, the deterministic runner and individual verification pages, the layout and inspector checks, and the seeded simulation. See [README.md](./README.md) for setup and verification routes.
+- The game starts from `index.html` and `main.js`. The original export's splash, branding, metadata, SDK, progress logging and import map were removed. The game shell keeps the local CSS defaults it uses.
+- `game.css` explicitly orders game styles, including the former inline styles in `game-shell.css`, so the browser applies the same cascade in both development and production builds.
+- The production build resolves the shipped card catalog and soundtrack through Vite-managed URLs. Oxanium and Rajdhani use local font files and the build includes their license notices. [Audio Asset Reference](./AUDIO_ASSETS.md)
+- The migration preserves the implemented rules profile, card data, recipes, profile key and schema. The browser associates saved progress with its original origin, and each new origin initializes its own profile.
+- `npm ci` and `npm run build` succeeded with Node.js 24.22.3 and npm 11.19.1. Chromium smoke checks covered Play, dialogs, deck editing, profile reload, and local audio and font loading. The development server and the production build served under a static subdirectory passed smoke checks at 1280×720, 390×844, and 844×390 with zero external requests. At each size, the title, initial match, and open Match Menu screenshots matched the export pixel for pixel when both builds used the same font files.
+- All 32 regression suites reported 515 passes and 18 failures on both the export baseline and the production build. The separate layout page reported 23 passes and the same three baseline failures involving the seventh hand slot and a long Turn Controls prompt. Inspection passed all 68 checks across both desktop sizes. All ten simulations starting at seed `20270701` completed with identical results. Separate manual checklists and the independent catalog comparison remain pending.
+
+The following sections record earlier increments and their verification status at the time.
+
 ## Responsive layout (desktop, mobile landscape, mobile portrait)
 - **One implementation:** all changes are CSS in `match-layout.css` plus the title-stage fit in `main.js`. The same DOM, views and session serve every layout; rotation/resizing is pure reflow, so matches, selections, pending decisions, audio and animations are untouched. Animations measure element positions when they play, so they follow the current layout.
 - **Landscape (default):** board left, sidebar right. `--board-size` = min(half the content width, available height), so board and sidebar split ~50/50; the board stays square. Sidebar rows: condensed participants (`--participants-h`, Wallet + Total Power + Details), Inspector (`minmax(--inspector-min, 1fr)`, internal scroll, never collapsed), hand. Board typography, gaps, radii and tokens scale from `--board-size` using the approved 1920×1080 ratios, with small floors. The center keeps the crystal icon, title and Turn Controls; `--center-unit` has a 9 px floor and the center scrolls internally rather than clipping.
@@ -394,7 +406,7 @@ Open [the equipment checks](./stage4-equipment-checks.html) for A–U or use [Ru
 
 ### Stage 4.1 acceptance
 
-Open [the combat checks](./stage4-combat-checks.html) on the project preview to run A–R, or open [verification.html](./verification.html) and click **Run All Tests** for Stage 1–4 regressions. A separate 1280×720 Play checklist is on the combat check page. The Stage 3 toll regressions now explicitly choose Pay Toll where they used to assume automatic human payment. The owner deferred full Stage 3 browser execution.
+Open the combat checks on the development server or build preview to run A–R, or choose **Run All Tests** on the verification page for Stage 1–4 regressions. A separate 1280×720 Play checklist is on the combat check page. The Stage 3 toll regressions now explicitly choose Pay Toll where they used to assume automatic human payment. The owner deferred full Stage 3 browser execution. [Combat checks](./stage4-combat-checks.html) · [Verification](./verification.html)
 
 | Case | Expected behavior | Executed status |
 | --- | --- | --- |
@@ -435,7 +447,7 @@ Stage 3 added summoning and ownership, terrain chains and Total Power, landing t
 
 **Acceptance remains pending.** No browser or JavaScript execution was available in the editing environment. All six automated suites, the independent Prompt 5 comparison, and the separate 1280×720 live checks are **Not run** here. Static validation is not a fixture run. No gameplay changes were made in this verification pass.
 
-1. Open the game's project preview in a browser tab. On that same project URL, replace `index.html` with `verification.html` (or append `verification.html` to the project directory URL if the preview opens at the directory). Use the served preview, not a local `file://` copy.
+1. Start the Vite development server or build preview, then open `verification.html` on the same server as the game.
 2. Click **Run All Tests**. Wait for all suites to report (the runner also includes Stage 4.1 and 4.2). Review the total and expand any case to see the expected and actual values; failures show details automatically. If a suite is incomplete, open its original page from the runner and inspect its status or browser console before treating the run as complete.
 3. To run suites individually, open `stage1-checks.html`, `stage2-checks.html`, `stage3-checks.html`, `stage3-economy-checks.html`, `stage3-command-checks.html`, or `stage3-debt-checks.html` in place of `verification.html`. Each starts automatically. The isolated fixtures use the production gameplay modules and never connect to an active match. In debt cases C–F and M, review frozen debt, sequential chain revaluation, and bankruptcy continuation. Debt J–L and the command suite cover healing limits and persistent creature Health.
 4. Open ordinary Play in a separate tab at a 1280×720 viewport, click **Play**, and follow the live checklists linked from the runner, especially [debt case R](./stage3-debt-checks.html#manual) for liquidation, board inspection, and restart. If the independent original Prompt 5 JSON is available, use the file picker on `stage2-checks.html` to run that separate comparison. These checks are not included in the automated totals.
@@ -569,11 +581,11 @@ Run the three development pages on the same project server as `index.html`; each
 - Every committed turn starts with one normal draw, including the first turn after the opening deal. An empty pile is rebuilt from the active participant's full original recipe, with 50 fresh instance IDs and a fresh shuffle, before drawing one. Drawing the last existing copy leaves the pile at zero until the next draw.
 - At seven cards, the turn stays in Draw. The human can inspect all cards but can confirm only a copy from their own hand for the current pending draw. That copy moves to the spent list; stale and repeated confirmations cannot remove another card. The same turn then proceeds through the skipped Spell phase to Move.
 - Rival uses only its own hand to select the most recently drawn copy among duplicates, or the newest copy if no duplicates exist, then follows its usual roll-and-pass routine. Draw and discard log entries do not reveal upcoming cards. Restart clears pending discards and prevents old callbacks or discard commands from affecting the new session.
-- Preview check: the first actor shows 5 in hand / 45 in pile. On your third turn, inspect a Rival card (confirm stays disabled), then select any of your seven and confirm. You should have six cards and be able to Roll in the same turn without another draw. Try restarting with a discard pending. Live browser checks were not run during editing.
+- Live play check — the first actor shows 5 in hand / 45 in pile. On your third turn, inspect a Rival card (confirm stays disabled), then select any of your seven and confirm. You should have six cards and be able to Roll in the same turn without another draw. Try restarting with a discard pending. Live browser checks were not run during editing.
 
 ## Stage 2 verification
 
-Open `stage2-checks.html` on the same server as the preview. It reports Pass/Fail for each deterministic case and exercises the production deck loader, opening deal, turn and discard rules, session scheduling, hand inspector, and log renderer. Its fixed rolls and shuffle, fake clock, and near-empty pile fixture are not loaded by `index.html`. No production behavior changed in this verification pass.
+Open `stage2-checks.html` on the same server as the game. It reports Pass/Fail for each deterministic case and exercises the production deck loader, opening deal, turn and discard rules, session scheduling, hand inspector, and log renderer. Its fixed rolls and shuffle, fake clock, and near-empty pile fixture are not loaded by `index.html`. No production behavior changed in this verification pass.
 
 | Requested check | Status at handoff | Evidence and next step |
 | --- | --- | --- |

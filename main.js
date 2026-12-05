@@ -24,6 +24,14 @@ import { createGameplayAudio } from './gameplay-audio.js';
 import { createAudioSettingsView } from './audio-settings-view.js';
 import { installUiSounds } from './ui-sounds.js';
 
+// Keep native context menus for form controls while suppressing browser gestures on the game surface.
+const nativeContextMenu = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [data-allow-browser-context-menu]';
+document.addEventListener('contextmenu', event => {
+  if (event.target instanceof Element && event.target.closest(nativeContextMenu)) return;
+  event.preventDefault();
+}, { capture: true });
+document.addEventListener('dragstart', event => event.preventDefault(), { capture: true });
+
 // Hidden local profile: created once and never overwritten. Matches read only a frozen copy of the selected deck's recipe.
 let playerProfile = null;
 let profilePersisted = false;
@@ -355,7 +363,6 @@ playBtn.addEventListener('click', async () => {
   titleScreen.hidden = true;
   gameScreen.hidden = false;
   startMatch();
-  window.ProgressLogger?.logProgress?.('board_opened', {});
 });
 
 // Build the views once so restarting never stacks listeners on shared dialogs.

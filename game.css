@@ -1,0 +1,12 @@
+/* Keep the game styles in their cascade order in both dev and production. */
+@import "./deck-view.css";
+@import "./collection-view.css";
+@import "./deck-editor.css";
+@import "./hands-view.css";
+@import "./combat-view.css";
+@import "./fonts.css";
+@import "./game-shell.css";
+@import "./match-layout.css";
+@import "./card-viewer.css";
+@import "./dice-roll-view.css";
+@import "./summon-view.css";
