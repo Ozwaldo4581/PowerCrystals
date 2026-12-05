@@ -3,6 +3,7 @@ import { territoryOwner } from './economy.js';
 import { affinitiesOf, hasAffinity } from './affinities.js';
 import { DEFAULT_HAND_LIMIT, addFreshHandCard, returnToDrawPile, returnToHand } from './direct-hand-effects.js';
 import { recordCreatureDestruction } from './destruction.js';
+import { isLegalVacantCreatureTerritory } from './creature-placement.js';
 import { captureCreatureIdentity, creatureWithPrintedStats, transformCombatCreature, withCreatureIdentity } from './creature-transformations.js';
 import { hasGlobalEffect } from './deployed-effects.js';
 import { captureCombatSetup, combatDeployedSources, defenderTerrainHealth, prepareCombatants, healCombatHealth, restoreCombatHealth,
@@ -44,7 +45,7 @@ function describeFighter(controller, creature, definition, adjacencyAttack, terr
   });
 }
 
-export const INVASION = Object.freeze({ LANDING: 'landing_invasion', MOVEMENT: 'movement_invasion' });
+export const INVASION = Object.freeze({ LANDING: 'landing_invasion', MOVEMENT: 'movement_invasion', SPELL: 'spell_invasion' });
 
 export function describeLandingCombat(state, landing, instance, definition, cardsById, cost) {
   const creature = creatureWithPrintedStats(instance, definition);
@@ -52,12 +53,17 @@ export function describeLandingCombat(state, landing, instance, definition, card
     landing.visitor, creature, definition, cardsById);
 }
 
-export function describeMovementCombat(state, originId, spaceId, actor, creature, cardsById, activationCost = 0) {
-  return describeCombat(state, { kind: INVASION.MOVEMENT, originId, spaceId, cost: 0, activationCost },
+export function describeMovementCombat(state, originId, spaceId, actor, creature, cardsById, activationCost = 0, context = {}) {
+  return describeCombat(state, { kind: INVASION.MOVEMENT, originId, spaceId, cost: 0, activationCost, ...context },
     actor, creature, cardsById[creature.instance.cardId], cardsById);
 }
 
-// Public, equipment-free matchup. For movement, the supplied board already has a vacant origin.
+export function describeSpellInvasion(state, spaceId, actor, instance, definition, cardsById, cost, spellCombat) {
+  const creature = creatureWithPrintedStats(instance, definition);
+  return describeCombat(state, { kind: INVASION.SPELL, spaceId, cost, spellCombat }, actor, creature, definition, cardsById);
+}
+
+// Public, equipment-free matchup. A move has already vacated or retained its origin.
 function describeCombat(state, context, actor, creature, definition, cardsById) {
   const { spaceId } = context;
   const tile = state.territories[spaceId];
@@ -119,6 +125,7 @@ const healthSnapshot = fighter => Object.freeze({
   terrainBonusHealth: fighter.terrainBonusHealth,
   alive: fighter.alive,
   ...(fighter.escaped && { escaped: true }),
+  ...(fighter.relocatedTo !== undefined && { relocatedTo: fighter.relocatedTo }),
 });
 const healthFrame = fighters => Object.freeze(Object.fromEntries(roles.map(role => [role, healthSnapshot(fighters[role])])));
 const combatIdentityFrame = fighters => Object.freeze(Object.fromEntries(roles.map(role => {
@@ -181,6 +188,8 @@ function resolveStrike(fighters, role, attempt, attackCount, context) {
   const scroll = combatScroll(attacker);
   const scrollAttack = scroll?.attack ?? null;
   const statusPayload = scroll?.status;
+  const relocationChance = scroll?.relocation;
+  const statusOnly = statusPayload || relocationChance != null;
   const scrollAffinities = equipment?.scrollCriticalAffinities;
   const matchingScrollAffinity = scrollAttack === null ? null : scrollAffinities?.find(element => hasAffinity(target, element));
   const matchingScrollWearerAffinity = scrollAttack === null ? null : equipment?.scrollCriticalWearerAffinities?.find(element => hasAffinity(attacker, element));
@@ -193,7 +202,7 @@ function resolveStrike(fighters, role, attempt, attackCount, context) {
   const attack = attacker.combatAttack;
   const terrainBypass = !scroll && physicalTerrainBypass(attacker, target);
   const gentleChant = attacker.playerStatusId === 'gentle-chant' && !combatEffectSuppressed(attacker, 'player');
-  const outgoing = statusPayload ? 0 : Math.floor((scrollAttack ?? attack) * (criticalHit || scrollCriticalHit ? 1.5 : 1) * (gentleChant ? 0.5 : 1));
+  const outgoing = statusOnly ? 0 : Math.floor((scrollAttack ?? attack) * (criticalHit || scrollCriticalHit ? 1.5 : 1) * (gentleChant ? 0.5 : 1));
   const response = selectDefensiveResponse(attacker, target, { scroll, terrainBypass, outgoing });
   const immunity = response?.kind === 'immunity';
   const immunityMatch = immunity ? response.match : null;
@@ -219,7 +228,7 @@ function resolveStrike(fighters, role, attempt, attackCount, context) {
   const resolveHit = reserveSuccessfulHit(fighters, packet, context, noteProvisionalDefeat);
   if (packet.dealt > 0) commitDamage(target, packet.damage, bypassesTerrain);
   const reflector = reflects ? reflectionSource(target, response.source, packet.damageType, attempt) : null;
-  if (reflects && !statusPayload) {
+  if (reflects && !statusOnly) {
     packet.reflected = terminalDamage(fighters, other, role, reflectedAmount, reflector);
   }
   const recoil = confusionRecoil(fighters, role, packet.dealt, attempt);
@@ -230,6 +239,13 @@ function resolveStrike(fighters, role, attempt, attackCount, context) {
     const applied = !immunity && Boolean(context.applyStatus(reflects ? other : role, recipient, statusPayload, sourceCardId));
     packet.scrollPayload = Object.freeze({ status: statusPayload, target: recipient, applied, reflected: reflects,
       sourceCardId, ...(reflector && { source: Object.freeze(reflector) }) });
+  }
+  if (relocationChance != null) {
+    const recipient = reflects ? role : other;
+    const relocation = immunity ? { outcome: 'blocked' } : context.resolveRelocationDestination(recipient, relocationChance);
+    packet.scrollPayload = Object.freeze({ type: 'relocation', target: recipient, reflected: reflects, chance: relocationChance,
+      sourceCardId: equipment?.instance?.cardId, applied: relocation.destinationId !== undefined, ...relocation,
+      ...(reflector && { source: Object.freeze(reflector) }) });
   }
   const strike = Object.freeze({ ...packet, health: healthFrame(fighters) });
   return { strike, resolveHit };
@@ -302,7 +318,7 @@ export function resolveCombat(encounter, { shareState, chooseCombatOption = choi
 
 function* combatSteps(encounter, { shareState, liveShareState = true, battleId = 'forecast', applyHandEffect, rng = Math.random,
   createReplacementCard = (cardId, defeated) => Object.freeze({ cardId, instanceId: `projected:replacement:${defeated.instanceId}` }),
-  commitDeathBatch,
+  commitDeathBatch, chooseRelocationSpace = ids => ids[Math.floor(rng() * ids.length)],
   checkChance = percent => rng() * 100 < percent }) {
   const initialStatuses = Object.fromEntries(roles.map(role => [role, enteringCombatStatus(encounter, role)]));
   const fighters = Object.fromEntries(roles.map(role => {
@@ -319,6 +335,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
   const obligations = [];
   const replacements = [];
   const replacementEquipment = [];
+  const relocations = [];
   const regenerated = new Set();
   const transformed = new Set();
   const attack = createAttackAccounting();
@@ -379,7 +396,13 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
       emit({ type: 'timed_bounty', role: beneficiary, target: role, amount: 200, instanceId: instance.instanceId });
     },
   });
-  const deployed = () => combatDeployedSources(encounter.setupSnapshot, fighters.defender, encounter.defender.instanceId);
+  function deployed() {
+    const sources = combatDeployedSources(encounter.setupSnapshot, fighters.defender, encounter.defender.instanceId);
+    if (!relocations.length) return sources;
+    return [...sources, ...relocations.map(({ destinationId, terrain, controller, creature, cardName, affinities }) => ({
+      spaceId: destinationId, controller, terrain, ...creature.instance, cardName, affinities,
+    }))];
+  }
   const progress = () => ({ attackOrder, events, defeats: checkpoints.confirmed, cashGains });
   const fighterInstance = role => fighters[role].instanceId ?? role;
   function describeDefeat(role, defeated) {
@@ -417,7 +440,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
     replacements.push(revived);
     emit(revived);
   }
-  function exitCombat(role) {
+  function exitCombat(role, relocation) {
     const fighter = fighters[role];
     if (fighter.escaped || checkpoints.explicitlyDestroyed(role)) return null;
     const { identity, combatForm, currentBaseAttack, currentMaxHealth, ...remaining } = fighter;
@@ -427,11 +450,13 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
     const affinities = Object.freeze([...affinitiesOf(definition)]);
     fighters[role] = withCreatureIdentity({ ...remaining, cardId: definition.id, cardName: definition.name, affinities,
       affinity: affinities.join(' + '), combatStatus: null, combatAttack: fighter.permanentAttack, attackCount: 0,
+      ...(relocation && { relocatedTo: relocation.destinationId, equipmentExitReturn: equipmentReturnDestination(fighter) }),
       exposedBaseHealth: 0, suppressedBaseHealth: 0, temporaryBonusHealth: 0, terrainBonusHealth: 0, alive: false, escaped: true },
     identity && Object.freeze({ ...identity, combatDefinition: definition }));
     if (reversion) {
       reportCombatIdentities = true;
-      emit({ ...reversion, escaped: true, persistentHealth: survivingHealth(fighter) });
+      emit({ ...reversion, escaped: true, persistentHealth: survivingHealth(fighter),
+        ...(relocation && { relocatedTo: relocation.destinationId }) });
     }
     return definition;
   }
@@ -449,6 +474,19 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
     checkChance: percent => percent >= 100 || (percent > 0 && checkChance(percent)),
     explicitlyDestroyed: checkpoints.explicitlyDestroyed,
     defeat: (role, source, previousStats) => checkpoints.stage(role, source, previousStats, true),
+    resolveRelocationDestination(role, chance) {
+      const fighter = fighters[role];
+      if (!fighter.alive || fighter.escaped || checkpoints.explicitlyDestroyed(role)) return { outcome: 'ineligible' };
+      if (!context.checkChance(chance)) return { outcome: 'missed', succeeded: false };
+      const definition = fighter.identity?.permanentDefinition ?? encounter.cardDefinitions?.[fighter.instance?.cardId];
+      const candidates = encounter.setupSnapshot?.availableVacantTerritories ?? [];
+      const eligibleDestinations = Object.freeze(candidates.filter(tile => tile.id !== encounter.spaceId &&
+        isLegalVacantCreatureTerritory(tile, definition)).map(({ id }) => id));
+      if (!eligibleDestinations.length) return { outcome: 'no-vacancy', succeeded: true, eligibleDestinations };
+      const destinationId = chooseRelocationSpace(eligibleDestinations);
+      if (!eligibleDestinations.includes(destinationId)) throw new RangeError('Choose a legal Scatter Scroll relocation space.');
+      return { outcome: 'relocated', succeeded: true, eligibleDestinations, destinationId };
+    },
     forceHandReturn(role, source) {
       const definition = exitCombat(role);
       if (!definition) return;
@@ -507,6 +545,22 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
       return { from, to: level, reason };
     },
   };
+  function relocateCombatant(strike) {
+    const { target: role, destinationId, reflected, sourceCardId } = strike.scrollPayload;
+    const fighter = fighters[role];
+    const stats = persistentStats(fighter);
+    const definition = exitCombat(role, { destinationId });
+    if (!definition) return;
+    const { element: terrain } = encounter.setupSnapshot.availableVacantTerritories.find(tile => tile.id === destinationId);
+    const sourceRole = reflected ? strike.target : strike.role;
+    const event = Object.freeze({ type: 'combat_relocation', role, controller: fighter.controller, sourceRole,
+      attackerRole: strike.role, fromSpaceId: encounter.spaceId, destinationId, terrain, reflected, sourceCardId,
+      sourceInstanceId: fighters[strike.role].equipment?.instance?.instanceId, attempt: strike.attempt,
+      cardName: definition.name, affinities: Object.freeze([...affinitiesOf(definition)]),
+      creature: Object.freeze({ instance: fighter.instance, ...stats }), clearedStatusId: fighter.combatStatus?.id ?? null });
+    relocations.push(event);
+    emit(event);
+  }
   function* resolveVictoryShareChoice(role, stage, defeated) {
     const fighter = fighters[role];
     const source = victoryShareChoiceSource(fighter, role, context, stage);
@@ -574,6 +628,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
         attackType: strike.damageType, actual: strike.reflected.dealt });
       if (strike.recoil) attack.damage({ source: role, target: role, type: 'recoil', actual: strike.recoil.dealt });
       emit({ type: 'strike', ...strike });
+      if (strike.scrollPayload?.type === 'relocation' && strike.scrollPayload.applied) relocateCombatant(strike);
       if (strike.paidImmunity) obligations.push(combatObligation(encounter, { kind: 'combat-immunity', debtor: target.controller,
         ...strike.paidImmunity, trigger: { kind: 'combat-strike', role, target: strike.target, attempt } }));
       resolveHit?.();
@@ -626,6 +681,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
     yield* checkpoints.confirm();
   }
   return { ...fighters, attackOrder, strikes, regeneration, events, defeats: checkpoints.confirmed, cashGains, level,
+    ...(relocations.length && { relocations: Object.freeze(relocations) }),
     ...(replacements.length && { replacements: Object.freeze(replacements), replacementEquipment: Object.freeze(replacementEquipment) }),
     attackTotals: attack.totals, ...(shareGrants.length && { shareGrants }),
     ...(liveShareState && committedShareGrants > 0 && { committedShareGrants }),
@@ -677,6 +733,9 @@ export function combatEffectText(event, fighters, includePools = false, cardName
     return `${action} ${cardName} (${attack} ATK, ${health}/${maxHealth} HP).${consumed}${cleared}`;
   }
   if (event.type === 'temporary_reversion') {
+    if (event.relocatedTo !== undefined) {
+      return `${event.from.cardName} reverted to ${event.to.cardName} before relocating, with ${event.persistentHealth}/${event.to.maxHealth} persistent Health.`;
+    }
     if (event.escaped) return `${event.from.cardName} reverted to ${event.to.cardName} before its forced return.`;
     return event.alive ? `${event.from.cardName} reverted to ${event.to.cardName} with ${event.persistentHealth}/${event.to.maxHealth} persistent Health.` :
       `${event.to.cardName} was destroyed while fighting as ${event.from.cardName}.`;
@@ -707,6 +766,7 @@ export function combatEffectText(event, fighters, includePools = false, cardName
   }
   if (event.type === 'death_sentence') return `Death Sentence destroyed ${actor.cardName} after combat.`;
   if (event.type === 'equipment_self_destruction') return `${actor.cardName} was destroyed by Doom Necklace after combat.`;
+  if (event.type === 'combat_relocation') return `${event.cardName} left combat and moved to Space ${event.destinationId}.`;
   if (event.type === 'forced_hand_return') {
     const card = event.returnedCard.cardName;
     const source = cardNameById?.(event.sourceCardId) ?? 'Seraph';
@@ -740,6 +800,19 @@ export function combatEffectText(event, fighters, includePools = false, cardName
   const strike = !includePools && attackCount > 1 ? ` (strike ${attempt} of ${attackCount})` : '';
   const defenderSource = sourceName(response?.source) ?? target.cardName;
   if (scrollPayload) {
+    if (scrollPayload.type === 'relocation') {
+      const heading = `${actor.cardName}${strike} used Scatter Scroll against ${target.cardName}.`;
+      const recipient = fighters[scrollPayload.target];
+      const reflection = scrollPayload.reflected ? ` ${defenderSource} reflected it back to ${recipient.cardName}.` : '';
+      const outcome = {
+        blocked: ` ${defenderSource} blocked it with scroll immunity.`,
+        missed: ' The 50% relocation check failed.',
+        'no-vacancy': ' The check passed. There was no legal vacant territory.',
+        ineligible: ` ${recipient.cardName} could no longer be moved.`,
+        relocated: ' The 50% relocation check passed.',
+      }[scrollPayload.outcome];
+      return heading + reflection + outcome;
+    }
     const status = statusDefinition(scrollPayload.status)?.name ?? scrollPayload.status;
     const recipient = fighters[scrollPayload.target];
     const heading = `${actor.cardName}${strike} used a status-only scroll against ${target.cardName}.`;
@@ -852,6 +925,7 @@ function combatOpeningRecord(encounter, fight, tracked) {
     ...(lateSuppression ? fight.events.slice(1) : fight.events)];
   return { kind: encounter.kind, landingId: encounter.landing?.id ?? null, originId: encounter.originId ?? null,
     spaceId: encounter.spaceId, deploymentCost: encounter.cost, activationCost: encounter.activationCost ?? 0,
+    ...(encounter.spellCombat && { spellCombat: encounter.spellCombat }), ...(encounter.movement && { movement: encounter.movement }),
     setupRandomness: encounter.setupRandomness, setupRolls: encounter.setupRolls, setupResolved: encounter.setupResolved,
     fighters, events };
 }
@@ -875,7 +949,8 @@ function temporaryCombatReversion(encounter, fighter, role) {
 export function recordBattle(encounter, fight, settlement, tile, payment) {
   const cleanup = Object.freeze(Object.fromEntries(roles.map(role => [role, Object.freeze({ alive: fight[role].alive,
     exposedBaseHealth: fight[role].alive ? survivingHealth(fight[role]) : 0, suppressedBaseHealth: 0, temporaryBonusHealth: 0,
-    terrainBonusHealth: 0, ...(fight[role].escaped && { escaped: true }) })])));
+    terrainBonusHealth: 0, ...(fight[role].escaped && { escaped: true }),
+    ...(fight[role].relocatedTo !== undefined && { relocatedTo: fight[role].relocatedTo }) })])));
   const occupant = tile.creature && Object.freeze({ cardId: tile.creature.instance.cardId, instanceId: tile.creature.instance.instanceId,
     health: tile.creature.health, maxHealth: tile.creature.maxHealth });
   const event = (type, data) => Object.freeze({ type, ...data });
@@ -896,6 +971,7 @@ export function recordBattle(encounter, fight, settlement, tile, payment) {
   events.push(
     event('settlement', { health: cleanup, ...changedStatFrame(encounter, fight), outcome: settlement.outcome, returned: settlement.returned,
       owner: tile.owner, level: tile.level, terrain: tile.element, occupant, returnedCopy: settlement.returnedCopy,
+      ...(settlement.relocations?.length && { relocations: settlement.relocations }),
       ...(settlement.equipmentReturns?.length && { equipmentReturns: settlement.equipmentReturns }),
       ...(settlement.equipmentConsumptions?.length && { equipmentConsumptions: settlement.equipmentConsumptions }), ...settledStatuses }));
   for (const item of payment.combatObligationOutcomes ?? []) events.push(event('combat_obligation', { health: cleanup, ...item, ...settledStatuses }));
@@ -917,6 +993,17 @@ export function combatTerritory(tile, { invader, defender, level }) {
     creature: { instance: invader.instance, ...persistentStats(invader) } };
 }
 
+/** Apply the already resolved destinations to either a live settlement or public board projection. */
+export function combatRelocationTerritories(state, { relocations }) {
+  if (!relocations?.length) return state.territories;
+  const territories = { ...state.territories };
+  for (const { destinationId, controller, creature } of relocations) {
+    const { status, ...land } = territories[destinationId];
+    territories[destinationId] = { ...land, owner: controller, creature: { ...creature } };
+  }
+  return territories;
+}
+
 export function landingCaptureEntryDefinition(encounter, tile) {
   if (encounter.kind !== INVASION.LANDING || !tile.creature) return null;
   const entering = encounter.enteringFighters?.invader ?? encounter.invader;
@@ -927,6 +1014,7 @@ export function landingCaptureEntryDefinition(encounter, tile) {
 }
 
 export function equipmentReturnDestination(fighter) {
+  if (fighter.relocatedTo !== undefined) return fighter.equipmentExitReturn;
   const item = combatEquipmentForEffects(fighter);
   if (!fighter.alive || !item) return null;
   if (item.returnToHand) return 'hand';
@@ -972,7 +1060,7 @@ export function commitCombatProgress(state, encounter, fight, progress = { death
 // Apply the final survival states, independent of how the attack stage produced them.
 // The rules coordinator owns reservations, one-time commits, logs, and toll settlement.
 export function settleCombat(state, encounter, fight, handLimit, rng = Math.random, progress) {
-  const { invader, defender } = fight;
+  const { invader, defender, relocations } = fight;
   const { spaceId } = encounter;
   const tile = state.territories[spaceId];
   const { deaths } = commitCombatProgress(state, encounter, fight, progress);
@@ -981,9 +1069,15 @@ export function settleCombat(state, encounter, fight, handLimit, rng = Math.rand
   for (const { controller } of newGrants) state.participants[controller].shares = rewarded[controller].shares;
   if (!fight.shareChangesCommitted) for (const change of fight.shareChanges ?? []) applyCombatShareChange(state, change);
   const equipmentReturns = returnCombatEquipment(state, fight, handLimit, rng);
+  const relocatedTerritories = combatRelocationTerritories(state, fight);
+  for (const { destinationId } of relocations ?? []) {
+    clearStatus(state, 'territory', destinationId, 'before relocation');
+    Object.assign(state.territories[destinationId], relocatedTerritories[destinationId]);
+  }
   const { status, creature, ...land } = combatTerritory(tile, fight);
   if (!defender.alive || defender.revived) clearStatus(state, 'territory', spaceId,
-    defender.escaped ? 'when its creature returned to hand' : 'when its creature was defeated');
+    defender.relocatedTo !== undefined ? 'when its creature relocated' :
+      defender.escaped ? 'when its creature returned to hand' : 'when its creature was defeated');
   Object.assign(tile, land);
   if (defender.alive && !defender.revived) Object.assign(tile.creature, creature);
   else tile.creature = creature;
@@ -1002,5 +1096,5 @@ export function settleCombat(state, encounter, fight, handLimit, rng = Math.rand
   } else {
     outcome = invader.alive ? 'captured' : 'vacant';
   }
-  return { outcome, returned, returnedCopy, deaths, equipmentReturns, owner: tile.owner };
+  return { outcome, returned, returnedCopy, deaths, equipmentReturns, owner: tile.owner, ...(relocations?.length && { relocations }) };
 }

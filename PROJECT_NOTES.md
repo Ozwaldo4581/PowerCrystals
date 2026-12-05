@@ -3,6 +3,12 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34D3 — Increment 12 structural movement and spell-phase combat
+
+D3 starts from merged PR #21 at `74e4bee8dac130ff7bc39146d2cc533a254589b0`. Pollen Swarm moves a distinct copy and retains its original. Cart Ride moves a caster-owned creature two spaces and returns the committed spell to its current pile. Scatter Scroll can displace a combatant through the ordered combat exit. Ambush and Nudge share the same remote combat continuation as Cart Ride, with equipment and mandatory decisions assigned to the combatants' controllers. The result and any compulsory settlement finish before the caster resumes their turn. [D3 completion](docs/INCREMENT_12_COMPLETION.md#d3-structural-movement-and-spell-phase-combat) · [D3 rules](docs/RULES_OVERRIDES.md#structural-movement-displacement-and-spell-phase-combat)
+
+The D3 roster has **460 ordinary cards**, comprising 236 creatures, 76 items and 148 spells. The rarity totals are 167 Common, 152 Uncommon and 141 Rare. The five named forms and reserved Fire Lily and Chaos Blade bring the runtime catalog to 467 registrations. Substitute is the remaining ordinary Increment 12 source hold. Seven Wishes remains reserved for D4's composed effects and Special menu. [D3 roster](docs/INCREMENT_12_COMPLETION.md#d3-roster) · [Coverage](docs/catalog/implementation-coverage.json) · [D3 verification](docs/INCREMENT_12_COMPLETION.md#d3-verification)
+
 ## Prompt 34D1–D2 — Increment 12 private piles and cross-zone effects
 
 D1–D2 starts at merged PR #20, `6230c95110469641a67a81f59b94d65da601ea03`. Foretell and Fate Cut use a controller-scoped choice after spell payment and applicable automatic protection. The authorized choice binds up to six exact current copies and preserves every unselected copy's order. Bone Mage copies the latest permanent destruction record. Void Horror removes exact definition matches at its surviving victory event. Seraph returns a fresh permanent copy through the combat exit, and reserved Chaos Blade replaces the opposing hand from the current draw pile. [D1–D2 mechanics](docs/INCREMENT_12_COMPLETION.md#shared-mechanics) · [Rules](docs/RULES_OVERRIDES.md#private-pile-choices-and-cross-zone-effects)

@@ -47,6 +47,7 @@ function equipmentEffects(item, cardName, hostCardId) {
     item.attacksTwice && 'Attacks twice',
     item.scrollAttack != null && `Scroll ${item.scrollAttack}${scrollCritical} · Ignores terrain HP`,
     item.scrollStatus && `Applies ${statusDefinition(item.scrollStatus)?.name ?? item.scrollStatus} on a scroll connection`,
+    item.scrollRelocation && `${item.scrollRelocation}% chance to relocate on a scroll connection`,
     item.hitStatus && `Applies ${statusDefinition(item.hitStatus)?.name ?? item.hitStatus} on a damaging physical hit`,
     hitForm && `Permanently transforms the opponent into ${cardName(hitForm)} on a damaging physical hit`,
     wearerForm && `Permanently transforms the surviving wearer into ${cardName(wearerForm)} after combat`,
@@ -123,6 +124,7 @@ const eventTitle = { equipment_reveal: 'Equipment Reveal', prepare: 'Combat Stat
   combat_suppression: 'Effect-free Combat', attack_suppressed: 'Attack Suppressed',
   hit_effect: 'Successful Physical Hit', death_checkpoint: 'Destruction Confirmed', defeat_effect: 'On Defeat', victory_effect: 'On Victory',
   death_replacement: 'Creature Revived', defeat_hand_return: 'Fresh Hand Return', forced_hand_return: 'Forced Return',
+  combat_relocation: 'Scroll Relocation',
   timed_bounty: 'Bounty',
   after_combat: 'After Combat', poison: 'Poison', hunger_curse: 'Hunger Curse',
   death_sentence: 'Death Sentence', creature_self_destruction: 'Creature Self-Destruction', equipment_self_destruction: 'Equipment Self-Destruction',
@@ -150,6 +152,7 @@ function applyRecordedIdentity(fighters, event) {
   const { role, type } = event;
   if (type === 'permanent_transformation') fighters[role] = transformedFighter(fighters[role], event);
   if (type === 'temporary_reversion') fighters[role] = reversionFighter(fighters[role], event);
+  if (type === 'combat_relocation') fighters[role] = { ...fighters[role], relocatedTo: event.destinationId, relocatedCreature: event.creature };
   if (type === 'death_replacement') {
     const { cardId, cardName, instanceId, affinities, attack, health, maxHealth } = event.replacement;
     fighters[role] = { cardId, cardName, instanceId, affinities, controller: event.controller, revived: true,
@@ -165,6 +168,7 @@ function resetBeforeDeath(events, index) {
     const { type, phase, role } = events[next];
     if (type === 'strike' || (type === 'death_checkpoint' && role === strike.target)) break;
     if (type === 'forced_hand_return' && role === strike.target) return true;
+    if (type === 'combat_relocation' && role === strike.target) return true;
     if (type === 'permanent_transformation' && phase === 'hit' && role === strike.target) return true;
   }
   return false;
@@ -194,13 +198,6 @@ function followupCue(event) {
   return null;
 }
 
-function battleLocation(battle, level = battle.level) {
-  const destination = `Space ${battle.spaceId} · ${battle.terrain} · Level ${level}`;
-  if (battle.kind !== INVASION.MOVEMENT) return destination;
-  const source = battle.activationCost ? `Activated movement invasion · ${battle.activationCost} C paid` : 'Movement invasion';
-  return `${source} · Space ${battle.originId} → ${destination}`;
-}
-
 export function createCombatView(dialog, session, cardsById, {
   schedule = setTimeout, cancel = clearTimeout, reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
   fastRival = () => false, sfx = () => {},
@@ -215,7 +212,8 @@ export function createCombatView(dialog, session, cardsById, {
   function strikeCues(event, run) {
     sfx(event.damageType === 'scroll' ? 'combat_scroll' : event.criticalHit ? 'combat_critical' : 'combat_attack');
     if (event.defeated) return;
-    const follow = event.immunity || event.paidImmunity || event.reduction || event.absorbed || event.reflected || event.scrollPayload?.reflected ? 'combat_block' :
+    const follow = event.immunity || event.paidImmunity || event.reduction || event.absorbed || event.reflected ||
+      event.scrollPayload?.reflected || event.scrollPayload?.outcome === 'blocked' ? 'combat_block' :
       event.dealt > 0 ? 'combat_damage' : null;
     if (follow) schedule(() => { if (playback === run || run.continued) sfx(follow); }, 200);
   }
@@ -261,6 +259,23 @@ export function createCombatView(dialog, session, cardsById, {
   let cancelPreview = null;
   const cardName = id => cardsById[id]?.name ?? id;
   const actorName = id => id === 'player' ? 'Player' : 'Rival';
+  function appendBattleLocation(battle, level = battle.level) {
+    const { movement, spellCombat, originId, spaceId, terrain, kind, activationCost } = battle;
+    const destination = `Space ${spaceId} · ${terrain} · Level ${level}`;
+    const path = originId == null ? destination : `Space ${originId} → ${destination}`;
+    let location = destination;
+    if (spellCombat) location = `${actorName(spellCombat.caster)} cast ${cardName(spellCombat.cardId)} · ${path}`;
+    else if (kind === INVASION.MOVEMENT) {
+      const source = activationCost ? `Activated movement invasion · ${activationCost} C paid` : 'Movement invasion';
+      location = `${source} · ${path}`;
+    }
+    body.append(node('p', location, 'combat-context'));
+    if (!movement?.retainsOrigin) return;
+    const original = node('p', `The original Pollen Swarm stays at space ${movement.originId}. Its new copy is the invader.`, 'combat-context');
+    original.dataset.originalInstance = movement.originalInstance.instanceId;
+    original.dataset.movingInstance = movement.movingInstance.instanceId;
+    body.append(original);
+  }
 
   function effectFreeNotice(source) {
     if (!source) return;
@@ -373,7 +388,8 @@ export function createCombatView(dialog, session, cardsById, {
     const stats = node('dl', undefined, 'combat-stats');
     const combatFighter = fighter.foughtAs ? { ...fighter, cardId: fighter.foughtAs.cardId } : fighter;
     const scroll = prepared && !fighter.revived && combatScroll(combatFighter);
-    const strikeStat = scroll?.status ? ['Scroll payload', statusDefinition(scroll.status)?.name ?? scroll.status] :
+    const strikeStat = scroll?.relocation ? ['Scroll payload', `${scroll.relocation}% relocation`] :
+      scroll?.status ? ['Scroll payload', statusDefinition(scroll.status)?.name ?? scroll.status] :
       scroll ? [scroll.source === 'intrinsic' ? 'Intrinsic scroll damage' : 'Base scroll damage', scroll.attack] :
         ['Combat ATK', prepared ? fighter.combatAttack : '—'];
     const formStat = prepared && fighter.currentBaseAttack != null ? [['Form ATK', fighter.currentBaseAttack]] : [];
@@ -403,7 +419,9 @@ export function createCombatView(dialog, session, cardsById, {
     if (!combatEffectSuppressed(fighter, 'creature')) {
       for (const label of creatureEffects(combatFighter.cardId, cardName)) card.append(node('p', label, 'combat-modifiers'));
     }
-    const persistent = prepared ? (health?.exposedBaseHealth ?? fighter.exposedBaseHealth ?? fighter.permanentCurrentHealth) : fighter.permanentCurrentHealth;
+    const persistent = fighter.relocatedCreature?.health ?? (prepared ?
+      (health?.exposedBaseHealth ?? fighter.exposedBaseHealth ?? fighter.permanentCurrentHealth) : fighter.permanentCurrentHealth);
+    const permanentMaxHealth = fighter.relocatedCreature?.maxHealth ?? fighter.permanentMaxHealth;
     const suppressed = prepared ? (health ? health.suppressedBaseHealth ?? 0 : fighter.suppressedBaseHealth ?? 0) : 0;
     const temporary = prepared ? (health?.temporaryBonusHealth ?? fighter.temporaryBonusHealth ?? 0) : 0;
     const terrain = health?.terrainBonusHealth ?? fighter.terrainBonusHealth;
@@ -413,7 +431,7 @@ export function createCombatView(dialog, session, cardsById, {
     const temporaryLabel = layeredHealth || fighter.currentMaxHealth != null ? 'Temporary bonus Health' :
       item?.assist ? 'Assist Health' : 'Equipment Health';
     if (suppressed) pools.append(node('p', `${fighter.permanentCurrentHealth} / ${fighter.permanentMaxHealth} permanent Health before combat`, 'combat-health-total'));
-    pools.append(healthBar(suppressed ? 'Exposed base Health' : 'Persistent Health', 'persistent', persistent, fighter.permanentMaxHealth, `${persistent} / ${fighter.permanentMaxHealth}`));
+    pools.append(healthBar(suppressed ? 'Exposed base Health' : 'Persistent Health', 'persistent', persistent, permanentMaxHealth, `${persistent} / ${permanentMaxHealth}`));
     if (suppressed) pools.append(healthBar('Suppressed Health', 'suppressed', suppressed, fighter.permanentMaxHealth, suppressed));
     pools.append(healthBar(temporaryLabel, 'temporary', temporary, Math.max(temporary, fighter.temporaryBonusHealth ?? 0), prepared ? temporary : '—'),
       healthBar('Terrain Health', 'terrain', terrain, fighter.terrainBonusHealth, terrain));
@@ -425,7 +443,9 @@ export function createCombatView(dialog, session, cardsById, {
     if (modifiers) card.append(modifiers);
     if (health?.escaped) {
       card.classList.add('combat-returned');
-      name.append(node('span', 'Returned from combat', 'combat-return-label'));
+      const relocatedTo = health.relocatedTo ?? fighter.relocatedTo;
+      if (relocatedTo != null) card.dataset.relocatedTo = relocatedTo;
+      name.append(node('span', relocatedTo != null ? `Relocated to space ${relocatedTo}` : 'Returned from combat', 'combat-return-label'));
     } else if (pendingDeath) {
       name.append(node('span', ' · Zero Health', 'combat-affinity'));
     } else if (health?.alive === false) {
@@ -536,7 +556,7 @@ export function createCombatView(dialog, session, cardsById, {
     const effectFree = combatSuppressionSource(battle);
     const status = enteringCombatStatus(battle, role);
     screen(human ? (role === 'defender' ? 'Defend your territory' : 'Equip your invader') : 'Rival is choosing equipment…');
-    body.append(node('p', battleLocation(battle), 'combat-context'));
+    appendBattleLocation(battle);
     matchup(battle, { effectFree: Boolean(effectFree) });
     effectFreeNotice(effectFree);
     body.append(node('p', 'Both choices stay hidden until both sides commit. No second choice is allowed.', 'combat-notice'));
@@ -676,7 +696,7 @@ export function createCombatView(dialog, session, cardsById, {
       case 'survival': {
         const status = roles.map(role => {
           const hp = event.health[role];
-          if (hp.escaped) return `${roleName(role)}: returned`;
+          if (hp.escaped) return `${roleName(role)}: ${hp.relocatedTo == null ? 'returned' : `relocated to space ${hp.relocatedTo}`}`;
           if (!hp.alive) return `${roleName(role)}: defeated`;
           const health = hp.suppressedBaseHealth ? `${hp.exposedBaseHealth} exposed Health + ${hp.suppressedBaseHealth} suppressed Health` :
             `${hp.exposedBaseHealth}/${event.stats?.[role]?.permanentMaxHealth ?? fighters[role].permanentMaxHealth} persistent Health`;
@@ -703,7 +723,7 @@ export function createCombatView(dialog, session, cardsById, {
   function showReveal(encounter) {
     presented.set(encounter, 1);
     screen('Equipment Reveal');
-    body.append(node('p', battleLocation(encounter), 'combat-context'));
+    appendBattleLocation(encounter);
     const entering = encounter.originalEquipment && Object.fromEntries(roles.map(role => [role,
       { ...(encounter.enteringFighters?.[role] ?? encounter[role]), equipment: encounter.originalEquipment[role] }]));
     const initialSuppression = encounter.lateFormSuppression ? null : encounter.effectFree;
@@ -726,7 +746,7 @@ export function createCombatView(dialog, session, cardsById, {
     for (const event of record.events) {
       if (event.effect === 'share-loss' || event.effect === 'share-price' || event.type === 'permanent_transformation' ||
           event.effect === 'remove-matching-copies' || event.effect === 'redraw-hand' || event.type === 'forced_hand_return' ||
-          (event.type === 'death_checkpoint' && event.defeated?.cardName) ||
+          event.type === 'combat_relocation' || (event.type === 'death_checkpoint' && event.defeated?.cardName) ||
           event.type === 'death_replacement' || event.type === 'defeat_hand_return') {
         panel.append(node('p', eventText(event, record), 'combat-context'));
       }
@@ -738,8 +758,8 @@ export function createCombatView(dialog, session, cardsById, {
     const loseShares = choice.kind === 'share-loss';
     const human = choice.controller === 'player';
     screen(human ? (loseShares ? 'Choose shares to destroy' : 'Choose a share price to halve') : 'Rival is choosing…');
-    body.append(node('p', battleLocation(encounter), 'combat-context'),
-      node('p', `${cardName(choice.sourceCardId)} · On Victory · ${actorName(choice.controller)} chooses`, 'combat-outcome'),
+    appendBattleLocation(encounter);
+    body.append(node('p', `${cardName(choice.sourceCardId)} · On Victory · ${actorName(choice.controller)} chooses`, 'combat-outcome'),
       node('p', loseShares ? 'Destroy 30% of one of the opponent’s tied share types, rounded down.' :
         'Halve the price of one share type matching the defeated creature’s affinities.'));
     showCommittedChanges(body, record);
@@ -777,7 +797,7 @@ export function createCombatView(dialog, session, cardsById, {
       if (event.phase !== 'before_combat') applyRecordedIdentity(finalFighters, event);
     }
     screen(battleOutcomeTitle(settlement));
-    body.append(node('p', battleLocation(result.encounter, settlement.level), 'combat-context'));
+    appendBattleLocation(result.encounter, settlement.level);
     matchup(finalFighters, { revealed: true, health: settlement.health, stats: settlement.stats,
       statuses: settlement.statuses, effectFree: Boolean(suppression), originalEquipment, settled: true });
     const panel = node('section', undefined, 'combat-result');
@@ -788,7 +808,15 @@ export function createCombatView(dialog, session, cardsById, {
     if (settlement.returned) panel.append(node('p', settlement.returned === 'hand' ?
       'Both survived. The defender holds; the invader returns to hand as a fresh card at printed stats.' :
       'Both survived. The defender holds; the fresh return card goes to spent because the hand is full.'));
-    if (record.kind === INVASION.MOVEMENT) panel.append(node('p', `Origin space ${record.originId} remains vacant at Level 1.`));
+    if (record.kind === INVASION.MOVEMENT && !result.encounter.movement?.retainsOrigin) {
+      panel.append(node('p', `Origin space ${record.originId} remains vacant at Level 1.`));
+    }
+    if (record.spellCombat) {
+      const spell = cardName(record.spellCombat.cardId);
+      const disposition = record.spellCombat.cardId === 'card_341' ?
+        'returns to its caster’s draw pile when the action finishes' : 'went to its caster’s spent pile';
+      panel.append(node('p', `${spell} · ${record.spellCombat.cost} C paid. ${spell} ${disposition}.`));
+    }
     const costs = roles.map(role => `${roleName(role)} ${originalEquipment[role]?.cost ?? 0} C`).join(' · ');
     const activation = record.activationCost ? `Activation: ${record.activationCost} C · ` : '';
     const suppressed = roles.some(role => record.fighters[role].suppressedBaseHealth > 0);
@@ -878,9 +906,10 @@ export function createCombatView(dialog, session, cardsById, {
       const transforming = fusion || event.type === 'temporary_transformation';
       const reversion = event.type === 'temporary_reversion';
       const settled = event.type === 'settlement' || event.type === 'combat_obligation' || event.type === 'landing_toll';
-      body.replaceChildren(node('p', battleLocation(encounter, settled ? settlement.level : undefined), 'combat-context'));
+      body.replaceChildren();
+      appendBattleLocation(encounter, settled ? settlement.level : undefined);
       const target = event.target ?? (event.type === 'poison' || event.type === 'death_sentence' ||
-        event.type === 'equipment_self_destruction' || event.type === 'death_checkpoint' ? event.role : null);
+        event.type === 'equipment_self_destruction' || event.type === 'death_checkpoint' || event.type === 'combat_relocation' ? event.role : null);
       const reflectedTarget = event.reflected?.target ?? (event.scrollPayload?.reflected ? event.scrollPayload.target : null);
       const targets = reflectedTarget ? [reflectedTarget, ...(event.dealt > 0 ? [target] : [])] :
         event.type === 'attack_suppressed' || conflict ? [] : [target];

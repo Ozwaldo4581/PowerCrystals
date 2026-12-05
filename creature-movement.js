@@ -2,8 +2,13 @@ import { activatedAbility } from './activated-abilities.js';
 import { ABILITY, hasAbility } from './combat-abilities.js';
 import { creatureNeighbors } from './combat.js';
 import { circuitDistance, CONFIG, MAP, SPACE_TYPES } from './config.js';
+import { creatureTerrainReason, isLegalVacantCreatureTerritory } from './creature-placement.js';
+import { createMatchCard } from './opening-deal.js';
+import { clearStatus } from './shared-status.js';
 import { checkStatusTarget } from './status-protections.js';
 import { invasionBlockReason } from './status-rule-gates.js';
+
+export { creatureTerrainReason };
 
 const rangedMovement = Object.freeze({
   card_150: { ownership: 'vacant' },
@@ -14,7 +19,10 @@ const rangedMovement = Object.freeze({
 });
 
 export const hasCreatureMovementRange = cardId => Object.hasOwn(rangedMovement, cardId);
+export const multipliesWhenMoving = cardId => cardId === 'card_221';
 const reject = reason => ({ ok: false, reason });
+const permanentStats = ({ attack, health, maxHealth }) => ({ attack, health, maxHealth });
+const usedRelocations = new WeakSet();
 
 function extensionsFor(origin) {
   const innate = rangedMovement[origin.creature?.instance.cardId];
@@ -27,14 +35,23 @@ function matchesExtension(extension, destination, actor) {
     Boolean(destination.creature && destination.owner && destination.owner !== actor);
 }
 
-export function creatureTerrainReason(definition, element) {
-  return definition.forbiddenTerrains.includes(element) ? `${definition.name} cannot occupy ${element} terrain.` : null;
+function endpointKey(state, originId, destinationId) {
+  return JSON.stringify([originId, state.territories[originId], destinationId, state.territories[destinationId]]);
+}
+
+function projectedMovementCopy(state, creature, originId, destinationId) {
+  const { cardId, instanceId } = creature.instance;
+  const prefix = `projected:movement:${instanceId}:${originId}:${destinationId}`;
+  const deployed = Object.values(state.territories).map(tile => tile.creature?.instance.instanceId);
+  let id = prefix;
+  for (let sequence = 2; deployed.includes(id); sequence++) id = `${prefix}:${sequence}`;
+  return { ...permanentStats(creature), instance: Object.freeze({ cardId, instanceId: id }) };
 }
 
 export function planCreatureRelocation(state, actor, originId, target, cardsById, mode = 'normal') {
   const origin = state.territories[originId];
   const destination = state.territories[target];
-  if (!origin?.creature || origin.owner !== actor) return reject('Choose one of your occupied territories.');
+  if (!Number.isInteger(originId) || !origin?.creature || origin.owner !== actor) return reject('Choose one of your occupied territories.');
   const { creature } = origin;
   const { cardId } = creature.instance;
   const definition = cardsById?.[cardId];
@@ -55,10 +72,15 @@ export function planCreatureRelocation(state, actor, originId, target, cardsById
   if (destination.creature && destination.owner === actor) return reject('That land is occupied by your creature.');
   const terrainReason = creatureTerrainReason(definition, destination.element);
   if (terrainReason) return reject(terrainReason);
+  if (!destination.creature && !isLegalVacantCreatureTerritory(destination, definition)) return reject('Choose a vacant ordinary territory.');
 
-  const moved = { ...creature };
+  // Multiplication is structural and precedes departure. Paralysis suppresses
+  // ordinary combat abilities and activations, so the original can retain it.
+  const retainsOrigin = multipliesWhenMoving(cardId);
+  const movement = { originId, destinationId: target, retainsOrigin, controller: actor, originalInstance: creature.instance };
+  const moved = retainsOrigin ? projectedMovementCopy(state, creature, originId, target) : { ...creature };
   delete moved.status;
-  const changes = { [originId]: { owner: null, creature: null, level: CONFIG.territoryStartLevel } };
+  const changes = retainsOrigin ? {} : { [originId]: { owner: null, creature: null, level: CONFIG.territoryStartLevel } };
   let invasion;
   let description;
   if (destination.creature) {
@@ -72,8 +94,35 @@ export function planCreatureRelocation(state, actor, originId, target, cardsById
     description = mode === 'living-flame' ? `activated ${definition.name} to move from space ${originId} to space ${target}` :
       `moved ${definition.name} from space ${originId} to space ${target}`;
   }
-  return { ok: true, cost: 0, changes, invasion, description, clearsStatus: true, movement: { originId, destinationId: target },
-    commitKey: JSON.stringify([originId, origin, target, destination]) };
+  const relocationKey = endpointKey(state, originId, target);
+  const commitKey = retainsOrigin || mode === 'one-edge' || mode === 'two-edge' ?
+    JSON.stringify([relocationKey, state.matchId, state.round, state.turnIndex, state.phase, state.activeParticipant]) : relocationKey;
+  return { ok: true, cost: 0, changes, invasion, description, clearsStatus: true, movement, relocationKey, commitKey };
+}
+
+/** Apply the movement already quoted and checked by the command or spell coordinator. */
+export function applyCreatureRelocation(state, plan, { project = false, source } = {}) {
+  if (!plan?.ok || !plan.movement || (!project && usedRelocations.has(plan))) return reject('Choose a current creature movement.');
+  const { originId, destinationId, retainsOrigin, controller, originalInstance } = plan.movement;
+  if (plan.relocationKey !== endpointKey(state, originId, destinationId)) return reject('The movement changed. Choose it again.');
+
+  const plannedCreature = plan.invasion?.creature ?? plan.changes[destinationId].creature;
+  const creature = retainsOrigin && !project ? { ...permanentStats(plannedCreature), instance: createMatchCard(originalInstance.cardId) } : plannedCreature;
+  if (!project) usedRelocations.add(plan);
+  for (const [id, change] of Object.entries(plan.changes)) {
+    clearStatus(state, 'territory', id, 'when the creature left');
+    Object.assign(state.territories[id], change.creature ? { ...change, creature } : change);
+  }
+  if (!retainsOrigin) state.commandSpaces = state.commandSpaces.filter(id => id !== originId);
+
+  const movement = Object.freeze({ ...plan.movement, movingInstance: creature.instance, stats: Object.freeze(permanentStats(creature)),
+    activeTurnOwner: state.activeParticipant, ...(source && { source: Object.freeze({ ...source }) }) });
+  if (!project && (retainsOrigin || source?.kind === 'spell')) {
+    const text = retainsOrigin ? `The original Pollen Swarm remained at space ${originId} while its new copy moved to space ${destinationId}.` :
+      `${state.participants[controller].name} ${plan.description}.`;
+    state.log.push({ round: state.round, text, kind: 'creature-movement', creatureMovement: movement });
+  }
+  return { ok: true, creature, movement };
 }
 
 function labelDestination(state, actor, origin, id, direction) {

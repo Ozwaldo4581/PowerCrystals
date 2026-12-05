@@ -29,10 +29,12 @@ export function publicBattle(battle) {
       ...(paidImmunity && { paidImmunity: { costPerPoint: paidImmunity.costPerPoint, source: copyPaymentSource(paidImmunity.source) } }),
       ...(afterCombatPayments && { afterCombatPayments: afterCombatPayments.map(({ amount, debtorRole, creditorRole, source }) =>
         ({ amount, debtorRole, creditorRole, source: copyPaymentSource(source) })) }) });
-  const { kind, spaceId, level, terrain, cost, activationCost, originId, landing, setupSnapshot,
+  const { kind, spaceId, level, terrain, cost, activationCost, originId, landing, setupSnapshot, spellCombat,
     territoryStatus, territoryLevelRules, statusTiming } = battle;
   return { kind, spaceId, level, terrain, cost, activationCost, originId, landing: copyLanding(landing),
     invader: fighter(battle.invader), defender: fighter(battle.defender),
+    ...(spellCombat && { spellCombat: { caster: spellCombat.caster, cardId: spellCombat.cardId,
+      instanceId: spellCombat.instanceId, cost: spellCombat.cost } }),
     ...(territoryStatus && { territoryStatus: copyStatus(territoryStatus) }),
     ...(territoryLevelRules && { territoryLevelRules: {
       areaLocked: territoryLevelRules.areaLocked, ownerFrozen: territoryLevelRules.ownerFrozen,

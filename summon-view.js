@@ -14,6 +14,15 @@ function pose(card, target, limit = 1) {
   return `translate(${x}px, ${y}px) scale(${scale})`;
 }
 
+export function pulseTerritory(recipient, actor, fast = false) {
+  const glow = actor === 'rival' ? '#e86a6a' : '#5fd3f3';
+  return recipient?.animate?.([
+    { filter: 'none' },
+    { filter: `brightness(1.6) drop-shadow(0 0 8px ${glow})`, offset: .35 },
+    { filter: 'none' },
+  ], { duration: fast ? 160 : 320, easing: 'ease-out' });
+}
+
 export function createSummonView({ handCard, participantPanel, territoryCell, participantToken, boardCenter,
   fastRival, reducedMotion, schedule = setTimeout, cancel = clearTimeout, sfx = () => {} }) {
   const dialog = node('dialog', undefined, 'summon-dialog');
@@ -96,14 +105,9 @@ export function createSummonView({ handCard, participantPanel, territoryCell, pa
       if (current !== generation) return;
       // Re-query after rendering: a territory or token may have been replaced.
       const recipient = visible ? destination() : null;
-      if (!recipient?.animate) { complete(); return; }
-      const glow = actor === 'rival' ? '#e86a6a' : '#5fd3f3';
-      flight = recipient.animate([
-        { filter: 'none' },
-        { filter: `brightness(1.6) drop-shadow(0 0 8px ${glow})`, offset: .35 },
-        { filter: 'none' },
-      ], { duration: fast ? 160 : 320, easing: 'ease-out' });
-      finishFlight(flight, complete);
+      flight = pulseTerritory(recipient, actor, fast);
+      if (flight) finishFlight(flight, complete);
+      else complete();
     }
     function hold() {
       dialog.dataset.stage = 'reveal';

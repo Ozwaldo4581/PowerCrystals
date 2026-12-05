@@ -93,6 +93,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
       return;
     }
     const { before, after, cost, description, battle, movement, summary } = quote;
+    const retainsOrigin = movement?.retainsOrigin;
     if (quote.price) {
       const modifiers = cardPriceExplanation(quote.price);
       if (modifiers) details.append(node('p', `Printed ${quote.price.printedCost} C · ${modifiers}.`, 'command-reason'));
@@ -102,22 +103,28 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     if (quote.grantsQuickAction) details.append(node('p', 'Quick action will offer one immediate command here.', 'command-reason'));
     if (movement || kind.value === 'exchange') {
       const status = statusDefinition(state.territories[movement?.originId ?? id].status?.id);
-      if (status) details.append(node('p', `${status.name} will clear when the creature ${kind.value === 'exchange' ? 'returns to your hand' : 'moves'}.`, 'command-reason'));
+      if (status) {
+        const clearing = retainsOrigin ? `The original keeps ${status.name}; the moving copy starts without it.` :
+          `${status.name} will clear when the creature ${kind.value === 'exchange' ? 'returns to your hand' : 'moves'}.`;
+        details.append(node('p', clearing, 'command-reason'));
+      }
     }
     if (movement && !battle) {
       const { originId, destinationId } = movement;
       const origin = state.territories[originId];
       const destination = state.territories[destinationId];
-      details.append(node('p', `Origin: Space ${originId} · ${origin.element} · Level ${origin.level} → vacant Level 1. ` +
+      const originResult = retainsOrigin ? ' · original Pollen Swarm stays' : ' → vacant Level 1';
+      details.append(node('p', `Origin: Space ${originId} · ${origin.element} · Level ${origin.level}${originResult}. ` +
         `Destination: vacant Space ${destinationId} · ${destination.element} · Level ${destination.level}. ` +
-        'The creature keeps its current Health. Your token stays in place.', 'command-reason'));
+        (retainsOrigin ? 'A new copy moves with the same permanent stats.' : 'The creature keeps its current Health.') +
+        ' Your token stays in place.', 'command-reason'));
     }
     if (battle) {
       const originId = battle.originId ?? id;
       const origin = state.territories[originId];
       const { invader, defender } = battle;
       const name = fighter => cardsById[fighter.cardId].name;
-      const equipmentState = { ...state, territories: { ...state.territories,
+      const equipmentState = retainsOrigin ? state : { ...state, territories: { ...state.territories,
         [originId]: { ...origin, owner: null, creature: null } } };
       const options = role => {
         const fighter = battle[role];
@@ -134,14 +141,16 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
       const facts = node('dl', undefined, 'command-economy');
       for (const [label, value] of [
         ['Origin', `Space ${originId} · ${origin.element} · Level ${origin.level}`],
-        ['Value lost at origin', `${before.territories[originId].value} C → 0 C`],
-        ['Moving creature', `${name(invader)} · ATK ${invader.permanentAttack} · HP ${invader.permanentCurrentHealth}/${invader.permanentMaxHealth}`],
+        [retainsOrigin ? 'Value at retained origin' : 'Value lost at origin', `${before.territories[originId].value} C → ${after.territories[originId]?.value ?? 0} C`],
+        [retainsOrigin ? 'New moving copy' : 'Moving creature', `${name(invader)} · ATK ${invader.permanentAttack} · HP ${invader.permanentCurrentHealth}/${invader.permanentMaxHealth}`],
         ['Destination', `Space ${battle.spaceId} · ${battle.terrain} · Level ${battle.level}`],
         ['Defender', `${name(defender)} · HP ${defender.permanentCurrentHealth}/${defender.permanentMaxHealth}`],
         ['Your equipment options', options('invader')],
         ['Rival equipment options', options('defender')],
       ]) facts.append(node('dt', label), node('dd', value));
-      details.append(node('p', 'The origin becomes vacant and resets to Level 1 even if the invasion fails. The creature never returns there automatically.', 'command-reason'),
+      const originResult = retainsOrigin ? 'The original Pollen Swarm stays at the origin. Only its new copy enters combat.' :
+        'The origin becomes vacant and resets to Level 1 even if the invasion fails. The creature never returns there automatically.';
+      details.append(node('p', originResult, 'command-reason'),
         facts, node('p', `${activated ? 'Activated movement' : 'Normal movement'} pays no printed summon cost and creates no landing toll. ` +
           'Both sides choose equipment after confirmation; only chosen cards are paid for.'));
     }
@@ -152,9 +161,9 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     for (const [name, value] of [
       ['Cost', `${cost} crystals`],
       ['Wallet', change(previous.wallet, projected.wallet)],
-      [battle ? 'Owned land value after vacating' : 'Owned land value', change(previous.ownedValue, projected.ownedValue)],
+      [battle && !retainsOrigin ? 'Owned land value after vacating' : 'Owned land value', change(previous.ownedValue, projected.ownedValue)],
       ['Share value', change(previous.shareValue, projected.shareValue)],
-      [battle ? 'Total Power after vacating' : 'Total Power', change(previous.totalPower, projected.totalPower)],
+      [battle && !retainsOrigin ? 'Total Power after vacating' : 'Total Power', change(previous.totalPower, projected.totalPower)],
     ]) economy.append(node('dt', name), node('dd', value));
     const payment = quote.automaticProtection && cost ? ' The listed activation cost still applies.' : '';
     const result = `${summary ?? description}${payment}`;
@@ -163,7 +172,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     if (prices.length) details.append(node('p', `Share prices · ${prices.map(element => `${element} ${change(before.market[element].price, after.market[element].price)} C`).join(' / ')}`, 'command-chain'));
     if (kind.value === 'terrain' || movement || activated) {
       const chains = CHAIN_ELEMENTS.map(element => `${element} ${change(previous.chains[element], projected.chains[element])}`);
-      details.append(node('p', `${battle ? 'Chains after vacating' : 'Chains'} · ${chains.join('  /  ')}`, 'command-chain'));
+      details.append(node('p', `${battle && !retainsOrigin ? 'Chains after vacating' : 'Chains'} · ${chains.join('  /  ')}`, 'command-chain'));
       if (battle) {
         const captured = quote.ifCaptured.participants.player;
         const onCapture = CHAIN_ELEMENTS.map(element => `${element} ${change(projected.chains[element], captured.chains[element])}`);

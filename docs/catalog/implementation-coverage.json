@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through Increment 12 D1–D2. Active IDs distinguish current playability from later work and source holds.",
+  "scope": "Live card coverage through Increment 12 D3. Active IDs distinguish current playability from later work and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "6230c95110469641a67a81f59b94d65da601ea03 (merged PR #20, Increment 11 C6)",
+    "implementationBase": "74e4bee8dac130ff7bc39146d2cc533a254589b0 (merged PR #21, Increment 12 D1–D2)",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
@@ -26,7 +26,8 @@
     "expansionPDefinitions": "../../assets/power-crystals-expansion-p.json",
     "expansionQDefinitions": "../../assets/power-crystals-expansion-q.json",
     "generatedDefinitions": "../../assets/power-crystals-generated.json",
-    "expansionRDefinitions": "../../assets/power-crystals-expansion-r.json"
+    "expansionRDefinitions": "../../assets/power-crystals-expansion-r.json",
+    "expansionSDefinitions": "../../assets/power-crystals-expansion-s.json"
   },
   "tierLabels": {
     "Existing": "Existing",
@@ -38,14 +39,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 455,
+    "currentlyPlayable": 460,
     "byTier": {
-      "Existing": 462,
+      "Existing": 467,
       "A": 0,
       "B": 2,
       "C": 1,
       "D": 6,
-      "E": 16
+      "E": 11
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -66,19 +67,19 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 423,
+      "ordinaryActivated": 428,
       "ordinaryRemaining": 0,
       "remainingTechnicalCandidates": 7
     },
     "playableByKind": {
-      "creature": 235,
-      "item": 75,
-      "spell": 145
+      "creature": 236,
+      "item": 76,
+      "spell": 148
     },
     "playableByRarity": {
-      "Common": 166,
-      "Uncommon": 151,
-      "Rare": 138
+      "Common": 167,
+      "Uncommon": 152,
+      "Rare": 141
     },
     "registeredRivalOnlyCardIds": [
       "card_240",
@@ -1282,12 +1283,7 @@
         "card_319"
       ],
       "deferredOrdinaryCardIds": [
-        "card_221",
-        "card_257",
-        "card_341",
-        "card_402",
-        "card_438",
-        "card_462"
+        "card_438"
       ],
       "activationStatus": "partially-implemented",
       "activatedOrdinaryCardIds": [
@@ -1295,7 +1291,12 @@
         "card_424",
         "card_172",
         "card_186",
-        "card_197"
+        "card_197",
+        "card_221",
+        "card_257",
+        "card_341",
+        "card_402",
+        "card_462"
       ],
       "activatedRivalOnlyCardIds": [
         "card_256"
@@ -5545,12 +5546,13 @@
       "complexity": "High",
       "interactionRisk": "High",
       "currentSupport": [
-        "rules.js#planCommand",
-        "rules.js#beginEquipment",
-        "rules.js#completeInvasion",
+        "creature-movement.js",
+        "structural-spells.js",
+        "rules.js#beginSpellCombat",
+        "combat.js",
         "session.js"
       ],
-      "requiredChanges": "Support spell-time selection and invasion continuations, forced movement during combat, preserved source restrictions, board copies, and card-specific displacement rules. Distinguish turn owner, mover, effect controller and toll eligibility.",
+      "requiredChanges": "Substitute remains on source hold for incoming-creature selection, cost, ownership and discard prerequisites.",
       "verification": [
         "Test continuation of Spell phase and replay, ordinary board action counters and no unrelated toll",
         "Check temporary form reversion, legal endpoints, no extra battle and no unsupported choice"
@@ -5579,7 +5581,13 @@
         "card_462"
       ],
       "initialCandidateIds": [],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_221",
+        "card_257",
+        "card_341",
+        "card_402",
+        "card_462"
+      ]
     },
     "complex-spells": {
       "title": "Multi-step spell choices and composed effects",
@@ -13722,19 +13730,19 @@
       "name": "Pollen Swarm",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Before movement leave the original occupying its origin and move a separate copy preserving permanent stats. Clear only the moving copy's status; surviving failed invasion returns the moving identity to hand, not the original."
+      "supportedAbilities": [
+        "Movement retains the original and moves a distinct copy with its permanent stats. The copy clears its status and uses the ordinary movement and combat settlement."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "territory-movement",
@@ -15077,21 +15085,19 @@
       "name": "Scatter Scroll",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Implement a zero-damage scroll payload, resolve an unblocked 50% check, and select uniformly among legal vacant destinations. Do nothing if no destination is legal.",
-        "Move the opposing creature to the selected endpoint, restoring any temporary form, and mark escape without another battle, kill, or On victory trigger. Settle the reserved territory accordingly.",
-        "Commit randomness once and expose only legal probabilities and public state to Rival previews."
+      "supportedAbilities": [
+        "An unblocked status-only scroll connection checks 50% and selects uniformly among legal vacant territories. Terminal reflection can relocate the original attacker. Relocation preserves permanent identity and records a non-death combat exit."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-events",
@@ -17879,22 +17885,19 @@
       "name": "Cart Ride",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Normal creature movement handles legal destinations, vacating origin, and movement combat; seeded shuffle and fresh instances already exist.",
-        "Wind Steed verifies exactly two circuit edges, including an intermediate special space, with normal movement combat settlement."
+        "Moves a caster-owned creature exactly two circuit edges to a legal endpoint and returns the committed spell to a hidden uniform position in the current draw pile after resolution."
       ],
-      "missingRequirements": [
-        "Use spell-phase selection to choose the caster’s mover and legal destination. Resume the spell continuation after movement combat and return the committed spell instance to a uniform draw-pile position."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects",
@@ -19988,21 +19991,19 @@
       "name": "Ambush",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Normal invasion has hand creature selection, terrain/Defensive checks, concealed equipment and combat settlement."
+        "Invades eligible enemy territory with a selected hand creature without printed summoning conditions. Pays separate authoritative spell and creature prices and resumes through remote combat."
       ],
-      "missingRequirements": [
-        "From the spell phase pair a target enemy territory with an eligible hand creature lacking ownership and discard requirements; keep prohibited-invasion rules, pay the normal creature price unless explicitly waived, support remote combat/return without token movement, and preserve spell and turn sequencing."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -22108,22 +22109,19 @@
       "name": "Nudge",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Normal creature movement and movement invasion already quote adjacency, vacate origin and settle combat.",
-        "Shared movement range quotes, combat settlement and status cleanup cover ordinary adjacency."
+        "Moves a creature of either controller exactly one circuit edge. Remote combat decisions and settlement follow the moving creature’s controller, and the original caster resumes the turn."
       ],
-      "missingRequirements": [
-        "Support selecting and moving another controller’s creature through a spell and resume the caster’s continuation after any movement combat."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "movement-arrival",

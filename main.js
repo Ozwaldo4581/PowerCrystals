@@ -8,7 +8,7 @@ import { createLiquidationView } from './liquidation-view.js';
 import { createCombatView } from './combat-view.js';
 import { createDiceRollView } from './dice-roll-view.js';
 import { createMovementDirectionView } from './movement-direction-view.js';
-import { createSummonView } from './summon-view.js';
+import { createSummonView, pulseTerritory } from './summon-view.js';
 import { createSummonCostView } from './deployment-cost-view.js';
 import { cardPriceExplanation } from './card-price-view.js';
 import { createSpellView } from './spell-view.js';
@@ -391,6 +391,7 @@ playBtn.addEventListener('click', async () => {
 function setupSession({ cardsById, decksById }) {
   let commandsView, liquidationView, combatView, spellView, exchangeView, directionView;
   let matchId, lastHandPrompt = null, selectedHand = 'player';
+  let presentedLogLength = 0;
   // The highlighted creature is the UI selection; browsing the viewer never changes it.
   let inspectedCopy = null;
   let updateHand = () => {};
@@ -461,6 +462,20 @@ function setupSession({ cardsById, decksById }) {
       cell.classList.toggle('target-preview', selected.has(cell.dataset.spaceId));
     }
   }
+  function presentBoardCreatureMovement(state, fresh) {
+    const entries = state.log.slice(fresh ? state.log.length : presentedLogLength);
+    presentedLogLength = state.log.length;
+    if (reducedMotion()) return;
+    for (const { creatureMovement: move } of entries) {
+      if (!move?.retainsOrigin || move.source?.kind === 'spell') continue;
+      const occupant = state.territories[move.destinationId].creature;
+      if (occupant?.instance !== move.movingInstance) continue;
+      const fast = move.activeTurnOwner === 'rival' && fastRival();
+      for (const id of [move.originId, move.destinationId]) {
+        pulseTerritory(boardEl.querySelector(`[data-space-id="${id}"]`), move.controller, fast);
+      }
+    }
+  }
   session = createSession({ decksById, cardsById, fastRival, reducedMotion, rollView, summonView, animateTokens: true, chunkRival: true,
     render(state, tokenPulse) {
     gameplayAudio.observeMovement(state, tokenPulse);
@@ -488,6 +503,7 @@ function setupSession({ cardsById, decksById }) {
     if (resultDialog.open && !state.matchResult) resultDialog.close();
     commandsView.reset();
     renderBoard(boardEl, state, selectSpace, cardsById, tokenPulse);
+    presentBoardCreatureMovement(state, fresh);
     renderParticipantPanels(statusEl, state);
     renderMenuTurn(menuTurn, state);
     const site = checkSummonSite(state, 'player');

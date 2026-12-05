@@ -4,6 +4,7 @@ import { BOARD_SPELLS, boardSpellTargets, applyBoardSpell } from './direct-board
 import { ECONOMY_SPELLS, economySpellTargets, applyEconomySpell, previewEconomySpell } from './direct-economy-effects.js';
 import { HAND_SPELLS, handSpellTargets, applyHandSpell } from './direct-hand-effects.js';
 import { STATUS_SPELLS, statusSpellTargets, applyStatusSpell } from './status-spell-effects.js';
+import { STRUCTURAL_SPELLS, structuralSpellTargets, applyStructuralSpell } from './structural-spells.js';
 import { TRANSPORTATION_SPELLS } from './transportation-spells.js';
 
 export const DIRECT_SPELL_FAMILIES = Object.freeze({
@@ -11,6 +12,7 @@ export const DIRECT_SPELL_FAMILIES = Object.freeze({
   economy: { definitions: ECONOMY_SPELLS, targets: economySpellTargets, apply: applyEconomySpell, preview: previewEconomySpell },
   hand: { definitions: HAND_SPELLS, targets: handSpellTargets, apply: applyHandSpell },
   status: { definitions: STATUS_SPELLS, targets: statusSpellTargets, apply: applyStatusSpell },
+  structural: { definitions: STRUCTURAL_SPELLS, targets: structuralSpellTargets, apply: applyStructuralSpell },
 });
 
 function instant(effect, scope, parameters = {}) {

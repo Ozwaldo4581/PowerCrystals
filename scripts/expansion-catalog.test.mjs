@@ -31,6 +31,7 @@ const orderedTransformationAdditions = validateExpansionCards(await readJson('..
 const defeatReplacementAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-p.json'));
 const fixedTransformationAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-q.json'));
 const crossZoneAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-r.json'));
+const structuralAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-s.json'));
 const rivalOnly = validateRivalOnlyCards(await readJson('../assets/power-crystals-rival-only.json'));
 const generated = validateGeneratedCards(await readJson('../assets/power-crystals-generated.json'));
 const priorAdditions = [...earlierAdditions, ...layeredAdditions];
@@ -47,7 +48,8 @@ const beforeOrderedTransformations = [...beforePermanentForms, ...permanentFormA
 const beforeDefeatReplacements = [...beforeOrderedTransformations, ...orderedTransformationAdditions];
 const beforeFixedTransformations = [...beforeDefeatReplacements, ...defeatReplacementAdditions];
 const beforeCrossZones = [...beforeFixedTransformations, ...fixedTransformationAdditions];
-const additions = [...beforeCrossZones, ...crossZoneAdditions];
+const beforeStructural = [...beforeCrossZones, ...crossZoneAdditions];
+const additions = [...beforeStructural, ...structuralAdditions];
 const catalog = createPlayableCatalog(fixed, { ordinary: additions, rivalOnly, generated });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
@@ -72,7 +74,9 @@ test('The runtime keeps foundation definitions, fixed recipes, and prior reward 
   assert.deepEqual(rewardCardIds.slice(base.length + beforeDefeatReplacements.length, base.length + beforeFixedTransformations.length),
     defeatReplacementAdditions.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length + beforeFixedTransformations.length, base.length + beforeCrossZones.length), ['card_14', 'card_475']);
-  assert.deepEqual(rewardCardIds.slice(base.length + beforeCrossZones.length), ['card_374', 'card_424', 'card_172', 'card_186', 'card_197']);
+  assert.deepEqual(rewardCardIds.slice(base.length + beforeCrossZones.length, base.length + beforeStructural.length),
+    ['card_374', 'card_424', 'card_172', 'card_186', 'card_197']);
+  assert.deepEqual(rewardCardIds.slice(base.length + beforeStructural.length), ['card_221', 'card_257', 'card_341', 'card_402', 'card_462']);
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));
@@ -171,7 +175,7 @@ test('Dual-affinity runtime definitions keep both printed affinities and deploym
 test('Source holds and deferred cards stay outside play, and named forms stay outside rewards and saved decks', () => {
   const starter = original.decks[original.selectedDeckId];
   for (const id of ['card_3', 'card_38', 'card_48', 'card_70', 'card_83',
-    'card_257', 'card_301', 'card_425', 'card_438', 'card_29', 'card_41']) {
+    'card_301', 'card_425', 'card_438', 'card_482', 'card_29', 'card_41']) {
     assert(!Object.hasOwn(catalog.cardsById, id));
     assert(!Object.hasOwn(deckCardsById, id));
     assert(!rewardCardIds.includes(id));
@@ -530,5 +534,26 @@ test('Increment 12 preserves a C6 profile and adds all five ordinary definitions
   });
   for (const [index, rewards] of pack.entries()) {
     assert.deepEqual(rewards, Array(REWARD_CARD_COUNT).fill(crossZoneAdditions[index].id));
+  }
+});
+
+test('D3 preserves version 1 D1–D2 decks and rewards and appends the five ordinary definitions', () => {
+  const mergedCatalog = createPlayableCatalog(fixed, { ordinary: beforeStructural, rivalOnly, generated });
+  const earned = 'card_374';
+  const profile = grantVictoryReward(original, 'd2-win', Array(REWARD_CARD_COUNT).fill(earned), 100).profile;
+  const starter = profile.decks[profile.selectedDeckId];
+  const deck = { id: 'd2-deck', name: 'Foretell deck', cards: { ...starter.cards, card_16: starter.cards.card_16 - 1, [earned]: 1 } };
+  const stored = setAudioSettings(selectDeck(saveDeck(profile, deck), deck.id, mergedCatalog.deckCardsById),
+    { master: 0.4, music: 0.3, sfx: 0.5, muted: true });
+  const bytes = JSON.stringify(stored);
+  const storage = { getItem: key => key === PROFILE_KEY ? bytes : null, setItem: () => assert.fail('D3 rewrote the stored profile') };
+  const { profile: loaded } = initializeProfile(decksById, storage);
+  assert.deepEqual(loaded, stored);
+  assert.deepEqual(resolveSelectedDeck(loaded, deckCardsById), resolveSelectedDeck(stored, mergedCatalog.deckCardsById));
+  assert.deepEqual(rewardCardIds.slice(0, mergedCatalog.rewardCardIds.length), mergedCatalog.rewardCardIds);
+  for (const { id } of structuralAdditions) {
+    assert(!Object.hasOwn(mergedCatalog.cardsById, id));
+    const fraction = (rewardCardIds.indexOf(id) + 0.5) / rewardCardIds.length;
+    assert.deepEqual(rollRewardCards(rewardCardIds, () => fraction), Array(REWARD_CARD_COUNT).fill(id));
   }
 });
