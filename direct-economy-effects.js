@@ -1,0 +1,117 @@
+import { resetDestructionCount } from './destruction.js';
+import { ownedTerritoryCount } from './economy.js';
+import { applySharePriceChange, deriveShareMarket, quoteSharePriceChange, SHARE_ELEMENTS, shareQuantity } from './shares.js';
+
+const economy = (scope, operation, parameters) => Object.freeze({ effect: 'economy', scope, operation, ...parameters });
+
+export const ECONOMY_SPELLS = Object.freeze({
+  card_330: economy('area', 'share-prices', { numerator: 120, denominator: 100 }),
+  card_345: economy('opposing-player', 'share-tax', { amount: 10 }),
+  card_354: economy('area', 'share-tax', { amount: 5 }),
+  card_369: economy('area', 'territory-income', { amount: 50 }),
+  card_376: economy('player-share', 'sell-holdings'),
+  card_398: economy('caster', 'destruction-income', { amount: 20 }),
+  card_417: economy('opposing-player', 'fixed-loss', { amount: 100 }),
+  card_426: economy('area', 'share-prices', { numerator: 70, denominator: 100 }),
+  card_443: economy('area', 'status-tax', { numerator: 30, denominator: 100 }),
+});
+
+const orderedParticipants = state => (state.turnOrder?.length ? state.turnOrder : Object.keys(state.participants))
+  .map(id => state.participants[id]);
+
+function participantTarget(player) {
+  return { id: player.id, label: player.name, playerId: player.id, destination: { kind: 'participant', id: player.id } };
+}
+
+export function economySpellTargets(state, actor, spell) {
+  const participants = orderedParticipants(state);
+  if (spell.scope === 'player-share') {
+    return participants.flatMap(player => SHARE_ELEMENTS.filter(element => player.shares[element] > 0).map(element => ({
+      ...participantTarget(player), id: `${player.id}/${element}`, label: `${player.name} · ${element} shares`, element,
+    })));
+  }
+  if (spell.scope === 'caster') return [participantTarget(state.participants[actor])];
+  if (spell.scope === 'opposing-player') return participants.filter(player => player.id !== actor).map(participantTarget);
+  return [{ id: 'area', label: 'Crystal Circuit', destination: { kind: 'participant', id: actor } }];
+}
+
+export function grantCrystals(state, participantId, amount) {
+  state.participants[participantId].crystals += amount;
+  return amount;
+}
+
+const reject = reason => ({ ok: false, reason });
+const loss = (debtor, amount) => ({ debtor, amount, creditor: null });
+const plan = (summary, changes) => ({ ok: true, summary, ...changes, commitKey: JSON.stringify(changes) });
+
+/** Pure preview and plan. A preview can include the caster's still-unpaid card cost. */
+export function previewEconomySpell(state, actor, spell, target, { cost = 0 } = {}) {
+  const selected = economySpellTargets(state, actor, spell).find(option => option.id === target?.id);
+  if (!selected) return reject('Choose a current legal target.');
+  const affected = spell.scope === 'area' ? orderedParticipants(state) : [state.participants[selected.playerId]];
+  switch (spell.operation) {
+    case 'share-prices': {
+      const marketChanges = quoteSharePriceChange(state, spell.numerator, spell.denominator);
+      const changes = marketChanges.map(({ element, price, priceAfter }) => `${element} ${price} → ${priceAfter} C`).join(', ');
+      return plan(`Change the current elemental share prices (${changes}).`, { marketChanges });
+    }
+    case 'sell-holdings': {
+      const { playerId, element } = selected;
+      const player = state.participants[playerId];
+      const count = player.shares[element];
+      const price = deriveShareMarket(state)[element].price;
+      const amount = count * price;
+      return plan(`${player.name} sells all ${count} ${element} shares at ${price} C and receives ${amount} C.`,
+        { sale: { playerId, element, count, price, amount } });
+    }
+    case 'territory-income': {
+      const gains = affected.map(player => ({ playerId: player.id, amount: ownedTerritoryCount(state, player.id) * spell.amount }));
+      return plan(gains.map(({ playerId, amount }) => `${state.participants[playerId].name} gains ${amount} C from the bank.`).join(' '), { gains });
+    }
+    case 'destruction-income': {
+      const count = state.destructionCount ?? state.creatureDeaths?.length ?? 0;
+      const amount = count * spell.amount;
+      return plan(`Gain ${amount} C from ${count} creature destructions and reset the shared count.`,
+        { gains: [{ playerId: actor, amount }], destructionCount: count, resetDestructions: true });
+    }
+    case 'share-tax':
+      return compulsoryPlan(state, affected.map(player => loss(player.id, shareQuantity(player.shares) * spell.amount)));
+    case 'fixed-loss':
+      return compulsoryPlan(state, affected.map(player => loss(player.id, spell.amount)));
+    case 'status-tax':
+      return compulsoryPlan(state, affected.filter(player => player.status).map(player => {
+        const crystals = player.crystals - (player.id === actor ? cost : 0);
+        return loss(player.id, Math.floor(crystals * spell.numerator / spell.denominator));
+      }));
+    default:
+      return reject('This economy effect is unavailable.');
+  }
+}
+
+function compulsoryPlan(state, losses) {
+  const due = losses.filter(({ amount }) => amount > 0);
+  const summary = due.length ? due.map(({ debtor, amount }) => `${state.participants[debtor].name} owes ${amount} C to the bank.`).join(' ') :
+    'There are no crystals due to the bank.';
+  return plan(summary, { losses: due });
+}
+
+/** Called after the spell card and its price are committed by the shared spell resolver. */
+export function applyEconomySpell(state, actor, spell, target, { mandatoryLosses } = {}) {
+  const effect = previewEconomySpell(state, actor, spell, target);
+  if (!effect.ok) return effect;
+  if (effect.losses?.length) {
+    if (!mandatoryLosses) return reject('Compulsory payments are unavailable.');
+    const result = mandatoryLosses(effect.losses);
+    if (result?.ok === false) return result;
+    return { ...effect, ...result };
+  }
+  if (effect.marketChanges) applySharePriceChange(state, effect.marketChanges);
+  if (effect.sale) {
+    const { playerId, element, amount } = effect.sale;
+    state.participants[playerId].shares[element] = 0;
+    grantCrystals(state, playerId, amount);
+  }
+  for (const { playerId, amount } of effect.gains ?? []) grantCrystals(state, playerId, amount);
+  if (effect.resetDestructions) resetDestructionCount(state);
+  return effect;
+}

@@ -29,11 +29,14 @@ export function* candidates(s, kind, cards, { economy, reserve, discardValue = (
   } else if (kind === 'spell' && canUseSpellPhase(s, R)) {
     yield { type: 'pass' };
     for (const { instanceId } of r.hand) {
-      const spell = checkSpell(s, R, instanceId, cards);
+      let spell = checkSpell(s, R, instanceId, cards);
+      if (!spell.ok) continue;
+      const discardInstanceIds = chooseDiscards(spell);
+      if (discardInstanceIds) spell = checkSpell(s, R, instanceId, cards, discardInstanceIds);
       if (!spell.ok) continue;
       for (const { id: targetId } of spell.targets) {
-        const quote = previewSpell(s, R, instanceId, targetId, cards);
-        if (quote.ok) yield { type: kind, instanceId, targetId, quote };
+        const quote = previewSpell(s, R, instanceId, targetId, cards, discardInstanceIds);
+        if (quote.ok) yield { type: kind, instanceId, targetId, quote, discardInstanceIds };
       }
     }
   } else if (kind === 'landing') {

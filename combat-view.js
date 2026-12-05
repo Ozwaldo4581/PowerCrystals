@@ -32,6 +32,7 @@ function equipmentEffects(item) {
     item.physicalCritical && `Physical Critical Hit if ${combatPredicateText(item.physicalCritical)}`,
     item.physicalImmunity && `Physical immunity if ${item.physicalImmunity.map(combatPredicateText).join(' or ')}`,
     item.physicalReduction && 'Incoming physical damage halved (round down)',
+    item.returnToHand && 'Returns to hand if the wearer survives',
   ].filter(Boolean).join(' · ');
 }
 
@@ -52,6 +53,7 @@ function creatureEffects(cardId) {
     hasAbility(cardId, ABILITY.PHYSICAL_REDUCTION) && 'Incoming physical damage halved (round down)',
     regenerates && `Regenerates persistent HP after combat if alive${regenerationTerrain}`,
     hasAbility(cardId, ABILITY.CREATURE_ASSIST) && 'Creature assist: a creature can fill the equipment slot',
+    hasAbility(cardId, ABILITY.RETURN_EQUIPPED_ITEMS_TO_DECK) && 'Surviving wearer returns equipped items to its deck',
   ].filter(Boolean);
 }
 
@@ -381,8 +383,15 @@ export function createCombatView(dialog, session, cardsById, {
 
   function settlementText(event) {
     const occupant = event.occupant;
-    return `Level ${event.level} · ${event.terrain} · Final occupant: ${occupant ?
+    const land = `Level ${event.level} · ${event.terrain} · Final occupant: ${occupant ?
       `${cardName(occupant.cardId)} (${actorName(event.owner)}) at ${occupant.health}/${occupant.maxHealth} persistent Health` : 'None — territory is vacant'}.`;
+    const returns = event.equipmentReturns?.map(({ cardId, controller, to }) => {
+      const name = cardName(cardId);
+      const owner = actorName(controller);
+      if (to === 'spent') return `${owner} discarded ${name} because their hand was full.`;
+      return `${owner} returned ${name} to their ${to}.`;
+    }) ?? [];
+    return [land, ...returns].join(' ');
   }
 
   function tollText(event) {
@@ -419,7 +428,12 @@ export function createCombatView(dialog, session, cardsById, {
           roles.map(role => `${roleName(role)} can make ${fighters[role].attackCount > 1 ? 'two consecutive strikes' : 'one strike'}.`).join(' ') +
             ' Defeat ends any remaining strikes.' : 'Each combatant can strike once, only if still alive.') :
           `${defeated} reached zero exposed and temporary Health during setup. No strikes occurred.`;
-        return [order, tie, attacks, setupRollText(record)].filter(Boolean).join(' ');
+        const growth = roles.flatMap(role => {
+          const fighter = fighters[role];
+          const amount = fighter.beforeCombatMaxHealthIncrease;
+          return amount ? [`${cardName(fighter.cardId)} gained ${amount} permanent Max Health and ${amount} current Health from its assist.`] : [];
+        });
+        return [order, tie, attacks, ...growth, setupRollText(record)].filter(Boolean).join(' ');
       }
       case 'strike':
       case 'regeneration': return combatEffectText(event, fighters, true);
@@ -469,9 +483,12 @@ export function createCombatView(dialog, session, cardsById, {
     const costs = roles.map(role => `${roleName(role)} ${record.fighters[role].equipment?.cost ?? 0} C`).join(' · ');
     const activation = record.activationCost ? `Activation: ${record.activationCost} C · ` : '';
     const suppressed = roles.some(role => record.fighters[role].suppressedBaseHealth > 0);
-    panel.append(node('p', `${activation}Deployment: ${record.deploymentCost} C · Equipment: ${costs}. Selected items and supports are spent.`),
-      node('p', 'Combat bonuses apply only to this battle. Temporary protection is removed; remaining persistent Health is kept after any regeneration.' +
-        (suppressed ? ' Suppressed Health returns to survivors.' : '')),
+    const growth = roles.some(role => record.fighters[role].beforeCombatMaxHealthIncrease > 0);
+    const consumption = settlement.equipmentReturns?.length ? 'Remaining items and supports are spent.' : 'Selected items and supports are spent.';
+    const cleanup = growth ? 'Temporary protection expires. Permanent Max Health gained from Creature assist persists on the board.' :
+      'Combat bonuses apply only to this battle. Temporary protection is removed; remaining persistent Health is kept after any regeneration.';
+    panel.append(node('p', `${activation}Deployment: ${record.deploymentCost} C · Equipment: ${costs}. ${consumption}`),
+      node('p', cleanup + (suppressed ? ' Suppressed Health returns to survivors.' : '')),
       node('p', tollText(toll), 'combat-context'));
     const details = node('details', undefined, 'combat-transcript');
     details.append(node('summary', 'Inspect battle events'));

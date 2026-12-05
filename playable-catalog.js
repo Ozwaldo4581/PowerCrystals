@@ -7,16 +7,15 @@ const equipmentTypes = ['Weapon', 'Armor', 'Tool', 'Scroll'];
 const spellTypes = ['Single-target instant', 'Single-target status', 'Multi-target instant', 'Multi-target status'];
 const nonnegativeInteger = (number) => Number.isInteger(number) && number >= 0;
 const listOf = (values, supported) => Array.isArray(values) && values.every(value => supported.includes(value));
+const validRequirements = (requirements) => requirements === undefined || Boolean(requirements && !Array.isArray(requirements) &&
+  listOf(requirements.ownedTerrains, ordinaryElements) && nonnegativeInteger(requirements.discardCount));
 
 function validCreatureDefinition(card) {
-  const requirements = card.summonRequirements;
-  if (requirements !== undefined && (!requirements || Array.isArray(requirements) ||
-    !listOf(requirements.ownedTerrains, ordinaryElements) || !nonnegativeInteger(requirements.discardCount))) return false;
   const { affinities } = card;
   const validAffinities = Object.hasOwn(card, 'affinities')
     ? !Object.hasOwn(card, 'element') && listOf(affinities, ordinaryElements) && affinities.length === 2 && affinities[0] !== affinities[1]
     : creatureElements.includes(card.element);
-  return validAffinities && [card.attack, card.health, card.maxHealth].every(nonnegativeInteger) &&
+  return validAffinities && validRequirements(card.summonRequirements) && [card.attack, card.health, card.maxHealth].every(nonnegativeInteger) &&
     card.health <= card.maxHealth && listOf(card.forbiddenTerrains, ordinaryElements) &&
     listOf(card.forbiddenEquipment, equipmentTypes);
 }
@@ -32,7 +31,7 @@ export function validateExpansionCards(source) {
     }
     const valid = card.kind === 'creature' ? validCreatureDefinition(card) :
       card.kind === 'item' ? equipmentTypes.includes(card.itemType) :
-        card.kind === 'spell' && spellTypes.includes(card.spellType);
+        card.kind === 'spell' && spellTypes.includes(card.spellType) && validRequirements(card.spellRequirements);
     if (!valid) throw new Error(`Invalid ${card.kind} expansion definition: ${card.id}.`);
   }
   return source.cards;
@@ -89,6 +88,7 @@ export function loadPlayableCatalog() {
     loadFixedDecks(),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-a.json', import.meta.url)),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-b.json', import.meta.url)),
+    loadExpansionCards(new URL('./assets/power-crystals-expansion-c.json', import.meta.url)),
   ]).then(([fixedDecks, ...expansions]) => createPlayableCatalog(fixedDecks, { ordinary: expansions.flat() })).catch((error) => {
     pending = undefined;
     throw error;

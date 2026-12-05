@@ -13,8 +13,10 @@ import {
 const readJson = async path => JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
 const fixed = validateFixedDecks(await readJson('../Power_Crystals_Fixed_Decks.json'));
 const earlierAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-a.json'));
-const latestAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-b.json'));
-const additions = [...earlierAdditions, ...latestAdditions];
+const layeredAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-b.json'));
+const latestAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-c.json'));
+const priorAdditions = [...earlierAdditions, ...layeredAdditions];
+const additions = [...priorAdditions, ...latestAdditions];
 const catalog = createPlayableCatalog(fixed, { ordinary: additions });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
@@ -25,7 +27,7 @@ test('The runtime keeps foundation definitions, fixed recipes, and prior reward 
   assert.deepEqual(catalog.rivalOnlyCardIds, []);
   const base = Object.keys(fixed.cardsById);
   assert.deepEqual(rewardCardIds.slice(0, base.length), base);
-  assert.deepEqual(rewardCardIds.slice(base.length, base.length + earlierAdditions.length), earlierAdditions.map(({ id }) => id));
+  assert.deepEqual(rewardCardIds.slice(base.length, base.length + priorAdditions.length), priorAdditions.map(({ id }) => id));
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));
@@ -49,7 +51,7 @@ test('Dual-affinity runtime definitions keep both printed affinities and deploym
 
 test('Source holds, deferred cards, and match-only definitions stay outside play and rewards', () => {
   const starter = original.decks[original.selectedDeckId];
-  for (const id of ['card_70', 'card_83', 'card_388', 'card_440', 'card_29', 'card_23_1']) {
+  for (const id of ['card_70', 'card_83', 'card_388', 'card_418', 'card_29', 'card_23_1']) {
     assert(!Object.hasOwn(catalog.cardsById, id));
     assert(!Object.hasOwn(deckCardsById, id));
     assert(!rewardCardIds.includes(id));
@@ -62,6 +64,30 @@ test('Source holds, deferred cards, and match-only definitions stay outside play
       const saved = saveDeck(profile, draft);
       assert.throws(() => selectDeck(saved, draft.id, deckCardsById), /not a legal deck/);
     }
+  }
+});
+
+test('Deck Renewal stays unavailable before Increment 4 and retains its extra discard when enabled', () => {
+  const deckRenewal = 'card_440';
+  const priorCatalog = createPlayableCatalog(fixed, { ordinary: priorAdditions });
+  assert(!Object.hasOwn(priorCatalog.cardsById, deckRenewal));
+  assert(!Object.hasOwn(priorCatalog.deckCardsById, deckRenewal));
+  assert(!priorCatalog.rewardCardIds.includes(deckRenewal));
+
+  const starter = original.decks[original.selectedDeckId];
+  const profile = { ...original, collection: { ...original.collection, [deckRenewal]: 1 } };
+  const cards = { ...starter.cards, card_16: starter.cards.card_16 - 1, [deckRenewal]: 1 };
+  const draft = saveDeck(profile, { id: 'renewal-deck', name: 'Renewal deck', cards });
+  assert.throws(() => selectDeck(draft, 'renewal-deck', priorCatalog.deckCardsById), /not a legal deck/);
+  assert(resolveSelectedDeck(selectDeck(draft, 'renewal-deck', deckCardsById), deckCardsById).ok);
+  assert(rewardCardIds.includes(deckRenewal));
+
+  const card = catalog.cardsById[deckRenewal];
+  assert.deepEqual(card.spellRequirements, { ownedTerrains: [], discardCount: 1 });
+  assert(Object.isFrozen(card.spellRequirements.ownedTerrains));
+  for (const spellRequirements of [{ ownedTerrains: [], discardCount: -1 }, { ownedTerrains: ['Neutral'], discardCount: 1 }]) {
+    const invalid = { ...card, spellRequirements };
+    assert.throws(() => validateExpansionCards({ schemaVersion: 1, cards: [invalid] }), /Invalid spell expansion definition/);
   }
 });
 
@@ -142,12 +168,34 @@ test('A saved expansion A deck and reward remain intact after the increment 3 ca
   assert.equal(startup.status, 'loaded');
   assert.deepEqual(startup.profile, selected);
   assert(resolveSelectedDeck(startup.profile, deckCardsById).ok);
-  const id = latestAdditions[0].id;
+  const id = layeredAdditions[0].id;
   const later = grantVictoryReward(startup.profile, 'layered-win', Array(REWARD_CARD_COUNT).fill(id), 200).profile;
   assert.deepEqual(later.collection, { ...selected.collection, [id]: REWARD_CARD_COUNT });
   assert.deepEqual(later.matchRewards['earlier-win'], selected.matchRewards['earlier-win']);
   assert.deepEqual(later.decks, selected.decks);
   assert.equal(later.selectedDeckId, selected.selectedDeckId);
+});
+
+test('A saved Increment 3 deck and reward remain intact after Increment 4 loads', () => {
+  const earned = layeredAdditions[0].id;
+  const priorCatalog = createPlayableCatalog(fixed, { ordinary: priorAdditions });
+  const profile = grantVictoryReward(original, 'layered-win', Array(REWARD_CARD_COUNT).fill(earned), 100).profile;
+  const starter = profile.decks[profile.selectedDeckId];
+  const cards = { ...starter.cards, card_16: starter.cards.card_16 - 1, [earned]: 1 };
+  const saved = saveDeck(profile, { id: 'layered-expansion', name: 'Layered expansion', cards });
+  const selected = selectDeck(saved, 'layered-expansion', priorCatalog.deckCardsById);
+  const originalBytes = JSON.stringify(selected);
+  const storage = { getItem: () => originalBytes, setItem: () => assert.fail('Startup rewrote saved profile') };
+  const startup = initializeProfile(decksById, storage);
+  assert.deepEqual(startup.profile, selected);
+  assert(resolveSelectedDeck(startup.profile, deckCardsById).ok);
+
+  const id = latestAdditions[0].id;
+  const later = grantVictoryReward(startup.profile, 'direct-effects-win', Array(REWARD_CARD_COUNT).fill(id), 200).profile;
+  assert.deepEqual(later.collection, { ...selected.collection, [id]: REWARD_CARD_COUNT });
+  assert.deepEqual(later.matchRewards['layered-win'], selected.matchRewards['layered-win']);
+  assert.equal(later.selectedDeckId, selected.selectedDeckId);
+  assert.deepEqual(later.decks, selected.decks);
 });
 
 test('Only a completed non-concession Player win earns a pack', () => {

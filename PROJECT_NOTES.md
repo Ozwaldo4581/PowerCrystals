@@ -3,9 +3,37 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 33C — Direct board, economy and hand effects
+
+Enabled 66 ordinary cards in Increment 4, including 4 creatures, 2 items and 60 spells. The playable catalog now contains 222 cards across 91 creatures, 50 items and 81 spells, with 95 Common, 70 Uncommon and 57 Rare. Centaur Archer, False Summons, Share Tax, Market Tax, Crystal Curse and Curse Tax moved forward from later increments. Both fixed 50-card recipes and the existing profile and reward format carry forward. [Exact roster by mechanics group](docs/CARD_IMPLEMENTATION_STATUS.md#newly-enabled-cards) · [Coverage JSON](docs/catalog/implementation-coverage.json)
+
+- Permanent changes to Attack, Health, Max Health, level and terrain use reusable effect definitions. Area effects snapshot eligible creatures in space order and count each creature once, including dual-affinity matches. Max Health gains add the amount actually gained to current Health. Lethal changes use the shared destruction record. Raise Land can improve a vacant level-1 territory and that improvement carries into its next occupation.
+- Market adjustments persist through territory changes. Compulsory spell losses freeze their amounts in turn order and use the same sales, releases and bankruptcy flow as tolls. Existing theft still stops at the victim’s wallet. Lion Drake grows on a completed lap and Stone Figure skips lap healing.
+- Spell costs can include exact discard copies. Hand spells support theft, destruction, redraw, bounded draw-pile changes and immutable full-recipe renewal. Effect draws stop at an empty pile and can require a discard from either participant. Named placement uses fresh match instances. Combat item returns preserve the exact committed instance and applicable destination priority.
+- Ash Tribute consumes a shared destruction count while keeping its historical provenance. Special and generated availability, Coal Golem, Pyre Hound, timed Bounty, and advanced status, combat and pile-inspection mechanics remain in their scheduled groups. Increment 5 is next for status slots and rule gates. [Expansion plan](docs/CARD_EXPANSION_PLAN.md#5-add-shared-statuses-and-rule-gates)
+
+### Executed verification
+
+| Check | Passed | Failed |
+| --- | ---: | ---: |
+| Deterministic expansion tests | 541 | 0 |
+| Chromium production regression runner, 32 suites | 524 | 18 |
+| Separate production desktop layout | 23 | 3 |
+| Separate production desktop inspection | 68 | 0 |
+| Separate production deployment-cost checks | 4 | 0 |
+| Layered combat view at desktop and portrait sizes | 12 | 0 |
+| Fixed-recipe seeded matches | 200 | 0 |
+| Expanded test-recipe seeded matches | 480 | 0 |
+
+Catalog validation and the 154-module Vite production build passed. The 18 Chromium regression failures and three separate layout failures reproduced the Increment 3 baseline. The manual browser checklists were outside this run.
+
+The 200 fixed-recipe results matched the clean Increment 3 revision (`78c1ffc`) byte for byte. The production browser runner also matched all 200 fixed-recipe rows. The expanded simulations ran 240 matches from seed `20270701` and 240 from seed `4294967246`, using six rotating test-only recipes. The first batch ended with 4 Player wins and 236 Rival wins. The second ended with 1 Player win and 239 Rival wins. Both sides drew all 66 additions. The Player played all 66 and the autonomous Rival played 45 across the two batches. Both sides fought with each of the four added creatures and equipped both added items. The 120 focused seeded scenarios committed all 60 new spells for each participant and checked legal costs, repeat commitment rejection and match instance integrity. [Simulation command](README.md#verification)
+
+The Chromium acquisition smoke used an isolated existing-format profile and a test-triggered victory. It verified the one-time nine-card grant, continued exclusion of unavailable IDs, and retained collections, saved deck IDs, selected deck and prior reward history through reload and deck editing. The live casting checks exercised Deck Renewal’s exact discard payment, 50 distinct fresh instance IDs from the saved recipe and Draw Two’s overflow discard and Move continuation. Neither cast changed the saved profile.
+
 ## Prompt 33B — Combat preparation and attacks
 
-Enabled 70 ordinary cards in Increment 3, including 53 creatures and 17 items. The live catalog contains 156 cards across 87 creatures, 48 items and 21 spells, with 81 Common, 45 Uncommon and 30 Rare. Both fixed 50-card recipes and the existing v1 profile format remain in use. Nine-card victory packs sample uniformly with replacement from the 156 ordinary IDs. [Exact activation list](docs/CARD_IMPLEMENTATION_STATUS.md#newly-enabled-cards) · [Coverage JSON](docs/catalog/implementation-coverage.json)
+Enabled 70 ordinary cards in Increment 3, including 53 creatures and 17 items. The live catalog contains 156 cards across 87 creatures, 48 items and 21 spells, with 81 Common, 45 Uncommon and 30 Rare. Both fixed 50-card recipes and the existing v1 profile format remain in use. Nine-card victory packs sample uniformly with replacement from the 156 ordinary IDs. [Exact activation list](docs/CARD_IMPLEMENTATION_STATUS.md#prompt-33b-activation) · [Coverage JSON](docs/catalog/implementation-coverage.json)
 
 - Combat setup snapshots deployment, hand counts, wallets, shares, destruction count and board census. The shared layer engine applies assignments and additions in source order. The live game resolves bounded setup rolls after equipment reveal, and the Rival enumerates their probabilities against public equipment alternatives.
 - Entering affinity determines terrain qualification. Dual affinities support both membership and exact-set comparisons, and Grey Cloak's temporary Neutral affinity retains the already-qualified terrain Health. Combat separates exposed base, suppressed base, temporary and terrain Health. Survivors retain exposed plus suppressed Health up to permanent Max Health.

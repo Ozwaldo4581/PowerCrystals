@@ -24,17 +24,17 @@ The v1.2 companion spreadsheet and name-conversion key mentioned in the Word doc
 
 ## Playable definitions and eligibility
 
-The browser loads the 32 approved foundation definitions and the two original 50-card recipes, plus 54 ordinary definitions verified in Prompt 33A and 70 in Prompt 33B. Single-affinity runtime cards keep their `element` field. Dual-affinity runtime cards use the `affinities` array. The full master data and reference index remain outside the browser import graph. [Fixed definitions and recipes](../../Power_Crystals_Fixed_Decks.json) · [Prompt 33A definitions](../../assets/power-crystals-expansion-a.json) · [Prompt 33B definitions](../../assets/power-crystals-expansion-b.json) · [Implementation status](../CARD_IMPLEMENTATION_STATUS.md)
+The browser loads the 32 approved foundation definitions and the two original 50-card recipes, plus 54 ordinary definitions verified in Prompt 33A, 70 in Prompt 33B and 66 in Prompt 33C. Single-affinity runtime cards keep their `element` field. Dual-affinity runtime cards use the `affinities` array. The full master data and reference index remain outside the browser import graph. [Fixed definitions and recipes](../../Power_Crystals_Fixed_Decks.json) · [Prompt 33A definitions](../../assets/power-crystals-expansion-a.json) · [Prompt 33B definitions](../../assets/power-crystals-expansion-b.json) · [Prompt 33C definitions](../../assets/power-crystals-expansion-c.json) · [Implementation status](../CARD_IMPLEMENTATION_STATUS.md)
 
 | Runtime output | Use |
 | --- | --- |
 | `cardsById` | Definitions available to the match rules and presentation. |
 | `deckCardsById` | Ordinary registered cards available for the collection and Player deckbuilding. The editor, selection dialog, and match start use this eligibility alongside ownership and deck size. |
-| `rewardCardIds` | The 156 ordinary IDs, with the foundation IDs first. The existing victory routine samples nine times with replacement at equal odds. |
+| `rewardCardIds` | The 222 ordinary IDs, with the foundation IDs first. The existing victory routine samples nine times with replacement at equal odds. |
 | `rivalOnlyCardIds` | Supported Special entries eligible for explicit Rival recipe inclusion. Currently empty. |
 | `generatedCardIds` | Supported generated forms eligible through their named creation handlers. Currently empty. |
 
-The game currently has no general random generation or transformation pool. Future effects must construct eligibility from supported definitions and the source ruling for that effect. A Special entry needs an explicit Rival recipe or named generation path as defined in the GDD. The registry keeps both classes outside ordinary rewards and Player deckbuilding. [Playable registry](../../playable-catalog.js)
+Named ordinary creation and bounded deck replacement only draw from the verified target IDs of the individual effects. The game has no general random generation or transformation pool. Future effects must construct eligibility from supported definitions and the source ruling for that effect. A Special entry needs an explicit Rival recipe or named generation path as defined in the GDD. The registry keeps both classes outside ordinary rewards and Player deckbuilding. [Playable registry](../../playable-catalog.js)
 
 Profile storage continues to hold quantities and recipes by stable ID. Restoring a profile retains its records. A saved deck containing an unavailable card remains editable and is ineligible for a match until corrected. [Profile](../../profile.js) · [Match deck validation](../../match-deck.js)
 

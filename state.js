@@ -39,6 +39,7 @@ export function createInitialState() {
     matchId: globalThis.crypto?.randomUUID?.() ?? `match-${Date.now()}-${++matchSequence}`,
     matchResult: null,
     round: 1,
+    marketAdjustments: Object.freeze(emptyHoldings()),
     phase: 'Start',
     activeParticipant: null,
     turnOrder: [],
@@ -60,11 +61,14 @@ export function createInitialState() {
     pendingDiscard: null,
     lastLanding: null,
     tollObligation: null,
+    spellDebtQueue: null,
     equipmentDecision: null,
     combatEncounter: null,
     combatResult: null,
     battleHistory: [],
     creatureDeaths: [],
+    destructionCount: 0,
+    destructionHistory: [],
   };
 }
 

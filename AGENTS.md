@@ -2,7 +2,7 @@
 
 ## Project and development
 
-Power Crystals is a vanilla JavaScript, HTML, and CSS strategy game for one Player and one Rival. The 24-space Crystal Circuit supports dice movement, territory commands, elemental shares, combat, and 156 ordinary playable cards in the `foundation_v0_1` rules profile.
+Power Crystals is a vanilla JavaScript, HTML, and CSS strategy game for one Player and one Rival. The 24-space Crystal Circuit supports dice movement, territory commands, elemental shares, combat, and 222 ordinary playable cards in the `foundation_v0_1` rules profile.
 
 Use a maintained Node.js release at version 22.12.0 or later and npm 10 or later. Run `npm ci` to install dependencies, `npm run dev` for local development, and `npm run build` followed by `npm run preview` to check the static build. Keep Vite as a development dependency and keep assets local. Reference bundled files from JavaScript with an import or a static `new URL('./path', import.meta.url)` so they resolve from both builds and subdirectory deployments.
 
@@ -22,6 +22,10 @@ Record verified implementation differences in `docs/RULES_OVERRIDES.md`. Raise s
 `config.js` defines the map and constants, `state.js` creates match state, `rules.js` owns legal transitions, and `session.js` orchestrates turns and timed decisions. The Rival evaluator receives only the public projection built by `rival-public.js`. Keep that information boundary and use the same rules for both participants.
 
 `combat-preparation.js` uses a public snapshot for layered stats, ranked initiative and setup rolls. Capture terrain qualification before temporary affinity changes. Use sampled setup only after live equipment reveal and enumerate its outcomes for Rival forecasts. `combat.js` resolves attacks and writes surviving persistent Health from exposed and suppressed base Health.
+
+The direct board, economy and hand registries quote effects from current state and apply them through `commitSpell`. Capture exact casting discards and targets before payment. Use authoritative match RNG for live effects and public estimates for Rival forecasts. Keep the match’s starting recipes private and immutable, and use `destruction.js` to record qualifying creature deaths independently of the resettable count.
+
+`spell-effects.js` dispatches published spell definitions to the direct board, economy and hand operations. These build deterministic public quotes. Commit-only deck randomness and pending decisions stay with the authoritative session. `destruction.js` keeps the resettable creature count separate from immutable death records.
 
 `Power_Crystals_Fixed_Decks.json` and `fixed-decks.js` preserve the foundation definitions and both fixed recipes. `playable-catalog.js` loads the verified expansion definitions and supplies the runtime definition map, starting-deck map, reward pool, and separate Rival-only and named generated availability. `match-deck.js` resolves the saved Player recipe. Preserve stable IDs, including generated IDs such as `card_23_1`, and the existing deck recipe IDs.
 

@@ -2,6 +2,17 @@ const DECK_IDS = { player: 'starter_fire_earth', rival: 'rival_fixed' };
 const OPENING_HAND_SIZE = 4;
 let namespace;
 let nextCopy = 0;
+const matchRecipes = new WeakMap();
+
+/** Remember the two original recipes privately for this match's entire lifetime. */
+export function startingDecks(state, decksById) {
+  if (decksById && !matchRecipes.has(state)) {
+    const decks = Object.fromEntries(Object.values(DECK_IDS).filter(id => decksById[id]?.recipe).map(id =>
+      [id, Object.freeze({ recipe: Object.freeze({ ...decksById[id].recipe }) })]));
+    matchRecipes.set(state, Object.freeze(decks));
+  }
+  return matchRecipes.get(state);
+}
 
 /** Allocate fresh copies without consuming any of the game's random samples. */
 export function expandRecipe(recipe) {
@@ -22,9 +33,10 @@ export function buildDrawPile(participantId, decksById, rng = Math.random) {
 }
 
 export function dealOpeningHands(state, decksById, rng = Math.random) {
+  const decks = startingDecks(state, decksById);
   for (const participantId of Object.keys(DECK_IDS)) {
     const participant = state.participants[participantId];
-    const drawPile = buildDrawPile(participantId, decksById, rng);
+    const drawPile = buildDrawPile(participantId, decks, rng);
     participant.hand = drawPile.splice(-OPENING_HAND_SIZE).reverse();
     participant.drawPile = drawPile;
   }

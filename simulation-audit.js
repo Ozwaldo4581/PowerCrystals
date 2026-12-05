@@ -16,6 +16,9 @@ export function createMatchAudit(cards) {
   const stats = { player: metrics(), rival: metrics() };
   const debts = new Map(), tolls = new Set(), encounters = new Set();
   const pendingBattles = [];
+  // Raise Land can increase vacant land from level one to level two.
+  const maxVacantLevel = CONFIG.territoryStartLevel + Number(Object.hasOwn(cards, 'card_361'));
+  let occupiedTerritories = new Set();
   let logIndex = 0, battleIndex = 0, landingSerial = 0, turnActions = 0, turnsEnded = 0, endings = 0, result;
 
   function observe(s) {
@@ -31,11 +34,21 @@ export function createMatchAudit(cards) {
       const p = s.participants[side];
       check(natural(p.crystals), `Invalid wallet for ${side}: ${p.crystals}`);
       check(Object.values(p.shares).every(natural), `Invalid share quantity for ${side}`);
-      const overflow = s.pendingDiscard?.actor === side;
-      check(overflow ? p.hand.length === HAND_LIMIT + 1 && s.activeParticipant === side && s.phase === PHASES.DRAW &&
-        p.hand.some(c => c.instanceId === s.pendingDiscard.drawId) : p.hand.length <= HAND_LIMIT, `Invalid hand/overflow for ${side}`);
+      if (s.pendingDiscard?.actor === side) {
+        const { drawId, resumePhase } = s.pendingDiscard;
+        check(s.phase === PHASES.DRAW && typeof drawId === 'string' && drawId.length > 0, `Invalid discard choice for ${side}`);
+        if (resumePhase) {
+          check(p.hand.length > HAND_LIMIT && [PHASES.SPELL, PHASES.MOVE].includes(resumePhase), `Invalid card-effect overflow for ${side}`);
+        } else {
+          check(p.hand.length === HAND_LIMIT + 1 && s.activeParticipant === side && p.hand.some(c => c.instanceId === drawId),
+            `Invalid turn-start overflow for ${side}`);
+        }
+      } else {
+        check(p.hand.length <= HAND_LIMIT, `Invalid hand/overflow for ${side}`);
+      }
       for (const zone of ['hand', 'drawPile', 'spent']) for (const copy of p[zone]) add(copy, `${side}.${zone}`);
     }
+    const occupied = new Set();
     for (const space of MAP.spaces) {
       const t = s.territories[space.id];
       if (SPACE_TYPES[space.type].special) {
@@ -43,14 +56,31 @@ export function createMatchAudit(cards) {
         continue;
       }
       check(t && Number.isInteger(t.level) && t.level >= 1 && t.level <= 5 && t.baseValue === 100, `Invalid land at ${space.id}`);
-      if (!t.creature) { check(t.owner === null && t.level === 1, `Vacant land ${space.id} is owned or upgraded`); continue; }
+      if (!t.creature) {
+        check(t.owner === null && t.level <= maxVacantLevel, `Vacant land ${space.id} is owned or has an invalid level`);
+        if (occupiedTerritories.has(space.id)) check(t.level === 1, `Vacated land ${space.id} retained its former level`);
+        continue;
+      }
       const { health, maxHealth, instance } = t.creature;
       check(sides.includes(t.owner) && cards[instance?.cardId]?.kind === 'creature', `Invalid occupant or owner at ${space.id}`);
-      check(natural(health) && natural(maxHealth) && health <= maxHealth, `Invalid persistent Health at ${space.id}: ${health}/${maxHealth}`);
+      check(natural(health) && natural(maxHealth) && health > 0 && health <= maxHealth, `Invalid persistent Health at ${space.id}: ${health}/${maxHealth}`);
+      occupied.add(space.id);
       add(instance, `territory ${space.id}`);
     }
+    occupiedTerritories = occupied;
     check(Object.keys(s.territories).length === 20, 'Expected exactly 20 ordinary territories');
     for (const { instance } of s.creatureDeaths) add(instance, 'confirmed dead');
+    if (s.destructionCount !== undefined) {
+      check(natural(s.destructionCount) && s.destructionCount <= s.creatureDeaths.length, 'Invalid shared creature-destruction count');
+      check(s.destructionHistory.length === s.creatureDeaths.length, 'Destruction history lost or duplicated a death');
+      for (const [index, entry] of s.destructionHistory.entries()) {
+        const death = s.creatureDeaths[index];
+        check(entry.instance === death.instance && entry.cardId === death.instance.cardId && entry.controller === death.controller &&
+          entry.spaceId === death.spaceId && typeof entry.source?.kind === 'string' &&
+          ['attack', 'health', 'maxHealth'].every(stat => natural(entry.previousStats?.[stat])),
+        'Invalid creature-destruction provenance');
+      }
+    }
     // Defender is still deployed. The reserved invader and revealed loadouts are separate live zones;
     // sealed loadouts are still in hand, and result/history snapshots are not live zones.
     const battle = s.equipmentDecision?.battle ?? s.combatEncounter;
@@ -81,11 +111,12 @@ export function createMatchAudit(cards) {
       if (kind === 'turn') turnActions = 0;
       if (kind === 'end') turnsEnded++;
       if (kind === 'land') landingSerial++;
-      if (kind === 'toll' || (kind === 'bankruptcy' && /went bankrupt/.test(text))) {
+      const bankruptcy = kind === 'bankruptcy' && /went bankrupt/.test(text);
+      if (kind === 'toll' || (bankruptcy && /went bankrupt at space \d+/.test(text))) {
         check(landingSerial > 0 && !tolls.has(landingSerial), `Landing ${landingSerial} charged more than once`);
         tolls.add(landingSerial);
-        if (kind === 'bankruptcy') profile.bankruptcies++;
       }
+      if (bankruptcy) profile.bankruptcies++;
       if (kind === 'summon') profile.summons++;
       if (kind === 'command' && / improved space /.test(text)) profile.improvements++;
       const invasion = kind === 'combat' && (/^(?:Player|Rival) invaded space /.test(text) ? 'landingInvasions' :

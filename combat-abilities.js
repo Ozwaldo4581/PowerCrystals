@@ -6,7 +6,9 @@ export const ABILITY = Object.freeze({ DEFENSIVE: 'defensive', FIRST_STRIKE: 'fi
   ACTIVATED_MOVE: 'activated_move', LAST_STRIKE: 'last_strike', DEFENDING_FIRST_STRIKE: 'defending_first_strike',
   ATTACKS_TWICE: 'attacks_twice', EQUIPMENT_CREATURE: 'equipment_creature', INTRINSIC_SCROLL: 'intrinsic_scroll',
   SCROLL_CRITICAL: 'scroll_critical', TERRAIN_BYPASS: 'terrain_bypass', BYPASS_IMMUNITY: 'bypass_immunity',
-  ABSORPTION: 'absorption', TERRAIN_COMPATIBILITY: 'terrain_compatibility' });
+  ABSORPTION: 'absorption', TERRAIN_COMPATIBILITY: 'terrain_compatibility', NO_LAP_RECOVERY: 'no_lap_recovery',
+  LAP_ATTACK_GROWTH: 'lap_attack_growth', ASSIST_MAX_HEALTH_GROWTH: 'assist_max_health_growth',
+  RETURN_EQUIPPED_ITEMS_TO_DECK: 'return_equipped_items_to_deck' });
 
 export const INITIATIVE = Object.freeze({ LAST: -1, ORDINARY: 0, FIRST: 1 });
 
@@ -27,8 +29,10 @@ const abilitiesByCard = {
   card_42: { [ABILITY.SCROLL_CRITICAL]: true },
   card_49: { [ABILITY.DEFENSIVE]: true, [ABILITY.DEFENDING_FIRST_STRIKE]: true },
   card_50: { [ABILITY.REGENERATES]: true },
+  card_52: { [ABILITY.DEFENSIVE]: true, [ABILITY.NO_LAP_RECOVERY]: true },
   card_55: { [ABILITY.TERRAIN_BYPASS]: true, [ABILITY.CREATURE_ASSIST]: true },
   card_57: { [ABILITY.DEFENSIVE]: true, [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities(...ordinaryAffinities) },
+  card_69: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.LAP_ATTACK_GROWTH]: Object.freeze({ amount: 10, max: 100 }) },
   card_72: { [ABILITY.DEFENSIVE]: true, [ABILITY.ACTIVATED_MOVE]: true },
   card_78: { [ABILITY.CRITICAL_HIT]: opponentAffinities('Water') },
   card_79: { [ABILITY.PHYSICAL_REDUCTION]: true },
@@ -40,6 +44,7 @@ const abilitiesByCard = {
   card_103: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities('Fire'),
     [ABILITY.INTRINSIC_SCROLL]: 'baseAttack' },
   card_108: { [ABILITY.PHYSICAL_IMMUNITY]: opponentStat('permanentMaxHealth', 'atMost', 30) },
+  card_111: { [ABILITY.CREATURE_ASSIST]: true, [ABILITY.ASSIST_MAX_HEALTH_GROWTH]: 100 },
   card_114: { [ABILITY.BYPASS_IMMUNITY]: true },
   card_117: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities('Water'),
     [ABILITY.INTRINSIC_SCROLL]: 'baseAttack' },
@@ -63,6 +68,7 @@ const abilitiesByCard = {
   card_190: { [ABILITY.INVASION_ATTACK]: 30 },
   card_193: { [ABILITY.CREATURE_ASSIST]: true },
   card_195: { [ABILITY.CRITICAL_HIT]: opponentStat('permanentMaxHealth', 'atMost', 30) },
+  card_196: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.RETURN_EQUIPPED_ITEMS_TO_DECK]: true },
   card_206: { [ABILITY.FIRST_STRIKE]: true },
   card_208: { [ABILITY.CRITICAL_HIT]: opponentStat('permanentMaxHealth', 'atLeast', 50) },
   card_214: { [ABILITY.FIRST_STRIKE]: true },

@@ -1,0 +1,664 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_52",
+      "name": "Stone Figure",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Defensive / Does not receive lap recovery.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_69",
+      "name": "Lion Drake",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "First strike / Attack+10 each time user receives a lap bonus (up to a maximum of 100).",
+      "element": "Fire",
+      "attack": 30,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_111",
+      "name": "Blood Slime",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 30,
+      "printedText": "Creature assist / Before combat: Max Health+ (supporting creature's Max Health). (Up to a maximum of 100).",
+      "element": "Water",
+      "attack": 20,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_258",
+      "name": "Returning Disc",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Attack+20 / Health+10 / After combat: Returns to hand",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_310",
+      "name": "Echo Scroll",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Scroll Attack: Attack=30 / After combat: Returns to hand",
+      "itemType": "Scroll"
+    },
+    {
+      "id": "card_327",
+      "name": "Acid Storm",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 70,
+      "printedText": "Deals 30 damage to all Defensive creatures.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_330",
+      "name": "Market Boom",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Raises the value of all elemental shares by 20%.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_331",
+      "name": "Rockslide",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 150,
+      "printedText": "Deals 30 damage to all creatures in level 5 territories.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_338",
+      "name": "Steam Storm",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 120,
+      "printedText": "Deals 20 damage to all Water and Air creatures.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_339",
+      "name": "Steal Gear",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "User chooses an item card from target enemy player's hand and steals it.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_343",
+      "name": "Meteor",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 120,
+      "printedText": "Lowers level of target enemy territory by 2.",
+      "spellType": "Single-target instant",
+      "spellRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_346",
+      "name": "Weaken",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Attack-20 to all creatures in target area.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_348",
+      "name": "Smash Gear",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Destroys all item cards from all players' hands.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_350",
+      "name": "Sap Strength",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 30,
+      "printedText": "Attack=0 to target creature. / Extra cast",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_352",
+      "name": "Decay",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "Lowers the level of all level 3 territories by 1.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_353",
+      "name": "Giant Pox",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "Reduces Health to 1/2 of its current value for all creatures with Max Health of 60 and up.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_360",
+      "name": "Terrain Curse",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Lowers Health of all creatures whose elements differ from the territories they inhabit by 1/2.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_361",
+      "name": "Raise Land",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 100,
+      "printedText": "Raises the level of target level 1 territory by 1.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_362",
+      "name": "Cull Copies",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 20,
+      "printedText": "If any card exists more than once across all players' hands, said copies of that card are destroyed.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_367",
+      "name": "Bulk Up",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Max Health+20, Attack-20 to target creature. / Extra cast",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_368",
+      "name": "Recall Weak",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "Returns target player's creature with the lowest Max Health to their hand.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_369",
+      "name": "Land Harvest",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "All players gain (number of territories in their possession x50) crystals.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_370",
+      "name": "Cantrip",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "User draws 1 card. / Adds Cantrip to hand.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_376",
+      "name": "Sell Shares",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Target player's elemental shares of selected element and area are reverted to crystals.",
+      "spellType": "Single-target instant",
+      "spellRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_377",
+      "name": "Blizzard",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 120,
+      "printedText": "Deals 20 damage to all Fire and Earth creatures.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_379",
+      "name": "Windfall",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Target player gains 100 crystals and draws a card.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_380",
+      "name": "Hidden Camp",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 10,
+      "printedText": "Places Briar Goblin on land occupied by user if it is currently empty. / Adds Hidden Camp to hand.",
+      "spellType": "Single-target instant",
+      "spellRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_387",
+      "name": "Pale Fire",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Deals 20 damage to all Neutral creatures in target area.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_398",
+      "name": "Ash Tribute",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 10,
+      "printedText": "User gains (number of creatures destroyed thus far x20) crystals, then number is reset.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_399",
+      "name": "Land Shift",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Transforms target territory into its owner's most numerous land type.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_401",
+      "name": "Blood Flies",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Deals 20 damage to all creatures in target area that have already taken damage.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_407",
+      "name": "Land Blight",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Lowers target territory's level by 1.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_408",
+      "name": "Swap Stats",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Swaps target creature's Attack and Health values.",
+      "spellType": "Single-target instant",
+      "spellRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_411",
+      "name": "Vital Bloom",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 30,
+      "printedText": "Max Health+5 to all creatures (up to a maximum of 100).",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_426",
+      "name": "Market Slump",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 70,
+      "printedText": "Lowers the value of all elemental shares by 30%.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_427",
+      "name": "Seek Card",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "User draws 1 card of specified type from their deck.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_430",
+      "name": "Blend Land",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "Transforms target territory into a multi-element land.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_431",
+      "name": "Luxury Ban",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Destroys all cards with a crystal cost of 100 or more from all players' hands.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_433",
+      "name": "Mass Heal",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Fully recovers Health of all creatures in target area.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_434",
+      "name": "Alms",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 0,
+      "printedText": "User gains 80 crystals. / Adds Alms to hand.",
+      "spellType": "Single-target instant",
+      "spellRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_435",
+      "name": "Redraw",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "User discards all cards from current hand and draws an equal number of new cards from their deck. / Extra cast",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_436",
+      "name": "Rally",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Attack+10 to all creatures in target area (up to a maximum of 100).",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_440",
+      "name": "Deck Renewal",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 70,
+      "printedText": "Target player's deck is reverted to the state it was in when the game began.",
+      "spellType": "Single-target instant",
+      "spellRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_445",
+      "name": "Mage Bane",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Deals 20 damage to all creatures with activated abilities.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_448",
+      "name": "Wither",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Attack & Max Health-10 to target enemy creature.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_451",
+      "name": "Water Rite",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 160,
+      "printedText": "Transforms target territory into a Water land.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_454",
+      "name": "Speed Bane",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Deals 20 damage to all creatures with First strike ability.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_456",
+      "name": "Raise Skeleton",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Places a Skeleton Guard on a random vacant land.",
+      "spellType": "Single-target instant",
+      "spellRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_458",
+      "name": "Buyout",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "User chooses a card from target player's hand and destroys it. / Target player gains 150 crystals.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_459",
+      "name": "Peakfall",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 120,
+      "printedText": "Lowers level of target enemy player's highest-level territory by 1.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_460",
+      "name": "Erase Spell",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "User selects one spell card from target player's hand, then destroys all instances of this card in all players' hands and decks.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_464",
+      "name": "Measure Life",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Max Health=30 to target creature.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_465",
+      "name": "World Storm",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 200,
+      "printedText": "Deals 20 damage to all creatures.",
+      "spellType": "Multi-target instant",
+      "spellRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_467",
+      "name": "Steal Spell",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "User chooses a spell card from target enemy player's hand and steals it.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_468",
+      "name": "Restore Stats",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Returns ability values of all creatures in target area to the original values on their cards.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_470",
+      "name": "Land Trade",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "User chooses and exchanges equal-level territories owned by user and target enemy player.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_473",
+      "name": "Fire Rite",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 160,
+      "printedText": "Transforms target territory into a Fire land.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_477",
+      "name": "Air Rite",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 160,
+      "printedText": "Transforms target territory into an Air land.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_478",
+      "name": "Earth Rite",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 160,
+      "printedText": "Transforms target territory into an Earth land.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_479",
+      "name": "Draw Two",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "User draws 2 cards from their deck.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_196",
+      "name": "Centaur Archer",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 80,
+      "printedText": "First strike / After combat: Items equipped return to user's deck.",
+      "element": "Air",
+      "attack": 30,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_340",
+      "name": "False Summons",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "Transforms 2 of the cards remaining in target enemy player's deck into Briar Goblins.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_345",
+      "name": "Share Tax",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 90,
+      "printedText": "Target enemy player loses (number of elemental shares owned x10) crystals.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_354",
+      "name": "Market Tax",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 90,
+      "printedText": "All players lose (number of elemental shares owned x5) crystals.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_417",
+      "name": "Crystal Curse",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Target enemy player loses 100 crystals.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_443",
+      "name": "Curse Tax",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Decreases crystals of all players with status effects by 30%.",
+      "spellType": "Multi-target instant"
+    }
+  ]
+}

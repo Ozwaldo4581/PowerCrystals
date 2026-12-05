@@ -6,6 +6,7 @@ import { applyPhysicalDamage, combatSetupOutcomes, describeLandingCombat, prepar
 import { captureCombatSetup, healCombatHealth, restoreCombatHealth } from '../combat-preparation.js';
 import { checkEquipment } from '../equipment.js';
 import { createInitialState } from '../state.js';
+import { recordCreatureDestruction } from '../destruction.js';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const cards = Object.fromEntries(['../Power_Crystals_Fixed_Decks.json', '../assets/power-crystals-expansion-a.json',
@@ -166,7 +167,8 @@ test('Grey Cloak changes combat affinity and Health while retaining the entering
 test('the combat setup snapshot is immutable and captures only public quantities', () => {
   const state = createInitialState();
   state.round = 14;
-  state.creatureDeaths.push({ instance: figure(16, 'player').instance });
+  recordCreatureDestruction(state, { controller: 'player', instance: figure(16, 'player').instance, kind: 'spell', spaceId: 1 },
+    { source: { kind: 'spell', cardId: 'card_409', actor: 'rival' }, previousStats: { attack: 40, health: 20, maxHealth: 40 } });
   state.participants.player.hand.push(figure(18, 'player').instance);
   state.participants.player.shares.Fire = 4;
   const defender = figure(246, 'rival');

@@ -1,4 +1,5 @@
 import { canUseSpellPhase, checkSpell } from './rules.js';
+import { createDeploymentDiscardPicker } from './deployment-cost-view.js';
 
 export function createSpellView(dialog, opener, pass, roll, end, session, cardsById, onOpen = () => {}) {
   const cardInput = dialog.querySelector('#spell-card');
@@ -6,11 +7,15 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   const targetField = dialog.querySelector('#spell-target-field');
   const note = dialog.querySelector('#spell-note');
   const printed = dialog.querySelector('#spell-printed');
+  const discardPicker = document.createElement('div');
+  discardPicker.hidden = true;
+  printed.after(discardPicker);
   const confirm = dialog.querySelector('#spell-confirm');
   let state;
   let spells = [];
   let targets = [];
   let quote = null;
+  let discardInstanceIds;
   const option = (label, value) => new Option(label, value);
   const selectedCard = () => spells[cardInput.selectedIndex - 1];
 
@@ -22,16 +27,17 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     const spell = selectedCard();
     const target = targets[targetInput.selectedIndex - 1];
     if (!spell || !target) return;
-    const preview = session.previewSpell(spell.instanceId, target.id);
+    const preview = session.previewSpell(spell.instanceId, target.id, discardInstanceIds);
     if (!preview.ok) { note.textContent = preview.reason; return; }
     quote = preview;
-    note.textContent = `Target: ${quote.target.label}. ${quote.summary} ${quote.extraCast
+    const cost = quote.discards.length ? ` Cost includes ${quote.discards.length} discard(s).` : '';
+    note.textContent = `Target: ${quote.target.label}. ${quote.summary}${cost} ${quote.extraCast
       ? 'Extra cast: cast again or pass.' : 'This ends your Spell phase.'}`;
     confirm.textContent = `Confirm cast · ${quote.cost} C`;
     confirm.disabled = false;
   }
 
-  function refreshCard() {
+  function refreshTargets() {
     session.cancelSpell();
     quote = null;
     confirm.disabled = true;
@@ -40,11 +46,14 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     targetInput.replaceChildren(option('Choose a target…', ''));
     targets = [];
     const spell = selectedCard();
-    printed.textContent = spell ? cardsById[spell.cardId].printedText : '';
     note.textContent = 'Choose a spell to see its targets and cost.';
     if (!spell) return;
-    const choice = checkSpell(state, 'player', spell.instanceId, cardsById);
+    const choice = checkSpell(state, 'player', spell.instanceId, cardsById, discardInstanceIds);
     if (!choice.ok) { note.textContent = choice.reason; return; }
+    if (choice.awaitingDiscards) {
+      note.textContent = 'Choose the additional cards to discard before selecting a target.';
+      return;
+    }
     targets = choice.targets;
     targetField.hidden = false;
     targets.forEach((target, i) => targetInput.add(option(target.label, String(i))));
@@ -53,6 +62,25 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
       targetInput.selectedIndex = 1;
       refreshQuote();
     }
+  }
+
+  function refreshCard() {
+    discardInstanceIds = undefined;
+    discardPicker.replaceChildren();
+    discardPicker.hidden = true;
+    const spell = selectedCard();
+    printed.textContent = spell ? cardsById[spell.cardId].printedText : '';
+    if (spell) {
+      const choice = checkSpell(state, 'player', spell.instanceId, cardsById);
+      if (choice.ok && choice.awaitingDiscards) {
+        discardPicker.hidden = false;
+        discardPicker.append(createDeploymentDiscardPicker(choice, state.participants.player.hand, cardsById, ids => {
+          discardInstanceIds = ids;
+          refreshTargets();
+        }));
+      }
+    }
+    refreshTargets();
   }
 
   function cancel() {

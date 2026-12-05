@@ -1,20 +1,29 @@
 // Authoritative rules layer. Every action validates legality and returns { ok, reason?, ... }.
 import { MAP, SPACE_TYPES, CONFIG, nextSpaceId } from './config.js';
-import { buildDrawPile } from './opening-deal.js';
+import { buildDrawPile, startingDecks } from './opening-deal.js';
 import { CHAIN_ELEMENTS, deriveEconomy, ownedTerrainCount, ownedTerritoryCount, territoryOwner } from './economy.js';
 import { deriveShareMarket, qualifyingShareDividend, quoteShareTrade, shareValue } from './shares.js';
-import { ABILITY, INVASION, hasAbility, creatureNeighbors, describeLandingCombat, describeMovementCombat,
+import { ABILITY, INVASION, getCreatureAbility, hasAbility, creatureNeighbors, describeLandingCombat, describeMovementCombat,
   prepareCombat, resolveCombat, settleCombat, recordBattle, combatEffectText, sampleCombatSetup, LIVING_FLAME_ACTIVATION_COST } from './combat.js';
 import { checkEquipment } from './equipment.js';
 import { quoteCardUseRequirements } from './card-use-requirements.js';
 import { movementRule, makeMovementStatus, statusDeadline } from './movement-status.js';
-import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
+import { DIRECT_SPELL_FAMILIES, spellCanTargetAffinity, spellEffect, spellTargetLabel } from './spell-effects.js';
+import { addFreshHandCard, discardHandCard, returnToHand } from './direct-hand-effects.js';
+import { destroyBoardCreature } from './destruction.js';
 
 export { ownedTerritoryCount, creatureNeighbors };
 export const HAND_LIMIT = 6;
 let nextLandingId = 0;
 // Only the rules coordinator can read sealed choices. Public state carries the matchup and current role, not their commitments.
 const sealedEquipment = new WeakMap();
+
+function vacateTerritory(state, spaceId) {
+  const tile = state.territories[spaceId];
+  Object.assign(tile, { owner: null, creature: null, level: CONFIG.territoryStartLevel });
+  delete tile.status;
+  state.commandSpaces = state.commandSpaces.filter(id => id !== spaceId);
+}
 
 /** Base payment for completed lap number k (1-based). */
 export function lapPayment(k, ownedTerritoryCount, dividend = 0) {
@@ -41,17 +50,27 @@ export function processArrival(state, pid, spaceId) {
       p.crystals += pay;
       let restored = 0;
       let healed = 0;
+      let grew = 0;
       for (const [id, tile] of Object.entries(state.territories)) {
         if (territoryOwner(state, id) !== pid) continue;
         const creature = tile.creature;
-        const before = creature.health;
-        creature.health = Math.min(creature.maxHealth, before + Math.floor(creature.maxHealth * 20 / 100));
-        if (creature.health > before) { healed++; restored += creature.health - before; }
+        const { cardId } = creature.instance;
+        if (!hasAbility(cardId, ABILITY.NO_LAP_RECOVERY)) {
+          const before = creature.health;
+          creature.health = Math.min(creature.maxHealth, before + Math.floor(creature.maxHealth * 20 / 100));
+          if (creature.health > before) { healed++; restored += creature.health - before; }
+        }
+        const growth = getCreatureAbility(cardId, ABILITY.LAP_ATTACK_GROWTH);
+        if (growth && creature.attack < growth.max) {
+          creature.attack = Math.min(growth.max, creature.attack + growth.amount);
+          grew++;
+        }
       }
       p.checkpoints.A = false;
       p.checkpoints.B = false;
       log(state, `${p.name} completed lap ${p.lapsCompleted} at Base: +${pay} crystals (wallet ${p.crystals}). Markers cleared.${dividend ? ` Includes ${dividend} C in share dividends.` : ''}`, 'income');
       if (healed) log(state, `${p.name} restored ${restored} Health across ${healed} deployed creature(s).`, 'heal');
+      if (grew) log(state, `${p.name} increased permanent Attack on ${grew} deployed creature(s) after the lap.`, 'income');
     } else {
       log(state, `${p.name} passed Base without both checkpoints: no payment.`, 'route');
     }
@@ -100,17 +119,21 @@ function settleDebtCash(state, drawOptions, deferRoundLimit = false) {
   const { debtor, creditor, spaceId, amount, resumePhase } = debt;
   const payer = state.participants[debtor];
   const recipient = state.participants[creditor];
+  const spellDebt = debt.kind === 'spell';
   const payment = Math.min(payer.crystals, debt.remaining);
   payer.crystals -= payment;
-  recipient.crystals += payment;
+  if (recipient) recipient.crystals += payment;
   const remaining = debt.remaining - payment;
   const paid = debt.paid + payment;
   state.tollObligation = Object.freeze({ ...debt, paid, remaining, status: remaining ? 'pending' : 'paid' });
-  if (payment && (remaining || debt.paid)) {
+  if (spellDebt && payment) {
+    log(state, `${payer.name} paid ${payment} C ${recipient ? `to ${recipient.name}` : 'to the bank'} for ${debt.sourceName}${remaining ? ` (${remaining} C still owed)` : ''}.`, 'debt');
+  } else if (payment && (remaining || debt.paid)) {
     log(state, `${payer.name} paid ${recipient.name} ${payment} crystals toward the toll at space ${spaceId} (${remaining} still owed).`, 'debt');
   }
   if (!remaining) {
     state.phase = resumePhase;
+    if (spellDebt) return { blocked: false, turnEnded: false };
     const summary = debt.paid ?
       `${payer.name} settled the toll to ${recipient.name} at space ${spaceId} (${amount} crystals paid in total).` :
       `${payer.name} paid ${recipient.name} ${amount} crystals in toll at space ${spaceId} (${state.territories[spaceId].element}).`;
@@ -133,14 +156,57 @@ function settleDebtCash(state, drawOptions, deferRoundLimit = false) {
   payer.checkpoints.B = false;
   if (payer.status?.expiry) log(state, `${payer.name}'s ${movementRule(payer.status.id).name} was cleared by bankruptcy.`, 'status');
   payer.status = null;
-  log(state, `${payer.name} went bankrupt at space ${spaceId}. ${recipient.name} keeps ${paid} crystals; the bank forgave ${remaining}.`, 'bankruptcy');
+  log(state, spellDebt ? `${payer.name} went bankrupt after ${debt.sourceName}. The bank forgave ${remaining} C.` :
+    `${payer.name} went bankrupt at space ${spaceId}. ${recipient.name} keeps ${paid} crystals; the bank forgave ${remaining}.`, 'bankruptcy');
   log(state, `${payer.name} recovered at Base with ${CONFIG.startingCrystals} crystals from the bank.`, 'bankruptcy');
   const turnEnded = state.activeParticipant === debtor;
   // At the cap, preserve the final combat result for acknowledgment before closing the match.
   const finishFinalTurn = turnEnded && deferRoundLimit && isFinalTurn(state);
-  if (turnEnded && !finishFinalTurn) advanceTurn(state, debtor, drawOptions);
+  if (turnEnded && !finishFinalTurn && !spellDebt) advanceTurn(state, debtor, drawOptions);
   return { blocked: false, turnEnded, bankruptcy: Object.freeze({ paid, forgiven: remaining }),
     ...(finishFinalTurn ? { finishFinalTurn: true } : {}) };
+}
+
+function settleSpellDebtQueue(state, options, existing = false) {
+  const queue = state.spellDebtQueue;
+  if (existing) {
+    const result = settleDebtCash(state, options);
+    if (result.blocked) return result;
+    if (result.turnEnded) queue.activeBankrupt = true;
+  }
+  while (queue.next < queue.losses.length) {
+    const { debtor, amount, creditor } = queue.losses[queue.next++];
+    state.tollObligation = Object.freeze({ kind: 'spell', sourceName: queue.sourceName, debtor, creditor, amount,
+      remaining: amount, paid: 0, status: 'pending', resumePhase: queue.resumePhase });
+    const result = settleDebtCash(state, options);
+    if (result.blocked) return result;
+    if (result.turnEnded) queue.activeBankrupt = true;
+  }
+  state.spellDebtQueue = null;
+  state.tollObligation = null;
+  if (queue.activeBankrupt) advanceTurn(state, state.activeParticipant, options);
+  return { blocked: false, turnEnded: queue.activeBankrupt };
+}
+
+function settleDirectSpellLosses(state, definition, losses, options) {
+  if (!losses.length) return;
+  if (options.project) {
+    const unpaid = [];
+    for (const { debtor, amount, creditor } of losses) {
+      const payer = state.participants[debtor];
+      const paid = Math.min(payer.crystals, amount);
+      payer.crystals -= paid;
+      if (creditor) state.participants[creditor].crystals += paid;
+      if (paid < amount) unpaid.push({ debtor, amount: amount - paid });
+    }
+    return { unpaid };
+  }
+  state.spellDebtQueue = { losses, sourceName: definition.name, resumePhase: state.phase, next: 0, activeBankrupt: false };
+  return settleSpellDebtQueue(state, options);
+}
+
+function continueDebt(state, options) {
+  return state.spellDebtQueue ? settleSpellDebtQueue(state, options, true) : settleDebtCash(state, options);
 }
 
 const hasShares = participant => CHAIN_ELEMENTS.some(element => participant.shares[element] > 0);
@@ -173,7 +239,7 @@ export function liquidateShares(state, actor, quote, drawOptions) {
   if (!current.ok) return current;
   if (current.price !== quote.price || current.quantityAfter !== quote.quantityAfter) return reject('The market or holdings changed. Review a new quote.');
   applyShareTrade(state, actor, current, 'liquidation');
-  return { ok: true, ...settleDebtCash(state, drawOptions) };
+  return { ok: true, ...continueDebt(state, drawOptions) };
 }
 
 export function previewLiquidation(state, actor, spaceId) {
@@ -208,12 +274,10 @@ export function liquidateTerritory(state, actor, quote, drawOptions) {
   const tile = state.territories[current.spaceId];
   const payer = state.participants[actor];
   payer.spent.push(tile.creature.instance);
-  Object.assign(tile, { owner: null, creature: null, level: CONFIG.territoryStartLevel });
-  delete tile.status;
-  state.commandSpaces = state.commandSpaces.filter(id => id !== current.spaceId);
+  vacateTerritory(state, current.spaceId);
   payer.crystals += current.proceeds;
   log(state, `${payer.name} released space ${current.spaceId} (${tile.element}) for ${current.proceeds} crystals; its creature went to spent cards.`, 'liquidation');
-  return { ok: true, ...settleDebtCash(state, drawOptions) };
+  return { ok: true, ...continueDebt(state, drawOptions) };
 }
 
 function resolveLanding(state, event) {
@@ -343,9 +407,15 @@ export function commitEquipment(state, actor, decision, instanceId, cardsById, r
 export function completeInvasion(state, encounter, drawOptions) {
   if (!encounter || state.phase !== PHASES.COMBAT || state.combatEncounter !== encounter) return reject('This encounter is no longer pending.');
   const fight = resolveCombat(encounter);
-  const settlement = settleCombat(state, encounter, fight, HAND_LIMIT);
+  const settlement = settleCombat(state, encounter, fight, HAND_LIMIT, drawOptions?.rng);
+  const equipmentReturns = new Set(settlement.equipmentReturns.map(item => item.instanceId));
   for (const fighter of [encounter.invader, encounter.defender]) {
-    if (fighter.equipment) state.participants[fighter.controller].spent.push(fighter.equipment.instance);
+    if (fighter.equipment && !equipmentReturns.has(fighter.equipment.instance.instanceId)) {
+      state.participants[fighter.controller].spent.push(fighter.equipment.instance);
+    }
+    if (fighter.beforeCombatMaxHealthIncrease) {
+      log(state, `${fighter.cardName} increased its permanent Max Health by ${fighter.beforeCombatMaxHealthIncrease} before combat.`, 'combat-effect');
+    }
   }
   state.combatEncounter = null;
   state.phase = PHASES.LANDING;
@@ -354,6 +424,10 @@ export function completeInvasion(state, encounter, drawOptions) {
   for (const strike of fight.strikes) log(state, combatEffectText({ type: 'strike', ...strike }, encounter), 'combat-effect');
   for (const healing of fight.regeneration) log(state, combatEffectText({ type: 'regeneration', ...healing }, encounter), 'combat-effect');
   for (const death of deaths) log(state, `${name(state, death.controller)} lost a creature in combat at space ${spaceId}.`, 'destroy');
+  for (const item of settlement.equipmentReturns) {
+    const destination = { deck: 'its draw pile', hand: 'its hand', spent: 'spent cards because its hand was full' }[item.to];
+    log(state, `${name(state, item.controller)} returned its equipment to ${destination}.`, 'combat-effect');
+  }
   const summary = outcome === 'captured' ? `${name(state, owner)} captured space ${spaceId} at level ${encounter.level}.` :
     outcome === 'vacant' ? `Space ${spaceId} became vacant.` : `${name(state, defender.controller)} held space ${spaceId}.`;
   log(state, summary + (returned ? ` The invader returned as a fresh card ${returned === 'spent' ? 'and was discarded.' : 'in hand.'}` : ''), 'combat');
@@ -389,6 +463,7 @@ function commitMatchResult(state, reason, winner = null, economy = deriveEconomy
   state.activeParticipant = null;
   state.commandSpaces = [];
   state.movement = state.exchangeVisit = state.pendingDiscard = state.tollObligation = null;
+  state.spellDebtQueue = null;
   state.equipmentDecision = state.combatEncounter = state.combatResult = null;
   sealedEquipment.delete(state);
   log(state, `${winner ? `${name(state, winner)} wins` : 'Match drawn'} · ${reason}.`, 'system');
@@ -445,10 +520,11 @@ function beginTurn(state, drawOptions) {
   log(state, `Round ${state.round}: ${name(state, id)}'s turn begins.`, 'turn');
   enterPhase(state, PHASES.DRAW);
   // The isolated Stage 1 movement checks deliberately omit card data.
-  if (drawOptions?.decksById) {
+  const decks = startingDecks(state, drawOptions?.decksById);
+  if (decks) {
     const participant = state.participants[id];
     if (participant.drawPile.length === 0) {
-      participant.drawPile = buildDrawPile(id, drawOptions.decksById, drawOptions.shuffleRng);
+      participant.drawPile = buildDrawPile(id, decks, drawOptions?.shuffleRng);
       log(state, `${participant.name} shuffled a fresh draw pile.`, 'draw');
     }
     const drawn = participant.drawPile.pop();
@@ -497,7 +573,9 @@ function spellWalletChange(state, actor, target, spell, cost) {
   return { casterAfterCost, casterAfter, transfer, targetAfter: target.crystals - transfer, targetBefore: target.crystals };
 }
 
-function spellTargets(state, actor, spell, cardsById, cost) {
+function spellTargets(state, actor, spell, cardsById, options) {
+  if (spell.family) return DIRECT_SPELL_FAMILIES[spell.family].targets(state, actor, spell, cardsById, options);
+  const { cost } = options;
   const { effect, scope } = spell;
   const caster = state.participants[actor];
   if (effect === 'movement-status') return Object.values(state.participants).map(p => ({ id: p.id, label: p.name, previousStatus: p.status }));
@@ -529,7 +607,7 @@ function spellTargets(state, actor, spell, cardsById, cost) {
   });
 }
 
-export function checkSpell(state, actor, instanceId, cardsById) {
+export function checkSpell(state, actor, instanceId, cardsById, discardInstanceIds) {
   if (!canUseSpellPhase(state, actor)) return reject('Spells can only be cast before movement on your turn.');
   const caster = state.participants[actor];
   const instance = caster.hand.find(card => card.instanceId === instanceId);
@@ -539,9 +617,15 @@ export function checkSpell(state, actor, instanceId, cardsById) {
   if (!spell) return reject('This spell does not have a registered effect.');
   const cost = definition.costCrystals;
   if (caster.crystals < cost) return reject(`Requires ${cost} C; only ${caster.crystals} C available.`);
-  const targets = spellTargets(state, actor, spell, cardsById, cost);
-  if (!targets.length) return reject('No legal target.');
-  return { ok: true, instance, definition, spell, effect: spell.effect, statusId: spell.statusId, cost, targets, extraCast: Boolean(spell.extraCast) };
+  const requirements = quoteCardUseRequirements(definition.spellRequirements, caster.hand, instance,
+    element => ownedTerrainCount(state, actor, element), discardInstanceIds);
+  if (!requirements.ok) return requirements;
+  const targets = spellTargets(state, actor, spell, cardsById, { instance, cost, discards: requirements.discards });
+  if (!targets.length) {
+    const target = spell.family && spellTargetLabel(spell);
+    return reject(target ? `No legal target. This spell requires ${target[0].toLowerCase()}${target.slice(1)}.` : 'No legal target.');
+  }
+  return { ...requirements, instance, definition, spell, effect: spell.effect, statusId: spell.statusId, cost, targets, extraCast: Boolean(spell.extraCast) };
 }
 
 const vacantSpellTerritory = 'Destroy the creature and reset its territory to vacant Level 1, preserving terrain.';
@@ -565,37 +649,83 @@ function spellSummary(state, actor, spell, status, target) {
   }
 }
 
-export function previewSpell(state, actor, instanceId, targetId, cardsById) {
-  const choice = checkSpell(state, actor, instanceId, cardsById);
+export function previewSpell(state, actor, instanceId, targetId, cardsById, discardInstanceIds) {
+  const choice = checkSpell(state, actor, instanceId, cardsById, discardInstanceIds);
   if (!choice.ok) return choice;
+  if (choice.awaitingDiscards) return reject('Choose the required cards to discard before casting.');
   const target = choice.targets.find(option => option.id === targetId);
   if (!target) return reject('Choose a legal target for this spell.');
-  const { effect, definition, spell, statusId, extraCast, cost, instance } = choice;
+  const { effect, definition, spell, statusId, extraCast, cost, instance, discards } = choice;
   const status = statusId ? makeMovementStatus(statusId, definition.id, target.id, actor, state.round, state.phase) : null;
-  const summary = spellSummary(state, actor, spell, status, target);
-  const destination = status ? { kind: 'token', id: target.id } :
+  const details = DIRECT_SPELL_FAMILIES[spell.family]?.preview?.(state, actor, spell, target, { instance, cost, discards });
+  if (details?.ok === false) return details;
+  const summary = details?.summary ?? target.summary ?? spellSummary(state, actor, spell, status, target);
+  const destination = target.destination ?? (status ? { kind: 'token', id: target.id } :
     target.controller && effect !== 'shatter' ? { kind: 'territory', id: target.id } :
-    { kind: 'participant', id: target.controller ?? target.id };
-  return { ok: true, instance, definition, effect, status, extraCast, cost, target, summary, destination };
+    { kind: 'participant', id: target.controller ?? (Object.hasOwn(state.participants, target.id) ? target.id : actor) });
+  return { ok: true, instance, definition, spell, effect, status, extraCast, cost, target, summary, destination, discards,
+    commitKey: details?.commitKey ?? target.commitKey ?? target.signature };
 }
 
-export function commitSpell(state, actor, instanceId, targetId, cardsById, expected) {
-  const quote = previewSpell(state, actor, instanceId, targetId, cardsById);
+/** Reconcile a public prediction with choices the caster can actually make on resolution. */
+export function committableSpellTarget(state, actor, instanceId, targetId, cardsById, discardInstanceIds) {
+  const quote = checkSpell(state, actor, instanceId, cardsById, discardInstanceIds);
+  if (!quote.ok || quote.spell.scope !== 'pile-kind' || quote.targets.some(target => target.id === targetId)) return targetId;
+  return quote.targets[0].id;
+}
+
+export function commitSpell(state, actor, instanceId, targetId, cardsById, expected, options = {}) {
+  const discardInstanceIds = options.discardInstanceIds ?? expected?.discards?.map(copy => copy.instanceId);
+  const quote = previewSpell(state, actor, instanceId, targetId, cardsById, discardInstanceIds);
   if (!quote.ok) return quote;
-  const { instance, target, cost, effect, definition, status, extraCast, summary } = quote;
+  const { instance, target, cost, effect, definition, status, extraCast, summary, spell, discards } = quote;
   if (expected && (expected.instance !== instance || expected.cost !== cost || expected.target.id !== target.id ||
     expected.target.instance !== target.instance || expected.target.previousStatus !== target.previousStatus ||
-    expected.target.label !== target.label || expected.summary !== summary)) return reject('The spell or target changed. Preview it again.');
+    expected.target.label !== target.label || expected.summary !== summary || expected.commitKey !== quote.commitKey ||
+    (expected.discards ?? []).some((copy, index) => copy !== discards[index]) ||
+    (expected.discards ?? []).length !== discards.length)) return reject('The spell or target changed. Preview it again.');
+  const decksById = spell.requiresDeck && !options.project ? startingDecks(state, options.decksById) : undefined;
+  if (spell.requiresDeck && !options.project && !decksById) return reject('The starting recipe is unavailable.');
   const caster = state.participants[actor];
-  function spendHandCard(participant, copy) {
-    participant.hand.splice(participant.hand.indexOf(copy), 1);
-    participant.spent.push(copy);
-    if (state.selectedInstanceId === copy.instanceId) state.selectedInstanceId = null;
-  }
   caster.crystals -= cost;
-  spendHandCard(caster, instance);
-  if (effect === 'shatter') {
-    spendHandCard(state.participants[target.controller], target.instance);
+  discardHandCard(state, actor, instanceId);
+  for (const copy of discards) discardHandCard(state, actor, copy.instanceId);
+  let effectResult;
+  const shortages = [];
+  const discardDecisions = [];
+  const destroy = (spaceId, previousStats) => destroyBoardCreature(state, spaceId, {
+    kind: 'spell', actor, cardId: definition.id, previousStats,
+  });
+  const defeated = [];
+  if (spell.family) {
+    const domain = DIRECT_SPELL_FAMILIES[spell.family];
+    effectResult = domain.apply(state, actor, spell, target, {
+      ...options, decksById, cardsById, cost, instance, definition, discards,
+      rng: options.rng ?? Math.random,
+      addCreatedCardToHand(owner, cardId) {
+        const participant = state.participants[owner];
+        if (!options.project) return addFreshHandCard(participant, cardId, HAND_LIMIT);
+        const instance = { cardId, instanceId: `projected:${owner}:${instanceId}:${cardId}` };
+        return { instance, zone: returnToHand(participant, instance, HAND_LIMIT) };
+      },
+      requestDiscard: (owner, drawId) => discardDecisions.push({ actor: owner, drawId }),
+      mandatoryLosses: losses => shortages.push(...losses),
+      destroyCreature(spaceId, previousStats) {
+        const controller = territoryOwner(state, spaceId);
+        destroy(spaceId, previousStats);
+        defeated.push({ spaceId, controller });
+      },
+      returnCreature(spaceId) {
+        const { owner, creature } = state.territories[spaceId];
+        vacateTerritory(state, spaceId);
+        return returnToHand(state.participants[owner], creature.instance, HAND_LIMIT);
+      },
+    });
+    if (state.selectedInstanceId && !Object.values(state.participants).some(p => p.hand.some(copy => copy.instanceId === state.selectedInstanceId))) {
+      state.selectedInstanceId = null;
+    }
+  } else if (effect === 'shatter') {
+    discardHandCard(state, target.controller, target.instance.instanceId);
   } else if (effect === 'lap') {
     caster.crystals += target.gain;
   } else if (effect === 'wallet') {
@@ -606,26 +736,30 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
     if (target.previousStatus?.expiry) log(state, `${target.label}'s ${movementRule(target.previousStatus.id).name} was replaced by ${definition.name}.`, 'status');
   } else {
     const tile = state.territories[target.id];
-    tile.creature.health = target.after;
     if ((effect === 'bolt' || effect === 'destroy') && target.after === 0) {
-      state.creatureDeaths.push({ controller: target.controller, instance: target.instance, kind: 'spell', spellId: definition.id, spaceId: target.id });
-      Object.assign(tile, { owner: null, creature: null, level: CONFIG.territoryStartLevel });
-      delete tile.status;
-      state.commandSpaces = state.commandSpaces.filter(id => id !== target.id);
-    }
+      destroy(target.id);
+      defeated.push({ spaceId: target.id, controller: target.controller });
+    } else tile.creature.health = target.after;
   }
-  // Each extra cast leaves one spell allowance open, including when chained.
-  if (!extraCast) enterPhase(state, PHASES.MOVE);
-  log(state, `${caster.name} cast ${definition.name} for ${cost} C → ${target.label}. ${summary}${extraCast ? ' Extra cast available.' : ''}`, 'spell');
-  if ((effect === 'bolt' || effect === 'destroy') && target.after === 0) {
-    log(state, `${name(state, target.controller)} lost a creature to ${definition.name} at space ${target.id}.`, 'destroy');
+  const discardCost = discards.length ? ` and ${discards.length} discard(s)` : '';
+  log(state, `${caster.name} cast ${definition.name} for ${cost} C${discardCost} → ${target.label}. ${effectResult?.summary ?? effectResult?.reason ?? summary}${extraCast ? ' Extra cast available.' : ''}`, 'spell');
+  for (const { spaceId, controller } of defeated) {
+    log(state, `${name(state, controller)} lost a creature to ${definition.name} at space ${spaceId}.`, 'destroy');
   }
-  return quote;
+  // A spell draw may need a decision even on the other participant's turn.
+  const resumePhase = extraCast ? PHASES.SPELL : PHASES.MOVE;
+  if (discardDecisions.length) {
+    state.pendingDiscard = { ...discardDecisions[0], remaining: discardDecisions.slice(1), resumePhase };
+    state.selectedInstanceId = null;
+    state.phase = PHASES.DRAW;
+  } else if (!extraCast) enterPhase(state, PHASES.MOVE);
+  const payment = settleDirectSpellLosses(state, definition, shortages, options);
+  return { ...quote, ...payment, effectResult };
 }
 
 export function canDiscard(state, actor, instanceId, drawId) {
   const pending = state.pendingDiscard;
-  return Boolean(!state.combatResult && pending && state.phase === PHASES.DRAW && state.activeParticipant === actor &&
+  return Boolean(!state.combatResult && pending && state.phase === PHASES.DRAW && (pending.resumePhase || state.activeParticipant === actor) &&
     pending.actor === actor && pending.drawId === drawId &&
     state.participants[actor].hand.length > HAND_LIMIT &&
     state.participants[actor].hand.some(card => card.instanceId === instanceId));
@@ -634,12 +768,19 @@ export function canDiscard(state, actor, instanceId, drawId) {
 export function discardCard(state, actor, instanceId, drawId) {
   if (!canDiscard(state, actor, instanceId, drawId)) return { ok: false, reason: 'Discard not legal now' };
   const participant = state.participants[actor];
-  const index = participant.hand.findIndex(card => card.instanceId === instanceId);
-  const [spent] = participant.hand.splice(index, 1);
-  participant.spent.push(spent);
-  if (state.selectedInstanceId === instanceId) state.selectedInstanceId = null;
+  discardHandCard(state, actor, instanceId);
   log(state, `${participant.name} discarded a card (${participant.hand.length} in hand).`, 'discard');
-  if (participant.hand.length <= HAND_LIMIT) finishDraw(state);
+  if (participant.hand.length <= HAND_LIMIT) {
+    const { resumePhase, remaining } = state.pendingDiscard;
+    if (remaining?.length) {
+      state.pendingDiscard = { ...remaining[0], remaining: remaining.slice(1), resumePhase };
+      state.selectedInstanceId = null;
+    } else if (resumePhase) {
+      state.pendingDiscard = null;
+      if (resumePhase === PHASES.SPELL) state.phase = resumePhase;
+      else enterPhase(state, resumePhase);
+    } else finishDraw(state);
+  }
   return { ok: true };
 }
 
@@ -722,7 +863,6 @@ export function summonCreature(state, actor, instanceId, cardsById, discardInsta
   const participant = state.participants[actor];
   payDeployment(state, actor, result);
   territory.owner = actor;
-  territory.level = CONFIG.territoryStartLevel;
   territory.creature = deployAtPrintedStats(instance, definition);
   state.boardActionUsed = true;
   if (actor === 'player') {
@@ -740,7 +880,7 @@ function deployAtPrintedStats(instance, definition) {
 const reject = reason => ({ ok: false, reason });
 
 export function checkCommandSite(state, actor, spaceId) {
-  if (state.phase === PHASES.PENDING_DEBT || state.tollObligation?.status === 'pending') return reject('Resolve the pending toll debt before issuing commands.');
+  if (state.phase === PHASES.PENDING_DEBT || state.tollObligation?.status === 'pending') return reject('Resolve the pending debt before issuing commands.');
   if (!canEndTurn(state, actor)) return reject('Commands are available only after movement on your turn.');
   if (state.boardActionUsed) return reject('Your board action has already been used.');
   if (!Number.isInteger(spaceId) || territoryOwner(state, spaceId) !== actor) return reject('Only your own occupied territories can receive commands.');
@@ -911,7 +1051,8 @@ function applyShareTrade(state, actor, quote, logKind) {
   const participant = state.participants[actor];
   participant.crystals = quote.walletAfter;
   participant.shares[quote.element] = quote.quantityAfter;
-  log(state, `${participant.name} ${quote.kind === 'buy' ? 'bought' : 'sold'} ${quote.quantity} ${quote.element} shares at ${quote.price} C each (${quote.amount} C total)${logKind === 'liquidation' ? ' to cover the toll' : ' at the Exchange'}.`, logKind);
+  const venue = logKind === 'liquidation' ? (state.tollObligation?.kind === 'spell' ? ' to cover the debt' : ' to cover the toll') : ' at the Exchange';
+  log(state, `${participant.name} ${quote.kind === 'buy' ? 'bought' : 'sold'} ${quote.quantity} ${quote.element} shares at ${quote.price} C each (${quote.amount} C total)${venue}.`, logKind);
 }
 
 // Null is Pass. A validated zero-share purchase also consumes this visit.
