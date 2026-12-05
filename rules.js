@@ -5,7 +5,7 @@ import { CHAIN_ELEMENTS, deriveEconomy, landingToll, ownedTerrainCount, ownedTer
 import { deriveShareMarket, qualifyingShareDividend, quoteShareTrade, shareValue } from './shares.js';
 import { applyObligationCash, enqueueObligations, hasPendingObligations, projectObligations } from './obligations.js';
 import { ABILITY, INVASION, getCreatureAbility, hasAbility, creatureNeighbors, describeLandingCombat, describeMovementCombat,
-  prepareCombat, resolveCombat, settleCombat, recordBattle, combatEffectText, sampleCombatSetup } from './combat.js';
+  prepareCombat, resolveBeforeCombat, resolveCombat, settleCombat, recordBattle, combatEffectText, sampleCombatSetup } from './combat.js';
 import { combatDrawCount } from './combat-events.js';
 import { activatedAbility } from './activated-abilities.js';
 import { entryEffects, makeEntryStatus, resolveNormalEntry } from './entry-actions.js';
@@ -457,8 +457,9 @@ export function commitEquipment(state, actor, decision, instanceId, cardsById, r
     }
     loadout.invader = current.equipment;
   }
-  const setupRolls = sampleCombatSetup(battle, loadout, rng);
-  const encounter = prepareCombat(battle, loadout, { setupRolls });
+  const beforeCombat = resolveBeforeCombat(battle, loadout);
+  const setupRolls = sampleCombatSetup(battle, loadout, rng, beforeCombat);
+  const encounter = prepareCombat(battle, loadout, { setupRolls, beforeCombat });
   // Both commitments are now locked. Apply them without any intermediate render.
   for (const side of ['invader', 'defender']) {
     const item = loadout[side];
@@ -467,6 +468,9 @@ export function commitEquipment(state, actor, decision, instanceId, cardsById, r
     owner.crystals -= item.cost;
     owner.hand.splice(owner.hand.indexOf(item.instance), 1);
     if (state.selectedInstanceId === item.instance.instanceId) state.selectedInstanceId = null;
+  }
+  for (const { controller, instance } of encounter.equipmentConsumedBeforeCombat) {
+    state.participants[controller].spent.push(instance);
   }
   state.combatEncounter = encounter;
   sealedEquipment.delete(state);
@@ -510,12 +514,10 @@ export function completeInvasion(state, encounter, drawOptions) {
       rng,
       applyHandEffect: effect => resolveCombatHandEffect(state, effect, discardDecisions, rng),
     });
-    for (const fighter of [encounter.invader, encounter.defender]) {
-      if (fighter.beforeCombatMaxHealthIncrease) {
-        log(state, `${fighter.cardName} increased its permanent Max Health by ${fighter.beforeCombatMaxHealthIncrease} before combat.`, 'combat-effect');
-      }
-    }
     const cardName = id => drawOptions?.cardsById?.[id]?.name;
+    for (const event of encounter.equipmentEvents ?? []) {
+      log(state, combatEffectText(event, encounter, false, cardName), 'combat-effect');
+    }
     for (const event of fight.events) {
       // The standard loss record is written during settlement. The playback owns the checkpoint frame.
       if (event.type === 'death_checkpoint') continue;
@@ -530,11 +532,15 @@ export function completeInvasion(state, encounter, drawOptions) {
   combatBeforeSettlement.delete(state);
   const settlement = settleCombat(state, encounter, fight, HAND_LIMIT, drawOptions?.rng);
   const equipmentReturns = new Set(settlement.equipmentReturns.map(item => item.instanceId));
-  for (const fighter of [encounter.invader, encounter.defender]) {
-    if (fighter.equipment && !equipmentReturns.has(fighter.equipment.instance.instanceId)) {
-      state.participants[fighter.controller].spent.push(fighter.equipment.instance);
+  const consumed = [...(encounter.equipmentConsumedBeforeCombat ?? [])];
+  for (const role of ['invader', 'defender']) {
+    const { equipment, controller } = fight[role];
+    if (equipment && !equipmentReturns.has(equipment.instance.instanceId)) {
+      state.participants[controller].spent.push(equipment.instance);
+      consumed.push({ role, controller, instance: equipment.instance, reason: 'spent' });
     }
   }
+  settlement.equipmentConsumptions = Object.freeze(consumed.map(({ instance, ...entry }) => Object.freeze({ ...entry, ...instance })));
   state.combatEncounter = null;
   state.phase = PHASES.LANDING;
   const { spaceId, defender } = encounter;

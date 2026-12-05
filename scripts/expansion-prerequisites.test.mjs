@@ -18,8 +18,11 @@ const [fireLily] = JSON.parse(readFileSync(new URL('../assets/power-crystals-riv
 const defensiveCards = JSON.parse(readFileSync(new URL('../assets/power-crystals-expansion-i.json', import.meta.url))).cards;
 const ferryman = defensiveCards.find(card => card.id === 'card_115');
 const iceBeast = defensiveCards.find(card => card.id === 'card_242');
+const equipmentConflictCards = JSON.parse(readFileSync(new URL('../assets/power-crystals-expansion-k.json', import.meta.url))).cards;
+const giftImp = equipmentConflictCards.find(card => card.id === 'card_209');
+const scholar = equipmentConflictCards.find(card => card.id === 'card_178');
 const cards = { ...fixedDecks.cardsById, [creatureId]: creature, [fireLily.id]: fireLily,
-  [ferryman.id]: ferryman, [iceBeast.id]: iceBeast };
+  [ferryman.id]: ferryman, [iceBeast.id]: iceBeast, [giftImp.id]: giftImp, [scholar.id]: scholar };
 const target = 2;
 const ids = copies => copies.map(copy => copy.instanceId);
 
@@ -94,6 +97,30 @@ for (const action of ['summon', 'invade', 'exchange']) {
 }
 
 for (const actor of ['player', 'rival']) {
+  test(`${actor} Gift Imp requires owned Air for hand deployment and uses its printed assist stats without it`, () => {
+    for (const action of ['summon', 'invade', 'exchange']) {
+      const { state, participant, opponent, incoming, quote, commit } = fixture(actor, action, giftImp.id);
+      place(state, 4, opponent);
+      const before = JSON.stringify(state);
+      assert.match(quote().reason, /Requires owned terrain: Air/);
+      assert.equal(commit().ok, false);
+      assert.equal(JSON.stringify(state), before);
+
+      const assist = checkEquipment(participant, scholar.id, incoming.instanceId, cards, state);
+      assert(assist.ok, assist.reason);
+      assert.deepEqual([assist.equipment.category, assist.equipment.cost, assist.equipment.attack, assist.equipment.health],
+        ['Supporting creature', 40, 20, 20]);
+      assert.equal(assist.equipment.beforeCombatEquipment, undefined);
+
+      state.territories[4].owner = actor;
+      const crystals = participant.crystals;
+      assert.equal(quote().cost, 40);
+      assert.equal(commit().ok, true);
+      assert.equal(participant.crystals, crystals - 40);
+      assert(!participant.hand.includes(incoming));
+    }
+  });
+
   test(`${actor} Ferryman requires owned Water for each hand deployment`, () => {
     for (const action of ['summon', 'invade', 'exchange']) {
       const { state, participant, opponent, incoming, quote, commit } = fixture(actor, action, ferryman.id);

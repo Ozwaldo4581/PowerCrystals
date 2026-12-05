@@ -69,8 +69,11 @@ function paidPhysicalImmunity(target, outgoing) {
     return response('paid-immunity', statusSource(target, 'card_450'), physicalMatch, { costPerPoint: 3 });
   }
   const prepared = target.paidImmunity;
-  return !combatEffectSuppressed(target, 'creature') && prepared?.costPerPoint > 0 ? response('paid-immunity', { ...creatureSource(target), ...prepared.source },
-    physicalMatch, { costPerPoint: prepared.costPerPoint }) : null;
+  if (!combatEffectSuppressed(target, 'creature') && prepared?.costPerPoint > 0) {
+    return response('paid-immunity', { ...creatureSource(target), ...prepared.source }, physicalMatch, { costPerPoint: prepared.costPerPoint });
+  }
+  const costPerPoint = target.equipment?.paidImmunity?.costPerPoint;
+  return costPerPoint > 0 ? response('paid-immunity', equipmentSource(target), physicalMatch, { costPerPoint }) : null;
 }
 
 function absorption(attacker, target) {

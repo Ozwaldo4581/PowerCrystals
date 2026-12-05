@@ -1,7 +1,9 @@
-import { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, opponentAffinities, opponentStat, wearerAffinities } from './combat-abilities.js';
+import { ABILITY, INITIATIVE, beforeCombatEquipment, getCreatureAbility, hasAbility, opponentAffinities, opponentStat,
+  wearerAffinities } from './combat-abilities.js';
 import { equipmentStatModifiers } from './combat-stat-abilities.js';
 import { creatureCardUseReason, equipmentSelectionBlockReason } from './status-rule-gates.js';
 import { CARD_USE, quoteCardCost } from './card-costs.js';
+import { SHARE_ELEMENTS } from './shares.js';
 
 // Only items whose entire printed effect is supported are eligible.
 const elementalShield = affinity => Object.freeze([opponentAffinities(affinity), wearerAffinities(affinity)]);
@@ -33,7 +35,10 @@ const EQUIPMENT_BONUSES = {
   card_278: { physicalImmunityAll: true },
   card_279: {},
   card_280: { attack: 20, health: 20 },
+  card_282: { beforeCombatEquipment: beforeCombatEquipment('destroy', { categories: Object.freeze(['Weapon', 'Scroll', 'Tool']) }) },
+  card_283: { beforeCombatEquipment: beforeCombatEquipment('destroy', { categories: Object.freeze(['Armor', 'Tool', 'Supporting creature']) }) },
   card_284: { physicalImmunity: Object.freeze([opponentStat('permanentAttack', 'atLeast', 40)]) },
+  card_285: { attack: 30, equipmentProtection: true },
   card_286: { health: 20 },
   card_287: { attack: 20, health: 30 },
   card_288: { attack: 30 },
@@ -54,10 +59,13 @@ const EQUIPMENT_BONUSES = {
   card_312: { physicalHalfReflection: true },
   card_315: { health: 20, physicalImmunity: Object.freeze([opponentAffinities('Water', 'Air')]) },
   card_316: { attack: 20, physicalCritical: wearerAffinities('Water', 'Air') },
+  card_317: { scrollAttack: 30, scrollCriticalWearerAffinities: SHARE_ELEMENTS, equipmentProtection: true },
+  card_318: { beforeCombatEquipment: beforeCombatEquipment('steal') },
   card_319: {},
   card_320: { attacksTwice: true },
   card_321: { physicalReduction: true },
   card_322: { attack: 40, health: 10 },
+  card_323: { health: 30, equipmentProtection: true },
   card_324: { attack: 30, physicalCritical: opponentStat('permanentMaxHealth', 'atLeast', 40) },
   card_325: { physicalImmunity: elementalShield('Water') },
   card_326: { physicalImmunity: elementalShield('Air') },
@@ -99,5 +107,6 @@ export function checkEquipment(participant, creatureId, instanceId, cardsById,
   if (forbidden) reasons.push(`Forbidden equipment category: ${card.itemType}.`);
   if (participant.crystals < cost) reasons.push(`Insufficient crystals: requires ${cost} C; you have ${participant.crystals} C.`);
   if (reasons.length) return { ok: false, reason: reasons.join(' '), price };
-  return { ok: true, price, equipment: { instance, cost, attack: 0, health: 0, ...bonuses } };
+  const category = supportingCreature ? 'Supporting creature' : card.itemType;
+  return { ok: true, price, equipment: { instance, cost, category, attack: 0, health: 0, ...bonuses } };
 }

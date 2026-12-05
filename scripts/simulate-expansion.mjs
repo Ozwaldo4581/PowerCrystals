@@ -51,14 +51,15 @@ function createCoverage(additions, observeEntryEffects, observeBattle) {
       observeEntry?.(state, logIndex);
       for (; battleIndex < state.battleHistory.length; battleIndex++) {
         const battle = state.battleHistory[battleIndex];
-        observeBattle?.(battle);
+        observeBattle?.(battle, state);
+        const commitments = battle.events.find(event => event.type === 'equipment_reveal')?.equipmentCommitments;
+        for (const { cardId, controller } of commitments ?? []) {
+          record(cardId, 'played', controller);
+          record(cardId, 'equipped', controller);
+        }
         for (const fighter of Object.values(battle.fighters)) {
           record(fighter.cardId, 'played', fighter.controller);
           record(fighter.cardId, 'fought', fighter.controller);
-          if (fighter.equipment) {
-            record(fighter.equipment.cardId, 'played', fighter.controller);
-            record(fighter.equipment.cardId, 'equipped', fighter.controller);
-          }
         }
       }
       for (; logIndex < state.log.length; logIndex++) {
@@ -115,7 +116,7 @@ function createCoverage(additions, observeEntryEffects, observeBattle) {
 
 export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, copiesByKind, defaultCount = 100,
   showCombatUsage = false, showCommandUsage = false, showCardUsage = false, additionCopies = 1,
-  preferredFillerIds = [], observeEntryEffects, observeBattle }) {
+  preferredFillerIds = [], includeMirrorPairings = false, observeEntryEffects, observeBattle }) {
   const seed = Number(process.argv[2] ?? FIRST_SIMULATION_SEED);
   const count = Number(process.argv[3] ?? defaultCount);
   assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Expected a 32-bit unsigned start seed.');
@@ -139,6 +140,7 @@ export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, 
   // Every recipe faces every other and appears on both sides.
   const pairings = Array.from({ length: recipeCount - 1 }, (_, offset) =>
     recipes.map((recipe, index) => [recipe, recipes[(index + offset + 1) % recipeCount]])).flat();
+  if (includeMirrorPairings) pairings.push(...recipes.map(recipe => [recipe, recipe]));
   const coverage = createCoverage(additions, observeEntryEffects, observeBattle);
   const outcomes = { player: 0, rival: 0, draw: 0 };
   const endings = {};

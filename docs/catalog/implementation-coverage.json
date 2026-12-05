@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through the cross-phase status and suppression portion of Increment 10. Active ID lists distinguish current playability from later work and source holds.",
+  "scope": "Live card coverage through the ordered equipment conflict portion of Increment 10. Active IDs distinguish current playability from later work and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "a84e0cf85aa26f74e3208e3eac7577023c72c86d (merged PR #12, Increment 10 B2)",
+    "implementationBase": "b9ce8e3b69cccbb5c8f0a9f0d4debb0279257ab9 (merged PR #13, Increment 10 B3)",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
@@ -17,6 +17,7 @@
     "expansionHDefinitions": "../../assets/power-crystals-expansion-h.json",
     "expansionIDefinitions": "../../assets/power-crystals-expansion-i.json",
     "expansionJDefinitions": "../../assets/power-crystals-expansion-j.json",
+    "expansionKDefinitions": "../../assets/power-crystals-expansion-k.json",
     "rivalOnlyDefinitions": "../../assets/power-crystals-rival-only.json"
   },
   "tierLabels": {
@@ -29,14 +30,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 408,
+    "currentlyPlayable": 419,
     "byTier": {
-      "Existing": 409,
+      "Existing": 420,
       "A": 0,
       "B": 2,
       "C": 1,
       "D": 9,
-      "E": 66
+      "E": 55
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -57,19 +58,19 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 376,
+      "ordinaryActivated": 387,
       "ordinaryRemaining": 0,
       "remainingTechnicalCandidates": 10
     },
     "playableByKind": {
-      "creature": 204,
-      "item": 64,
+      "creature": 209,
+      "item": 70,
       "spell": 140
     },
     "playableByRarity": {
-      "Common": 153,
-      "Uncommon": 135,
-      "Rare": 120
+      "Common": 156,
+      "Uncommon": 139,
+      "Rare": 124
     },
     "registeredRivalOnlyCardIds": [
       "card_240"
@@ -1106,13 +1107,31 @@
         "card_218",
         "card_226",
         "card_371",
-        "card_418"
+        "card_418",
+        "card_1",
+        "card_53",
+        "card_178",
+        "card_204",
+        "card_209",
+        "card_282",
+        "card_283",
+        "card_285",
+        "card_317",
+        "card_318",
+        "card_323"
       ],
       "activatedRivalOnlyCardIds": [
         "card_240"
       ],
       "additionalOrdinaryCardIds": [
         "card_319"
+      ],
+      "deferredOrdinaryCardIds": [
+        "card_22",
+        "card_30",
+        "card_95",
+        "card_175",
+        "card_281"
       ]
     },
     {
@@ -5066,9 +5085,10 @@
       "currentSupport": [
         "equipment.js#checkEquipment",
         "rules.js#commitEquipment",
-        "combat.js#prepareCombat"
+        "combat.js#prepareCombat",
+        "combat-equipment-conflicts.js"
       ],
-      "requiredChanges": "Apply only eligible original creature and item sources in the four-stage order. Destroy, steal, give, absorb and replace slot contents with source identity and costs retained. Support protection and exact category filters, including supporting creatures.",
+      "requiredChanges": "B4 resolves original creature and equipment sources in order, with stable slot identities through destruction, theft, forced gifting and Blood Slime absorption. The engine applies exact equipment categories and checks current protection before changing any slot. Equipment-driven form replacement retains its Increment 11 dependency.",
       "verification": [
         "Test two competing steal effects, destroyed source, item protecting itself, category scope and forced category override",
         "Verify concealed choices and one payment, including replacements and final return"
@@ -5108,7 +5128,19 @@
         "card_323"
       ],
       "initialCandidateIds": [],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_1",
+        "card_53",
+        "card_178",
+        "card_204",
+        "card_209",
+        "card_282",
+        "card_283",
+        "card_285",
+        "card_317",
+        "card_318",
+        "card_323"
+      ]
     },
     "level-event-effects": {
       "title": "Reserved territory changes during combat",
@@ -5493,22 +5525,20 @@
       "name": "Priest",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Territory status removal and shared activation targeting can supply the bounded cleansing effect."
+        "50 C activation cleanses a legal creature’s territory status without consuming Spell Guard.",
+        "Innate protection of current equipment against destruction, theft and forced displacement."
       ],
-      "missingRequirements": [
-        "Add a 50 C targeted activation to clear the target territory status slot, including cleansing exceptions.",
-        "Add explicit Destroy Item and Steal Item protection at the pre-combat conflict step, including self-protecting current equipment and downstream displaced effects."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "command-targets",
@@ -7298,21 +7328,19 @@
       "name": "Pickpocket",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Concealed equipment choice and revealed equipment slots exist."
+        "Before combat, steals unprotected opposing equipment into its current empty slot. The acquired equipment retains eligible later effects."
       ],
-      "missingRequirements": [
-        "Resolve Pickpocket’s Before combat theft at its original source position only if its own slot is empty, the opponent has equipment and it is unprotected. Transfer only once; the stolen item supplies later passive/trigger behavior but cannot restart Before combat."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "equipment-conflicts"
@@ -11902,21 +11930,20 @@
       "name": "Scholar",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Creature assist"
+        "Creature assist transfers printed stats when using ordinary supporting creatures.",
+        "Innate protection of current equipment against destruction, theft and forced displacement."
       ],
-      "missingRequirements": [
-        "Protect the committed equipment slot against Destroy Item and Steal Item before equipment stats and original source effects resolve; no equivalent conflict handler currently exists."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "equipment-conflicts"
@@ -12794,19 +12821,19 @@
       "name": "Scrap Imp",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Before combat destroy the opponent's current unprotected item in original invader/defender creature order, before removed item effects and bonuses. Respect protected slots and order of commitment."
+      "supportedAbilities": [
+        "Before combat, destroys the opponent’s current unprotected equipment, removing its pending and later effects. Scroll use is forbidden."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "equipment-conflicts"
@@ -12958,20 +12985,20 @@
       "name": "Gift Imp",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory. Preserve the separate Creature assist rules.",
-        "In the ordered Before combat event, forcibly give its current item to the opponent, replacing and consuming an unprotected item without another payment or recipient category check. Protected target blocks transfer; an empty source does nothing."
+      "supportedAbilities": [
+        "Requires one owned Air territory for hand deployment. Use as a supporting creature does not require owned Air.",
+        "Before combat, forces current equipment on the opponent without recipient restrictions or another payment. A protected opposing slot blocks transfer."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -15557,22 +15584,19 @@
       "name": "Imp Claw",
       "kind": "item",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment categories and simultaneous reveal"
+        "Before combat, destroys the current unprotected opposing Weapon, Scroll or Tool."
       ],
-      "missingRequirements": [
-        "Add ordered, revealed Before combat effects and destroy the current opposing Weapon, Scroll, or Tool unless protected. The removed card has no later effect or bonus and stays consumed.",
-        "Handle source-slot checks, interaction with protection, steal and transfer, and projections without revealing a still-sealed choice."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "equipment-conflicts"
@@ -15588,22 +15612,19 @@
       "name": "Imp Fang",
       "kind": "item",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment categories, Creature assist and simultaneous reveal"
+        "Before combat, destroys the current unprotected opposing Armor, Tool or supporting creature, including Equipment creatures."
       ],
-      "missingRequirements": [
-        "Add ordered, revealed Before combat effects and destroy the current opposing Armor, Tool, or supporting creature unless protected. Treat normal assists and Equipment creatures as supporting creatures.",
-        "The removed card supplies no stats or later effect and stays consumed. Check source-slot presence and protection before resolving."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "equipment-conflicts"
@@ -15652,21 +15673,19 @@
       "name": "Iron Dagger",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment Attack +30"
+        "Attack +30. Protects itself against destruction, theft and forced displacement."
       ],
-      "missingRequirements": [
-        "Register protection of the current equipment slot against Destroy Item, Steal Item and protected forced replacement during the Before combat pipeline. Make the item able to protect itself before its stats are applied."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "equipment-conflicts"
@@ -16696,23 +16715,19 @@
       "name": "Halo Scroll",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Numeric scroll Attack 30",
-        "Existing scroll Critical Hit multiplier"
+        "Numerical scroll Attack 30 with Scroll Critical Hit for a non-Neutral wearer. Protects itself against destruction, theft and forced displacement."
       ],
-      "missingRequirements": [
-        "Add a Scroll Critical Hit predicate based on the wearer's non-Neutral current combat affinity.",
-        "Protect the current equipment slot against destruction, theft and protected forced replacement during Before combat, including the item protecting itself before its scroll effect is ready."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
@@ -16729,22 +16744,19 @@
       "name": "Thief's Glove",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "One equipment slot and simultaneous concealed commitment"
+        "Before combat, steals the current unprotected opposing equipment, consumes the original glove once and uses the stolen instance. The acquired item has no newly scheduled Before combat effect."
       ],
-      "missingRequirements": [
-        "At the original item's ordered Before combat opportunity, steal the current unprotected opposing item into this slot, consume this glove on success, and apply acquired passive and later effects without a new Before combat event.",
-        "Ignore normal recipient restrictions and extra costs for forced use. Prevent recursion when both committed Thief's Gloves, retain the original glove on failure, and preserve equipment ownership/lifecycle rules."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects",
@@ -16896,21 +16908,19 @@
       "name": "Battle Robe",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment Health +30"
+        "Health +30. Protects itself against destruction, theft and forced displacement."
       ],
-      "missingRequirements": [
-        "Register self-protection of the currently equipped Armor against Destroy Item, Steal Item and protected forced replacement in the Before combat pipeline."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "equipment-conflicts"

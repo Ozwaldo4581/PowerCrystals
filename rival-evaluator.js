@@ -5,7 +5,7 @@ import { activatedAbility } from './activated-abilities.js';
 import { movementDirectionOptions, movementRollRule } from './movement-status.js';
 import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
 import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatSetupOutcomes,
-  equipmentReturnDestination, prepareCombat, resolveCombat } from './combat.js';
+  equipmentReturnDestination, prepareCombat, resolveBeforeCombat, resolveCombat } from './combat.js';
 import { combatAttackBlockReason, combatEffectSuppressed, combatSuppressionSource } from './combat-abilities.js';
 import { poisonDamage } from './combat-hostile-status.js';
 import { combatChanceOutcomes, combatDrawCount } from './combat-events.js';
@@ -516,11 +516,11 @@ function directSpellScore(state, action, ctx, projectSpaceId) {
     changedStopScore(state, after, ctx) + transportationScore(state, after, resolution, ctx);
 }
 
-function projectCombatHandEffects(state, equipmentByController, cards, economy) {
+function projectCombatHandEffects(state, committedEquipment, cards, economy) {
   const hands = new Map();
   let score = 0;
   const size = controller => hands.get(controller)?.count ?? state.participants[controller].hand.length -
-    Number(Boolean(equipmentByController[controller]));
+    Number(Boolean(committedEquipment[controller]));
   function apply({ controller, count, type }) {
     if (!hands.has(controller)) {
       hands.set(controller, { count: size(controller), drawCount: state.participants[controller].drawCount ?? 0, drawn: 0 });
@@ -539,7 +539,7 @@ function projectCombatHandEffects(state, equipmentByController, cards, economy) 
     }
     const destroyed = Math.min(count, hand.count);
     if (destroyed) {
-      const equippedId = equipmentByController[controller]?.instance.instanceId;
+      const equippedId = committedEquipment[controller]?.instance.instanceId;
       hand.value ??= state.participants[controller].hand.reduce((total, copy) =>
         total + (copy.instanceId === equippedId ? 0 : cardValue(state, controller, copy, cards, economy())),
       hand.drawn * UNKNOWN_DRAW_VALUE);
@@ -575,14 +575,15 @@ export function equipmentPlan(s, battle, role, cards) {
     const equipmentValue = equipment ? W.cardUse + (equipment.assist ? W.cardUse : 0) : 0;
     const values = replies.map(reply => {
       const loadout = { [role]: equipment, [enemyRole]: reply };
-      const equipmentByController = { [R]: equipment, [P]: reply };
+      const committedEquipment = { [R]: equipment, [P]: reply };
+      const beforeCombat = resolveBeforeCombat(battle, loadout);
       let expected = 0;
       // Treat setup rolls as chance outcomes within each opponent choice.
       // The existing cautious reply weighting applies to the choices, not the draws.
-      const forecasts = combatSetupOutcomes(battle, loadout).flatMap(({ setupRolls, probability: setupProbability }) => {
-        const encounter = prepareCombat(battle, loadout, { setupRolls });
+      const forecasts = combatSetupOutcomes(battle, loadout, beforeCombat).flatMap(({ setupRolls, probability: setupProbability }) => {
+        const encounter = prepareCombat(battle, loadout, { setupRolls, beforeCombat });
         return Array.from(combatChanceOutcomes(checkChance => {
-          const hands = projectCombatHandEffects(s, equipmentByController, cards, economy);
+          const hands = projectCombatHandEffects(s, committedEquipment, cards, economy);
           const fight = resolveCombat(encounter, { applyHandEffect: hands.apply, checkChance });
           return { hands, fight };
         }), ({ result, probability }) => ({ ...result, probability: setupProbability * probability }));
@@ -608,7 +609,7 @@ export function equipmentPlan(s, battle, role, cards) {
             Object.assign(after, { log: [], phase: PHASES.LANDING, activeParticipant: controller, movement: null,
               boardActionUsed: true, combatResult: false, equipmentDecision: null, quickAction: null,
               participants: Object.fromEntries([R, P].map(pid => {
-                const used = equipmentByController[pid];
+                const used = committedEquipment[pid];
                 const participant = gains[pid];
                 return [pid, used ? { ...participant, crystals: participant.crystals - used.cost,
                   hand: participant.hand.filter(copy => copy.instanceId !== used.instance.instanceId) } : participant];

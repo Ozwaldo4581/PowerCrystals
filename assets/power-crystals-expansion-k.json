@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_1",
+      "name": "Priest",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "Activated ability (50 C): Removes status effects from target creature (territory). / Immune to Destroy Item and Steal Item effects.",
+      "element": "Neutral",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_53",
+      "name": "Pickpocket",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "Before combat: Steals opponent's item if using no items of your own.",
+      "element": "Neutral",
+      "attack": 20,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_178",
+      "name": "Scholar",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Creature assist / Immune to Destroy Item and Steal Item effects.",
+      "element": "Earth",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_204",
+      "name": "Scrap Imp",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Before combat: Destroys opponent's item.",
+      "element": "Air",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_209",
+      "name": "Gift Imp",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "Before combat: Gives opponent its own item and forces them to use it.",
+      "element": "Air",
+      "attack": 20,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_282",
+      "name": "Imp Claw",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Before combat: Destroys opponent's weapon, scroll, or tool.",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_283",
+      "name": "Imp Fang",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Before combat: Destroys opponent's armor, tool, or supporting creature.",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_285",
+      "name": "Iron Dagger",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Attack+30 / Immune to Destroy Item and Steal Item effects.",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_317",
+      "name": "Halo Scroll",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Scroll Attack: Attack=30 / Scroll Critical Hit: Unless equipped creature is Neutral / Immune to Destroy Item and Steal Item effects.",
+      "itemType": "Scroll"
+    },
+    {
+      "id": "card_318",
+      "name": "Thief's Glove",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 80,
+      "printedText": "Before combat: Steals opponent's item and uses it.",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_323",
+      "name": "Battle Robe",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Health+30 / Immune to Destroy Item and Steal Item effects.",
+      "itemType": "Armor"
+    }
+  ]
+}

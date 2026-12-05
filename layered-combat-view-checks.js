@@ -21,6 +21,9 @@ function run(cardsById, markup) {
     Object.assign(tile, { owner: 'rival', element: terrain ?? tile.element, level: level ?? 1, creature: {
       instance: copy(defenderId), attack: defender.attack, health: defender.health, maxHealth: defender.maxHealth, ...defenderStats,
     } });
+    if (invaderId === 'card_209') Object.assign(state.territories[4], { owner: 'player', element: 'Air', creature: {
+      instance: copy('card_16'), attack: 40, health: 40, maxHealth: 40,
+    } });
     if (watch) Object.assign(state.territories[3], { owner: 'rival', creature: {
       instance: copy('card_49'), attack: 0, health: 20, maxHealth: 20,
     } });
@@ -442,6 +445,66 @@ function run(cardsById, markup) {
       h.drainFrames();
       equal([rival.crystals, h.state.battleHistory.length], [baseWallet + 200 + toll, 1],
         'presentation replay neither pays nor records a new battle');
+    });
+  });
+
+  check('Two original Thief’s Gloves reveal together and the first transfer cancels the second effect', () => {
+    battle({ invaderId: 'card_16', defenderId: 'card_16', invaderItem: 'card_318', defenderItem: 'card_318' }, h => {
+      const encounter = h.prepare();
+      assert(h.text('.invader .combat-loadout').includes("Thief's Glove") &&
+        h.text('.defender .combat-loadout').includes("Thief's Glove"), 'both original choices appear on the reveal');
+      const record = h.resolve(encounter);
+      assert(h.text('.combat-step').includes('Equipment Theft') && h.text('.combat-step').includes('displaced and spent'),
+        'the single theft and displacement have a playback frame');
+      assert(h.text('.invader .combat-loadout').includes('0 C transfer cost') && h.text('.defender .combat-loadout') === 'Equipment slot empty',
+        'the frame shows the updated slots and no recipient charge');
+      h.drainFrames();
+      equal(record.events.filter(event => event.type === 'equipment_conflict').map(event => [event.sourceInstanceId, event.equipment.instanceId]),
+        [[h.equipment.invader.instanceId, h.equipment.defender.instanceId]], 'equal card definitions retain distinct original instances');
+      assert(h.text('.combat-result').includes('Original equipment payments: Invader 80 C · Defender 80 C'), 'both original payments remain visible');
+      const committed = JSON.stringify(h.state);
+      h.button('Replay presentation').click();
+      h.drainFrames();
+      equal(JSON.stringify(h.state), committed, 'replay preserves the committed result and payments');
+    });
+  });
+
+  check('Scrap Imp removes unprotected equipment before preparation and Iron Dagger preserves its own Attack bonus', () => {
+    for (const [defenderItem, protectedItem] of [['card_288', false], ['card_285', true]]) {
+      battle({ invaderId: 'card_204', defenderId: 'card_16', defenderItem }, h => {
+        const record = h.resolve(h.prepare());
+        assert(h.text('.combat-step').includes(protectedItem ? "Iron Dagger protected Mercenary's equipment" : "Scrap Imp destroyed Mercenary's Sword"),
+          'playback uses the committed result of the destruction attempt');
+        h.drainFrames();
+        equal(record.fighters.defender.equipmentAttack, protectedItem ? 30 : 0, 'only surviving equipment contributes Attack');
+        equal(h.cues.includes(protectedItem ? 'combat_block' : 'card_destroy'), true, 'the recorded equipment outcome plays its cue');
+      });
+    }
+  });
+
+  check('Gift Imp displaces the recipient’s original item and the recipient returns the transferred scroll', () => {
+    battle({ invaderId: 'card_209', defenderId: 'card_16', invaderItem: 'card_310', defenderItem: 'card_318',
+      defenderStats: { attack: 0, health: 100, maxHealth: 100 } }, h => {
+      const record = h.resolve(h.prepare());
+      assert(h.text('.defender .combat-loadout').includes('Echo Scroll · 0 C transfer cost') &&
+        h.text('.invader .combat-loadout') === 'Equipment slot empty', 'the scroll moves in the gift frame');
+      h.drainFrames();
+      assert(h.text('.combat-transcript').includes('Rival returned Echo Scroll to their hand.'), 'the return follows the scroll’s current controller');
+      equal(record.events.filter(event => event.type === 'equipment_conflict').map(event => event.operation), ['gift'],
+        'the displaced glove loses its opportunity');
+    });
+  });
+
+  check('A transferred Halo Scroll uses its numerical critical on a non-Neutral wearer', () => {
+    battle({ invaderId: 'card_209', defenderId: 'card_218', invaderItem: 'card_317',
+      defenderStats: { attack: 0, health: 80, maxHealth: 80 } }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      const strike = record.events.find(event => event.type === 'strike' && event.role === 'defender');
+      equal([strike.scrollAttack, strike.outgoing], [30, 45], 'the non-Neutral recipient receives the same numerical scroll critical');
+      const transcript = h.text('.combat-transcript');
+      assert(transcript.includes('Halo Scroll for 80 C') && transcript.includes('Scroll Critical Hit with Air wearer'),
+        'reveal and strike explain the price and active critical condition');
     });
   });
 }

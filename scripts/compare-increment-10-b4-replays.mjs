@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createReadStream, createWriteStream, readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { once } from 'node:events';
+import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
+import { createGunzip, createGzip } from 'node:zlib';
+import { createObligationAudit, obligationRecipes } from './simulation-obligations.mjs';
+
+function normalizedTerminalState(state) {
+  const serialized = JSON.stringify(state).replaceAll(state.matchId, 'match-identity');
+  const namespace = /\b([a-f0-9]{32})-\d+\b/.exec(serialized)?.[1];
+  if (!namespace) return JSON.parse(serialized);
+  const instances = new RegExp(`\\b${namespace}-(\\d+)\\b`, 'g');
+  let first = Infinity;
+  for (const match of serialized.matchAll(instances)) first = Math.min(first, Number(match[1]));
+  return JSON.parse(serialized.replace(instances, (_, copy) => `copy-${Number(copy) - first + 1}`));
+}
+
+function removeAdditivePlayback(terminal) {
+  for (const battle of terminal.battleHistory) {
+    const reveal = battle.events.find(event => event.type === 'equipment_reveal');
+    const prepare = battle.events.find(event => event.type === 'prepare');
+    // B3 revealed the prepared Health pools. B4's animation starts from the pre-growth frame.
+    // The actual prepared pools, fighter snapshots and growth in permanent stats still compare.
+    const growth = battle.events.some(event => event.type === 'before_combat_growth');
+    const conflict = battle.events.some(event => event.type === 'equipment_conflict');
+    if (growth && !conflict) {
+      reveal.health = prepare.health;
+      reveal.fighters = prepare.fighters;
+      battle.events = battle.events.filter(event => event.type !== 'before_combat_growth');
+    }
+    delete reveal.equipmentCommitments;
+    delete battle.events.find(event => event.type === 'settlement').equipmentConsumptions;
+  }
+  return terminal;
+}
+
+async function capture(checkout, profile, seed, count, output) {
+  assert(['fixed', 'obligations'].includes(profile), 'Choose fixed or obligations.');
+  assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Expected a 32-bit unsigned starting seed.');
+  assert(Number.isSafeInteger(count) && count > 0, 'Expected a positive match count.');
+  const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: checkout, encoding: 'utf8' }).trim();
+  const workingTree = Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: checkout, encoding: 'utf8' }).trim());
+  const importCheckout = name => import(pathToFileURL(resolve(checkout, name)));
+  const readJson = name => JSON.parse(readFileSync(resolve(checkout, name), 'utf8'));
+  const [{ simulateMatch }, { validateFixedDecks }, { createPlayableCatalog, validateExpansionCards, validateRivalOnlyCards }] =
+    await Promise.all(['match-simulation.js', 'fixed-decks.js', 'playable-catalog.js'].map(importCheckout));
+  const fixed = validateFixedDecks(readJson('Power_Crystals_Fixed_Decks.json'));
+  const assets = readdirSync(resolve(checkout, 'assets')).filter(name => /^power-crystals-expansion-[a-z]+\.json$/.test(name)).sort();
+  const ordinary = assets.filter(name => profile === 'fixed' || /-[a-g]\.json$/.test(name))
+    .flatMap(name => validateExpansionCards(readJson(`assets/${name}`)));
+  const rivalOnly = profile === 'fixed' ? validateRivalOnlyCards(readJson('assets/power-crystals-rival-only.json')) : [];
+  const catalog = createPlayableCatalog(fixed, { ordinary, rivalOnly });
+  const reference = profile === 'fixed' ? catalog : { ...catalog, decksById: obligationRecipes(catalog) };
+  const gzip = createGzip();
+  const file = createWriteStream(output);
+  gzip.pipe(file);
+  async function write(row) {
+    if (!gzip.write(JSON.stringify(row) + '\n')) await once(gzip, 'drain');
+  }
+  await write({ revision, workingTree, profile, seed, count });
+  const winners = { player: 0, rival: 0, draw: 0 };
+  const reasons = {};
+  const obligationTotals = { queuedObligations: 0, counts: { player: {}, rival: {} } };
+  for (let i = 0; i < count; i++) {
+    const matchSeed = (seed + i) >>> 0;
+    const audit = profile === 'obligations' ? createObligationAudit() : null;
+    let terminal;
+    const runner = simulateMatch(matchSeed, reference, state => {
+      audit?.observe(state);
+      if (state.matchResult) terminal = state;
+    });
+    let step = runner.next();
+    while (!step.done) step = runner.next();
+    const result = step.value;
+    assert(!result.failure, `Seed ${matchSeed}: ${result.failure}\n${result.trace?.join('\n') ?? ''}`);
+    assert(terminal, `Seed ${matchSeed}: no terminal state was rendered.`);
+    winners[result.winner ?? 'draw']++;
+    reasons[result.reason] = (reasons[result.reason] ?? 0) + 1;
+    const obligations = audit?.result(result);
+    if (obligations) {
+      obligationTotals.queuedObligations += obligations.queuedObligations;
+      for (const [side, metrics] of Object.entries(obligations.counts)) {
+        for (const [key, value] of Object.entries(metrics)) {
+          const totals = obligationTotals.counts[side];
+          totals[key] = (totals[key] ?? 0) + value;
+        }
+      }
+    }
+    await write({ result, obligations, terminal: normalizedTerminalState(terminal) });
+  }
+  gzip.end();
+  await once(file, 'finish');
+  console.log(JSON.stringify({ revision, workingTree, profile, seed, count, winners, reasons,
+    ...(profile === 'obligations' && { obligationTotals }) }));
+}
+
+function difference(before, after, path = '') {
+  if (isDeepStrictEqual(before, after)) return null;
+  if (!before || !after || typeof before !== 'object' || typeof after !== 'object') return { path, before, after };
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const changed = difference(before[key], after[key], `${path}/${key}`);
+    if (changed) return changed;
+  }
+  return { path, before, after };
+}
+
+function readCapture(path) {
+  return createInterface({ input: createReadStream(path).pipe(createGunzip()), crlfDelay: Infinity })[Symbol.asyncIterator]();
+}
+
+async function compare(baselinePath, candidatePath) {
+  const baseline = readCapture(baselinePath);
+  const candidate = readCapture(candidatePath);
+  const { revision: baselineRevision, workingTree: baselineWorkingTree, ...expected } = JSON.parse((await baseline.next()).value);
+  const { revision: candidateRevision, workingTree: candidateWorkingTree, ...actual } = JSON.parse((await candidate.next()).value);
+  assert.deepEqual(actual, expected, 'Replay profile, seeds and batch sizes must match.');
+  const mismatches = [];
+  for (let i = 0; i < expected.count; i++) {
+    const [before, after] = await Promise.all([baseline.next(), candidate.next()]);
+    assert(!before.done && !after.done, `Missing replay at index ${i}.`);
+    const expectedMatch = JSON.parse(before.value);
+    const actualMatch = JSON.parse(after.value);
+    removeAdditivePlayback(expectedMatch.terminal);
+    removeAdditivePlayback(actualMatch.terminal);
+    const changed = difference(expectedMatch, actualMatch);
+    if (changed) mismatches.push({ seed: (expected.seed + i) >>> 0, ...changed });
+  }
+  assert((await baseline.next()).done && (await candidate.next()).done, 'Unexpected extra replays.');
+  console.log(JSON.stringify({ baselineRevision, baselineWorkingTree, candidateRevision, candidateWorkingTree, ...expected,
+    matched: expected.count - mismatches.length,
+    mismatched: mismatches.length, firstDifferences: mismatches.slice(0, 12) }, null, 2));
+  if (mismatches.length) process.exitCode = 1;
+}
+
+const [command, ...args] = process.argv.slice(2);
+if (command === 'capture' && args.length === 5) await capture(args[0], args[1], Number(args[2]), Number(args[3]), args[4]);
+else if (command === 'compare' && args.length === 2) await compare(...args);
+else throw new Error('Usage: capture <checkout> <fixed|obligations> <seed> <count> <output.gz> | compare <baseline.gz> <candidate.gz>');

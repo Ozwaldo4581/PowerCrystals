@@ -19,7 +19,7 @@ import { enteringCombatStatus, hasBareKnuckles, isParalyzed, territoryLevelRestr
 
 export { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, survivingHealth, defenderTerrainHealth,
   combatAttackBlockReason, combatSuppressionSource };
-export { combatSetupOutcomes, sampleCombatSetup } from './combat-preparation.js';
+export { combatSetupOutcomes, resolveBeforeCombat, sampleCombatSetup } from './combat-preparation.js';
 export const LIVING_FLAME_ACTIVATION_COST = 30;
 
 export function creatureNeighbors(spaceId) {
@@ -72,8 +72,8 @@ function describeCombat(state, context, actor, creature, definition, cardsById) 
 }
 
 // Pure preparation for revealed equipment or hypothetical AI outcomes.
-export function prepareCombat(battle, loadout = {}, { setupRolls } = {}) {
-  return prepareCombatants(battle, loadout, setupRolls);
+export function prepareCombat(battle, loadout = {}, { setupRolls, beforeCombat } = {}) {
+  return prepareCombatants(battle, loadout, setupRolls, beforeCombat);
 }
 
 function damageAgainst(target, amount, bypassesTerrain) {
@@ -165,7 +165,9 @@ function resolveStrike(fighters, role, attempt, attackCount, context) {
   const statusPayload = scroll?.status;
   const scrollAffinities = equipment?.scrollCriticalAffinities;
   const matchingScrollAffinity = scrollAttack === null ? null : scrollAffinities?.find(element => hasAffinity(target, element));
-  const scrollCriticalHit = scrollAttack !== null && Boolean(effectiveCreatureAbility(attacker, ABILITY.SCROLL_CRITICAL) || matchingScrollAffinity);
+  const matchingScrollWearerAffinity = scrollAttack === null ? null : equipment?.scrollCriticalWearerAffinities?.find(element => hasAffinity(attacker, element));
+  const scrollCriticalHit = scrollAttack !== null && Boolean(effectiveCreatureAbility(attacker, ABILITY.SCROLL_CRITICAL) ||
+    matchingScrollAffinity || matchingScrollWearerAffinity);
   const critical = scroll ? null : matchingCombatPredicate([
     effectiveCreatureAbility(attacker, ABILITY.CRITICAL_HIT), equipment?.physicalCritical,
   ], attacker, target);
@@ -190,6 +192,7 @@ function resolveStrike(fighters, role, attempt, attackCount, context) {
   const packet = { role, target: other, attempt, attackCount, attack, criticalHit,
     criticalMatch: critical ? combatMatchText(critical, attacker, target) : null,
     scrollAttack, scrollCriticalHit, scrollCriticalAffinity: matchingScrollAffinity ?? null,
+    ...(matchingScrollWearerAffinity && { scrollCriticalWearerAffinity: matchingScrollWearerAffinity }),
     scrollSource: scroll?.source ?? null, terrainBypass, damageType: scroll ? 'scroll' : 'physical',
     physicalDamage: scroll ? null : outgoing, outgoing, ...(gentleChant && { gentleChant }), immunity, immunityMatch, absorbed,
     ...(response && { response }), ...(absorption && { absorption }), ...(paidImmunity && { paidImmunity }),
@@ -248,7 +251,8 @@ export function resolveCombat(encounter, { applyHandEffect, rng = Math.random, c
   const initialStatuses = Object.fromEntries(roles.map(role => [role, enteringCombatStatus(encounter, role)]));
   const fighters = Object.fromEntries(roles.map(role => {
     const fighter = encounter[role];
-    return [role, { ...fighter, combatStatus: initialStatuses[role], equipmentAtReveal: fighter.equipment ?? null }];
+    const equipmentAtReveal = encounter.originalEquipment ? encounter.originalEquipment[role] : fighter.equipment ?? null;
+    return [role, { ...fighter, combatStatus: initialStatuses[role], equipmentAtReveal }];
   }));
   const attackOrder = Object.freeze(fighters.defender.initiative > fighters.invader.initiative ? ['defender', 'invader'] : ['invader', 'defender']);
   const strikes = [];
@@ -260,7 +264,7 @@ export function resolveCombat(encounter, { applyHandEffect, rng = Math.random, c
   const attack = createAttackAccounting();
   const participants = encounter.setupSnapshot?.participants;
   const wallets = Object.fromEntries(roles.map(role => [role,
-    (participants?.[fighters[role].controller]?.crystals ?? 0) - (fighters[role].equipment?.cost ?? 0)]));
+    (participants?.[fighters[role].controller]?.crystals ?? 0) - (fighters[role].equipmentAtReveal?.cost ?? 0)]));
   let level = encounter.level;
   let effectFree = encounter.effectFree;
   let reportStatuses = roles.some(role => tracksStatus(initialStatuses[role]));
@@ -425,10 +429,35 @@ export function resolveCombat(encounter, { applyHandEffect, rng = Math.random, c
     ...(obligations.length && { obligations: Object.freeze(obligations) }), ...(effectFree && { effectFree }) };
 }
 
+function equipmentConflictText(event, fighters, cardNameById) {
+  const { operation, outcome, reason, equipment, displaced, protection, sourceCardId, role, target } = event;
+  const actor = fighters[role].cardName, recipient = fighters[target].cardName;
+  const name = id => cardNameById?.(id) ?? id;
+  const source = event.sourceKind === 'creature' ? actor : name(sourceCardId);
+  const card = equipment && name(equipment.cardId);
+  const replacement = displaced ? ` ${name(displaced.cardId)} was displaced and spent.` : '';
+  if (outcome === 'destroyed') return `${source} destroyed ${recipient}'s ${card}.`;
+  if (outcome === 'transferred') {
+    return (operation === 'gift' ? `${source} forced ${recipient} to equip ${card}.` : `${source} stole ${card} from ${recipient}.`) + replacement;
+  }
+  if (outcome === 'blocked') {
+    const barrier = protection.kind === 'creature' ? recipient : name(protection.cardId);
+    return `${barrier} protected ${recipient}'s equipment from ${source}.`;
+  }
+  if (reason === 'occupied') return `${source} could not steal while its equipment slot was occupied.`;
+  if (reason === 'source-empty') return `${source} had no equipment to give.`;
+  if (reason === 'target-empty') return `${source} found no equipment to ${operation} on ${recipient}.`;
+  return `${source} could not ${operation} ${card} because it is ineligible equipment.`;
+}
+
 // The live log and replay describe resolved values, never recalculate outcomes.
 export function combatEffectText(event, fighters, includePools = false, cardNameById) {
   const actor = fighters[event.role];
   const sourceName = source => source?.name && source.name !== source.cardId ? source.name : cardNameById?.(source?.cardId) ?? source?.name;
+  if (event.type === 'equipment_conflict') return equipmentConflictText(event, fighters, cardNameById);
+  if (event.type === 'before_combat_growth') {
+    return `${actor.cardName} increased its permanent Max Health by ${event.amount} before combat.`;
+  }
   if (event.type === 'combat_suppression') {
     const source = event.kind === 'status' ? statusDefinition(event.statusId)?.name : actor.cardName;
     return `${source} suppressed combat effects for both creatures.`;
@@ -464,7 +493,7 @@ export function combatEffectText(event, fighters, includePools = false, cardName
   }
   if (event.type !== 'strike') return combatShareRewardText(event, fighters, cardNameById) || combatFollowupText(event, fighters, cardNameById);
   const target = fighters[event.target];
-  const { damageType, attack, criticalHit, criticalMatch, scrollCriticalHit, scrollCriticalAffinity, scrollAttack, outgoing,
+  const { damageType, attack, criticalHit, criticalMatch, scrollCriticalHit, scrollCriticalAffinity, scrollCriticalWearerAffinity, scrollAttack, outgoing,
     gentleChant, immunity, immunityMatch, paidImmunity, terrainBypass, absorbed, reduction, receivedDamage, dealt, overkill, damage, defeated,
     attempt, attackCount, response, reflected, recoil, absorption, scrollPayload } = event;
   const scroll = damageType === 'scroll';
@@ -479,7 +508,8 @@ export function combatEffectText(event, fighters, includePools = false, cardName
     const result = scrollPayload.applied ? `${recipient.cardName} received ${status}.` : `${recipient.cardName} resisted ${status}.`;
     return `${heading}${reflection} ${result}`;
   }
-  const scrollCriticalMatch = scrollCriticalAffinity ? ` vs ${scrollCriticalAffinity}` : '';
+  const scrollCriticalMatch = scrollCriticalWearerAffinity ? ` with ${scrollCriticalWearerAffinity} wearer` :
+    scrollCriticalAffinity ? ` vs ${scrollCriticalAffinity}` : '';
   const formula = gentleChant ? (scroll ? `base ${scrollAttack}` : `ATK ${attack}`) +
     `${criticalHit || scrollCriticalHit ? ' × 1.5 Critical Hit' : ''} × 0.5 Gentle Chant, rounded down to ${outgoing}` :
     scroll ? (scrollCriticalHit ? `Scroll Critical Hit${scrollCriticalMatch}: ${scrollAttack} × 1.5 = ${outgoing}` : `base ${scrollAttack}`) :
@@ -508,18 +538,49 @@ export function combatEffectText(event, fighters, includePools = false, cardName
     (defeated ? (reflected || recoil ? ` ${target.cardName} reached zero Health.` : ' Target defeated.') : '');
 }
 
-// Only committed battles are recorded. Each frame is an immutable snapshot, not a live board reference.
-export function recordBattle(encounter, fight, settlement, tile, payment) {
-  const fighters = Object.freeze(Object.fromEntries(roles.map(role => {
-    const { instance, equipment, ...fighter } = encounter[role];
+function battleFighterSnapshots(encounter, loadout, entering = false) {
+  return Object.freeze(Object.fromEntries(roles.map(role => {
+    const { instance, equipment, ...fighter } = (entering && encounter.enteringFighters?.[role]) || encounter[role];
+    const equippedItem = loadout ? loadout[role] : equipment;
     let item = null;
-    if (equipment) {
-      const { instance: equipped, ...effects } = equipment;
+    if (equippedItem) {
+      const { instance: equipped, category, ...effects } = equippedItem;
       item = Object.freeze({ ...effects, cardId: equipped.cardId, instanceId: equipped.instanceId,
         assist: Boolean(effects.assist), firstStrike: Boolean(effects.firstStrike) });
     }
     return [role, Object.freeze({ ...fighter, equipment: item })];
   })));
+}
+
+function beforeCombatFrames(encounter, health, initial) {
+  const events = encounter.equipmentEvents ?? [];
+  if (!events.length) return { revealHealth: health, frames: [] };
+  let frame = Object.freeze(Object.fromEntries(roles.map(role => {
+    const fighter = encounter.enteringFighters[role];
+    const exposedBaseHealth = fighter.permanentCurrentHealth;
+    return [role, Object.freeze({ exposedBaseHealth, suppressedBaseHealth: 0, temporaryBonusHealth: 0,
+      terrainBonusHealth: fighter.terrainBonusHealth, alive: exposedBaseHealth > 0 })];
+  })));
+  const revealHealth = frame;
+  const frames = events.map(event => {
+    if (event.type === 'before_combat_growth') {
+      const { role, amount } = event;
+      frame = Object.freeze({ ...frame, [role]: Object.freeze({ ...frame[role], exposedBaseHealth: frame[role].exposedBaseHealth + amount }) });
+    }
+    return Object.freeze({ ...event, health: frame, ...initial });
+  });
+  return { revealHealth, frames };
+}
+
+// Each committed frame is an immutable snapshot of the resolved equipment and combat events.
+export function recordBattle(encounter, fight, settlement, tile, payment) {
+  const fighters = battleFighterSnapshots(encounter);
+  const choices = encounter.originalEquipment;
+  const revealedFighters = encounter.equipmentEvents?.length ? battleFighterSnapshots(encounter, choices, true) : fighters;
+  const equipmentCommitments = roles.flatMap(role => {
+    const choice = choices ? choices[role] : encounter[role].equipment;
+    return choice ? [Object.freeze({ role, controller: encounter[role].controller, ...choice.instance, cost: choice.cost })] : [];
+  });
   const health = healthFrame(encounter);
   const cleanup = Object.freeze(Object.fromEntries(roles.map(role => [role, Object.freeze({ alive: fight[role].alive,
     exposedBaseHealth: fight[role].alive ? survivingHealth(fight[role]) : 0, suppressedBaseHealth: 0, temporaryBonusHealth: 0, terrainBonusHealth: 0 })])));
@@ -528,16 +589,20 @@ export function recordBattle(encounter, fight, settlement, tile, payment) {
   const event = (type, data) => Object.freeze({ type, ...data });
   const tracked = tracksStatus(tile.status) || tile.status?.sourceCardId === 'card_54' || fight.events.some(frame => frame.statuses);
   const initial = tracked ? { statuses: statusFrame(encounter) } : {};
+  const { revealHealth, frames } = beforeCombatFrames(encounter, health, initial);
   const final = initial.statuses ? { statuses: statusFrame(fight) } : {};
   const settledStatuses = initial.statuses ? { statuses: Object.freeze(Object.fromEntries(roles.map(role => [role,
     fight[role].instanceId === occupant?.instanceId ? tile.status ?? null : null]))) } : {};
-  const events = [event('equipment_reveal', { health, fighters, ...initial }),
+  const events = [event('equipment_reveal', { health: revealHealth, fighters: revealedFighters, ...initial,
+    ...(equipmentCommitments.length && { equipmentCommitments: Object.freeze(equipmentCommitments) }) }),
+    ...frames,
     event('prepare', { health, fighters, attackOrder: fight.attackOrder, ...initial }),
     ...fight.events,
     event('survival', { health: healthFrame(fight), ...changedStatFrame(encounter, fight), outcome: settlement.outcome, ...final }),
     event('settlement', { health: cleanup, ...changedStatFrame(encounter, fight), outcome: settlement.outcome, returned: settlement.returned,
       owner: tile.owner, level: tile.level, terrain: tile.element, occupant, returnedCopy: settlement.returnedCopy,
-      ...(settlement.equipmentReturns?.length && { equipmentReturns: settlement.equipmentReturns }), ...settledStatuses })];
+      ...(settlement.equipmentReturns?.length && { equipmentReturns: settlement.equipmentReturns }),
+      ...(settlement.equipmentConsumptions?.length && { equipmentConsumptions: settlement.equipmentConsumptions }), ...settledStatuses })];
   for (const item of payment.combatObligationOutcomes ?? []) events.push(event('combat_obligation', { health: cleanup, ...item, ...settledStatuses }));
   if (payment.toll !== null) events.push(event('landing_toll', { health: cleanup, amount: payment.toll, ...payment.tollResolution, ...settledStatuses }));
   return Object.freeze({ kind: encounter.kind, landingId: encounter.landing?.id ?? null, originId: encounter.originId ?? null,

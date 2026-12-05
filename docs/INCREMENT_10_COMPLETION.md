@@ -372,3 +372,126 @@ Numerical scroll recoil, consecutive recoil, recoil to temporary Health, lethal 
 | Unsupported generated forms and reserved Special cards | Supported named generation or explicit Rival recipe eligibility, as applicable. |
 
 B4 depends on preserving the original revealed sources while the current equipment slots change. Run the four original-source stages in order, prevent a consumed source from acting again, and evaluate current-slot protections before destruction, transfer or replacement. Keep paid equipment tied to its committed copy through forecasts, combat playback and return or consumption. Retest effect-free preparation, Paralysis, the paid response queue and final settlement against each equipment conflict. [Equipment conflict rules](Power_Crystals_GDD_v1_2.md#before-combat-equipment-conflicts) · [Expansion sequence](CARD_EXPANSION_PLAN.md#10-extend-the-ordered-combat-event-pipeline)
+
+## B4 ordered equipment conflicts
+
+B4 starts at `b9ce8e3b69cccbb5c8f0a9f0d4debb0279257ab9`, the merged PR #13 commit on `main`. Its second parent is the B3 development head `89a6eed60584d47271496b3efb903f839ba3568d`. The verified baseline has 408 ordinary cards and 1,517 passing deterministic tests. [Merged B3 PR](https://github.com/Ozwaldo4581/PowerCrystals/pull/13)
+
+### B4 activation
+
+| Card | Stable ID | Kind | Rarity | Released behavior |
+| --- | --- | --- | --- | --- |
+| Priest | `card_1` | Creature | Rare | Protects its slot and cleanses a target creature's status with a 50 C activation. |
+| Pickpocket | `card_53` | Creature | Common | Steals the opponent's current equipment into its own empty slot. |
+| Scholar | `card_178` | Creature | Rare | Creature assist and equipment protection while fighting. |
+| Scrap Imp | `card_204` | Creature | Uncommon | Destroys eligible unprotected equipment. Its normal scroll restriction applies during selection. |
+| Gift Imp | `card_209` | Creature | Rare | Requires one owned Air territory for hand deployment and forcibly gifts its current equipment during combat. |
+| Imp Claw | `card_282` | Item | Common | Destroys a weapon, scroll or tool. |
+| Imp Fang | `card_283` | Item | Common | Destroys armor, a tool or a supporting creature. |
+| Iron Dagger | `card_285` | Item | Uncommon | Attack +30 and equipment protection. |
+| Halo Scroll | `card_317` | Item | Uncommon | Numerical scroll Attack 30, critical for a non-Neutral wearer, and equipment protection. |
+| Thief's Glove | `card_318` | Item | Rare | Replaces and consumes itself with the opponent's equipment on a successful steal. |
+| Battle Robe | `card_323` | Item | Uncommon | Health +30 and equipment protection. |
+
+| Ordinary roster | Creatures | Items | Spells | Common | Uncommon | Rare | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Merged B3 | 204 | 64 | 140 | 153 | 135 | 120 | 408 |
+| B4 additions | 5 | 6 | 0 | 3 | 4 | 4 | 11 |
+| B4 | 209 | 70 | 140 | 156 | 139 | 124 | 419 |
+
+Both original 50-card recipes, 5,000 Total Power victory threshold, landing-only Exchange, version 1 profiles and stable identities retain their established rules. Victory rewards draw nine times uniformly with replacement from the ordinary pool. Fire Lily (`card_240`) remains reserved for explicit Rival recipes. [B4 definitions](../assets/power-crystals-expansion-k.json) · [Machine-readable coverage](catalog/implementation-coverage.json) · [Fixed recipes](../Power_Crystals_Fixed_Decks.json) · [Rules overrides](RULES_OVERRIDES.md)
+
+### B4 mechanics
+
+- Both choices stay sealed until joint reveal. The live commit removes and pays for the original copies once. The invader creature's Before combat effects go first, followed by the defender creature, the invader's original equipment and the defender's original equipment. Creature and equipment effects retain their printed order within each source. A source that leaves its original slot forfeits its opportunity. Each committed record preserves both the revealed and the final equipment identities. [Equipment conflicts](../combat-equipment-conflicts.js) · [Reveal and settlement](../rules.js)
+- Each operation reads the current slot and applies literal categories. Both ordinary assists and Equipment creatures count as supporting creatures. An eligible wearer or its current equipment can protect an occupied slot. A supporting Priest or Scholar contributes printed statistics. Equipment creatures also contribute their expressly transferable effects. Paralysis suppresses ordinary creature effects and effect-free combat suppresses the conflict phase along with equipment benefits. The existing Ferryman priority, Timed Bounty suppression and external Riddle Sphinx modifier carry through the same combat pipeline. [Equipment registration](../equipment.js) · [Equipment conflict rules](RULES_OVERRIDES.md#ordered-equipment-conflicts)
+- Destruction clears the slot before statistics and removes that copy's remaining effects. Theft and gifting move the same copy and waive additional costs and recipient class restrictions. A forced transfer preserves printed stats and eligible later effects. Successful Glove theft consumes the displaced Glove. A protected opposing slot blocks gifting and retains both copies. Destroyed and displaced equipment go to spent exactly once, and later returns use the surviving current wearer, including item-specific hand return and full-hand disposal. Equipment consumption stays outside creature death accounting and Bounty payouts. [Combat resolution](../combat.js) · [Equipment conflict rulings](Power_Crystals_GDD_v1_2.md#before-combat-equipment-conflicts)
+- The Blood Slime growth event uses the ordinary-assist eligibility already covered in B3 and the GDD's card-specific assist ruling. Growth uses the printed Max Health of the eligible copy present at that moment, increases current Health by the actual capped permanent gain, and persists if a later conflict removes the assist. At the 100 cap a surviving assist still contributes temporary stats. The preparation snapshot subtracts the original committed cards and discards, and applies the final slots for equipment-based stat and initiative effects. [Combat preparation](../combat-preparation.js) · [Card-specific rulings](Power_Crystals_GDD_v1_2.md#card-specific-combat-rulings)
+- Rival enumerates legal hypothetical loadouts from the public projection through the same conflict stage, then evaluates the numerical and later combat outcomes using the final slots. Live RNG is sampled only for the jointly revealed choices. Playback renders committed records for choices, conflict outcomes, stat changes, return and consumption, and leaves manual Continue in control of acknowledgment. [Rival forecasts](../rival-evaluator.js) · [Public projection](../rival-public.js) · [Combat playback](../combat-view.js)
+
+### B4 deterministic verification
+
+Catalog validation passed for 487 master definitions, 367 indexed references, 419 ordinary registrations, reserved Fire Lily and both fixed recipes. The full expansion suite passed **1,586 tests**, comprising all 1,517 carried tests and 69 additional tests. Vite 7.3.8 built 175 modules. [Catalog validator](../scripts/validate-catalog.mjs)
+
+The focused cases exercise both participants across exact category filters, same-definition copy identity, cancellation of displaced original effects, protection, successful and failed theft and gifting, forced class bypass, paid and free defenses, Blood Slime growth and cap, Halo Scroll strikes and Priest's activation. They also verify concealed choices, public forecasts, equipment spending and hand/deck returns, Bounty attribution, off-turn overflow, land ownership and toll. Carried B1–B3 fixtures cover status timing, external auras, reflection, absorption, Hit effects, death checkpoints and later settlement. The paid equipment response tier has a synthetic transferred-copy case for each controller. In normal play each self-protecting item blocks theft. Transferred initiative, defensive responses and return effects are covered with printed cards. [Equipment fixtures](../scripts/expansion-increment-10-b4-equipment.test.mjs) · [Card abilities](../scripts/expansion-increment-10-b4-card-abilities.test.mjs) · [Rival fixtures](../scripts/expansion-b4-rival.test.mjs) · [Paid response and continuation fixtures](../scripts/expansion-combat-obligations.test.mjs)
+
+### B4 production Chromium
+
+| Check | Exact merged B3 | B4 |
+| --- | --- | --- |
+| Regression runner, 32 suites | 524 passed, 18 known failures | 524 passed, same 18 failure identities |
+| Layout | 23 passed, three known failures | 23 passed, same three failure identities |
+| Inspection, two desktop sizes | 68 passed | 68 passed |
+| Deployment | 4 passed | 4 passed |
+| Layered combat, desktop and mobile portrait | 48 passed | 56 passed, including all 48 carried checks |
+| Carried targeted production smoke, desktop and mobile portrait | 60 passed | 60 passed |
+| New targeted production smoke, desktop and mobile portrait | — | 20 passed |
+
+Chromium 156.0.8078.79 reproduced the known regression and layout cases. The four new layered scenarios at both sizes cover original-versus-current equipment playback, destruction and protection cues, forced transfer and later disposal. The legacy player-facing smoke scenarios were reconstructed from the completion reports and ran through shipped controls at 1280×720 and 393×852. The active and paralyzed Sea Monk branches ran as separate checks at each size. Launch, pass, roll, cancel and confirm concession, rematch and byte-for-byte stored-profile retention also passed at desktop, mobile portrait and mobile landscape. The standalone manual Play checklists were outside these runs. [Known failure identities](#known-baseline-failures) · [Regression runner](../verification.html) · [Layered checks](../layered-combat-view-checks.html)
+
+The 20 new smoke checks use ten scenarios at both sizes. They cover dual Thief's Gloves, Scrap Imp removing an original source, Iron Dagger's protection and Attack, Pickpocket's transferred initiative and original payment, Gift Imp transferring Echo Scroll for return to the recipient, a protected Gift Imp destination, failed Glove theft, forced Halo Scroll use by a Neutral wearer, Priest cleansing with Spell Guard present, and Blood Slime growth completed before Imp Fang destroys the assist. When a smoke requires a particular Rival equipment choice, the isolated fixture supplies it to the shipped commitment path. Autonomous Rival decisions are covered in the public forecast fixtures and seeded simulations. [Combat playback](../combat-view.js) · [Rival fixtures](../scripts/expansion-b4-rival.test.mjs)
+
+### B4 seeded verification
+
+All 200 fixed-recipe replays matched merged B3 in winners, ending reasons, action metrics and normalized terminal gameplay, including board, economy, cards, logs, recorded combat and destruction history. The comparison canonicalizes generated IDs and excludes the additive equipment receipts and playback frames. Both 24-match obligation batches also matched per-match results and settlement metrics. These comparisons ran in Node with the carried Player coverage policy and production Rival policy. Production Chromium independently matched all 200 rendered fixed-recipe results, per-match metrics and aggregate summaries without runtime page errors. [Replay comparison runner](../scripts/compare-increment-10-b4-replays.mjs) · [Obligation audit](../scripts/simulation-obligations.mjs) · [Browser simulation runner](../verification.html)
+
+| Starting seed | Fixed matches | Player / Rival wins | Obligation matches | Player / Rival wins | Bank payments P / R | Guard cancellations P / R | Liquidations P / R | Bankruptcies P / R |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `20270701` | 100 | 2 / 98 | 24 | 0 / 24 | 36 / 82 | 18 / 0 | 127 / 31 | 14 / 0 |
+| `4294967246` | 100 | 4 / 96 | 24 | 1 / 23 | 43 / 78 | 26 / 0 | 131 / 46 | 16 / 0 |
+
+Both 240-match expansion batches used test-only recipes, the exploratory Player policy and the production Rival. All 480 ended at Base and passed the gameplay and committed-event audits. The first batch produced 0 Player and 240 Rival wins. The second produced 2 Player and 238 Rival wins. These seeded runs measure interaction and card usage coverage. Both participants drew and used all eleven additions, fought with all five creatures, equipped all six items and activated Priest in each batch. [Expansion runner and audit](../scripts/simulate-increment-10-b4.mjs)
+
+| Committed event across both batches | Player | Rival |
+| --- | ---: | ---: |
+| Scrap Imp destruction | 2 | 59 |
+| Imp Claw destruction | 14 | 33 |
+| Imp Fang destruction | 10 | 9 |
+| Pickpocket theft | 8 | 83 |
+| Thief's Glove theft | 22 | 20 |
+| Gift Imp forced transfer | 106 | 11 |
+| Blocked conflict attempts | 112 | 69 |
+| Ineligible conflict attempts | 1,002 | 376 |
+| Original payments committed | 2,338 | 1,457 |
+| Crystal cost of commitments | 138,130 | 79,630 |
+| Equipment copies destroyed | 101 | 26 |
+| Equipment copies consumed by displacement | 30 | 21 |
+| Transferred passive stat contribution | 15 | 83 |
+| Transferred initiative contribution | 3 | 20 |
+| Transferred consecutive attacks | 1 | 13 |
+| Defensive responses from transferred equipment | 2 | 22 |
+| Paid obligations in combat after transfer | 8 | 9 |
+| Transferred equipment returned to hand / deck / spent on full hand | 5 / 1 / 0 | 27 / 6 / 16 |
+| Forced use despite ordinary category restriction | 1 | 8 |
+| Priest activations | 84 | 13 |
+| Scholar ordinary assists | 48 | 42 |
+| Halo Scroll elemental / Neutral wearer strikes | 46 / 15 | 68 / 5 |
+| Blood Slime growth | 48 | 79 |
+
+Both participants recorded successful protection from all five printed protection sources. The audited 250 transfers include one battle with two originally committed Thief's Gloves and one resolved theft. Five Timed Bounty awards after equipment transfer each matched a qualifying opposing creature death. The audit followed the actual copy through commitment, slot changes and final disposition and checked that transfer incurs no additional charge. [Expansion runner and audit](../scripts/simulate-increment-10-b4.mjs)
+
+### B4 increment 10 reconciliation
+
+| Original candidate group | Original count | Active through B4 | Remaining dependency |
+| --- | ---: | ---: | --- |
+| Ordered combat events, including Bounty | 29 | 24 | Ancient Bones, Rat Bones and Ashbird need replacement handling. Rakshasa and Tithe Pike need resumable combat-time controller choices. |
+| Defensive responses | 9 | 9 | Complete. |
+| Cross-phase statuses | 10 | 10 | Complete. Headsman and Banshee shipped in B1. |
+| Equipment conflicts | 11 | 11 | Complete in B4. |
+| **Original total** | **59** | **54** | **Five held.** |
+
+Gravestone (`card_319`) shipped early from Increment 12 in B1. Increment 8 had already released Dusk Wight (`card_63`), Blood Midge (`card_116`), Venom Troll (`card_166`) and Doom Necklace (`card_268`), outside the original 59. [Original candidates](#starting-revision-and-roster) · [Coverage](catalog/implementation-coverage.json)
+
+| Held card or group | Dependency |
+| --- | --- |
+| Ancient Bones (`card_22`), Rat Bones (`card_30`), Ashbird (`card_95`) | Increment 11 replacement timing, permanent identity and the reserved territory. |
+| Rakshasa (`card_175`), Tithe Pike (`card_281`) | Resumable controller choice at the applicable combat event, with Player and Rival selection, revalidation, payment and settlement. |
+| Coal Golem (`card_70`) | Which Fire territories count toward spell and activation destruction payouts, and at which snapshot. |
+| Pyre Hound (`card_83`) | Whether the printed halving applies to numerical scroll damage as well as physical damage. |
+| Solitude Stone (`card_38`) | Which placements count against its restriction and how exchange treats the departing creature. |
+| Substitute (`card_438`) | Who selects the substitute and which costs and requirements apply. |
+| Scatter Scroll (`card_257`) | Increment 12 displacement and continuation. |
+| Doomsayer (`card_41`) and other unsupported Special cards | Their individual documented mechanics and verified availability. Doomsayer still needs its board-wide activated damage, self-destruction and surviving fee. |
+| Twin Golem (`card_23_1`), Titan Golem (`card_6_1`), Reed Stalker (`card_293_1`), Flame Dragon (`card_76_1`), Sword Queen (`card_229_1`) | Verified named generation and transformation paths. |
+
+Use a focused follow-up for Rakshasa and Tithe Pike's shared controller-choice continuation. Increment 11 can then establish entering, temporary and permanent forms, implement named endpoints and one replacement per defeated participant with item precedence, and finish exact named lookups and cleanup on every combat exit. [Pending source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [Increment 11 plan](CARD_EXPANSION_PLAN.md#11-implement-typed-forms-and-replacement)

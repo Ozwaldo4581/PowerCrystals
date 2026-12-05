@@ -70,6 +70,13 @@
 @media (prefers-reduced-motion: no-preference) {
   .combat-hit { animation: combat-hit .48s ease-out; }
   @keyframes combat-hit { from { box-shadow: inset 0 0 0 2px #ffb3a1, inset 0 0 26px #e3785855; } to { box-shadow: inset 0 0 0 0 transparent; } }
+  .combat-fighter[data-equipment-change="destroyed"] .combat-loadout { --equipment-highlight: #ffb3a1; }
+  .combat-fighter[data-equipment-change="blocked"] .combat-loadout { --equipment-highlight: #f7d08f; }
+  .combat-fighter[data-equipment-change="transferred"] .combat-loadout { --equipment-highlight: #a8dcf2; }
+  .combat-fighter:is([data-equipment-change="destroyed"], [data-equipment-change="blocked"], [data-equipment-change="transferred"]) .combat-loadout {
+    animation: combat-equipment-change .48s ease-out;
+  }
+  @keyframes combat-equipment-change { from { color: var(--equipment-highlight); text-shadow: 0 0 10px var(--equipment-highlight); } }
 }
 @media (max-width: 570px) {
   .combat-stats { grid-template-columns: 1fr; }
