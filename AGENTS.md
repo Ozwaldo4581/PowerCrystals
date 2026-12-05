@@ -2,19 +2,39 @@
 
 ## Project and development
 
-Power Crystals is a vanilla JavaScript, HTML, and CSS strategy game for one Player and one Rival. The 24-space Crystal Circuit supports dice movement, territory commands, elemental shares, combat, and 32 implemented cards in the `foundation_v0_1` rules profile. The implemented rules and catalog are authoritative for maintenance. `FOUNDATION_GDD.md` describes the design and `PROJECT_NOTES.md` records its evolution.
+Power Crystals is a vanilla JavaScript, HTML, and CSS strategy game for one Player and one Rival. The 24-space Crystal Circuit supports dice movement, territory commands, elemental shares, combat, and 86 ordinary playable cards in the `foundation_v0_1` rules profile.
 
 Use a maintained Node.js release at version 22.12.0 or later and npm 10 or later. Run `npm ci` to install dependencies, `npm run dev` for local development, and `npm run build` followed by `npm run preview` to check the static build. Keep Vite as a development dependency and keep assets local. Reference bundled files from JavaScript with an import or a static `new URL('./path', import.meta.url)` so they resolve from both builds and subdirectory deployments.
+
+## Design authority
+
+Apply these sources in order.
+
+1. Explicit user-authorized design decisions.
+2. Current repository implementation for established gameplay and minor discrepancies in the playable rules or definitions.
+3. GDD v1.2 for unimplemented mechanics, remaining card definitions, and interaction rulings. Apply explicit card-specific rulings before interpreting printed shorthand.
+4. Earlier design documents for historical context.
+
+Record verified implementation differences in `docs/RULES_OVERRIDES.md`. Raise substantial conflicts for user review before changing established rules. Keep the v1.2 transcription faithful to its source and record any new decisions separately. [Design references](docs/README.md) · [Project history](PROJECT_NOTES.md)
 
 ## Gameplay and presentation
 
 `config.js` defines the map and constants, `state.js` creates match state, `rules.js` owns legal transitions, and `session.js` orchestrates turns and timed decisions. The Rival evaluator receives only the public projection built by `rival-public.js`. Keep that information boundary and use the same rules for both participants.
 
-`Power_Crystals_Fixed_Decks.json` defines the implemented catalog and fixed recipes. `fixed-decks.js` validates the data. `match-deck.js` loads the selected Player recipe for each new match, with the fixed Rival recipe. Preserve the stable `card_N` IDs and the existing deck recipe IDs.
+`Power_Crystals_Fixed_Decks.json` and `fixed-decks.js` preserve the foundation definitions and both fixed recipes. `playable-catalog.js` loads the verified expansion definitions and supplies the runtime definition map, starting-deck map, reward pool, and separate Rival-only and named generated availability. `match-deck.js` resolves the saved Player recipe. Preserve stable IDs, including generated IDs such as `card_23_1`, and the existing deck recipe IDs.
 
 `index.html` and `main.js` provide the shell and bootstrap. `ui.js`, the view modules, and CSS handle presentation. The title stage scales to fit and `match-layout.css` reflows the match between landscape and portrait. Test changes to dialogs and animations during relevant pending decisions as well as at rest. Keep audio registrations in `audio-registry.js` and preserve the first-gesture playback behavior.
 
 To exercise the core loop, choose **Play Match**, resolve any required discard, cast or pass, then roll. A landing on space 12 offers an Exchange trade or pass. Inspect spaces or public hand cards, take an available board action, and end the turn. Reach 5,000 Total Power and reach or pass Base, or finish round 100 ahead. **Concede Match** requires confirmation, and **Rematch** creates a fresh session.
+
+## Expanding playable cards
+
+1. Look up the stable ID, printed fields, explicit rulings, and referenced cards in the master catalog. Enforce timing and precedence in the appropriate rule module.
+2. Bind the stable ID to executable handlers separately from its printed definition. Reuse handlers and pass explicit parameters for differences such as amounts, targets, durations, and affinity predicates. Verify commitments, previews, Rival choices, and logs through the applicable entry points.
+3. Register a card for play after its complete behavior and dependencies pass verification. Use the appropriate ordinary, Rival-only Special, or named generated registration. Use explicit supported targets for transformations and generation. Validate the target pool before enabling the originating card.
+4. Run `npm run validate:catalog`, `npm run test:expansion`, the production build, the existing browser regression suites, and seeded simulations using the newly supported cards. Update `PROJECT_NOTES.md` with actual results and update the activation expectations when the playable set changes.
+
+The master catalog is design data and stays outside the game bundle. [Catalog organization and activation](docs/catalog/README.md)
 
 ## Profile
 

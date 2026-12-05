@@ -4,11 +4,11 @@ import { selectDeck, validateDeck } from './profile.js';
 const total = cards => Object.values(cards).reduce((a, b) => a + b, 0);
 
 /** Pure list model for the Select Deck modal. */
-export function summarizeDecks(profile) {
+export function summarizeDecks(profile, deckCardsById) {
   return Object.values(profile.decks).map(deck => ({
     id: deck.id, name: deck.name, total: total(deck.cards),
     selected: deck.id === profile.selectedDeckId,
-    legal: validateDeck(deck, profile.collection).valid,
+    legal: validateDeck(deck, profile.collection, deckCardsById).valid,
   }));
 }
 
@@ -16,7 +16,7 @@ export function summarizeDecks(profile) {
  * Select Deck modal. Selection persists immediately through persistProfile and
  * only legal decks can be chosen (selectDeck enforces it as well).
  */
-export function createDeckSelectView({ getProfile, persistProfile, getEditor, onChange = () => {} }) {
+export function createDeckSelectView({ getProfile, persistProfile, getEditor, loadDeckCards, onChange = () => {} }) {
   const dialog = node('dialog', undefined, 'collection-dialog deck-select-dialog');
   dialog.id = 'deck-select-dialog';
   dialog.setAttribute('aria-labelledby', 'deck-select-title');
@@ -42,8 +42,8 @@ export function createDeckSelectView({ getProfile, persistProfile, getEditor, on
     if (busy) return;
     busy = true;
     try {
-      const profile = await getProfile();
-      await persistProfile(selectDeck(profile, deckId));
+      const [profile, deckCardsById] = await Promise.all([getProfile(), loadDeckCards?.()]);
+      await persistProfile(selectDeck(profile, deckId, deckCardsById));
       status.textContent = `${profile.decks[deckId].name} is now your current deck.`;
       onChange();
     } catch (error) {
@@ -57,7 +57,8 @@ export function createDeckSelectView({ getProfile, persistProfile, getEditor, on
   async function render(clearStatus = true) {
     if (!dialog.open) return;
     try {
-      const decks = summarizeDecks(await getProfile());
+      const [profile, deckCardsById] = await Promise.all([getProfile(), loadDeckCards?.()]);
+      const decks = summarizeDecks(profile, deckCardsById);
       if (clearStatus) status.textContent = 'Choose the deck you will take into matches. Only legal 50-card decks can be selected.';
       list.replaceChildren(...decks.map(deck => {
         const row = node('li', undefined, 'collection-deck deck-select-row');

@@ -138,13 +138,12 @@ export function saveDeck(profile, deck) {
 }
 
 /**
- * Deck construction rules. FOUNDATION_GDD.md documents no restriction beyond the
- * established 50-card deck size; the collection caps copies at the quantity owned.
- * Decks reference owned cards and never consume them, so several decks may reuse
- * the same copies.
+ * Foundation decks use 50 owned copies. Check starting-deck availability when
+ * the caller supplies a playable deck catalog. Stored quantities are independent
+ * of availability, and several decks can reference the same owned copies.
  */
 export const DECK_SIZE = 50;
-export function validateDeck(deck, collection) {
+export function validateDeck(deck, collection, deckCardsById) {
   const issues = [];
   const cards = deck?.cards ?? {};
   const total = Object.values(cards).reduce((sum, n) => sum + n, 0);
@@ -153,19 +152,24 @@ export function validateDeck(deck, collection) {
     const owned = collection?.[cardId] ?? 0;
     if (inDeck > owned) issues.push({ type: 'copies', cardId, inDeck, owned });
   }
+  if (deckCardsById) {
+    for (const cardId of Object.keys(cards)) {
+      if (!Object.hasOwn(deckCardsById, cardId)) issues.push({ type: 'unavailable', cardId });
+    }
+  }
   return { valid: issues.length === 0, total, issues };
 }
 
 /** Only a valid deck may be selected for matches. */
-export function selectDeck(profile, deckId) {
+export function selectDeck(profile, deckId, deckCardsById) {
   if (!Object.hasOwn(profile.decks, deckId)) throw new Error(`Unknown deck ${deckId}.`);
-  if (!validateDeck(profile.decks[deckId], profile.collection).valid) throw new Error(`Deck ${deckId} is not a legal deck.`);
+  if (!validateDeck(profile.decks[deckId], profile.collection, deckCardsById).valid) throw new Error(`Deck ${deckId} is not a legal deck.`);
   return validateProfile({ ...profile, selectedDeckId: deckId });
 }
 
 /**
  * Temporary foundation victory reward: nine cards drawn independently, with
- * replacement, from every distinct catalog card at equal odds. No rarity
+ * replacement, from the supplied ordinary playable IDs at equal odds. No rarity
  * weighting, quotas or duplicate protection (the rarity system is deferred).
  */
 export const REWARD_CARD_COUNT = 9;

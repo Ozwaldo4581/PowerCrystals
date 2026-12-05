@@ -1,0 +1,89 @@
+import { loadFixedDecks } from './fixed-decks.js';
+
+const ordinaryRarities = ['Common', 'Uncommon', 'Rare'];
+const ordinaryElements = ['Fire', 'Water', 'Earth', 'Air'];
+const creatureElements = ['Neutral', ...ordinaryElements];
+const equipmentTypes = ['Weapon', 'Armor', 'Tool', 'Scroll'];
+const spellTypes = ['Single-target instant', 'Single-target status', 'Multi-target instant', 'Multi-target status'];
+const nonnegativeInteger = (number) => Number.isInteger(number) && number >= 0;
+const listOf = (values, supported) => Array.isArray(values) && values.every(value => supported.includes(value));
+
+function validCreatureDefinition(card) {
+  const requirements = card.summonRequirements;
+  if (requirements !== undefined && (!requirements || Array.isArray(requirements) ||
+    !listOf(requirements.ownedTerrains, ordinaryElements) || !nonnegativeInteger(requirements.discardCount))) return false;
+  return creatureElements.includes(card.element) && [card.attack, card.health, card.maxHealth].every(nonnegativeInteger) &&
+    card.health <= card.maxHealth && listOf(card.forbiddenTerrains, ordinaryElements) &&
+    listOf(card.forbiddenEquipment, equipmentTypes);
+}
+
+/** Validate the explicitly enabled ordinary definitions in the runtime asset. */
+export function validateExpansionCards(source) {
+  if (source?.schemaVersion !== 1 || !Array.isArray(source.cards)) throw new Error('Invalid expansion catalog.');
+  for (const card of source.cards) {
+    if (typeof card?.id !== 'string' || !/^card_\d+$/.test(card.id) ||
+      typeof card.name !== 'string' || !card.name || typeof card.printedText !== 'string' ||
+      !nonnegativeInteger(card.costCrystals) || !ordinaryRarities.includes(card.rarity)) {
+      throw new Error(`Invalid ordinary expansion definition: ${card?.id}.`);
+    }
+    const valid = card.kind === 'creature' ? validCreatureDefinition(card) :
+      card.kind === 'item' ? equipmentTypes.includes(card.itemType) :
+        card.kind === 'spell' && spellTypes.includes(card.spellType);
+    if (!valid) throw new Error(`Invalid ${card.kind} expansion definition: ${card.id}.`);
+  }
+  return source.cards;
+}
+
+function freezeDefinition(value) {
+  if (value && typeof value === 'object') {
+    Object.values(value).forEach(freezeDefinition);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+/** Build runtime pools from approved foundation definitions and explicit registrations. */
+export function createPlayableCatalog(fixedDecks, { ordinary = [], rivalOnly = [], generated = [] } = {}) {
+  const cardsById = Object.assign(Object.create(null), fixedDecks.cardsById);
+  const deckCardsById = Object.assign(Object.create(null), fixedDecks.cardsById);
+
+  for (const [availability, definitions] of Object.entries({ ordinary, rivalOnly, generated })) {
+    for (const card of definitions) {
+      if (!/^card_\d+(?:_\d+)?$/.test(card.id) || Object.hasOwn(cardsById, card.id)) {
+        throw new Error(`Invalid or duplicate playable card ID: ${card.id}.`);
+      }
+      const expectedAvailability = /_\d+_\d+$/.test(card.id) ? 'generated' : card.rarity === 'Special' ? 'rivalOnly' : 'ordinary';
+      if (availability !== expectedAvailability || (availability === 'generated' && card.rarity !== 'Special')) {
+        throw new Error(`${card.id}: invalid registration for ${availability} availability.`);
+      }
+      const definition = freezeDefinition(structuredClone(card));
+      cardsById[card.id] = definition;
+      if (availability === 'ordinary') deckCardsById[card.id] = definition;
+    }
+  }
+
+  return Object.freeze({
+    cardsById: Object.freeze(cardsById),
+    deckCardsById: Object.freeze(deckCardsById),
+    decksById: fixedDecks.decksById,
+    rewardCardIds: Object.freeze(Object.keys(deckCardsById)),
+    rivalOnlyCardIds: Object.freeze(rivalOnly.map(card => card.id)),
+    generatedCardIds: Object.freeze(generated.map(card => card.id)),
+  });
+}
+
+let pending;
+
+export function loadPlayableCatalog() {
+  pending ??= Promise.all([
+    loadFixedDecks(),
+    fetch(new URL('./assets/power-crystals-expansion-a.json', import.meta.url)).then((response) => {
+      if (!response.ok) throw new Error(`Could not open the expansion catalog (HTTP ${response.status}).`);
+      return response.json();
+    }).then(validateExpansionCards),
+  ]).then(([fixedDecks, ordinary]) => createPlayableCatalog(fixedDecks, { ordinary })).catch((error) => {
+    pending = undefined;
+    throw error;
+  });
+  return pending;
+}

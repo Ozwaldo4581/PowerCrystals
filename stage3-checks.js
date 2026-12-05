@@ -294,9 +294,13 @@ function run(reference) {
     endTurn(s, 'player'); move(s, 1); endTurn(s, 'rival'); move(s, 2);
     rejected(s, next, 'discarding 1 other', 'player', fixtureDefinitions);
     p.hand.push(payment);
-    const quote = checkSummon(s, 'player', next.instanceId, fixtureDefinitions);
-    assert(quote.ok && quote.discards[0] === payment, 'quote names the separate discard copy');
-    assert(summon(s, next, 'player', fixtureDefinitions).ok, 'requirements paid');
+    const pending = checkSummon(s, 'player', next.instanceId, fixtureDefinitions);
+    assert(pending.ok && pending.awaitingDiscards && pending.discardOptions[0] === payment, 'quote offers the separate discard copy');
+    rejected(s, next, 'Choose the required cards', 'player', fixtureDefinitions);
+    const chosen = [payment.instanceId];
+    const quote = checkSummon(s, 'player', next.instanceId, fixtureDefinitions, chosen);
+    assert(quote.ok && !quote.awaitingDiscards && quote.discards[0] === payment, 'quote names the chosen discard copy');
+    assert(summonCreature(s, 'player', next.instanceId, fixtureDefinitions, chosen).ok, 'requirements paid');
     assert(p.spent[0] === payment && p.hand.length === 0, 'discard goes to spent once');
     equal([p.crystals, ownedTerritoryCount(s, 'player')], [160, 2], 'wallet and territories');
   });

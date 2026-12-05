@@ -16,6 +16,7 @@ export function describeDeckIssues(result, cardsById) {
         : `The deck has ${issue.total} cards. Remove ${-diff} to reach ${issue.required}.`;
     }
     const name = cardsById[issue.cardId]?.name ?? issue.cardId;
+    if (issue.type === 'unavailable') return `${name} is unavailable for starting decks.`;
     return `${name}: ${issue.inDeck} in the deck, but you own ${issue.owned}.`;
   });
 }
@@ -77,7 +78,7 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
   function change(id, delta) {
     if (!draft || saving) return;
     const next = inDeck(id) + delta;
-    if (delta > 0 && (next > owned(id) || total() >= DECK_SIZE)) return;
+    if (delta > 0 && (!cardsById[id] || next > owned(id) || total() >= DECK_SIZE)) return;
     if (next < 0) return;
     if (next === 0) delete draft.cards[id]; else draft.cards[id] = next;
     notice = '';
@@ -143,7 +144,7 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
       label.onclick = () => inspect(ids, id);
       const qty = node('span', `×${used}`, 'deck-editor-row-qty');
       qty.title = `${used} in deck · ${have} owned`;
-      row.append(label, qty, stepButton('−', id, -1, false, name), stepButton('+', id, 1, used >= have || full, name));
+      row.append(label, qty, stepButton('−', id, -1, false, name), stepButton('+', id, 1, !card || used >= have || full, name));
       return row;
     }));
     empty.hidden = ids.length > 0;
@@ -153,7 +154,7 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
     const focused = document.activeElement;
     const focusKey = dialog.contains(focused) && focused.dataset?.step
       ? [focused.closest('.deck-editor-grid, .deck-editor-list'), focused.dataset.cardId, focused.dataset.step] : null;
-    const result = validateDeck(draft, draft.collection);
+    const result = validateDeck(draft, draft.collection, cardsById);
     const full = result.total >= DECK_SIZE;
     for (const b of kindButtons) b.setAttribute('aria-pressed', String(b.dataset.editorKind === kind));
     renderPool(full);
@@ -208,7 +209,7 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
   async function save() {
     if (!draft || saving) return false;
     const name = nameInput.value.trim();
-    const result = validateDeck(draft, draft.collection);
+    const result = validateDeck(draft, draft.collection, cardsById);
     if (!name || (draft.selected && !result.valid)) { render(); if (!name) nameInput.focus(); return false; }
     saving = true;
     render();
@@ -217,7 +218,9 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
       const latest = await getProfile();
       const id = draft.id ?? createDeckId(latest);
       if (draft.id && !latest.decks[draft.id]) throw new Error('This deck was removed elsewhere.');
-      if (draft.id === latest.selectedDeckId && !validateDeck(draft, latest.collection).valid) throw new Error('The selected deck must stay legal.');
+      if (draft.id === latest.selectedDeckId && !validateDeck(draft, latest.collection, cardsById).valid) {
+        throw new Error('The selected deck must stay legal.');
+      }
       await persistProfile(saveDeck(latest, { id, name, cards: { ...draft.cards } }));
       close();
       onSaved(id);

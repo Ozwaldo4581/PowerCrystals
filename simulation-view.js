@@ -1,4 +1,4 @@
-import { loadFixedDecks } from './fixed-decks.js';
+import { loadPlayableCatalog } from './playable-catalog.js';
 import { simulateMatch, POLICY_LABEL, FIRST_SIMULATION_SEED } from './match-simulation.js';
 
 const form = document.querySelector('#simulation-form');
@@ -68,7 +68,7 @@ form.addEventListener('submit', async event => {
   summary.replaceChildren();
   const results = [];
   try {
-    const reference = await loadFixedDecks();
+    const reference = await loadPlayableCatalog();
     for (let i = 0; i < count; i++) {
       const matchSeed = (seed + i) >>> 0;
       status.textContent = `Match ${i + 1}/${count} · seed ${matchSeed}`;

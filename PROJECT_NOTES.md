@@ -1,7 +1,65 @@
 # Power Crystals — Project Notes
 
-Design references: **Power Crystals GDD v1.2** and **Foundation GDD v0.01**.
+Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
+
+## Prompt 33A — Playable catalog increments 1 and 2
+
+Enabled all 54 projected ordinary cards, including 16 creatures, 25 items and 13 spells. The live catalog contains 86 cards (34 creatures, 31 items and 21 spells), with 60 Common, 17 Uncommon and 9 Rare. Both original 50-card recipes and the v1 profile format are intact. The nine-card victory pack samples with replacement at equal odds across the 86 enabled ordinary IDs. [Exact activation list](docs/CARD_IMPLEMENTATION_STATUS.md#newly-enabled-cards) · [Coverage JSON](docs/catalog/implementation-coverage.json)
+
+- Reusable combat predicates check role, affinity, permanent Attack and Max Health. Creature and equipment effects share physical critical, physical immunity, reduction, regeneration and numeric scroll resolution. Result frames and the card viewer display the configured conditions.
+- Reusable spell definitions cover single-target damage, destruction, healing, crystal gains and transfers, Extra cast, and fixed positive roll results. Roll 5 lasts two rounds. Rolls 2, 3 and 8 consume their status on the next committed roll.
+- Summon, landing invasion and hand exchange share ownership and exact extra-discard validation. Player previews show eligible hand copies before payment, and Rival decisions quote and spend their own selected copies. Deployment requirements do not apply to Creature assist.
+- Re-evaluation found no additional fully supported ordinary cards in this cut. Roll 0 needs the later arrival, Rival forecasting and presentation work. Deck Renewal needs the later draw-pile path. Coal Golem and Pyre Hound retain their source holds. Special and generated entries retain their existing availability rules. [Remaining work](docs/CARD_EXPANSION_PLAN.md)
+
+### Executed verification
+
+| Check | Passed | Failed |
+| --- | ---: | ---: |
+| Deterministic expansion tests | 151 | 0 |
+| Chromium production regression runner, 32 suites | 523 | 18 |
+| Separate production desktop layout | 23 | 3 |
+| Separate production desktop inspection | 68 | 0 |
+| Separate production deployment-cost checks | 4 | 0 |
+| Fixed-recipe seeded matches | 200 | 0 |
+| Expanded test-recipe seeded matches | 200 | 0 |
+
+`npm run validate:catalog`, the 144-module Vite production build and `git diff --check` passed. The 18 regression failures and three layout failures matched the existing baseline. The eight new browser regression passes exercised the positive fixed rolls for both participants. All 200 fixed-recipe simulations matched the earlier per-seed results and logs. A direct combat comparison also matched the earlier preparation, damage and strike transcripts for 43,808 foundation matchups.
+
+The expanded simulations alternated two test-only 50-card recipes between participants, using 100 seeds each from `20270701` and `4294967246`. Both batches completed with 2 Player wins and 98 Rival wins. Each batch drew every new card on both sides and played all 54 additions. Across both batches every addition was played by each participant. [Simulation command](README.md#verification)
+
+Play, concession and rematch passed in Chromium 156. A development browser test used an isolated test route to trigger the existing victory hook. It verified nine earned cards, one grant per match, surviving reward history, preserved collections and saved decks, rejection of an unavailable owned card, and successful deck editing and play with Templar and Roll 2. The production summon flow passed at 1280×720, 390×844, 844×390 and 320×568 with an unchanged stored profile. The separate manual checklists were outside this run.
+
+## Prompt 32 — Card mechanics audit and expansion plan
+
+Audited all 487 card IDs against the current rules and GDD v1.2. The audit found 32 Existing, 17 Tier A, 30 Tier B, 10 Tier C, 275 Tier D and 123 Tier E entries. The first two increments could reach 86 ordinary cards. All eight initial increments could reach 354 with the two initial source holds resolved or 352 with those cards deferred. The estimates exclude all 11 Rival-only Special entries and five generated forms. [Engine audit](docs/CARD_IMPLEMENTATION_STATUS.md) · [Expansion plan](docs/CARD_EXPANSION_PLAN.md) · [Machine-readable coverage](docs/catalog/implementation-coverage.json)
+
+Coverage checks matched every ID, name, kind, rarity and availability class against the master and all 32 Existing IDs against the playable definitions. The 332 technical Tier A–D entries appear exactly once in the plan. All referenced group and card IDs resolve. `npm run validate:catalog` and `npm run build` passed, and checksums confirmed every runtime source and asset in scope matched the start of this audit. The browser regression baseline is recorded in Prompt 31 below.
+
+## Prompt 31 — Design documentation and master catalog
+
+The workspace started from the legacy export. It was fast-forwarded to GitHub `main` at `75af09a`, the standalone Vite revision containing the authoritative v1.2 Word document. The design index links the original and Markdown GDD, the compiled catalog, and the earlier artifacts preserved under `docs/historical/`. The GDD conversion audit matched 3,398 nonempty paragraphs, 29 tables with 467 rows, 54 links, all list structures, and 487 card IDs. The map diagram is a 7×7 Markdown grid. [Design index](docs/README.md)
+
+The master JSON documents 487 cards (253 creatures, 78 items, and 156 spells) with 170 Common, 155 Uncommon, 146 Rare, and 16 Special. The Special entries comprise 11 reserved for explicit Rival use and five generated forms. The reference index links 367 source locations and six aliases to stable card IDs. The Word document supplied all definitions and recipes. Its referenced v1.2 companion spreadsheet and conversion key were unavailable. [Catalog and verification command](docs/catalog/README.md)
+
+The playable catalog keeps the 32 foundation definitions, both original 50-card recipes, and the existing nine-card reward odds. The runtime gates the match definition map, Player deck eligibility, ordinary rewards, and Special and generated availability separately. No new card or effect was activated. The deck editor, selection dialog, and match start exclude unavailable cards from legal decks while retaining stored records. The `power-crystals.profile` key and schema version 1 remain in use. [Playable catalog](playable-catalog.js) · [Profile](profile.js)
+
+The two recipes match GDD Addenda A and D by ID and quantity. All 32 playable definitions match after normalization of printed representation, including eight blank runtime abilities rendered as `None.` in the GDD. The documented review points include landing-only Exchange access, the 5,000 victory target, uniform rewards, the Player deck copy rule, and match and reward-reveal recovery. [Rules overrides](docs/RULES_OVERRIDES.md)
+
+### Executed verification
+
+`npm run validate:catalog` passed. It checks every normalized definition against the Markdown GDD, the 54 status spells, all reference targets, the 32 playable definitions and eligibility, and both fixed recipes. Its registration checks keep Special and generated forms out of starting Player decks and ordinary rewards.
+
+`npm ci` with a writable temporary cache and `npm run build` passed. Chromium 156 ran the Vite production build and compared it with clean `75af09a`. All named outcomes matched the baseline after normalizing generated fixture instance IDs.
+
+| Check | Passed | Failed |
+| --- | ---: | ---: |
+| Regression runner, all 32 suites reported | 515 | 18 |
+| Separate desktop layout page | 23 | 3 |
+| Separate desktop inspection page | 68 | 0 |
+| Seeded matches, 100 each from `20270701` and `4294967246` | 200 | 0 |
+
+The 21 fixture failures reproduce the existing M02 issues listed below. All 200 seeded matches produced identical per-seed logs, outcomes, and metrics. Play, concession, and rematch passed. An isolated stored v1 profile with a 50-copy deck containing an owned, unavailable `card_3` and an earlier reward record could neither select that deck nor start a match with it. The profile stayed byte-identical. The Starter Deck started successfully, and the browser made no master catalog request. The manual checklists and independent Prompt 5 original-catalog comparison were outside this run.
 
 ## M02 — Post-migration verification
 
@@ -313,7 +371,7 @@ The following sections record earlier increments and their verification status a
 
 - **Space 12** is the Exchange, in its original position on the 24-space Crystal Circuit. It remains a special space: it cannot hold a deployment, be improved, change terrain, or grant global territory-command access. The `foundation_v0_1` profile, 32-card catalog and both 50-copy recipes are unchanged. No share-related cards or collection assets were added.
 - **Holdings and price:** Both sides start with 0 Fire, Water, Earth and Air shares. Each price is `max(1, 10 + floor(sum of matching unchained territory values / 100) + marketAdjustment)`, with adjustments fixed at zero. All matching ordinary lands count, including vacant lands; each contributes `100 × 2^(level − 1)`. Chain multipliers, special, Neutral and multi-element terrain are excluded. The four starting prices are 15 C. Deriving from the current board keeps upgrades, terrain changes, resets, spells and battle settlements in sync without a separate price cache.
-- **Visits ([authorized landing-only rule](./FOUNDATION_GDD.md)):** Player and Rival may use the Exchange only when the final step of committed movement lands on space 12. Passing through does not pause the route, create a visit, or allow trading. Starting there or relocating onto the space does not open a visit. Buy 0–50 whole shares of one element with wallet crystals, sell any positive held quantity of one element, or Pass. There is no fee or price impact from trading. Resolving the visit consumes it once, finishes landing, and leaves the board action untouched. Checkpoint and Base pass-through effects, share liquidation, and Rival trade strategy are unchanged. Restart clears holdings and pending decisions and invalidates callbacks.
+- **Visits ([authorized landing-only rule](docs/historical/FOUNDATION_GDD.md)):** Player and Rival may use the Exchange only when the final step of committed movement lands on space 12. Passing through does not pause the route, create a visit, or allow trading. Starting there or relocating onto the space does not open a visit. Buy 0–50 whole shares of one element with wallet crystals, sell any positive held quantity of one element, or Pass. There is no fee or price impact from trading. Resolving the visit consumes it once, finishes landing, and leaves the board action untouched. Checkpoint and Base pass-through effects, share liquidation, and Rival trade strategy are unchanged. Restart clears holdings and pending decisions and invalidates callbacks.
 - **Power and dividends:** The HUD separates wallet crystals, owned land value, share value and Total Power; the Exchange inspector shows all four quotes. On a qualified Base arrival, the ordinary `200 + 20 × (completed laps − 1) + 20 × owned lands` payout also includes `floor(holding value × 10 / 100)` for each element where the arriving participant holds strictly more than the opponent. Ties pay nothing; the dividend is rounded separately per element. Existing checkpoint markers and lap healing are unchanged.
 - **Debt:** Cash is applied first; the debtor may then sell shares anywhere or release land, in either order. Land resets can change both sides' portfolio values and the quotes for subsequent share sales. The original toll never changes. Bankruptcy runs only after cash, shares and land cannot cover the shortfall. Rival compares shares and land, requotes after each sale, and at the Exchange weighs a 200 C cash reserve, public toll exposure, and attainable dividend leads; that reserve is not a player restriction.
 - **Verification:** The [Exchange suite](./exchange-checks.html) covers direct landings and uninterrupted pass-through for both participants, rejected trades without a visit, the Player dialog, the existing Rival buy/sell/pass strategy, and checkpoint and Base pass-through income. It is registered in the [regression runner](./verification.html). Browser fixtures and the [1280×720 Play checklist](./exchange-checks.html#manual) were not run here.

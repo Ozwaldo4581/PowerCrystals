@@ -1,0 +1,324 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { validateFixedDecks } from '../fixed-decks.js';
+import { resolveSelectedDeck } from '../match-deck.js';
+import { createPlayableCatalog, validateExpansionCards } from '../playable-catalog.js';
+import { ABILITY, hasAbility } from '../combat-abilities.js';
+import { equipmentBonuses } from '../equipment.js';
+import { spellEffect } from '../spell-effects.js';
+import { movementRule } from '../movement-status.js';
+
+const cardIdPattern = 'card_\\d+(?:_\\d+)?';
+const ordinaryElements = ['Fire', 'Water', 'Earth', 'Air'];
+const read = (file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
+const readJson = async (file) => JSON.parse(await read(file));
+
+function section(markdown, start, end) {
+  const first = markdown.indexOf(`\n${start}`);
+  const last = end ? markdown.indexOf(`\n${end}`, first + 1) : markdown.length;
+  assert(first !== -1 && last > first, `Missing design section ${start}`);
+  return markdown.slice(first, last);
+}
+
+function tally(records, field) {
+  const counts = {};
+  for (const record of records) counts[record[field]] = (counts[record[field]] ?? 0) + 1;
+  return counts;
+}
+
+function parseRequirements(value, id) {
+  const ownedTerrains = [];
+  let discardCount = 0;
+  if (value !== 'none') {
+    for (const condition of value.split(', ')) {
+      const owned = condition.match(/^own (\d+) (Fire|Water|Earth|Air) territor(?:y|ies)$/);
+      const discard = condition.match(/^discard (\d+) cards?$/);
+      assert(owned || discard, `${id} has an unrecognized printed requirement: ${condition}`);
+      if (owned) ownedTerrains.push({ element: owned[2], count: Number(owned[1]) });
+      else discardCount = Number(discard[1]);
+    }
+  }
+  return { ownedTerrains, discardCount };
+}
+
+function readSpecialAvailability(markdown) {
+  const special = section(markdown, '### B1. Special cards', '### B2. Affinities');
+  const rows = special.matchAll(new RegExp(`^\\| [^|]+ \\(${cardIdPattern}\\) \\| [^|]+ \\| (.+) \\|$`, 'gm'));
+  const entries = new Map();
+  for (const [row, text] of rows) {
+    const [id] = row.match(new RegExp(cardIdPattern));
+    assert(!entries.has(id), `Duplicate Special availability row for ${id}`);
+    entries.set(id, text);
+  }
+  assert.equal(entries.size, 16, 'Addendum B1 must define all Special cards');
+  return entries;
+}
+
+function readPrintedCards(markdown) {
+  const appendix = section(markdown, '## Addendum C', '## Addendum D');
+  const groups = [...appendix.matchAll(/^### (\w+) cards — (\d+) entries$/gm)];
+  const headings = [...appendix.matchAll(new RegExp(`^#### (\\d+(?:\\.\\d+)?) (.+) \\((${cardIdPattern})\\)$`, 'gm'))];
+  const special = readSpecialAvailability(markdown);
+  const equipmentTypes = { Weapons: 'Weapon', Armor: 'Armor', Tools: 'Tool', Scrolls: 'Scroll' };
+  const splitList = (value) => value === 'none' ? [] : value.split(' ');
+
+  const cards = headings.map(([heading, number, name, id], index) => {
+    assert.equal(id, `card_${number.replace('.', '_')}`, `Printed number disagrees with ${id}`);
+    const category = groups.findLast((group) => group.index < headings[index].index)?.[1];
+    assert(category, `${id} is missing its catalog category`);
+    const start = headings[index].index + heading.length;
+    const body = appendix.slice(start, headings[index + 1]?.index);
+    const [summary, ...details] = body.split('\n').filter((line) => line.trim() && !line.startsWith('### '));
+    const stats = summary?.match(/^(Common|Uncommon|Rare|Special); (.+) (creature|item|spell)\. (?:Attack (\d+); Health (\d+)\/(\d+)\. )?Cost (\d+) C; Tithe (\d+) C\.$/);
+    assert(stats, `${id} has an invalid printed stat line`);
+    const [, rarity, classification, kind, attack, health, maxHealth, cost, tithe] = stats;
+    const printedText = details.pop()?.match(/^\*\*Abilities:\*\* (.+)$/)?.[1];
+    assert(printedText, `${id} is missing its printed ability text`);
+    const requirementLine = details.pop();
+    assert.equal(details.length, 0, `${id} has unexpected card text`);
+    const restrictions = requirementLine?.match(/^Requirements: (.+?)\.(?: Forbidden terrain: (.+?)\. Forbidden equipment: (.+?)\.)?$/);
+    assert(!requirementLine || restrictions, `${id} has an invalid restriction line`);
+    assert(kind !== 'creature' || (attack !== undefined && restrictions?.[2] && restrictions[3]), `${id} is missing creature fields`);
+    assert(kind === 'creature' || (attack === undefined && !restrictions?.[2]), `${id} has unexpected creature fields`);
+    const forbiddenTerrains = splitList(restrictions?.[2] ?? 'none');
+    const forbiddenEquipment = splitList(restrictions?.[3] ?? 'none').map((type) => equipmentTypes[type]);
+    assert(forbiddenTerrains.every((element) => ordinaryElements.includes(element)), `${id} has invalid forbidden terrain`);
+    assert(forbiddenEquipment.every(Boolean), `${id} has invalid forbidden equipment`);
+
+    const affinities = kind === 'creature' ? classification.split(' + ') : [];
+    assert(affinities.every((element) => element === 'Neutral' || ordinaryElements.includes(element)), `${id} has invalid affinity`);
+    const sourceAvailabilityText = special.get(id);
+    assert.equal(Boolean(sourceAvailabilityText), rarity === 'Special', `${id} disagrees with Addendum B1`);
+    const sourceAvailability = number.includes('.') ? 'generated' : rarity === 'Special' ? 'special' : 'ordinary';
+    assert.equal(sourceAvailability === 'generated', sourceAvailabilityText?.startsWith('Generated') ?? false, `${id} has mismatched generated-form status`);
+
+    return {
+      id, name, kind, category, rarity, affinities,
+      costCrystals: Number(cost), titheCostCrystals: Number(tithe),
+      ...(kind === 'creature' && { attack: Number(attack), health: Number(health), maxHealth: Number(maxHealth) }),
+      ...(kind === 'item' && { itemType: classification }),
+      ...(kind === 'spell' && { spellType: classification }),
+      requirements: parseRequirements(restrictions?.[1] ?? 'none', id),
+      forbiddenTerrains, forbiddenEquipment, printedText, sourceAvailability,
+      ...(sourceAvailabilityText && { sourceAvailabilityText }),
+    };
+  });
+  const groupCounts = Object.fromEntries(groups.map(([, category, count]) => [category, Number(count)]));
+  assert.deepEqual(groupCounts, { Neutral: 61, Fire: 46, Water: 45, Earth: 45, Air: 46, Multi: 10, Items: 78, Spells: 156 });
+  assert.deepEqual(tally(cards, 'category'), groupCounts, 'Addendum C category counts do not match the printed headings');
+  return cards;
+}
+
+function compareDefinitions(catalog, markdown) {
+  const printed = readPrintedCards(markdown);
+  assert.equal(printed.length, 487, 'Addendum C must contain 487 cards');
+  assert.equal(catalog.schemaVersion, 1, 'Unsupported master catalog schema');
+  assert.deepEqual(catalog.source, { document: '../Power_Crystals_GDD_v1_2.docx', section: 'Addendum C — Complete master card list' });
+  assert.equal(catalog.references, './card-references.json');
+  assert.equal(catalog.cards.length, 487, 'Master catalog must contain 487 cards');
+  const byId = new Map(catalog.cards.map((card) => [card.id, card]));
+  assert.equal(byId.size, 487, 'Master card IDs must be unique');
+  assert.equal(new Set(catalog.cards.map((card) => card.name.toLowerCase())).size, 487, 'Master card names must be unique');
+  assert.equal(new Set(printed.map((card) => card.id)).size, 487, 'Addendum C card IDs must be unique');
+  for (const expected of printed) assert.deepEqual(byId.get(expected.id), expected, `${expected.id} differs from GDD v1.2`);
+  assert.deepEqual(tally(catalog.cards, 'kind'), { creature: 253, item: 78, spell: 156 });
+  assert.deepEqual(tally(catalog.cards, 'rarity'), { Common: 170, Uncommon: 155, Rare: 146, Special: 16 });
+  assert.deepEqual(tally(catalog.cards, 'sourceAvailability'), { ordinary: 471, special: 11, generated: 5 });
+  const dualAffinities = section(markdown, '### B2. Affinities', '### B3. Transformations');
+  const affinityRows = [...dualAffinities.matchAll(new RegExp(`^\\| [^|]+ \\((${cardIdPattern})\\) \\| (.+) \\|$`, 'gm'))];
+  const multiCards = catalog.cards.filter((card) => card.affinities.length === 2);
+  assert.equal(affinityRows.length, 10, 'Addendum B2 must contain ten dual-affinity creatures');
+  assert.deepEqual(
+    new Map(multiCards.map((card) => [card.id, card.affinities])),
+    new Map(affinityRows.map(([, id, affinities]) => [id, affinities.split(' + ')])),
+    'Addendum B2 and the master catalog list different dual affinities',
+  );
+
+  const statusSection = section(markdown, '#### All 54 status-spell entries', '#### Protection and status collisions');
+  const statusRows = [...statusSection.matchAll(new RegExp(`^\\| [^|]+ \\((${cardIdPattern})\\) \\|`, 'gm'))];
+  const statusIds = catalog.cards.filter((card) => card.spellType?.endsWith('status')).map((card) => card.id);
+  assert.equal(statusRows.length, 54, 'Expected 54 documented status spells');
+  assert.deepEqual(statusRows.map((row) => row[1]).sort(), statusIds.sort(), 'Appendix B4 and Appendix C status spell IDs differ');
+  return byId;
+}
+
+function checkReferences(data, cards, markdown) {
+  assert.equal(data.schemaVersion, 1, 'Unsupported card reference schema');
+  assert.equal(data.source, '../Power_Crystals_GDD_v1_2.md');
+  assert.deepEqual(data.unresolved, [], 'Card references must resolve to stable IDs');
+  const aliases = new Map();
+  for (const { name, cardId } of data.aliases) {
+    assert(typeof name === 'string' && name.length && !aliases.has(name), `Invalid or duplicate alias ${name}`);
+    assert(cards.has(cardId), `Alias ${name} refers to missing ${cardId}`);
+    aliases.set(name, cardId);
+  }
+
+  const headings = new Set();
+  const path = [];
+  for (const [, marks, title] of markdown.matchAll(/^(#{2,6}) (.+)$/gm)) {
+    path.length = marks.length - 2;
+    path.push(title);
+    headings.add(path.join(' > '));
+  }
+
+  const indexedIds = new Set();
+  for (const { source, locator, targetCardIds, sourceCardId, statusNames } of data.references) {
+    assert(headings.has(source) && typeof locator === 'string' && locator.length, `Invalid reference location: ${source} / ${locator}`);
+    assert(Array.isArray(targetCardIds) && targetCardIds.length && new Set(targetCardIds).size === targetCardIds.length, `Invalid card targets at ${source} / ${locator}`);
+    assert(statusNames === undefined || (Array.isArray(statusNames) && statusNames.every((name) => typeof name === 'string' && name.length)), `Invalid status names at ${source} / ${locator}`);
+    if (sourceCardId !== undefined) assert(cards.has(sourceCardId), `Missing reference origin ${sourceCardId}`);
+    for (const id of targetCardIds) {
+      assert(cards.has(id), `Reference at ${source} / ${locator} points to missing ${id}`);
+      indexedIds.add(id);
+    }
+    if (source === 'Addendum C — Complete master card list' && sourceCardId) {
+      assert.equal(locator, cards.get(sourceCardId).printedText, `Printed reference locator differs from ${sourceCardId}`);
+      for (const id of targetCardIds) {
+        const possibleNames = [cards.get(id).name, ...[...aliases].filter(([, target]) => target === id).map(([name]) => name)];
+        assert(possibleNames.some((name) => locator.includes(name)), `Printed text of ${sourceCardId} does not name ${id}`);
+      }
+    }
+  }
+
+  const rulings = markdown.replace(section(markdown, '## Addendum C', '## Addendum D'), '');
+  for (const [id] of rulings.matchAll(new RegExp(`\\b${cardIdPattern}\\b`, 'g'))) {
+    assert(indexedIds.has(id), `Documented reference to ${id} is missing from the index`);
+  }
+
+  for (const line of markdown.split('\n')) {
+    for (const entry of line.matchAll(new RegExp(` \\((${cardIdPattern})\\)`, 'g'))) {
+      const card = cards.get(entry[1]);
+      assert(card && line.slice(0, entry.index).endsWith(card.name), `Name and ID disagree in the GDD: ${line}`);
+    }
+  }
+}
+
+function readRecipe(markdown, cards) {
+  const recipe = {};
+  for (const [, copies, name, printedKind, id] of markdown.matchAll(new RegExp(`^\\| (\\d+) \\| (.+?) \\| (.+?) \\| (${cardIdPattern}) \\|$`, 'gm'))) {
+    const card = cards.get(id);
+    assert(card && card.name === name, `Recipe names an invalid ${name} (${id})`);
+    assert.equal(printedKind.toLowerCase(), card.kind + (card.kind === 'creature' ? ` / ${card.affinities[0].toLowerCase()}` : ''), `Invalid recipe kind for ${id}`);
+    assert(!Object.hasOwn(recipe, id), `Duplicate recipe row for ${id}`);
+    recipe[id] = Number(copies);
+  }
+  return recipe;
+}
+
+function projectDefinition(master) {
+  const { id, name, kind, rarity, costCrystals } = master;
+  const base = { id, name, kind, rarity, costCrystals, printedText: master.printedText === 'None.' ? '' : master.printedText };
+  if (kind === 'item') return { ...base, itemType: master.itemType };
+  if (kind === 'spell') return { ...base, spellType: master.spellType };
+  assert.equal(master.affinities.length, 1, `${id} requires multi-affinity support before activation`);
+  const { attack, health, maxHealth, forbiddenTerrains, forbiddenEquipment, requirements } = master;
+  const ownedTerrains = requirements.ownedTerrains.flatMap(({ element, count }) => Array(count).fill(element));
+  const { discardCount } = requirements;
+  return { ...base, element: master.affinities[0], attack, health, maxHealth, forbiddenTerrains, forbiddenEquipment,
+    ...(ownedTerrains.length || discardCount ? { summonRequirements: { ownedTerrains, discardCount } } : {}),
+  };
+}
+
+function checkActivationHandler(card) {
+  if (card.kind === 'creature') {
+    const hasHandler = Object.values(ABILITY).some((ability) => hasAbility(card.id, ability));
+    assert.equal(hasHandler, Boolean(card.printedText), `${card.id} creature text and handler registration disagree`);
+  } else if (card.kind === 'item') {
+    assert(equipmentBonuses(card.id), `${card.id} has no equipment handler`);
+  } else {
+    const spell = spellEffect(card.id);
+    assert(spell, `${card.id} has no spell handler`);
+    if (spell.statusId) assert.equal(movementRule(spell.statusId).name, card.name, `${card.id} has no matching movement status`);
+  }
+}
+
+function checkPlayableCatalog(fixedData, expansionData, coverage, cards, markdown) {
+  const fixed = validateFixedDecks(fixedData);
+  const fixedIds = Object.keys(fixed.cardsById);
+  assert.equal(fixedIds.length, 32, 'Expected the 32 foundation cards');
+  const approvedExpansionIds = coverage.increments.filter(({ increment }) => [1, 2].includes(increment))
+    .flatMap(({ ordinaryCardIds }) => ordinaryCardIds);
+  const ordinary = validateExpansionCards(expansionData);
+  assert.equal(new Set(approvedExpansionIds).size, 54, 'Expected 54 distinct approved additions from increments 1 and 2');
+  assert.deepEqual(ordinary.map(({ id }) => id), approvedExpansionIds, 'Expansion asset differs from the approved ordinary additions');
+  const playable = createPlayableCatalog(fixed, { ordinary });
+  const ids = [...fixedIds, ...approvedExpansionIds];
+  const coverageById = new Map(coverage.cards.map(card => [card.id, card]));
+  assert.equal(coverageById.size, cards.size, 'Implementation coverage must include one row per master ID');
+  assert.equal(coverage.cards.length, cards.size, 'Implementation coverage contains duplicate or extra rows');
+  for (const [id, master] of cards) {
+    const row = coverageById.get(id);
+    assert(row && row.name === master.name && row.availability.classification === master.sourceAvailability,
+      `${id} implementation coverage disagrees with the master catalog`);
+    assert.equal(row.availability.enabledNow, Object.hasOwn(playable.cardsById, id), `${id} has stale activation coverage`);
+    assert.equal(row.tier === 'Existing', row.availability.enabledNow, `${id} has a stale implementation tier`);
+  }
+  assert.equal(coverage.summary.currentlyPlayable, ids.length, 'Implementation coverage has a stale playable count');
+  assert.deepEqual(Object.keys(playable.cardsById), ids, 'An unsupported or missing card entered the match catalog');
+  assert.deepEqual(playable.deckCardsById, playable.cardsById, 'Only the ordinary additions should be available to the player');
+  assert.deepEqual(playable.decksById, fixed.decksById, 'Fixed deck recipes changed');
+  assert.deepEqual(playable.rewardCardIds, ids, 'The reward pool differs from the supported ordinary catalog');
+  assert.deepEqual(playable.rivalOnlyCardIds, [], 'Special cards are active');
+  assert.deepEqual(playable.generatedCardIds, [], 'Generated cards are active');
+  assert.deepEqual(tally(ordinary, 'kind'), { creature: 16, item: 25, spell: 13 }, 'Unexpected expansion kind counts');
+  assert.deepEqual(tally(Object.values(playable.cardsById), 'kind'), { creature: 34, item: 31, spell: 21 });
+  assert.deepEqual(tally(Object.values(playable.cardsById), 'rarity'), { Common: 60, Uncommon: 17, Rare: 9 });
+
+  for (const id of ids) {
+    const master = cards.get(id);
+    assert(master?.sourceAvailability === 'ordinary', `Invalid master entry for enabled ordinary card ${id}`);
+    assert.deepEqual(playable.cardsById[id], projectDefinition(master), `${id} runtime definition differs from its master definition`);
+    checkActivationHandler(playable.cardsById[id]);
+  }
+  for (const id of fixedIds) assert.equal(playable.cardsById[id], fixed.cardsById[id], `${id} foundation definition was replaced`);
+
+  const starter = readRecipe(section(markdown, '## Addendum A', '## Addendum B'), cards);
+  const rival = readRecipe(section(markdown, '## Addendum D'), cards);
+  assert.deepEqual(playable.decksById.starter_fire_earth.recipe, starter, 'Starter recipe differs from Addendum A');
+  assert.deepEqual(playable.decksById.rival_fixed.recipe, rival, 'Rival recipe differs from Addendum D');
+
+  const special = projectDefinition(cards.get('card_29'));
+  const generated = projectDefinition(cards.get('card_23_1'));
+  const registered = createPlayableCatalog(fixed, { ordinary, rivalOnly: [special], generated: [generated] });
+  assert(registered.cardsById[special.id] && registered.cardsById[generated.id], 'Explicit match-only registrations are missing');
+  assert.deepEqual(registered.rivalOnlyCardIds, [special.id]);
+  assert.deepEqual(registered.generatedCardIds, [generated.id]);
+  assert.deepEqual(registered.deckCardsById, playable.deckCardsById, 'Match-only registrations leaked into deckbuilding');
+  assert.deepEqual(registered.rewardCardIds, ids, 'Match-only registrations leaked into ordinary rewards');
+
+  const savedDeck = { id: 'test', name: 'Test', cards: { ...starter } };
+  const profile = { selectedDeckId: savedDeck.id, decks: { [savedDeck.id]: savedDeck }, collection: { ...starter } };
+  const [newOrdinary] = ordinary;
+  savedDeck.cards.card_16 = 1;
+  savedDeck.cards[newOrdinary.id] = 1;
+  profile.collection[newOrdinary.id] = 1;
+  assert(resolveSelectedDeck(profile, playable.deckCardsById).ok, 'An owned enabled expansion card was rejected from a legal saved deck');
+  delete savedDeck.cards[newOrdinary.id];
+  for (const blockedId of ['card_1', special.id, generated.id]) {
+    savedDeck.cards[blockedId] = 1;
+    profile.collection[blockedId] = 1;
+    const result = resolveSelectedDeck(profile, registered.deckCardsById);
+    assert(!result.ok && result.problems.some((problem) => problem.includes(blockedId)), `${blockedId} entered a starting deck`);
+    delete savedDeck.cards[blockedId];
+  }
+}
+
+const [catalog, references, fixed, expansion, coverage, markdown] = await Promise.all([
+  readJson('docs/catalog/cards.json'),
+  readJson('docs/catalog/card-references.json'),
+  readJson('Power_Crystals_Fixed_Decks.json'),
+  readJson('assets/power-crystals-expansion-a.json'),
+  readJson('docs/catalog/implementation-coverage.json'),
+  read('docs/Power_Crystals_GDD_v1_2.md'),
+]);
+
+const cardsById = compareDefinitions(catalog, markdown);
+checkReferences(references, cardsById, markdown);
+checkPlayableCatalog(fixed, expansion, coverage, cardsById, markdown);
+
+console.log('487 definitions match GDD v1.2 (253 creatures, 78 items, 156 spells).');
+console.log('170 Common, 155 Uncommon, 146 Rare, 16 Special (including five generated forms).');
+console.log(`Ten dual-affinity creatures, 54 status spells, ${references.references.length} indexed reference entries and ${references.aliases.length} aliases checked.`);
+console.log('86 ordinary playable definitions in the match, deck and reward pools (32 unchanged foundation and 54 expansion).');
+console.log('All enabled cards have matching handler registrations where their printed abilities require them.');
+console.log('34 creatures, 31 items, 21 spells. 60 Common, 17 Uncommon, 9 Rare. Both original 50-card recipes verified.');

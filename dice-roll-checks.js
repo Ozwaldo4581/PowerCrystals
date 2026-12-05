@@ -1,6 +1,6 @@
 import { createCheckReport } from './check-report.js';
 import { createDiceRollView } from './dice-roll-view.js';
-import { loadFixedDecks } from './fixed-decks.js';
+import { loadPlayableCatalog } from './playable-catalog.js';
 import { makeMovementStatus } from './movement-status.js';
 import { PHASES } from './rules.js';
 import { createSession } from './session.js';
@@ -11,7 +11,11 @@ const variants = [
   { source: 'sprint', cardId: 'card_384', faces: [6, 7, 8], value: 7 },
   { source: 'drag', cardId: 'card_453', faces: [1, 2, 3], value: 2 },
   { source: 'roll-one', cardId: 'card_389', faces: [1], value: 1 },
+  { source: 'roll-two', cardId: 'card_390', faces: [2], value: 2 },
+  { source: 'roll-three', cardId: 'card_391', faces: [3], value: 3 },
+  { source: 'roll-five', cardId: 'card_372', faces: [5], value: 5, lasting: true },
   { source: 'roll-six', cardId: 'card_392', faces: [6], value: 6 },
+  { source: 'roll-eight', cardId: 'card_393', faces: [8], value: 8 },
 ];
 
 function run({ cardsById }) {
@@ -61,7 +65,7 @@ function run({ cardsById }) {
       equal([dialog.querySelector('.dice-card').textContent, dialog.querySelector('#dice-roll-effect').textContent],
         [card?.name ?? '', card?.printedText ?? 'Normal roll'], 'modifier copy uses the card definition, including consumed fixed spells');
       equal([state.lastRoll, state.movement.path.length, state.movement.index, state.participants[actor].status, t.rngCalls],
-        [{ participant: actor, value: roll.value, source: roll.source }, roll.value, 0, fixed ? null : t.status, fixed ? 1 : 2],
+        [{ participant: actor, value: roll.value, source: roll.source }, roll.value, 0, fixed && !roll.lasting ? null : t.status, fixed ? 1 : 2],
         'one authoritative result and route; only random rolls sample the die RNG');
       assert(!game.roll() && !game.end() && !game.pauseForMenu() && !game.requestConcession(), 'no duplicate roll or turn/menu interruption');
 
@@ -129,4 +133,4 @@ function run({ cardsById }) {
   finish('Live timing, focus and layout are separate manual checks.');
 }
 
-loadFixedDecks().then(run).catch(fail);
+loadPlayableCatalog().then(run).catch(fail);

@@ -1,11 +1,13 @@
 import { CONFIG, MAP } from './config.js';
 import { deriveEconomy, territoryOwner } from './economy.js';
 import { qualifyingShareDividend } from './shares.js';
-import { MOVEMENT_SPELLS, movementRule } from './movement-status.js';
+import { movementRule } from './movement-status.js';
+import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
 import { ABILITY, INVASION, hasAbility, combatTerritory, prepareCombat, resolveCombat } from './combat.js';
 import { PHASES, checkSummon, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors, traverse, processArrival } from './rules.js';
 import { forkPublic } from './rival-public.js';
 import { candidates, loadouts, R, P } from './rival-candidates.js';
+import { quoteCardUseRequirements } from './card-use-requirements.js';
 
 // Crystal-equivalent tuning, not legal restrictions or additional rules.
 export const RIVAL_WEIGHTS = Object.freeze({
@@ -125,21 +127,37 @@ function cardValue(s, pid, copy, cards, econ) {
   let value;
   const H = W.hand;
   if (def.kind === 'creature') {
-    const deployable = Object.values(s.territories).some(t => !t.creature && !def.forbiddenTerrains.includes(t.element));
+    const deployment = quoteCardUseRequirements(def.summonRequirements, p.hand, copy,
+      element => econ.participants[pid].chains[element] ?? 0);
+    const deployable = deployment.ok && Object.values(s.territories).some(t => !t.creature && !def.forbiddenTerrains.includes(t.element));
     value = H.creatureBase + H.creatureAttack * def.attack + H.creatureHealth * def.health +
       (deployable ? H.expansion : 0) - H.creatureCost * def.costCrystals;
-    if (enemy.length && !hasAbility(def.id, ABILITY.DEFENSIVE)) value += H.invasion;
+    if (deployment.ok && enemy.length && !hasAbility(def.id, ABILITY.DEFENSIVE)) value += H.invasion;
   } else if (def.kind === 'item') {
     const suitable = handDef => handDef && !handDef.forbiddenEquipment.includes(def.itemType);
     const defense = own.some(([id]) => suitable(cards[s.territories[id].creature.instance.cardId]));
     const offense = enemy.length && p.hand.some(c => cards[c.cardId]?.kind === 'creature' &&
       !hasAbility(c.cardId, ABILITY.DEFENSIVE) && suitable(cards[c.cardId]));
     value = H.itemBase + Number(defense) * H.itemDefense + Number(Boolean(offense)) * H.itemOffense + (def.costCrystals === 0 ? H.freeItem : 0);
-  } else if (def.id === 'card_410') value = H.lapBase + Math.min(H.maxLapBonus, p.lapsCompleted * H.lapPerRound);
-  else if (def.id === 'card_349') value = H.heal + (own.some(([id]) => s.territories[id].creature.health < s.territories[id].creature.maxHealth) ? H.injured : 0);
-  else if (def.id === 'card_409') value = H.bolt + (enemy.some(([id]) => s.territories[id].creature.health <= 20) ? H.lethal : 0);
-  else if (def.id === 'card_347') value = H.shatter + (s.participants[other(pid)].hand.some(c => cards[c.cardId]?.kind !== 'creature') ? H.shatterTarget : 0);
-  else value = MOVEMENT_SPELLS[def.id] ? H.movement + (p.checkpoints.A || p.checkpoints.B ? H.movementProgress : 0) - H.movementCost * def.costCrystals : H.fallback;
+  } else {
+    const spell = spellEffect(def.id);
+    switch (spell?.effect) {
+      case 'lap': value = H.lapBase + Math.min(H.maxLapBonus, p.lapsCompleted * H.lapPerRound); break;
+      case 'heal': value = H.heal + (own.some(([id]) => s.territories[id].creature.health < s.territories[id].creature.maxHealth) ? H.injured : 0); break;
+      case 'destroy':
+      case 'bolt': {
+        const lethal = enemy.some(([id]) => {
+          const { instance, health } = s.territories[id].creature;
+          return spellCanTargetAffinity(spell, cards[instance.cardId]) && (spell.effect === 'destroy' || health <= spell.amount);
+        });
+        value = H.bolt + (lethal ? H.lethal : 0);
+        break;
+      }
+      case 'shatter': value = H.shatter + (s.participants[other(pid)].hand.some(c => cards[c.cardId]?.kind !== 'creature') ? H.shatterTarget : 0); break;
+      case 'movement-status': value = H.movement + (p.checkpoints.A || p.checkpoints.B ? H.movementProgress : 0) - H.movementCost * def.costCrystals; break;
+      default: value = H.fallback;
+    }
+  }
   const repeats = p.hand.filter(c => c.cardId === copy.cardId).length;
   const alternatives = p.hand.filter(c => cards[c.cardId]?.kind === def.kind).length;
   return value * (affordable ? 1 : H.unaffordable) / (1 + H.repeat * (repeats - 1)) + (alternatives === 1 && def.kind === 'creature' ? H.lastCreature : 0);
@@ -151,7 +169,9 @@ function spellScore(s, action, ctx) {
   commitSpell(after, R, action.instanceId, action.targetId, cards);
   let benefit = boardValue(after, deriveEconomy(after), cards) - baseline - W.cardUse;
   if (q.effect === 'shatter') benefit += W.shatterDenial * cardValue(s, P, q.target.instance, cards, economy);
-  if (q.effect === 'bolt' && q.target.after === 0) benefit += W.lostCreature * W.rivalDenial;
+  if ((q.effect === 'bolt' || q.effect === 'destroy') && q.target.after === 0) {
+    benefit += W.lostCreature * (q.target.controller === R ? -1 : W.rivalDenial);
+  }
   if (q.status) {
     const pid = q.target.id, old = statusAtRoll(s, pid), status = q.status;
     const duration = old?.expiry?.kind === 'phase' || status.expiry.kind === 'phase' ? 2 : 1;
@@ -232,7 +252,7 @@ function debtScore(s, q, ctx) {
 }
 
 function score(s, a, ctx) {
-  const { economy, baseline, cards } = ctx;
+  const { economy, baseline, cards, discardValue } = ctx;
   switch (a.type) {
     case 'pass': return 0;
     case 'discard': return -cardValue(s, R, a, cards, economy);
@@ -240,23 +260,32 @@ function score(s, a, ctx) {
     case 'toll': return cashAfterToll(s, a.toll, economy);
     case 'invade': {
       const after = forkPublic(s), r = after.participants[R];
+      const removed = new Set([a.instanceId, ...(a.discardInstanceIds ?? [])]);
       r.crystals -= a.battle.cost;
-      r.hand = r.hand.filter(c => c.instanceId !== a.instanceId);
-      return equipmentPlan(after, a.battle, 'invader', cards).score - baseline - W.cardUse;
+      r.hand = r.hand.filter(copy => !removed.has(copy.instanceId));
+      return equipmentPlan(after, a.battle, 'invader', cards).score - baseline - W.cardUse -
+        discardCost(s.participants[R].hand, a.discardInstanceIds, discardValue);
     }
     case 'summon':
     case 'command': {
       const after = forkPublic(s);
-      if (a.type === 'summon') summonCreature(after, R, a.instanceId, cards);
-      else executeTerritoryCommand(after, R, a.command, cards);
+      const applied = a.type === 'summon' ? summonCreature(after, R, a.instanceId, cards, a.discardInstanceIds) :
+        executeTerritoryCommand(after, R, a.command, cards);
+      if (!applied.ok) return -Infinity;
       const battle = a.quote?.battle;
       const value = battle ? equipmentPlan(after, battle, 'invader', cards).score : boardValue(after, a.quote?.after ?? deriveEconomy(after), cards);
-      return value - baseline - (a.type === 'summon' ? W.cardUse : W.commandFriction);
+      return value - baseline - (a.type === 'summon' ? W.cardUse : W.commandFriction) -
+        discardCost(s.participants[R].hand, a.discardInstanceIds ?? a.command?.discardInstanceIds, discardValue);
     }
     case 'exchange': return exchangeScore(s, a.quote, ctx);
     case 'debt': return debtScore(s, a.quote, ctx);
     default: return -Infinity;
   }
+}
+
+function discardCost(hand, instanceIds, discardValue) {
+  if (!instanceIds?.length) return 0;
+  return hand.reduce((sum, copy) => sum + (instanceIds.includes(copy.instanceId) ? discardValue(copy) : 0), 0);
 }
 
 // Iterator lets the session yield between batches of candidate scores. There
@@ -272,6 +301,7 @@ export function* evaluateRival(s, kind, cards = {}, filter = () => true) {
   const toll = id => economy.territories[id]?.owner === P ? economy.territories[id].toll : 0;
   const future = movementRule(statusAtRoll(s, R)?.id).results.map(steps => toll(traverse(end, steps).at(-1)));
   const ctx = { cards, economy, baseline: boardValue(s, economy, cards), routes: new Map(),
+    discardValue: copy => cardValue(s, R, copy, cards, economy),
     reserve: W.reserve + Math.max(toll(end), mean(future)) };
   let best;
   for (const a of candidates(s, kind, cards, ctx)) {

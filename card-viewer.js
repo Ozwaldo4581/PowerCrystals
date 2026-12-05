@@ -1,25 +1,20 @@
 import { cardNode as node, KIND_LABEL } from './card-detail.js';
 import { renderCardFace } from './card-face.js';
-import { INSTANT_SPELLS } from './rules.js';
-import { MOVEMENT_SPELLS, movementRule } from './movement-status.js';
+import { movementRule } from './movement-status.js';
+import { spellEffect, spellTargetLabel } from './spell-effects.js';
 import { ABILITY, hasAbility } from './combat.js';
 
-const SPELL_TARGET_LABELS = {
-  shatter: 'One Item or Spell in the opposing hand',
-  heal: 'Any deployed creature (either side)',
-  bolt: 'One opposing deployed creature',
-  lap: 'Caster only',
-};
 const SPELL_NOTES = {
   shatter: 'The chosen copy goes to the spent pile. This does not destroy a creature or use your board action.',
   heal: 'Restores persistent Health up to Max Health. A creature already at full Health is legal.',
   bolt: 'Damages persistent Health directly, outside combat. If lethal, the land becomes vacant Level 1 without changing terrain.',
+  destroy: 'Explicit destruction vacates the land and resets it to Level 1 while preserving the terrain.',
   lap: 'Uses the caster’s completed laps at resolution. Casting at zero laps is legal.',
 };
 const ABILITY_NOTES = [
   [ABILITY.DEFENSIVE, 'Cannot invade from hand or use normal territory movement.'],
   [ABILITY.ACTIVATED_MOVE, 'Use the activated territory command to move to a legal neighboring land. It spends the board action and is an exception to Defensive.'],
-  [ABILITY.PHYSICAL_IMMUNITY, 'Applies to physical strikes, not scroll attacks. The threshold uses the attacker’s permanent Max Health.'],
+  [ABILITY.PHYSICAL_IMMUNITY, 'Applies to physical strikes that match the printed condition.'],
   [ABILITY.REGENERATES, 'If it survives combat, restores persistent Health to Max Health.'],
   [ABILITY.CREATURE_ASSIST, 'May use a creature in the equipment slot. The assist adds its printed Attack and Max Health, not its abilities.'],
   [ABILITY.CRITICAL_HIT, 'Multiplies physical strike damage against qualifying creatures, not the printed Attack stat.'],
@@ -50,22 +45,21 @@ function renderDetails(detail, card) {
   } else if (card.kind === 'item') {
     identity.splice(1, 0, ['Equipment category', card.itemType]);
     secondary = facts('Restrictions', [['Used by', 'A combatant allowed to equip this category'], ['Consumption', 'Spent after that battle']]);
-    notes.push(card.itemType === 'Scroll' ? 'Replaces the wearer’s physical strike and bypasses terrain Health and physical defenses. The critical hit checks the defender’s affinity, not the land’s terrain.' : 'Equipment bonuses apply during combat only.');
+    notes.push(card.itemType === 'Scroll' ? 'Replaces the wearer’s physical strike and bypasses terrain Health and physical defenses. Any affinity condition for a Scroll Critical Hit uses the defender’s affinity.' : 'Equipment bonuses apply during combat only.');
   } else {
     identity.splice(1, 0, ['Spell classification', card.spellType]);
-    const effect = INSTANT_SPELLS[card.id];
-    const movement = MOVEMENT_SPELLS[card.id];
+    const spell = spellEffect(card.id);
     const use = [['Cast window', 'Your Spell phase, before movement']];
-    if (movement) {
-      const rule = movementRule(movement);
-      use.push(['Legal target', 'Either participant'], rule.rounds
+    if (spell) use.push(['Legal target', spellTargetLabel(spell)]);
+    if (spell?.statusId) {
+      const rule = movementRule(spell.statusId);
+      use.push(rule.rounds
         ? ['Expires', `Before the caster’s Spell phase ${rule.rounds} rounds later`]
         : ['Consumed', 'On the target’s next committed roll']);
       notes.push(rule.effect, 'Replaces the target’s existing movement status.');
-    } else if (effect) {
-      use.push(['Legal target', SPELL_TARGET_LABELS[effect]]);
-      if (effect === 'shatter') use.push(['Extra cast', 'Cast again or pass']);
-      notes.push(SPELL_NOTES[effect]);
+    } else if (spell) {
+      if (spell.extraCast) use.push(['Extra cast', 'Cast again or pass']);
+      if (SPELL_NOTES[spell.effect]) notes.push(SPELL_NOTES[spell.effect]);
     }
     secondary = facts('Casting', use);
   }

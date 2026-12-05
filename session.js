@@ -135,8 +135,8 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     if (endTurn(state, 'rival', drawOptions).ok) afterTurnChange();
   }
 
-  function commitSummon(actor, instanceId, onDone) {
-    if (!summonCreature(state, actor, instanceId, cardsById).ok) return false;
+  function commitSummon(actor, instanceId, onDone, discardInstanceIds) {
+    if (!summonCreature(state, actor, instanceId, cardsById, discardInstanceIds).ok) return false;
     if (!summonView) { onDone(); return true; }
 
     // Commit once, but keep the previous board and hand DOM for the flight.
@@ -152,7 +152,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
 
   function rivalBoardAction() {
     plan('board', choice => {
-      if (choice?.type === 'summon' && commitSummon('rival', choice.instanceId, finishRivalTurn)) return;
+      if (choice?.type === 'summon' && commitSummon('rival', choice.instanceId, finishRivalTurn, choice.discardInstanceIds)) return;
       if (choice?.type === 'command') {
         const committed = executeTerritoryCommand(state, 'rival', choice.command, cardsById);
         if (committed.battle && startCombat(committed, finishRivalTurn)) return;
@@ -193,7 +193,8 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     if (!landing) { finishLanding(result, onDone); return; }
     if (landing.visitor === 'player') { render(state); return; }
     const choice = decide('landing');
-    if (choice?.type === 'invade' && startCombat(commitInvasion(state, 'rival', landing, choice.instanceId, cardsById), onDone)) return;
+    if (choice?.type === 'invade' && startCombat(commitInvasion(state, 'rival', landing, choice.instanceId, cardsById,
+      choice.discardInstanceIds), onDone)) return;
     const payment = payLandingToll(state, 'rival', landing, drawOptions);
     if (payment.ok) finishLanding(payment, onDone);
   }
@@ -217,11 +218,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     if (!result.ok) return false;
     if (!summonView?.playSpell) { onDone(result, false); return true; }
 
-    const { effect, target, definition } = result;
-    const destination = effect === 'movement-status' ? { kind: 'token', id: target.id } :
-      effect === 'heal' || effect === 'bolt' ? { kind: 'territory', id: target.id } :
-      effect === 'shatter' ? { kind: 'participant', id: target.controller } :
-      effect === 'lap' ? { kind: 'participant', id: actor } : null;
+    const { destination, definition } = result;
     // Rules settle once; the old DOM provides the origin and stays visible until impact.
     cardPresentationPending = true;
     summonView.playSpell(Object.freeze({ actor, name: state.participants[actor].name, instanceId, definition,
@@ -420,9 +417,9 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       afterTurnChange();
       return true;
     },
-    summon(instanceId, spaceId) {
+    summon(instanceId, spaceId, discardInstanceIds) {
       if (!state || tokenPulse || cardPresentationPending || state.selectedInstanceId !== instanceId || state.participants.player.position !== spaceId) return false;
-      return commitSummon('player', instanceId, () => render(state));
+      return commitSummon('player', instanceId, () => render(state), discardInstanceIds);
     },
     previewCommand(command) {
       pendingCommand = null;
@@ -430,8 +427,9 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       if (tokenPulse) return { ok: false, reason: 'Movement presentation is in progress.' };
       if (!state || !command || state.selectedSpaceId !== command.spaceId) return { ok: false, reason: 'Select an eligible territory first.' };
       const request = { ...command };
+      if (Array.isArray(request.discardInstanceIds)) request.discardInstanceIds = [...request.discardInstanceIds];
       const quote = previewTerritoryCommand(state, 'player', request, cardsById);
-      if (quote.ok) pendingCommand = { request, quote };
+      if (quote.ok && !quote.awaitingDiscards) pendingCommand = { request, quote };
       return quote;
     },
     cancelCommand() {
@@ -456,22 +454,24 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       finishLanding(result);
       return true;
     },
-    previewInvasion(instanceId) {
+    previewInvasion(instanceId, discardInstanceIds) {
       pendingInvasion = null;
       if (tokenPulse) return { ok: false, reason: 'Movement presentation is in progress.' };
       if (!state) return { ok: false, reason: 'No active game.' };
-      const quote = checkInvasion(state, 'player', instanceId, cardsById);
-      if (quote.ok) pendingInvasion = quote;
+      const quote = checkInvasion(state, 'player', instanceId, cardsById, discardInstanceIds);
+      if (quote.ok && !quote.awaitingDiscards) {
+        pendingInvasion = { quote, landing: quote.encounter.landing, instanceId, discardInstanceIds: quote.discards.map(copy => copy.instanceId) };
+      }
       return quote;
     },
     cancelInvasion() {
       pendingInvasion = null;
     },
     confirmInvasion(quote) {
-      if (tokenPulse || !pendingInvasion || pendingInvasion !== quote) return false;
+      if (tokenPulse || !pendingInvasion || pendingInvasion.quote !== quote) return false;
+      const { landing, instanceId, discardInstanceIds } = pendingInvasion;
       pendingInvasion = null;
-      const { landing, invader } = quote.encounter;
-      return startCombat(commitInvasion(state, 'player', landing, invader.instanceId, cardsById));
+      return startCombat(commitInvasion(state, 'player', landing, instanceId, cardsById, discardInstanceIds));
     },
     chooseEquipment(decision, instanceId) {
       if (!state) return false;

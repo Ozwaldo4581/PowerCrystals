@@ -158,6 +158,16 @@
         <button class="deck-control" id="result-restart" type="button">Rematch</button>
       </div>
     </dialog>
+    <dialog class="match-dialog" id="summon-cost-dialog" aria-labelledby="summon-cost-title" aria-describedby="summon-cost">
+      <h2 id="summon-cost-title">Confirm summon</h2>
+      <p id="summon-cost"></p>
+      <div id="summon-discard-choices"></div>
+      <p id="summon-cost-feedback" role="status"></p>
+      <div class="command-buttons">
+        <button class="deck-control" id="summon-cost-cancel" type="button">Cancel</button>
+        <button class="deck-control" id="summon-cost-confirm" type="button" disabled>Summon</button>
+      </div>
+    </dialog>
     <dialog id="combat-dialog" aria-labelledby="combat-title">
       <span class="combat-tag">TERRITORY COMBAT</span>
       <h2 id="combat-title" tabindex="-1"></h2>
