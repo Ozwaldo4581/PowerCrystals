@@ -66,7 +66,7 @@ const roleName = role => role === 'invader' ? 'Invader' : 'Defender';
 const eventTitle = { equipment_reveal: 'Equipment Reveal', prepare: 'Combat Stats Prepared', survival: 'Survival Result',
   hit_effect: 'Successful Physical Hit', after_combat: 'After Combat', poison: 'Poison', hunger_curse: 'Hunger Curse',
   death_sentence: 'Death Sentence', equipment_self_destruction: 'Equipment Self-Destruction',
-  regeneration: 'Regeneration', settlement: 'Territory Settlement', landing_toll: 'Landing Toll' };
+  regeneration: 'Regeneration', settlement: 'Territory Settlement', combat_obligation: 'Compulsory Combat Payment', landing_toll: 'Landing Toll' };
 const bothAliveAtSetup = ({ health }) => roles.every(role => health[role].alive);
 
 function followupCue(event) {
@@ -100,7 +100,7 @@ export function createCombatView(dialog, session, cardsById, {
   const hasEquipment = fighters => roles.some(role => fighters[role]?.equipment);
   function strikeCues(event, run) {
     sfx(event.damageType === 'scroll' ? 'combat_scroll' : event.criticalHit ? 'combat_critical' : 'combat_attack');
-    const follow = event.defeated ? 'card_destroy' : event.immunity || event.reduction || event.absorbed ? 'combat_block' :
+    const follow = event.defeated ? 'card_destroy' : event.immunity || event.paidImmunity || event.reduction || event.absorbed ? 'combat_block' :
       event.dealt > 0 ? 'combat_damage' : null;
     if (follow) schedule(() => { if (playback === run) sfx(follow); }, 200);
   }
@@ -114,6 +114,7 @@ export function createCombatView(dialog, session, cardsById, {
       case 'strike': strikeCues(event, run); break;
       case 'regeneration': sfx('combat_regenerate'); break;
       case 'settlement': settlementCue(event.outcome); break;
+      case 'combat_obligation': if (event.paid > 0) sfx('crystal_loss'); break;
       case 'landing_toll': if (event.paid > 0 || event.amount > 0) sfx('crystal_loss'); break;
       default: {
         const cue = followupCue(event);
@@ -440,11 +441,22 @@ export function createCombatView(dialog, session, cardsById, {
     return [land, ...returns].join(' ');
   }
 
+  function paymentDetail(event) {
+    if (event.status === 'pending') return `${event.paid} C paid; ${event.remaining} C still owed. Liquidation required.`;
+    if (event.status === 'queued') return 'Payment follows earlier obligations.';
+    if (event.status === 'bankruptcy') return `${event.paid} C paid; ${event.forgiven} C forgiven. Bankruptcy recovery at Base.`;
+    return 'Paid in full.';
+  }
+
   function tollText(event) {
-    if (!event) return 'No landing toll.';
-    const detail = event.status === 'pending' ? `${event.paid} C paid; ${event.remaining} C still owed. Liquidation required.` :
-      event.status === 'bankruptcy' ? `${event.paid} C paid; ${event.forgiven} C forgiven. Bankruptcy recovery at Base.` : 'Paid in full.';
-    return `Landing toll: ${event.amount} C. ${detail}`;
+    return event ? `Landing toll: ${event.amount} C. ${paymentDetail(event)}` : 'No landing toll.';
+  }
+
+  function combatObligationText(event) {
+    const { amount, debtor, creditor, source } = event.obligation;
+    const sourceName = source.name === source.cardId ? cardName(source.cardId) : source.name;
+    const recipient = creditor ? actorName(creditor) : 'the bank';
+    return `${sourceName} requires a ${amount} C payment from ${actorName(debtor)} to ${recipient}. ${paymentDetail(event)}`;
   }
 
   function eventHeading(event) {
@@ -495,6 +507,7 @@ export function createCombatView(dialog, session, cardsById, {
         return `${outcomeTitle[event.outcome]}. ${status}.${noReply}`;
       }
       case 'settlement': return settlementText(event);
+      case 'combat_obligation': return combatObligationText(event);
       case 'landing_toll': return tollText(event);
       default: return combatEffectText(event, fighters, true, cardName);
     }
@@ -534,8 +547,11 @@ export function createCombatView(dialog, session, cardsById, {
     const cleanup = growth ? 'Temporary protection expires. Permanent Max Health gained from Creature assist persists on the board.' :
       'Combat bonuses apply only to this battle. Temporary protection is removed; remaining persistent Health is kept after any regeneration.';
     panel.append(node('p', `${activation}Deployment: ${record.deploymentCost} C · Equipment: ${costs}. ${consumption}`),
-      node('p', cleanup + (suppressed ? ' Suppressed Health returns to survivors.' : '')),
-      node('p', tollText(toll), 'combat-context'));
+      node('p', cleanup + (suppressed ? ' Suppressed Health returns to survivors.' : '')));
+    for (const event of record.events) {
+      if (event.type === 'combat_obligation') panel.append(node('p', combatObligationText(event), 'combat-context'));
+    }
+    panel.append(node('p', tollText(toll), 'combat-context'));
     const details = node('details', undefined, 'combat-transcript');
     details.append(node('summary', 'Inspect battle events'));
     const list = node('ol', undefined, 'combat-strikes');
@@ -563,7 +579,7 @@ export function createCombatView(dialog, session, cardsById, {
       if (playback !== run || current !== result) return;
       const event = record.events[i];
       if (!event) { showResult(result); return; }
-      const settled = event.type === 'settlement' || event.type === 'landing_toll';
+      const settled = event.type === 'settlement' || event.type === 'combat_obligation' || event.type === 'landing_toll';
       body.replaceChildren(node('p', battleLocation(result.encounter, settled ? settlement.level : undefined), 'combat-context'));
       const target = event.target ?? (event.type === 'poison' || event.type === 'death_sentence' ||
         event.type === 'equipment_self_destruction' ? event.role : null);

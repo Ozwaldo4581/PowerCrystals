@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–8 are implemented. The 364-card ordinary catalog includes 25 Increment 8 additions. The next increment generalizes economy obligations and card costs so paid combat responses can share the same settlement rules. [Actual activation roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33g-activation) · [Increment 8 completion report](INCREMENT_8_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
+Increments 1–9 are implemented. Increment 9 prepares shared obligation, price and protection rules for later card effects. The ordinary catalog contains 364 cards. Increment 10 extends ordered combat events. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 9 completion report](INCREMENT_9_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–8 are implemented. The 364-card ordinary catalog includes 25 Incr
 
 ## Recommended increments
 
-The first eight counts record actual ordinary card activations. Later counts estimate additions after earlier releases, assuming preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
+The first nine counts record actual ordinary card activations. Later counts estimate additions after earlier releases, assuming preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -23,14 +23,14 @@ The first eight counts record actual ordinary card activations. Later counts est
 | 6 | Expand move, arrival and command options ✓ | 45 | 1 Rival-only, reserved |
 | 7 | Wire entry actions, global gates and price rules ✓ | 24 | — |
 | 8 | Complete bounded combat follow-ups ✓ | 25 | — |
-| 9 | Generalize economy obligations and the card-cost lifecycle | 0 | — |
+| 9 | Generalize economy obligations and the card-cost lifecycle ✓ | 0 | — |
 | 10 | Extend the ordered combat event pipeline | 59 | 2 Rival-only |
 | 11 | Implement typed forms and replacement | 26 | 5 named forms |
 | 12 | Extend hand, deck and conditional action systems | 12 (1 source hold) | 2 Rival-only |
 | 13 | Finish shared global rules and cross-system cards | 4 (1 source hold) | — |
 | 14 | Release complete general creature pools | 4 | — |
 
-In the later roadmap, generalize debt and commitment rules first so paid responses can share the same settlement path. Ordered combat follows because it unlocks the most remaining cards and supplies the death, status and equipment events that transformations rely on. Next complete typed forms and explicit replacements, then private deck choices and spell continuations. Finish cross-system global restrictions and general random pools after their target cohorts and event consumers are verified.
+Ordered combat supplies the death, status and equipment events that transformations rely on. Next complete typed forms and explicit replacements, then private deck choices and spell continuations. Finish cross-system global restrictions and general random pools after their target cohorts and event consumers are verified.
 
 The general random effects stay behind the full 244-card ordinary creature pool. Fixed named pools can ship earlier once their exact endpoints work. When ordinary creature cards depend on each other’s forms, ship the verified connected set together. Require every documented outcome to be supported before enabling a general random effect. [GDD transformation rules](Power_Crystals_GDD_v1_2.md#b3-transformations-copies-and-generated-cards)
 
@@ -277,22 +277,24 @@ The 42 remaining projected cards plus Cutthroat, Storm Lord and Rune Mage are ac
 
 ### 9. Generalize economy obligations and the card-cost lifecycle
 
-| Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
+| Shared mechanic | Needed by | Activated here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
 | General debt, creditor and settlement events | 8 | 0 | High / High | Bank income, bounded theft and existing share operations, Shared destruction count and simple provenance |
 | Extended card-cost and automatic protection ordering | 5 | 0 | Medium / High | Base-expiring price and narrow global cost modifiers, Target, Health, toll, level and invasion gates |
 
-**General debt, creditor and settlement events.** Generalize pending debt from a landing toll to explicit creditors or the bank, including area losses, combat immunity debt and post-combat compulsory effects. Queue simultaneous obligations, retain continuations and expose both to matched Rival and Player liquidations. [rules.js](../rules.js) `settleDebtCash` · [rules.js](../rules.js) `previewLiquidation` · [rules.js](../rules.js) `previewDebtShareSale` · [shares.js](../shares.js)
+**General debt, creditor and settlement events.** Compulsory payments carry a frozen principal, explicit creditor, source event and continuation. Ordered obligations share the existing live share and territory valuations, liquidation rules and bankruptcy recovery. Combat queues obligations during its atomic resolution and presents any mandatory financial decisions at settlement. [Increment 9 completion report](INCREMENT_9_COMPLETION.md) · [Rules](../rules.js) · [Shares](../shares.js)
 
 - Test zero wallet and zero assets, multiple debtors and mid-battle debt.
 - Test mandatory losses versus theft, unpaid toll basis and bankruptcy recovery.
 
-**Extended card-cost and automatic protection ordering.** Build on shared quotes for wider free-casting and protective cancellation. Preserve explicitly eligible targets, costs locked at commitment, surcharge ordering and the exact automatic consumption stage. [rules.js](../rules.js) `checkSpell` · [rules.js](../rules.js) `enterPhase` · [equipment.js](../equipment.js)
+**Extended card-cost and automatic protection ordering.** Shared quotes and commitment support a final wider Free Casting override while still checking separate ownership and discard requirements. Protection checks distinguish target eligibility, effect prevention and automatic cancellation. Preview and Rival evaluation use the shared protection rules. [Card costs](../card-costs.js) · [Protection rules](../status-protections.js) · [Equipment](../equipment.js)
 
 - Test own or opposing single-target effects, explicit cleansing exclusions, area effects bypass and stale quotes.
 - Exercise multiple cost sources and free overrides.
 
 ### 10. Extend the ordered combat event pipeline
+
+Implement in focused, dependency-ordered slices. First define strike, death and reserved-territory checkpoints and source attribution. Add the ordered attack responses through those checkpoints and route paid immunity to the shared obligation queue. Wire cross-phase status hooks at their documented checkpoints, then add the original-source equipment conflict stage before stat preparation. Verify combinations and enable cards only after their complete behavior passes. [Increment 10 implementation sequence](INCREMENT_9_COMPLETION.md#increment-10-implementation-sequence)
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |

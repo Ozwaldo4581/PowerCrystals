@@ -34,7 +34,7 @@ export function createInitialState() {
       };
     }
   }
-  return {
+  const state = {
     rulesProfile: RULES_PROFILE,
     matchId: globalThis.crypto?.randomUUID?.() ?? `match-${Date.now()}-${++matchSequence}`,
     matchResult: null,
@@ -63,7 +63,8 @@ export function createInitialState() {
     pendingDiscard: null,
     lastLanding: null,
     tollObligation: null,
-    spellDebtQueue: null,
+    pendingObligations: [],
+    obligationSettlement: null,
     equipmentDecision: null,
     combatEncounter: null,
     combatResult: null,
@@ -72,6 +73,12 @@ export function createInitialState() {
     destructionCount: 0,
     destructionHistory: [],
   };
+  // Older rules consumers still inspect spell debt progress. Its state now belongs to the shared queue.
+  Object.defineProperty(state, 'spellDebtQueue', { get() {
+    const kind = this.obligationSettlement?.continuation.kind;
+    return kind === 'spell' || kind === 'activated-ability' ? this.obligationSettlement : null;
+  } });
+  return state;
 }
 
 export function totalPower(state, participantId) {

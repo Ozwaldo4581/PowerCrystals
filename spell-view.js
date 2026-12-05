@@ -36,8 +36,9 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     if (!preview.ok) { note.textContent = preview.reason; return; }
     quote = preview;
     const cost = quote.discards.length ? ` Cost includes ${quote.discards.length} discard(s).` : '';
+    const payment = quote.automaticProtection ? ' Confirming still plays the card and pays the listed cost.' : '';
     const next = quote.extraCast ? 'Extra cast: cast again or pass.' : quote.spell.skipRoll && !quote.negated ? '' : 'This ends your Spell phase.';
-    note.textContent = `Target: ${quote.target.label}. ${quote.summary}${cost}${next ? ` ${next}` : ''}${blockedNotes}`;
+    note.textContent = `Target: ${quote.target.label}. ${quote.summary}${cost}${payment}${next ? ` ${next}` : ''}${blockedNotes}`;
     confirm.textContent = `Confirm cast · ${quote.cost} C`;
     confirm.disabled = false;
   }

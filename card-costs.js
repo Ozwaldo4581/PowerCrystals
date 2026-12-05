@@ -15,7 +15,8 @@ function freeSummonsSpaces(state, definition, cardsById) {
 /** Quote crystals only. Ownership and discard requirements use the separate card-use rules. */
 export function quoteCardCost(state, actor, definition, cardsById, usage, adjustment = 0) {
   const printedCost = definition.costCrystals;
-  const statusId = state.participants[actor]?.status?.id;
+  const status = state.participants[actor]?.status;
+  const statusId = status?.id;
   const rarity = definition.rarity;
   const titheFactor = rarity === 'Uncommon' ? 1.5 : rarity === 'Rare' || rarity === 'Special' ? 2 : 1;
   const multipliers = [];
@@ -28,8 +29,10 @@ export function quoteCardCost(state, actor, definition, cardsById, usage, adjust
   }
 
   const multiplied = multipliers.reduce((cost, { factor }) => cost * factor, printedCost);
+  const roundedCost = Math.max(0, Math.floor(multiplied + adjustment));
   const freeSummons = statusId === 'free-summons' && usage === CARD_USE.DEPLOYMENT && definition.kind === 'creature' ?
     freeSummonsSpaces(state, definition, cardsById) : [];
-  const cost = freeSummons.length ? 0 : Math.max(0, Math.floor(multiplied + adjustment));
-  return { printedCost, cost, multipliers, freeSummons };
+  const freeCasting = statusId === 'free-casting' ? status : null;
+  const cost = freeCasting || freeSummons.length ? 0 : roundedCost;
+  return { printedCost, cost, multipliers, freeSummons, ...(freeCasting && { freeCasting }) };
 }

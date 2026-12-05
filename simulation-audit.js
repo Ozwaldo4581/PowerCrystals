@@ -97,14 +97,20 @@ export function createMatchAudit(cards) {
       check(zones.get(battle.defender.instance.instanceId) === `territory ${battle.spaceId}`, 'Reserved defender is not on its land');
       for (const f of [battle.invader, battle.defender]) if (f.equipment) add(f.equipment.instance, 'revealed equipment');
     }
-    const debt = s.tollObligation;
-    if (debt) {
+    const waiting = s.pendingObligations ?? [];
+    const obligations = s.tollObligation ? [s.tollObligation, ...waiting] : waiting;
+    check(new Set(obligations.map(debt => debt.id)).size === obligations.length, 'An obligation appeared twice in the settlement queue');
+    check(waiting.every(debt => debt.status === 'pending' && debt.paid === 0), 'A queued obligation was charged before settlement');
+    for (const debt of obligations) {
       const prev = debts.get(debt.id);
-      check(Object.isFrozen(debt) && [debt.amount, debt.paid, debt.remaining].every(natural) && debt.amount === debt.paid + debt.remaining,
-        'Invalid toll accounting');
+      check(debt.id && debt.source?.name && debt.trigger?.kind && debt.continuation?.kind && debt.continuation?.phase &&
+        sides.includes(debt.debtor) && (debt.creditor === null || sides.includes(debt.creditor)) &&
+        Object.isFrozen(debt) && Object.isFrozen(debt.source) && Object.isFrozen(debt.trigger) && Object.isFrozen(debt.continuation) &&
+        [debt.amount, debt.paid, debt.remaining].every(natural) && debt.amount === debt.paid + debt.remaining, 'Invalid obligation accounting');
       check(!prev || (prev.amount === debt.amount && prev.landingId === debt.landingId && prev.debtor === debt.debtor &&
-        prev.creditor === debt.creditor && debt.paid >= prev.paid && (prev.status !== 'paid' || debt === prev)), 'Toll was repriced, reopened or charged twice');
-      check(debt.status === (debt.remaining ? 'pending' : 'paid'), 'Toll status disagrees with balance');
+        prev.creditor === debt.creditor && prev.source === debt.source && prev.trigger === debt.trigger && prev.continuation === debt.continuation &&
+        debt.paid >= prev.paid && (prev.status !== 'paid' || debt === prev)), 'An obligation was repriced, reopened or charged twice');
+      if (debt === s.tollObligation) check(debt.status === (debt.remaining ? 'pending' : 'paid'), 'Active obligation status disagrees with balance');
       debts.set(debt.id, debt);
     }
     if (s.exchangeVisit) {
@@ -151,7 +157,7 @@ export function createMatchAudit(cards) {
           'Quick action was granted without a normal board action or granted more than once');
         quickGrant = entry;
       }
-      if (entry.quickAction || entry.quickActionEvent === 'declined') {
+      if (entry.quickAction || entry.quickActionEvent === 'declined' || entry.quickActionEvent === 'cancelled') {
         check(quickGrant && ['actor', 'spaceId', 'instanceId'].every(field => entry[field] === quickGrant[field]),
           'Quick action was resolved twice or without a matching grant');
         check(!entry.quickAction || kind === 'command' || invasion === 'movementInvasions', 'Invalid Quick command commitment');
@@ -179,10 +185,11 @@ export function createMatchAudit(cards) {
         'Battle settled twice or without a matching committed invasion');
       encounters.add(encounter);
       check([record.activationCost, record.deploymentCost].every(natural), 'Invalid invasion cost');
-      const payment = record.events.find(e => e.type === 'landing_toll');
-      if (payment) {
-        check(record.kind === 'landing_invasion' && [payment.amount, payment.paid, payment.remaining, payment.forgiven ?? 0].every(natural) &&
-          payment.amount === payment.paid + payment.remaining + (payment.forgiven ?? 0), 'Invalid combat toll settlement');
+      for (const payment of record.events.filter(e => e.type === 'landing_toll' || e.type === 'combat_obligation')) {
+        const amount = payment.type === 'landing_toll' ? payment.amount : payment.obligation.amount;
+        check((payment.type !== 'landing_toll' || record.kind === 'landing_invasion') &&
+          [amount, payment.paid, payment.remaining, payment.forgiven ?? 0].every(natural) &&
+          amount === payment.paid + payment.remaining + (payment.forgiven ?? 0), 'Invalid combat obligation settlement');
       }
       if (record.events.find(e => e.type === 'settlement')?.outcome === 'captured') stats[committed.side].captures++;
       for (const f of Object.values(record.fighters)) if (f.equipment) {

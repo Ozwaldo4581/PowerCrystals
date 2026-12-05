@@ -408,7 +408,10 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       return;
     }
     const choice = decide('discard');
-    if (!choice || !discardCard(state, 'rival', choice.instanceId, pending.drawId).ok) return;
+    if (!choice) return;
+    const discarded = discardCard(state, 'rival', choice.instanceId, pending.drawId);
+    if (!discarded.ok) return;
+    if (discarded.turnEnded || state.matchResult) { afterTurnChange(); return; }
     if (state.pendingDiscard) later(() => continueAfterDiscards(onDone), RIVAL_THINK_MS);
     else {
       if (pending.resumePhase && pending.resumePhase !== PHASES.COMBAT) render(state);
@@ -632,7 +635,14 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     },
     confirmDiscard(instanceId, drawId) {
       const pausedCombat = state?.pendingDiscard?.resumePhase === PHASES.COMBAT;
-      if (!state || cardPresentationPending || state.selectedInstanceId !== instanceId || !discardCard(state, 'player', instanceId, drawId).ok) return false;
+      if (!state || cardPresentationPending || state.selectedInstanceId !== instanceId) return false;
+      const discarded = discardCard(state, 'player', instanceId, drawId);
+      if (!discarded.ok) return false;
+      if (discarded.turnEnded || state.matchResult) {
+        resumeAfterPlayerDraw = undefined;
+        afterTurnChange();
+        return true;
+      }
       const onDone = resumeAfterPlayerDraw;
       if (!pausedCombat || !onDone) render(state);
       if (onDone) {

@@ -78,6 +78,12 @@ Hit effects require a physical attack to deal damage. A surviving creature or we
 
 Poison damages exposed base Health before Regenerates in a battle. Death Sentence destroys its bearer at the end of a qualifying fight when it was already armed at that battle's start. The final survivors determine who holds the territory and whether a landing toll applies. A draw that creates a seventh hand card prompts its owner to discard before the original turn continues. [Status and battle timing](docs/Power_Crystals_GDD_v1_2.md#after-combat-resolution)
 
+## Compulsory payments
+
+Landing tolls and compulsory losses use available crystals first. If a balance remains, the debtor chooses a share sale or territory release through **Sell Assets**. The amount owed stays fixed. Each sale uses the current asset value, and any excess proceeds stay in the debtor's wallet. The decision shows the source, creditor and remaining balance. [Shortage and liquidation rules](docs/Power_Crystals_GDD_v1_2.md#shortage-liquidation-and-bankruptcy)
+
+Releasing territory vacates and resets the land. If a debtor exhausts its assets, the bank forgives the shortfall and returns that participant to Base with 200 crystals. The active debtor finishes mandatory consequences before its turn ends. If the debtor is inactive, the active participant continues its turn. [Shared settlement rules](docs/RULES_OVERRIDES.md#compulsory-obligations-and-automatic-protection)
+
 ## Creature movement
 
 The **Move creature** command ordinarily reaches an adjacent territory. Lynx can also reach any vacant territory. Grove Nymph can reach any vacant Earth territory, and Sky Llama and Sky Wyvern can reach any vacant Air territory. Raven Monk can invade a distant enemy Air territory. Long March adds any legal vacant territory to the affected creature's Move options. The normal ownership, terrain and invasion restrictions still apply.

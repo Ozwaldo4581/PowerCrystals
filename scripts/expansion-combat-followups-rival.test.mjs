@@ -6,8 +6,9 @@ import { validateFixedDecks } from '../fixed-decks.js';
 import { expandRecipe } from '../opening-deal.js';
 import { createPlayableCatalog, validateExpansionCards } from '../playable-catalog.js';
 import { equipmentPlan, pickRival } from '../rival-evaluator.js';
-import { publicBattle, rivalPublicState } from '../rival-public.js';
-import { commitEquipment, commitInvasion, executeTerritoryCommand, PHASES } from '../rules.js';
+import { forkPublic, publicBattle, rivalPublicState } from '../rival-public.js';
+import { commitEquipment, commitInvasion, executeTerritoryCommand, liquidateShares, PHASES, previewDebtShareSale, settleObligations } from '../rules.js';
+import { enqueueObligations } from '../obligations.js';
 import { makeStatus } from '../shared-status.js';
 import { createInitialState } from '../state.js';
 
@@ -56,6 +57,71 @@ test('Rival sees equivalent public choices after either of two sealed equipment 
   assert.deepEqual(first, second);
   assert.equal(Object.hasOwn(first.participants.player, 'drawPile'), false);
   assert.deepEqual(pickRival(first, 'equipment', cards), pickRival(second, 'equipment', cards));
+});
+
+test('Rival forecasts compulsory combat payments from public fighter data', () => {
+  const state = board();
+  occupy(state, 'rival', 'card_16', { attack: 0 });
+  const encounter = battle(state, 'card_16', { attack: 40 });
+  const source = { name: 'Fixture shield', cardId: 'fixture_shield', controller: 'rival' };
+  const withImmunity = costPerPoint => ({ ...encounter, defender: { ...encounter.defender, paidImmunity: { costPerPoint, source },
+    afterCombatPayments: [{ amount: 5, creditorRole: 'invader', source: { cardId: 'fixture_fee' } }] } });
+  const fight = resolveCombat(prepareCombat(withImmunity(2)));
+  const projected = resolveCombat(prepareCombat(publicBattle(withImmunity(2))));
+  assert.deepEqual(projected.obligations, fight.obligations);
+  assert.deepEqual(projected.obligations.map(({ debtor, creditor, amount }) => [debtor, creditor, amount]),
+    [['rival', null, 80], ['rival', 'player', 5]]);
+  const before = structuredClone(state);
+  assert(forecast(state, withImmunity(2), 'defender').score > forecast(state, withImmunity(3), 'defender').score);
+  assert.deepEqual(state, before);
+});
+
+test('Rival uses legal liquidation quotes with ordered public debts and leaves the live queue alone during evaluation', () => {
+  const state = board();
+  state.phase = PHASES.LANDING;
+  state.participants.rival.crystals = 0;
+  state.participants.rival.shares.Fire = 3;
+  state.participants.player.crystals = 50;
+  const payment = (debtor, creditor, amount) => ({ kind: 'post-combat', debtor, creditor, amount,
+    source: { name: 'Fixture payment', privateData: 'concealed selection' }, trigger: { kind: 'after-combat' } });
+  enqueueObligations(state, [payment('rival', null, 35), payment('player', 'rival', 45), payment('rival', null, 20)],
+    { kind: 'combat', phase: PHASES.LANDING });
+  assert(settleObligations(state).blocked);
+
+  const visible = rivalPublicState(state), before = structuredClone(visible);
+  const scratch = forkPublic(visible);
+  assert.notEqual(scratch.pendingObligations, visible.pendingObligations);
+  assert.deepEqual(visible.pendingObligations.map(({ debtor, amount }) => [debtor, amount]), [['player', 45], ['rival', 20]]);
+  assert(!JSON.stringify(visible).includes('concealed selection'));
+  const choice = pickRival(visible, 'debt', cards).quote;
+  assert.deepEqual(visible, before);
+  assert.deepEqual([choice.kind, choice.element, choice.quantity], ['sell', 'Fire', 3]);
+  assert.deepEqual(state.pendingObligations.map(({ paid }) => paid), [0, 0]);
+
+  const liveQuote = previewDebtShareSale(state, 'rival', choice.element, choice.quantity);
+  const settled = liquidateShares(state, 'rival', liveQuote);
+  assert(settled.ok && !settled.blocked);
+  assert.deepEqual(settled.outcomes.map(({ paid }) => paid), [35, 45, 20]);
+  assert.deepEqual([state.participants.player.crystals, state.participants.rival.crystals], [5, 35]);
+});
+
+test('Rival values compulsory activation losses and preserves a targeted Spell Guard during evaluation', () => {
+  const state = board('rival');
+  state.phase = PHASES.LANDING;
+  state.commandSpaces = [spaceId];
+  occupy(state, 'rival', 'card_212');
+  state.participants.player.crystals = 0;
+  state.participants.player.shares.Fire = 40;
+  const choose = () => pickRival(rivalPublicState(state), 'board', cards, action =>
+    action.type === 'pass' || action.command?.kind === 'activate');
+
+  assert.equal(choose().command?.kind, 'activate');
+  const player = state.participants.player;
+  player.status = makeStatus('spell-guard', 'card_329', 'player', 'player', state);
+  const protectedStatus = player.status;
+  assert.equal(choose().type, 'pass');
+  assert.equal(player.status, protectedStatus);
+  assert.deepEqual([player.crystals, player.shares.Fire, state.participants.rival.crystals], [0, 40, 500]);
 });
 
 test('Rival uses a qualifying Temptress hit and the resulting counterstrike in forecasts', () => {

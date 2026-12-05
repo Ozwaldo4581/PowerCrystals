@@ -19,6 +19,7 @@ import { combatStatusModifiers, deployedCombatModifier } from './combat-stat-abi
 import { activeGlobalEffects, combatModifierSources } from './deployed-effects.js';
 import { handCardUse, quoteCardCost } from './card-costs.js';
 import { entryStatusFor, hasQuickAction, resolveNormalEntry } from './entry-actions.js';
+import { projectObligations } from './obligations.js';
 
 // Crystal-equivalent tuning, not legal restrictions or additional rules.
 export const RIVAL_WEIGHTS = Object.freeze({
@@ -116,6 +117,7 @@ function playerStatusValue(s, pid, economy, cards) {
     case 'lap-boost': return (p.checkpoints.A && p.checkpoints.B ? 120 : 25) / (1 + baseDistance(p.position, p.direction) / 12);
     case 'toll-share': return enemyTerritories.reduce((sum, t) => sum + t.toll, 0) / 7;
     case 'free-summons':
+    case 'free-casting':
     case 'double-cost': {
       const without = { ...s, participants: { ...s.participants, [pid]: { ...p, status: null } } };
       return handPriceChange(s, without, pid, cards);
@@ -435,11 +437,30 @@ function handChangeScore(before, after, cards, oldEconomy, newEconomy, usedInsta
   return value;
 }
 
-function projectedDebtScore(unpaid, economy) {
-  return (unpaid ?? []).reduce((value, { debtor, amount }) => {
-    const { ownedValue, shareValue } = economy.participants[debtor];
-    return value + (debtor === R ? -1 : W.rivalDenial) * Math.min(amount, ownedValue + shareValue);
-  }, 0);
+function projectedDebtScore(outcomes, economy, includeCash = false) {
+  if (!outcomes?.length) return 0;
+  const assets = Object.fromEntries(Object.entries(economy.participants).map(([id, { ownedValue, shareValue }]) => [id, ownedValue + shareValue]));
+  const projectedCash = Object.fromEntries(Object.keys(assets).map(id => [id, 0]));
+  const bankrupt = new Set();
+  let score = 0;
+  for (const { obligation: { creditor, debtor }, paid, remaining } of outcomes) {
+    const cash = Math.min(remaining, projectedCash[debtor]);
+    projectedCash[debtor] -= cash;
+    const assetsSold = Math.min(remaining - cash, assets[debtor]);
+    assets[debtor] -= assetsSold;
+    const projectedPayment = cash + assetsSold;
+    const payment = projectedPayment + (includeCash ? paid : 0);
+    score -= directionFor(debtor) * payment;
+    if (creditor) {
+      score += directionFor(creditor) * payment;
+      projectedCash[creditor] += projectedPayment;
+    }
+    if (remaining > projectedPayment && !bankrupt.has(debtor)) {
+      bankrupt.add(debtor);
+      score -= directionFor(debtor) * W.bankruptcy;
+    }
+  }
+  return score;
 }
 
 function unknownDrawValue(handSize, quantity, kind) {
@@ -480,7 +501,7 @@ function directSpellScore(state, action, ctx, projectSpaceId) {
     value += unknownDrawScore(after, owner, result.drawn, quote.target.kind) + direction * (result.created * W.cardUse - result.replaced * 11);
     if (result.renewed) value += direction * Math.min(3, Math.max(0, 6 - state.participants[owner].drawCount)) * 6;
   }
-  return value + projectedDebtScore(resolution.unpaid, nextEconomy) + movementChangeScore(state, after, ctx) +
+  return value + projectedDebtScore(resolution.outcomes, nextEconomy) + movementChangeScore(state, after, ctx) +
     changedStopScore(state, after, ctx) + transportationScore(state, after, resolution, ctx);
 }
 
@@ -592,18 +613,32 @@ export function equipmentPlan(s, battle, role, cards) {
         const itemRecovery = recoveredEquipment - W.rivalDenial * equipmentRecovery(equipmentReturnDestination(fight[enemyRole]), hands.size(P));
         const rivalFunded = rivalCash - cost;
         const equipmentCost = cost * (1 + W.cashUse) - liquidity(rivalFunded) + liquidity(rivalCash) + equipmentValue;
-        let tollEffect = 0;
-        if (role === 'invader' && shape.toll) {
+        let settlementEffect = 0;
+        if (fight.obligations?.length) {
+          const afterPayments = forkPublic({ ...s, participants: gains, territories: { ...s.territories, [battle.spaceId]: tile } });
+          afterPayments.participants[R].crystals = rivalFunded;
+          afterPayments.participants[P].crystals = playerCash - (reply?.cost ?? 0);
+          const toll = shape.toll ? [{ kind: 'toll', debtor: battle.invader.controller, creditor: battle.defender.controller, amount: shape.toll }] : [];
+          const { outcomes } = projectObligations(afterPayments, [...fight.obligations, ...toll]);
+          settlementEffect = projectedDebtScore(outcomes, shape.economy, true);
+          const afterWallet = afterPayments.participants[R].crystals;
+          settlementEffect += liquidity(afterWallet) - liquidity(rivalFunded) + W.cashUse * (afterWallet - rivalFunded);
+          if (role === 'defender' && toll.length) {
+            const previous = landingToll(s, P, battle.spaceId, economy());
+            const funded = { ...s, participants: { ...gains, [P]: { ...gains[P], crystals: playerCash - (reply?.cost ?? 0) } } };
+            settlementEffect -= cashAfterToll(funded, previous, economy(), R, P);
+          }
+        } else if (role === 'invader' && shape.toll) {
           const funded = cost || rivalCash !== wallet ? { ...s, participants: { ...gains, [R]: { ...gains[R], crystals: rivalFunded } } } : s;
-          tollEffect = cashAfterToll(funded, shape.toll, shape.economy, battle.defender.controller);
+          settlementEffect = cashAfterToll(funded, shape.toll, shape.economy, battle.defender.controller);
         } else if (role === 'defender' && battle.kind === INVASION.LANDING && fight.defender.alive &&
           (tile.level !== originalTile.level || tile.status?.id !== originalTile.status?.id)) {
           // Board value already prices the territory's ordinary income. Add the change to this landing payment.
           const previous = landingToll(s, P, battle.spaceId, economy());
           const funded = { ...s, participants: { ...gains, [P]: { ...gains[P], crystals: playerCash - (reply?.cost ?? 0) } } };
-          tollEffect = cashAfterToll(funded, shape.toll, shape.economy, R, P) - cashAfterToll(funded, previous, economy(), R, P);
+          settlementEffect = cashAfterToll(funded, shape.toll, shape.economy, R, P) - cashAfterToll(funded, previous, economy(), R, P);
         }
-        expected += probability * (shape.value - loss + recovery + itemRecovery + hands.score + tollEffect - equipmentCost);
+        expected += probability * (shape.value - loss + recovery + itemRecovery + hands.score + settlementEffect - equipmentCost);
       }
       return expected;
     });
@@ -640,9 +675,18 @@ function debtScore(s, q, ctx) {
   const { ownedValue, shareValue } = nextEconomy.participants[R];
   const uncovered = Math.max(0, q.remaining - shareValue);
   const cannotCover = uncovered > ownedValue; // Even all assets at current quotes could not settle it.
+  let waitingScore = 0;
+  if (s.pendingObligations?.length) {
+    const { creditor } = q.obligation;
+    after.participants[R].crystals = q.bankrupt ? CONFIG.startingCrystals : q.excess;
+    if (creditor) after.participants[creditor].crystals += q.payment;
+    const unsettled = q.remaining && !q.bankrupt ? [{ ...q.obligation, amount: q.remaining, remaining: q.remaining, paid: 0 }] : [];
+    const { outcomes } = projectObligations(after, [...unsettled, ...s.pendingObligations]);
+    waitingScore = projectedDebtScore(outcomes, nextEconomy, true);
+  }
   return -assetLoss + W.dividend * (dividendEdge(after, nextEconomy.market) - dividendEdge(s, ctx.economy.market)) -
     uncovered * W.debtShortfall - (q.remaining - uncovered) * W.coveredDebt - (cannotCover || q.bankrupt ? W.bankruptcy : 0) +
-    Math.min(q.excess, W.reserve - Math.min(W.reserve, r.crystals)) * W.cashUse;
+    Math.min(q.excess, W.reserve - Math.min(W.reserve, r.crystals)) * W.cashUse + waitingScore;
 }
 
 function score(s, a, ctx) {
@@ -679,7 +723,7 @@ function score(s, a, ctx) {
           after.participants[R].hand.push(card);
           value += cardValue(after, R, card, cards, updated);
         }
-        value += projectedDebtScore(applied.unpaid, updated);
+        value += projectedDebtScore(applied.outcomes, updated);
       }
       if (a.type === 'summon' || a.command?.kind === 'exchange') value += changedStopScore(s, after, ctx);
       return value - baseline - (a.type === 'summon' ? W.cardUse : W.commandFriction) -

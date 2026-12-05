@@ -150,7 +150,8 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
       ['Share value', change(previous.shareValue, projected.shareValue)],
       [battle ? 'Total Power after vacating' : 'Total Power', change(previous.totalPower, projected.totalPower)],
     ]) economy.append(node('dt', name), node('dd', value));
-    const result = summary ?? description;
+    const payment = quote.automaticProtection && cost ? ' The listed activation cost still applies.' : '';
+    const result = `${summary ?? description}${payment}`;
     details.append(node('p', result[0].toUpperCase() + result.slice(1), 'command-result'), economy);
     const prices = CHAIN_ELEMENTS.filter(element => before.market[element].price !== after.market[element].price);
     if (prices.length) details.append(node('p', `Share prices · ${prices.map(element => `${element} ${change(before.market[element].price, after.market[element].price)} C`).join(' / ')}`, 'command-chain'));

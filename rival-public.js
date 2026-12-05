@@ -11,12 +11,21 @@ function copyStatus(status) {
   } };
 }
 
+function copyPaymentSource(source) {
+  if (!source) return source;
+  const { name, cardId, instanceId, controller, spaceId } = source;
+  return Object.fromEntries(Object.entries({ name, cardId, instanceId, controller, spaceId }).filter(([, value]) => value !== undefined));
+}
+
 export function publicBattle(battle) {
   const fighter = ({ controller, cardId, cardName, instanceId, instance, affinity, affinities, permanentAttack,
-    permanentCurrentHealth, permanentMaxHealth, adjacencyAttack, terrainBonusHealth }) =>
+    permanentCurrentHealth, permanentMaxHealth, adjacencyAttack, terrainBonusHealth, paidImmunity, afterCombatPayments }) =>
     ({ controller, cardId, cardName, instanceId, instance: copyCard(instance), affinity,
       ...(affinities && { affinities: [...affinities] }), permanentAttack,
-      permanentCurrentHealth, permanentMaxHealth, adjacencyAttack, terrainBonusHealth });
+      permanentCurrentHealth, permanentMaxHealth, adjacencyAttack, terrainBonusHealth,
+      ...(paidImmunity && { paidImmunity: { costPerPoint: paidImmunity.costPerPoint, source: copyPaymentSource(paidImmunity.source) } }),
+      ...(afterCombatPayments && { afterCombatPayments: afterCombatPayments.map(({ amount, debtorRole, creditorRole, source }) =>
+        ({ amount, debtorRole, creditorRole, source: copyPaymentSource(source) })) }) });
   const { kind, spaceId, level, terrain, cost, activationCost, originId, landing, setupSnapshot,
     territoryStatus, territoryLevelRules, statusTiming } = battle;
   return { kind, spaceId, level, terrain, cost, activationCost, originId, landing: copyLanding(landing),
@@ -30,9 +39,19 @@ export function publicBattle(battle) {
 }
 const copyLanding = landing => landing && { id: landing.id, visitor: landing.visitor, spaceId: landing.spaceId };
 
+function copyObligation(debt) {
+  if (!debt) return debt;
+  const { id, kind, debtor, creditor, amount, paid, remaining, status, sourceName, spaceId, landingId, resumePhase, source, trigger, continuation } = debt;
+  return { id, kind, debtor, creditor, amount, paid, remaining, status, sourceName, spaceId, landingId, resumePhase,
+    ...(source && { source: copyPaymentSource(source) }),
+    ...(trigger && { trigger: { kind: trigger.kind, spaceId: trigger.spaceId, landingId: trigger.landingId,
+      originId: trigger.originId, targetId: trigger.targetId, target: trigger.target, role: trigger.role, stage: trigger.stage, attempt: trigger.attempt } }),
+    ...(continuation && { continuation: { kind: continuation.kind, phase: continuation.phase } }) };
+}
+
 export function rivalPublicState(state) {
   const { round, phase, activeParticipant, turnIndex, turnOrder, hasRolled, boardActionUsed, commandSpaces,
-    pendingDiscard, lastLanding, tollObligation, movement, exchangeVisit, equipmentDecision, quickAction } = state;
+    pendingDiscard, lastLanding, tollObligation, pendingObligations, movement, exchangeVisit, equipmentDecision, quickAction } = state;
   return {
     round, phase, activeParticipant, turnIndex, turnOrder: [...turnOrder], hasRolled, boardActionUsed,
     destructionCount: state.destructionCount ?? state.creatureDeaths.length,
@@ -42,7 +61,8 @@ export function rivalPublicState(state) {
       actor: pendingDiscard.actor, drawId: pendingDiscard.drawId, resumePhase: pendingDiscard.resumePhase,
     },
     ...(quickAction && { quickAction: { actor: quickAction.actor, spaceId: quickAction.spaceId, instanceId: quickAction.instanceId } }),
-    lastLanding: copyLanding(lastLanding), tollObligation: tollObligation && { ...tollObligation },
+    lastLanding: copyLanding(lastLanding), tollObligation: copyObligation(tollObligation),
+    pendingObligations: (pendingObligations ?? []).map(copyObligation),
     movement: movement && { participant: movement.participant, index: movement.index, path: [...movement.path],
       kind: movement.kind, value: movement.value, direction: movement.direction,
       ...(movement.directions && { directions: [...movement.directions] }) },
@@ -66,7 +86,7 @@ export function rivalPublicState(state) {
 // never call draw, live movement stepping, equip commitment or combat settlement.
 export function forkPublic(state) {
   return { ...state, log: [], creatureDeaths: [], destructionHistory: [], marketAdjustments: { ...state.marketAdjustments }, commandSpaces: [...state.commandSpaces],
-    areaStatuses: { ...state.areaStatuses },
+    areaStatuses: { ...state.areaStatuses }, pendingObligations: [...(state.pendingObligations ?? [])],
     territories: Object.fromEntries(Object.entries(state.territories).map(([id, tile]) => [id,
       { ...tile, creature: tile.creature && { ...tile.creature } }])),
     participants: Object.fromEntries(Object.entries(state.participants).map(([id, p]) => [id,

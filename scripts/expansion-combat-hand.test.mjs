@@ -188,3 +188,40 @@ test('Hunger Curse destroys the off-turn defender’s hand card before Merman dr
   assert.deepEqual(events[hunger].destroyed, [discarded]);
   assert.equal(events[settlement].equipmentReturns[0].to, 'hand');
 });
+
+test('An off-turn Player resolves combat overflow, acknowledges the battle, and then liquidates to pay for protection', t => {
+  const { state, game, tick, ownerState, equipment, draws } = beginMermanCombat(t, 'player', { forceOverflow: true });
+  const battle = state.combatEncounter;
+  battle.defender.paidImmunity = { costPerPoint: 2, source: { name: 'Paid protection fixture', cardId: 'card_450' } };
+  ownerState.crystals = 0;
+  ownerState.shares.Fire = 10;
+  tick();
+  assert.equal(state.phase, PHASES.DRAW);
+  assert.equal(state.pendingDiscard.actor, 'player');
+  assert.equal(state.tollObligation, null);
+  assert.equal(state.pendingObligations.length, 0);
+  assert.equal(state.battleHistory.length, 0);
+
+  const drawId = draws[1].instanceId;
+  game.inspectCard(drawId);
+  assert(game.confirmDiscard(drawId, drawId));
+  assert(!game.confirmDiscard(drawId, drawId));
+  const result = state.combatResult;
+  const protection = result.fight.obligations[0];
+  assert.equal(state.pendingDiscard, null);
+  assert.equal(state.battleHistory.length, 1);
+  assert.deepEqual(ownerState.spent, [draws[1], equipment]);
+  assert.equal(state.tollObligation.amount, protection.amount);
+  assert.equal(state.activeParticipant, 'rival');
+  assert(!game.previewDebtShareSale('Fire', 10).ok);
+  assert(game.continueCombat(result));
+  assert(!game.continueCombat(result));
+  const sale = game.previewDebtShareSale('Fire', 10);
+  assert(sale.ok && game.confirmRelease(sale));
+  assert(!game.confirmRelease(sale));
+  assert.equal(state.phase, PHASES.LANDING);
+  assert.equal(state.activeParticipant, 'rival');
+  assert.equal(state.battleHistory.length, 1);
+  assert.equal(ownerState.crystals, sale.proceeds - protection.amount + result.toll);
+  assert.deepEqual(ownerState.spent, [draws[1], equipment]);
+});
