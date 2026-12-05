@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–9 are implemented. Increment 9 prepares shared obligation, price and protection rules for later card effects. The ordinary catalog contains 364 cards. Increment 10 extends ordered combat events. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 9 completion report](INCREMENT_9_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
+Increments 1–9 and the first Increment 10 release are implemented. B1 extends ordered combat events and brings the ordinary catalog to 390 cards. Later Increment 10 releases cover defensive responses, cross-phase statuses and equipment conflicts. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 report](INCREMENT_10_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–9 are implemented. Increment 9 prepares shared obligation, price 
 
 ## Recommended increments
 
-The first nine counts record actual ordinary card activations. Later counts estimate additions after earlier releases, assuming preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
+Counts through B1 record actual ordinary card activations. Pending counts carry the original projections, which depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -24,9 +24,9 @@ The first nine counts record actual ordinary card activations. Later counts esti
 | 7 | Wire entry actions, global gates and price rules ✓ | 24 | — |
 | 8 | Complete bounded combat follow-ups ✓ | 25 | — |
 | 9 | Generalize economy obligations and the card-cost lifecycle ✓ | 0 | — |
-| 10 | Extend the ordered combat event pipeline | 59 | 2 Rival-only |
+| 10 | Extend the ordered combat event pipeline | 26 active in B1, 34 original candidates pending | Fire Lily supported, Doomsayer pending |
 | 11 | Implement typed forms and replacement | 26 | 5 named forms |
-| 12 | Extend hand, deck and conditional action systems | 12 (1 source hold) | 2 Rival-only |
+| 12 | Extend hand, deck and conditional action systems | 11 pending (1 source hold) | 2 Rival-only |
 | 13 | Finish shared global rules and cross-system cards | 4 (1 source hold) | — |
 | 14 | Release complete general creature pools | 4 | — |
 
@@ -296,15 +296,17 @@ The 42 remaining projected cards plus Cutthroat, Storm Lord and Rune Mage are ac
 
 Implement in focused, dependency-ordered slices. First define strike, death and reserved-territory checkpoints and source attribution. Add the ordered attack responses through those checkpoints and route paid immunity to the shared obligation queue. Wire cross-phase status hooks at their documented checkpoints, then add the original-source equipment conflict stage before stat preparation. Verify combinations and enable cards only after their complete behavior passes. [Increment 10 implementation sequence](INCREMENT_9_COMPLETION.md#increment-10-implementation-sequence)
 
-| Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
-| --- | ---: | ---: | --- | --- |
-| Ordered hit, death, victory and after-combat events | 55 | 29 | High / High | Bounded combat follow-ups, Shared destruction count and simple provenance |
-| Reflection, absorption and status-only scrolls | 11 | 9 | High / High | Ordered hit, death, victory and after-combat events, General debt, creditor and settlement events |
-| Cross-phase status triggers and suppression | 12 | 10 | High / High | Ordered hit, death, victory and after-combat events, Extended card-cost and automatic protection ordering, Scoped status slots and clocks |
-| Ordered equipment conflicts and permission checks | 14 | 11 | High / High | Ordered hit, death, victory and after-combat events, Bounded attack and defensive payloads |
-| Reserved territory changes during combat | 1 | 0 | Medium / High | Ordered hit, death, victory and after-combat events, Permanent board stats and ordinary land effects, Target, Health, toll, level and invasion gates |
+B1 activates 23 candidates from the ordered-event group, Headsman and Banshee from the status group, and Gravestone ahead of Increment 12. The 34 remaining original candidates include six ordered-event cards with owner-choice, terminal attribution or replacement dependencies. Ancient Bones, Rat Bones and Ashbird require the replacement stage planned for Increment 11. The release roster and source holds remain tracked in coverage. [Increment 10 report](INCREMENT_10_COMPLETION.md#remaining-work)
 
-**Ordered hit, death, victory and after-combat events.** Extend bounded follow-ups into the full attack checkpoint and combat-end rules. Reserve eligible source effects after positive physical damage, order hit payloads, confirm simultaneous deaths, run victory and defeat effects once, and preserve final occupancy, aftermath and toll timing. Track actual damage separately from prevented, reflected and overkill amounts. Attribute pre-strike defeats from hostile Health suppression and other qualifying combat deaths to their source controller before enabling Timed Bounty. [Combat rules](../combat.js) · [Destruction records](../destruction.js) · [Settlement](../rules.js)
+| Shared mechanic | Needed by | Original candidates | Active in B1 | Complexity / interaction risk | Depends on |
+| --- | ---: | ---: | ---: | --- | --- |
+| Ordered hit, death, victory and after-combat events | 55 | 29 | 23 | High / High | Bounded combat follow-ups, Shared destruction count and simple provenance |
+| Reflection, absorption and status-only scrolls | 11 | 9 | 0 | High / High | Ordered hit, death, victory and after-combat events, General debt, creditor and settlement events |
+| Cross-phase status triggers and suppression | 12 | 10 | 2 | High / High | Ordered hit, death, victory and after-combat events, Extended card-cost and automatic protection ordering, Scoped status slots and clocks |
+| Ordered equipment conflicts and permission checks | 14 | 11 | 0 | High / High | Ordered hit, death, victory and after-combat events, Bounded attack and defensive payloads |
+| Reserved territory changes during combat | 1 | 0 | 0 | Medium / High | Ordered hit, death, victory and after-combat events, Permanent board stats and ordinary land effects, Target, Health, toll, level and invasion gates |
+
+**Ordered hit, death, victory and after-combat events.** B1 records physical and numerical scroll damage totals, reserves qualifying Hit effects and confirms deaths in ordered batches before defeat and victory effects. The remaining owner-choice victory effects need a resumable combat decision. Timed Bounty also needs terminal reflection and recoil attribution plus a verified payout for each qualifying death. [Combat rules](../combat.js) · [Destruction records](../destruction.js) · [Settlement](../rules.js)
 
 - Cover valid hits, terminal packets, healing rescue and double strikes.
 - Exercise simultaneous defeats, revenge, self-destruction, suppression, surviving events, origin reservation and toll.
@@ -359,7 +361,7 @@ Implement in focused, dependency-ordered slices. First define strike, death and 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
 | Private inspection and ordered hidden-pile effects | 2 | 2 | High / High | Card-effect draws and renewal, Public hand operations and ordinary card return |
-| Cross-zone returns and removals | 6 | 4 | Medium / High | Private inspection and ordered hidden-pile effects, Ordered hit, death, victory and after-combat events |
+| Cross-zone returns and removals | 6 | 3 pending, Gravestone active in B1 | Medium / High | Private inspection and ordered hidden-pile effects, Ordered hit, death, victory and after-combat events |
 | Spell-caused combat, displacement and structural board moves | 7 | 6 | High / High | Bounded creature movement ranges, Zero results and bounded transport, Permanent and temporary transformations |
 | Multi-step spell choices and composed effects | 1 | 0 | High / High | Spell-caused combat, displacement and structural board moves, Extended card-cost and automatic protection ordering, General debt, creditor and settlement events, Deterministic one-map batches |
 

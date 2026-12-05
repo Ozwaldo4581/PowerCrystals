@@ -20,14 +20,13 @@ function validCreatureDefinition(card) {
     listOf(card.forbiddenEquipment, equipmentTypes);
 }
 
-/** Validate the explicitly enabled ordinary definitions in the runtime asset. */
-export function validateExpansionCards(source) {
+function validateCardAsset(source, availability, rarities) {
   if (source?.schemaVersion !== 1 || !Array.isArray(source.cards)) throw new Error('Invalid expansion catalog.');
   for (const card of source.cards) {
     if (typeof card?.id !== 'string' || !/^card_\d+$/.test(card.id) ||
       typeof card.name !== 'string' || !card.name || typeof card.printedText !== 'string' ||
-      !nonnegativeInteger(card.costCrystals) || !ordinaryRarities.includes(card.rarity)) {
-      throw new Error(`Invalid ordinary expansion definition: ${card?.id}.`);
+      !nonnegativeInteger(card.costCrystals) || !rarities.includes(card.rarity)) {
+      throw new Error(`Invalid ${availability} expansion definition: ${card?.id}.`);
     }
     const valid = card.kind === 'creature' ? validCreatureDefinition(card) :
       card.kind === 'item' ? equipmentTypes.includes(card.itemType) :
@@ -36,6 +35,9 @@ export function validateExpansionCards(source) {
   }
   return source.cards;
 }
+
+export const validateExpansionCards = source => validateCardAsset(source, 'ordinary', ordinaryRarities);
+export const validateRivalOnlyCards = source => validateCardAsset(source, 'Rival-only', ['Special']);
 
 function freezeDefinition(value) {
   if (value && typeof value === 'object') {
@@ -77,15 +79,16 @@ export function createPlayableCatalog(fixedDecks, { ordinary = [], rivalOnly = [
 
 let pending;
 
-async function loadExpansionCards(url) {
+async function loadExpansionCards(url, validate = validateExpansionCards) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Could not open the expansion catalog (HTTP ${response.status}).`);
-  return validateExpansionCards(await response.json());
+  return validate(await response.json());
 }
 
 export function loadPlayableCatalog() {
   pending ??= Promise.all([
     loadFixedDecks(),
+    loadExpansionCards(new URL('./assets/power-crystals-rival-only.json', import.meta.url), validateRivalOnlyCards),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-a.json', import.meta.url)),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-b.json', import.meta.url)),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-c.json', import.meta.url)),
@@ -93,7 +96,8 @@ export function loadPlayableCatalog() {
     loadExpansionCards(new URL('./assets/power-crystals-expansion-e.json', import.meta.url)),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-f.json', import.meta.url)),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-g.json', import.meta.url)),
-  ]).then(([fixedDecks, ...expansions]) => createPlayableCatalog(fixedDecks, { ordinary: expansions.flat() })).catch((error) => {
+    loadExpansionCards(new URL('./assets/power-crystals-expansion-h.json', import.meta.url)),
+  ]).then(([fixedDecks, rivalOnly, ...expansions]) => createPlayableCatalog(fixedDecks, { ordinary: expansions.flat(), rivalOnly })).catch((error) => {
     pending = undefined;
     throw error;
   });

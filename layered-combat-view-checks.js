@@ -2,7 +2,8 @@ import { createCheckReport } from './check-report.js';
 import { createCombatView } from './combat-view.js';
 import { expandRecipe } from './opening-deal.js';
 import { loadPlayableCatalog } from './playable-catalog.js';
-import { checkInvasion, chooseTurnOrder, commitEquipment, commitInvasion, commitRoll, completeInvasion, passSpell, stepMovement } from './rules.js';
+import { acknowledgeCombat, checkInvasion, chooseTurnOrder, commitEquipment, commitInvasion, commitRoll, completeInvasion, passSpell,
+  stepMovement } from './rules.js';
 import { makeStatus } from './shared-status.js';
 import { createInitialState } from './state.js';
 
@@ -38,6 +39,10 @@ function run(cardsById, markup) {
     const cues = [], frames = [], shown = [];
     const view = createCombatView(dialog, {
       previewInvasion(id) { return checkInvasion(state, 'player', id, cardsById); },
+      continueCombat(result) {
+        assert(acknowledgeCombat(state, result), 'acknowledge the committed result');
+        view.render(state);
+      },
     }, cardsById, { reducedMotion: false,
       schedule(fn) { frames.push(fn); return fn; },
       cancel(fn) { const index = frames.indexOf(fn); if (index >= 0) frames.splice(index, 1); },
@@ -241,6 +246,59 @@ function run(cardsById, markup) {
       assert(change >= 0 && toll > change, 'the transcript reports Harvest Plow before the toll');
       equal([h.tile.level, record.events.find(event => event.type === 'settlement').level, h.tile.owner], [3, 3, 'rival'],
         'the occupied territory keeps the increased level through settlement');
+    });
+  });
+
+  check('Confirmed victory shows creature and equipment share awards without repeating them on replay', () => {
+    battle({ invaderId: 'card_47', defenderId: 'card_16', terrain: 'Fire', invaderItem: 'card_263' }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      const victory = h.shown.filter(frame => frame.includes('On Victory'));
+      equal(victory.length, 2, 'both victory sources have a playback frame');
+      assert(victory[0].includes('Crystal Guard') && victory[1].includes('Victory Coin'), 'creature award precedes equipment award');
+      assert(h.shown.findIndex(frame => frame.includes('Destruction Confirmed')) < h.shown.indexOf(victory[0]),
+        'destruction is confirmed before victory awards');
+      equal([h.player.shares.Fire, h.tile.owner, h.state.destructionCount], [15, 'player', 1], 'award and capture commit once');
+      h.button('Replay presentation').click();
+      h.drainFrames();
+      equal([h.player.shares.Fire, h.state.battleHistory.length], [15, 1], 'replay keeps the committed award');
+      assert(h.dialog.open && h.state.combatResult?.record === record, 'result awaits manual acknowledgement');
+      const next = h.button('Continue');
+      const bounds = next.getBoundingClientRect();
+      assert(bounds.left >= 0 && bounds.right <= window.innerWidth && bounds.bottom <= window.innerHeight,
+        'Continue is reachable at the current viewport');
+      next.click();
+      equal([h.state.combatResult, h.player.shares.Fire], [null, 15], 'Continue acknowledges the result without another award');
+    });
+  });
+
+  check('Defeat retaliation confirms a later death before vacancy and skips the landing toll', () => {
+    battle({ invaderId: 'card_18', defenderId: 'card_100', defenderStats: { health: 10 }, terrain: 'Air', level: 3 }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      const confirmed = h.shown.filter(frame => frame.includes('Destruction Confirmed'));
+      const revenge = h.shown.findIndex(frame => frame.includes('On Defeat') && frame.includes('Sulfur Wisp removed'));
+      equal(confirmed.length, 2, 'both deaths appear in playback');
+      assert(h.shown.indexOf(confirmed[0]) < revenge && revenge < h.shown.indexOf(confirmed[1]),
+        'defender death, retaliation and invader death play in that order');
+      equal(h.state.destructionHistory.map(death => death.cardId), ['card_100', 'card_18'], 'retaliation records the later death');
+      equal([h.tile.owner, h.tile.level], [null, 1], 'the territory resets only when it settles vacant');
+      assert(record.events.every(event => event.type !== 'landing_toll') && h.button('Continue'),
+        'vacancy owes no landing toll and waits for dismissal');
+    });
+  });
+
+  check('Blight Knife shows anti-regeneration after a defender regenerates at full persistent Health', () => {
+    battle({ invaderId: 'card_18', defenderId: 'card_188', defenderStats: { attack: 0 },
+      terrain: 'Earth', level: 3, invaderItem: 'card_264' }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      const anti = h.shown.findIndex(frame => frame.includes('Anti-Regeneration') && frame.includes('Blight Knife destroyed Poison Cap'));
+      const confirmed = h.shown.findIndex(frame => frame.includes('Destruction Confirmed'));
+      assert(anti >= 0 && anti < confirmed, 'the equipment effect precedes the confirmed death');
+      equal(h.state.destructionHistory[0].previousStats.health, 50, 'the defender had full persistent Health at destruction');
+      assert(record.events.every(event => event.type !== 'landing_toll') && h.tile.owner === 'player',
+        'anti-regeneration is part of the resolved capture');
     });
   });
 }

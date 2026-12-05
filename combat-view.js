@@ -64,19 +64,22 @@ const outcomeTitle = { captured: 'Territory Captured', retreat: 'Defender Holds'
 const roles = ['invader', 'defender'];
 const roleName = role => role === 'invader' ? 'Invader' : 'Defender';
 const eventTitle = { equipment_reveal: 'Equipment Reveal', prepare: 'Combat Stats Prepared', survival: 'Survival Result',
-  hit_effect: 'Successful Physical Hit', after_combat: 'After Combat', poison: 'Poison', hunger_curse: 'Hunger Curse',
-  death_sentence: 'Death Sentence', equipment_self_destruction: 'Equipment Self-Destruction',
-  regeneration: 'Regeneration', settlement: 'Territory Settlement', combat_obligation: 'Compulsory Combat Payment', landing_toll: 'Landing Toll' };
+  hit_effect: 'Successful Physical Hit', death_checkpoint: 'Destruction Confirmed', defeat_effect: 'On Defeat', victory_effect: 'On Victory',
+  after_combat: 'After Combat', poison: 'Poison', hunger_curse: 'Hunger Curse',
+  death_sentence: 'Death Sentence', creature_self_destruction: 'Creature Self-Destruction', equipment_self_destruction: 'Equipment Self-Destruction',
+  regeneration: 'Regeneration', anti_regeneration: 'Anti-Regeneration', settlement: 'Territory Settlement',
+  combat_obligation: 'Compulsory Combat Payment', landing_toll: 'Landing Toll' };
 const bothAliveAtSetup = ({ health }) => roles.every(role => health[role].alive);
 
 function followupCue(event) {
-  if (event.type === 'poison') return event.lethal ? 'card_destroy' : event.dealt > 0 ? 'combat_damage' : null;
-  if (event.type === 'death_sentence' || event.type === 'equipment_self_destruction' || event.lethal) return 'card_destroy';
+  if (event.type === 'poison' || event.effect === 'base-damage') {
+    return !event.lethal && (event.dealt ?? event.amount) > 0 ? 'combat_damage' : null;
+  }
   if (event.type === 'hunger_curse' && event.count) return 'card_destroy';
-  if (event.type !== 'after_combat') return null;
   if (event.effect === 'destroy-hand-card') return 'card_destroy';
   if (event.effect === 'draw') return 'card_draw';
-  if (event.effect === 'crystals') return 'crystal_gain';
+  if (event.effect === 'crystals' || event.effect === 'crystal-gain' || event.effect === 'steal-crystals') return 'crystal_gain';
+  if (event.effect === 'drain-health') return 'combat_regenerate';
   if (event.effect === 'territory-level' && event.to > event.from) return 'territory_upgrade';
   return null;
 }
@@ -100,7 +103,8 @@ export function createCombatView(dialog, session, cardsById, {
   const hasEquipment = fighters => roles.some(role => fighters[role]?.equipment);
   function strikeCues(event, run) {
     sfx(event.damageType === 'scroll' ? 'combat_scroll' : event.criticalHit ? 'combat_critical' : 'combat_attack');
-    const follow = event.defeated ? 'card_destroy' : event.immunity || event.paidImmunity || event.reduction || event.absorbed ? 'combat_block' :
+    if (event.defeated) return;
+    const follow = event.immunity || event.paidImmunity || event.reduction || event.absorbed ? 'combat_block' :
       event.dealt > 0 ? 'combat_damage' : null;
     if (follow) schedule(() => { if (playback === run) sfx(follow); }, 200);
   }
@@ -110,8 +114,8 @@ export function createCombatView(dialog, session, cardsById, {
   function eventCue(event, run) {
     switch (event.type) {
       case 'equipment_reveal': if (hasEquipment(event.fighters)) sfx('equipment_reveal'); break;
-      case 'prepare': if (!bothAliveAtSetup(event)) sfx('card_destroy'); break;
       case 'strike': strikeCues(event, run); break;
+      case 'death_checkpoint': sfx('card_destroy'); break;
       case 'regeneration': sfx('combat_regenerate'); break;
       case 'settlement': settlementCue(event.outcome); break;
       case 'combat_obligation': if (event.paid > 0) sfx('crystal_loss'); break;
@@ -125,8 +129,7 @@ export function createCombatView(dialog, session, cardsById, {
   // Reduced-motion / fast Rival: no frames, so voice only the decisive moments.
   function summaryCues(record) {
     const settlement = record.events.find(event => event.type === 'settlement');
-    const destroyed = record.events.some(event => (event.type === 'strike' && event.defeated) ||
-      (event.type === 'prepare' && !bothAliveAtSetup(event)));
+    const destroyed = record.events.some(event => event.type === 'death_checkpoint');
     const cues = new Set(record.events.map(followupCue).filter(Boolean));
     if (destroyed) {
       sfx('card_destroy');
@@ -582,7 +585,7 @@ export function createCombatView(dialog, session, cardsById, {
       const settled = event.type === 'settlement' || event.type === 'combat_obligation' || event.type === 'landing_toll';
       body.replaceChildren(node('p', battleLocation(result.encounter, settled ? settlement.level : undefined), 'combat-context'));
       const target = event.target ?? (event.type === 'poison' || event.type === 'death_sentence' ||
-        event.type === 'equipment_self_destruction' ? event.role : null);
+        event.type === 'equipment_self_destruction' || event.type === 'death_checkpoint' ? event.role : null);
       matchup(record.fighters, { revealed: true, prepared: event.type !== 'equipment_reveal', health: event.health,
         stats: settled ? settlement.stats : event.stats, target, settled });
       body.append(update);

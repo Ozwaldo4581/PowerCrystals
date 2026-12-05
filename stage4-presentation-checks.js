@@ -108,8 +108,17 @@ function run({ cardsById }) {
   }
 
   check('Ordinary capture: Mercenary defeats Briar Goblin before retaliation', () => {
-    const { s, tile } = landing(); const result = resolve(s);
-    equal(result.record.events.map(e => e.type), ['equipment_reveal', 'prepare', 'strike', 'survival', 'settlement'], 'ordered committed events');
+    const { s, tile, card } = landing();
+    const defender = tile.creature.instance;
+    const result = resolve(s);
+    equal(result.record.events.map(e => e.type),
+      ['equipment_reveal', 'prepare', 'strike', 'death_checkpoint', 'survival', 'settlement'], 'ordered committed events');
+    const checkpoint = event(result, 'death_checkpoint');
+    equal([checkpoint.role, checkpoint.source], ['defender',
+      { kind: 'combat-strike', actor: 'player', cardId: MERC, instanceId: card.instanceId, equipmentCardId: null,
+        attackType: 'physical', attempt: 1 }], 'the committed strike is credited at the death checkpoint');
+    equal(s.destructionHistory.map(({ instance, source }) => [instance, source]),
+      [[defender, checkpoint.source]], 'the checkpoint records the defeated copy and source once');
     equal([result.outcome, result.fight.strikes.map(strike => [strike.role, strike.attack, strike.dealt]), tile.owner,
       tile.creature.health, tile.creature.maxHealth, result.toll], ['captured', [['invader', 40, 30]], 'player', 40, 40, null], 'capture with no retaliation or toll');
   });

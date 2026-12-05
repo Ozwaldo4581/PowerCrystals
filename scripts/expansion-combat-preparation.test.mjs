@@ -10,7 +10,8 @@ import { recordCreatureDestruction } from '../destruction.js';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const cards = Object.fromEntries(['../Power_Crystals_Fixed_Decks.json', '../assets/power-crystals-expansion-a.json',
-  '../assets/power-crystals-expansion-b.json'].flatMap(file => read(file).cards.map(card => [card.id, card])));
+  '../assets/power-crystals-expansion-b.json', '../assets/power-crystals-rival-only.json']
+  .flatMap(file => read(file).cards.map(card => [card.id, card])));
 
 const cardId = number => `card_${number}`;
 const figure = (number, controller, overrides = {}) => {
@@ -42,6 +43,54 @@ function item(number, wearer) {
 }
 
 const combatStats = fighter => [fighter.combatAttack, fighter.exposedBaseHealth + fighter.temporaryBonusHealth];
+
+test('Fire Lily assigns Attack from its own Fire and Earth land before equipment and adjacency', () => {
+  const deployed = [land(96, 'player', 'Fire'), land(18, 'player', 'Earth'), land(19, 'player', 'Earth'),
+    land(16, 'player', 'Water'), land(245, 'player', 'Multi'), land(238, 'rival', 'Fire'), land(112, 'rival', 'Air')];
+  const battle = setup(240, 240, { deployed, invader: { adjacencyAttack: 10 } });
+  const prepared = prepareCombat(battle, { invader: item(288, 240) });
+  assert.deepEqual(combatStats(prepared.invader), [70, 40]);
+  assert.deepEqual(combatStats(prepared.defender), [10, 40]);
+  assert.equal(prepared.invader.permanentAttack, 50);
+  assert.equal(prepared.defender.permanentAttack, 50);
+  assert.equal(prepareCombat(setup(240)).invader.combatAttack, 0);
+});
+
+for (const role of ['invader', 'defender']) {
+  test(`${role} Fire Lily's surviving After combat effect uses actual damage from its own strikes`, () => {
+    const opponent = role === 'invader' ? 'defender' : 'invader';
+    const owner = role === 'invader' ? 'player' : 'rival';
+    const encounter = (permanentAttack, deployed = []) => {
+      const options = { deployed, [opponent]: { permanentAttack, permanentCurrentHealth: 100, permanentMaxHealth: 100 } };
+      return role === 'invader' ? setup(240, 16, options) : setup(16, 240, options);
+    };
+    const sourceEffect = fight => fight.events.find(event => event.type === 'after_combat' && event.sourceCardId === 'card_240');
+    const zero = resolveCombat(prepareCombat(encounter(0)));
+    assert.equal(zero.attackTotals[role].dealt, 0);
+    assert(zero[role].alive && !zero[opponent].alive);
+    assert.deepEqual([sourceEffect(zero).target, zero.defeats[0].source.actor], [opponent, owner]);
+
+    const physical = resolveCombat(prepareCombat(encounter(0, [land(96, owner, 'Fire')])));
+    assert.equal(physical.attackTotals[role].outgoing.physical, 10);
+    assert(physical[opponent].alive);
+    assert.equal(sourceEffect(physical), undefined);
+
+    const scroll = { [role]: item(274, 240) };
+    const numeric = resolveCombat(prepareCombat(encounter(0), scroll));
+    assert(numeric.attackTotals[role].outgoing.scroll > 0);
+    assert(numeric[opponent].alive);
+    assert.equal(sourceEffect(numeric), undefined);
+
+    const blocked = resolveCombat(prepareCombat(encounter(0), { ...scroll, [opponent]: item(309, 16) }));
+    assert.equal(blocked.attackTotals[role].dealt, 0);
+    assert(blocked[role].alive && !blocked[opponent].alive);
+    assert.equal(sourceEffect(blocked).target, opponent);
+
+    const defeated = resolveCombat(prepareCombat(encounter(60)));
+    assert(!defeated[role].alive && defeated[opponent].alive);
+    assert.equal(sourceEffect(defeated), undefined);
+  });
+}
 
 test('creature stat formulas read opponent equipment, post-commit wallet and standing', () => {
   const poor = prepareCombat(setup(39), { invader: item(288, 39) }).invader;

@@ -14,7 +14,8 @@ import { createInitialState } from '../state.js';
 const fixedDecks = validateFixedDecks(JSON.parse(readFileSync(new URL('../Power_Crystals_Fixed_Decks.json', import.meta.url))));
 const creatureId = 'card_94';
 const creature = { ...fixedDecks.cardsById[creatureId], summonRequirements: { ownedTerrains: ['Fire', 'Fire', 'Earth'], discardCount: 2 } };
-const cards = { ...fixedDecks.cardsById, [creatureId]: creature };
+const [fireLily] = JSON.parse(readFileSync(new URL('../assets/power-crystals-rival-only.json', import.meta.url))).cards;
+const cards = { ...fixedDecks.cardsById, [creatureId]: creature, [fireLily.id]: fireLily };
 const target = 2;
 const ids = copies => copies.map(copy => copy.instanceId);
 
@@ -25,7 +26,7 @@ function place(state, spaceId, actor, cardId = 'card_19') {
   return instance;
 }
 
-function fixture(actor, action) {
+function fixture(actor, action, incomingId = creatureId) {
   const state = createInitialState();
   const opponent = actor === 'player' ? 'rival' : 'player';
   state.activeParticipant = actor;
@@ -34,7 +35,7 @@ function fixture(actor, action) {
   state.hasRolled = true;
   const participant = state.participants[actor];
   participant.position = target;
-  const [incoming, first, chosen, last] = expandRecipe({ [creatureId]: 1, card_286: 3 });
+  const [incoming, first, chosen, last] = expandRecipe({ [incomingId]: 1, card_286: 3 });
   participant.hand = [incoming, first, chosen, last];
   const enemyCard = expandRecipe({ card_286: 1 })[0];
   state.participants[opponent].hand = [enemyCard];
@@ -62,6 +63,30 @@ function fixture(actor, action) {
     return summonCreature(state, actor, incoming.instanceId, cards, discardInstanceIds);
   };
   return { state, participant, opponent, incoming, first, chosen, last, enemyCard, outgoing, command, quote, commit };
+}
+
+for (const action of ['summon', 'invade', 'exchange']) {
+  test(`Rival ${action} requires distinct Fire and Earth land for an explicitly dealt Fire Lily`, () => {
+    const { state, participant, opponent, incoming, quote, commit } = fixture('rival', action, fireLily.id);
+    const before = participant.crystals;
+    const fire = [state.territories[1], state.territories[5]];
+    const earth = state.territories[3];
+    for (const territory of fire) territory.owner = opponent;
+    assert.match(quote().reason, /owned terrain/);
+    assert.equal(commit().ok, false);
+    for (const territory of fire) territory.owner = 'rival';
+    earth.owner = opponent;
+    assert.match(quote().reason, /owned terrain/);
+    assert.equal(commit().ok, false);
+    earth.owner = 'rival';
+    const legal = quote();
+    assert.equal(legal.ok, true, legal.reason);
+    assert.equal(legal.cost, fireLily.costCrystals);
+    assert.equal(legal.awaitingDiscards, false);
+    assert.equal(commit().ok, true);
+    assert.equal(participant.crystals, before - fireLily.costCrystals);
+    assert(!participant.hand.includes(incoming));
+  });
 }
 
 for (const actor of ['player', 'rival']) {

@@ -50,6 +50,7 @@ const creatureStats = {
   card_224: [attack(destructionValue)],
   card_225: [setBoth(randomStat)],
   card_233: [attack(30), health(-10)],
+  card_240: [setAttack(countTerrains(['Fire', 'Earth'], 10))],
   card_245: [setBoth(countTerrains(['Fire', 'Earth'], 15))],
   card_246: [setBoth(countTerrains(['Water', 'Air'], 15))],
 };

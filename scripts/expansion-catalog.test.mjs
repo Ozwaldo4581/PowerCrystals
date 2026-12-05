@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { validateFixedDecks } from '../fixed-decks.js';
-import { createPlayableCatalog, validateExpansionCards } from '../playable-catalog.js';
+import { createPlayableCatalog, validateExpansionCards, validateRivalOnlyCards } from '../playable-catalog.js';
 import { matchDecks, resolveSelectedDeck } from '../match-deck.js';
-import { buildDrawPile } from '../opening-deal.js';
+import { buildDrawPile, dealOpeningHands, startingDecks } from '../opening-deal.js';
 import {
   createProfile, grantVictoryReward, initializeProfile, isRewardEligible, loadProfile,
   PROFILE_KEY, REWARD_CARD_COUNT, rollRewardCards, saveDeck, saveProfile, selectDeck,
 } from '../profile.js';
+import { createInitialState } from '../state.js';
 
 const readJson = async path => JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
 const fixed = validateFixedDecks(await readJson('../Power_Crystals_Fixed_Decks.json'));
@@ -19,25 +20,59 @@ const statusAdditions = validateExpansionCards(await readJson('../assets/power-c
 const movementAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-e.json'));
 const entryAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-f.json'));
 const combatAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-g.json'));
+const orderedCombatAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-h.json'));
+const rivalOnly = validateRivalOnlyCards(await readJson('../assets/power-crystals-rival-only.json'));
 const priorAdditions = [...earlierAdditions, ...layeredAdditions];
 const beforeEntry = [...priorAdditions, ...directAdditions, ...statusAdditions, ...movementAdditions];
 const beforeCombat = [...beforeEntry, ...entryAdditions];
-const additions = [...beforeCombat, ...combatAdditions];
-const catalog = createPlayableCatalog(fixed, { ordinary: additions });
+const beforeOrderedCombat = [...beforeCombat, ...combatAdditions];
+const additions = [...beforeOrderedCombat, ...orderedCombatAdditions];
+const catalog = createPlayableCatalog(fixed, { ordinary: additions, rivalOnly });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
 
 test('The runtime keeps foundation definitions, fixed recipes, and prior reward order', () => {
   assert.equal(decksById, fixed.decksById);
   assert.deepEqual(catalog.generatedCardIds, []);
-  assert.deepEqual(catalog.rivalOnlyCardIds, []);
+  assert.deepEqual(catalog.rivalOnlyCardIds, ['card_240']);
   const base = Object.keys(fixed.cardsById);
   assert.deepEqual(rewardCardIds.slice(0, base.length), base);
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeEntry.length), beforeEntry.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeCombat.length), beforeCombat.map(({ id }) => id));
+  assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeOrderedCombat.length), beforeOrderedCombat.map(({ id }) => id));
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));
+});
+
+test('Fire Lily is available to an explicit Rival recipe while remaining outside ordinary acquisition', () => {
+  const id = 'card_240';
+  const definition = catalog.cardsById[id];
+  assert.deepEqual(definition.affinities, ['Fire', 'Earth']);
+  assert.equal(definition.rarity, 'Special');
+  assert.deepEqual(definition.summonRequirements, { ownedTerrains: ['Fire', 'Earth'], discardCount: 0 });
+  assert(!Object.hasOwn(deckCardsById, id));
+  assert(!rewardCardIds.includes(id));
+  assert(!Object.hasOwn(decksById.starter_fire_earth.recipe, id));
+  assert(!Object.hasOwn(decksById.rival_fixed.recipe, id));
+  assert.throws(() => validateExpansionCards({ schemaVersion: 1, cards: [definition] }), /Invalid ordinary expansion definition/);
+  assert.throws(() => validateRivalOnlyCards({ schemaVersion: 1, cards: [orderedCombatAdditions[0]] }), /Invalid Rival-only expansion definition/);
+
+  const recipe = { ...decksById.rival_fixed.recipe, card_16: decksById.rival_fixed.recipe.card_16 - 1, [id]: 1 };
+  const explicitDecks = { ...decksById, rival_fixed: { ...decksById.rival_fixed, recipe } };
+  const state = createInitialState();
+  dealOpeningHands(state, explicitDecks, () => 0.999);
+  assert.equal(state.participants.rival.hand.length + state.participants.rival.drawPile.length, 50);
+  assert(state.participants.rival.hand.some(copy => copy.cardId === id));
+  assert(!state.participants.player.hand.some(copy => copy.cardId === id));
+  assert.deepEqual(startingDecks(state).rival_fixed.recipe, recipe);
+  assert.equal(buildDrawPile('rival', decksById, () => 0).filter(copy => copy.cardId === id).length, 0);
+
+  const starter = original.decks[original.selectedDeckId];
+  const cards = { ...starter.cards, card_16: starter.cards.card_16 - 1, [id]: 1 };
+  const saved = saveDeck({ ...original, collection: { ...original.collection, [id]: 1 } },
+    { id: 'reserved-deck', name: 'Reserved card deck', cards });
+  assert.throws(() => selectDeck(saved, 'reserved-deck', deckCardsById), /not a legal deck/);
 });
 
 test('Dual-affinity runtime definitions keep both printed affinities and deployment requirements', () => {
@@ -58,7 +93,8 @@ test('Dual-affinity runtime definitions keep both printed affinities and deploym
 
 test('Source holds, deferred cards, and match-only definitions stay outside play and rewards', () => {
   const starter = original.decks[original.selectedDeckId];
-  for (const id of ['card_70', 'card_83', 'card_394', 'card_418', 'card_29', 'card_23_1']) {
+  for (const id of ['card_22', 'card_30', 'card_38', 'card_70', 'card_83', 'card_95', 'card_175', 'card_281', 'card_394',
+    'card_418', 'card_438', 'card_29', 'card_41', 'card_23_1']) {
     assert(!Object.hasOwn(catalog.cardsById, id));
     assert(!Object.hasOwn(deckCardsById, id));
     assert(!rewardCardIds.includes(id));
@@ -310,4 +346,29 @@ test('An Increment 7 selected deck, collection and reward record survive Increme
   assert.equal(next.selectedDeckId, selected.selectedDeckId);
   assert.deepEqual(next.matchRewards['legacy-entry-win'], selected.matchRewards['legacy-entry-win']);
   assert.deepEqual(grantVictoryReward(next, 'combat-win', [], 201).cards, pack);
+});
+
+test('An Increment 9 profile with an Increment 8 card retains its selected deck, rewards and collection', () => {
+  const priorCatalog = createPlayableCatalog(fixed, { ordinary: beforeOrderedCombat });
+  const earned = combatAdditions[0].id;
+  const profile = grantVictoryReward(original, 'increment-9-win', Array(REWARD_CARD_COUNT).fill(earned), 100).profile;
+  const starter = profile.decks[profile.selectedDeckId];
+  const deck = { id: 'increment-9-deck', name: 'Combat follow-ups',
+    cards: { ...starter.cards, card_16: starter.cards.card_16 - 1, [earned]: 1 } };
+  const selected = selectDeck(saveDeck(profile, deck), deck.id, priorCatalog.deckCardsById);
+  const storage = {
+    getItem: () => JSON.stringify(selected),
+    setItem: () => assert.fail('Startup rewrote stored profile'),
+  };
+  const startup = initializeProfile(decksById, storage);
+  assert.deepEqual(startup.profile, selected);
+  assert.deepEqual(resolveSelectedDeck(startup.profile, deckCardsById), resolveSelectedDeck(selected, priorCatalog.deckCardsById));
+  const newId = orderedCombatAdditions[0].id;
+  assert(!priorCatalog.rewardCardIds.includes(newId));
+  const pack = Array(REWARD_CARD_COUNT).fill(newId);
+  const next = grantVictoryReward(startup.profile, 'increment-10-win', pack, 200).profile;
+  assert.deepEqual(next.collection, { ...selected.collection, [newId]: REWARD_CARD_COUNT });
+  assert.deepEqual(next.decks, selected.decks);
+  assert.deepEqual(next.matchRewards['increment-9-win'], selected.matchRewards['increment-9-win']);
+  assert.equal(next.selectedDeckId, selected.selectedDeckId);
 });

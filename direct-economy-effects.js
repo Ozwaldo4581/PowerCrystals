@@ -1,4 +1,6 @@
 import { resetDestructionCount } from './destruction.js';
+import { hasAffinity } from './affinities.js';
+import { deployedCreatureSources } from './deployed-effects.js';
 import { ownedTerritoryCount } from './economy.js';
 import { applySharePriceChange, deriveShareMarket, quoteSharePriceChange, SHARE_ELEMENTS, shareQuantity } from './shares.js';
 
@@ -87,6 +89,12 @@ export function previewEconomySpell(state, actor, spell, target, { cost = 0, car
     case 'territory-income': {
       const gains = affected.map(player => ({ playerId: player.id, amount: ownedTerritoryCount(state, player.id) * spell.amount }));
       return plan(gains.map(({ playerId, amount }) => `${state.participants[playerId].name} gains ${amount} C from the bank.`).join(' '), { gains });
+    }
+    case 'creature-income': {
+      const count = deployedCreatureSources(state).filter(({ cardId }) => hasAffinity(cardsById?.[cardId], spell.affinity)).length;
+      const amount = count * spell.amount;
+      return plan(`Gain ${amount} C from ${count} deployed ${spell.affinity} creatures.`,
+        { gains: [{ playerId: actor, amount }] });
     }
     case 'destruction-income': {
       const count = state.destructionCount ?? state.creatureDeaths?.length ?? 0;

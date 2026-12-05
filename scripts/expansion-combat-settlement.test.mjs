@@ -111,7 +111,9 @@ for (const actor of ['player', 'rival']) {
     assert.equal(state.destructionCount, 1);
     assert.equal(state.destructionHistory[0].instance, giant);
     assert.deepEqual(state.destructionHistory[0].source, { kind: 'status', statusId: 'death-sentence', actor, cardId: 'card_215' });
-    assert.deepEqual(result.record.events.slice(-3).map(event => event.type), ['death_sentence', 'survival', 'settlement']);
+    assert.deepEqual(result.record.events.slice(-4).map(event => event.type),
+      ['death_sentence', 'death_checkpoint', 'survival', 'settlement']);
+    assert.deepEqual(result.record.events.at(-3).source, state.destructionHistory[0].source);
   });
 
   test(`${actor} Doom Giant captures before its normal entry status becomes armed`, () => {
