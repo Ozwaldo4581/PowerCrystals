@@ -3,6 +3,69 @@
 Design references: **Power Crystals GDD v1.2** and **Foundation GDD v0.01**.
 Rules profile: **foundation_v0_1** (unchanged).
 
+## M02 — Post-migration verification
+
+The verified standalone revision is `e3a413c`. The comparison found no migration-related defect requiring a runtime fix. M02 records the verified baseline and follow-up items.
+
+### Executed checks
+
+- A clean `npm ci` installed 13 packages on Node.js 24.22.3 and npm 11.19.1. Vite 7.3.8 compiled 136 modules. Both `npm run dev` and `npm run preview` started successfully.
+- Chromium ran the same automated checks against the original export (`bbc859f`), Vite development, and Vite production preview. The export was served with the same fonts locally and its external startup integrations were blocked. Each named case matched across the three runs. The totals below apply to each run.
+
+  | Checks | Passed | Failed | Skipped |
+  | --- | ---: | ---: | ---: |
+  | Regression runner (32 of 32 suites reported) | 515 | 18 | 0 |
+  | Separate desktop layout page | 23 | 3 | 0 |
+  | Separate desktop inspection page | 68 | 0 | 0 |
+  | Total | 606 | 21 | 0 |
+
+- The standalone runs issued zero external requests and reported zero uncaught page exceptions, console errors, or HTTP errors. Development used 139 local resource URLs and a same-origin hot-reload socket. Preview used 119 local resource URLs. Each run logged three expected warnings from audio error fixtures and three cancelled media requests during iframe teardown.
+- The production simulator completed all 200 matches with zero failures or skips. Each seed matched the export. Development also matched the first batch of 100. The batch starting at `20270701` ended with 2 Player wins and 98 Rival wins. The batch starting at `4294967246`, which crosses the 32-bit seed boundary, ended with 4 Player wins and 96 Rival wins. All games ended at Base, with an average final round of 29.7 and zero draws. The audit covered 2,283 invasions, 729 liquidations, and 289 Exchange trades. Separate deterministic cases exercised the round cap and concession. These win rates describe the seeded test policies.
+
+### Browser interactions
+
+- The static build loaded and started a match from a subdirectory at 1280×720, 390×844, and 844×390 without browser diagnostics.
+- Seven existing presentation suites were also run at 390×844 portrait and 844×390 landscape against the export, development, and production. Every run reported 95 passes and the same four failures already included in the regression runner. Combat controls remained reachable by scrolling.
+- Development and preview passed the live browser matrix at 1280×720, 1920×1080, and 844×390. It exercised the title, collection and deck dialogs, audio controls, board, participant details, hand and Inspector, Match Menu, concession result, and Rematch. All 11 live-match checks also passed at 390×844. The portrait title's Settings, Audio, Select Deck, and deck editor were reachable with emulated touch. Resizing preserved a pending spell target, summon choice, and match state in the menu. With matching fonts, the export, development, and preview portrait title captures matched pixel for pixel, as did portrait match board captures from the export and preview.
+- In development and production Play with fixed rolls, the Player bought two Fire shares for 30 crystals on landing at the Exchange, and the Rival resolved its own visit automatically. The offer, quantity validation, wallet, share totals, and turn handoff passed. Both participants crossed space 12 without trading in a separate scenario. On a later production visit, the Player sold one Fire share for the quoted price and Total Power stayed level.
+- A production Play liquidation covered a 20-crystal toll with 10 crystals in the wallet and 10 owed. After inspecting both territories, the Player previewed releasing space 5 for 100 crystals, with the Fire chain dropping from one to zero. Confirming once cleared ownership and debt, left 90 crystals, and re-enabled End Turn.
+- With a legal scenario seeded in the test browser, rotation preserved a pending equipment choice. Confirming a Sword applied its cost once and captured the intended territory. A seeded Base victory opened all nine reward cards, kept the chosen card viewer open across rotation, and led to the Victory result and title. The collection grew from 50 to 59 cards and retained those quantities and the same saved decks after reload.
+- Isolated browser storage initialized the Starter Deck and 50 owned copies across 26 card IDs. Creating, selecting and editing a second legal deck survived reload. Saving an edit that would leave the selected deck at 49 cards was blocked. A loaded v1 profile without audio settings remained byte-identical until an intentional edit. It kept its original deck ID, card counts, and earlier reward after the edit. A future schema remained byte-identical while the game used an in-memory Starter Deck. Development and preview used independent profiles in the same browser, and opening preview left the development profile intact.
+- Development and preview also verified repeat claims through an existing test-only victory path. The stored reward matched all nine displayed cards, duplicates accumulated to give 59 total copies, and decks stayed intact. Replaying the same match ID before and after a real reload caused no storage writes. The victory, reward open, and reward reveal cues each played once.
+- Development and preview both respected strict autoplay restrictions, started music after a trusted gesture, and reused the same audio element from title to match. The bundled track started near 5 seconds and looped when playback reached the end after a seek. Gain followed Master × channel × cue. Muting paused music and suppressed new cues, and settings survived reload and restored defaults. Using the sliders during a match preserved the active participant, round, phase, die result, token position, and ownership.
+- The Audio Settings pointer interaction played one modal cue. A controlled three-space roll produced 13 dice ticks, one dice result, one departure, two intermediate steps, and one arrival. With an injected soundtrack 404, the game continued with synthesized interface and dice cues and warned once per logical music track.
+
+### Source and build audit
+
+- The audit covered 170 tracked files, including Office document contents, and 126 production files, including 36 HTML pages. It found zero references to the original hosting platform. The built card JSON and soundtrack matched the source assets, and the distribution included both font license notices. Vite is a development dependency. The app uses no external runtime package.
+
+### Existing issues and follow-up
+
+The export and standalone runs reproduced the same 18 fixture failures.
+
+| Suite page | Failed | Observed mismatch |
+| --- | ---: | --- |
+| `stage2-checks.html` | 1 | The Rival overflow case calls a missing `assert` helper. |
+| `stage3-checks.html` | 4 | A Rival invasion leaves the renewal fixture waiting for equipment, and three wallet expectations omit Rival toll payments. |
+| `stage3-command-checks.html` | 1 | The fixture's expected projection omits `shareValue`. |
+| `stage3-debt-checks.html` | 1 | The checkpoint wallet expectation omits a paid Rival toll. |
+| `stage4-presentation-checks.html` | 3 | The Fast Rival result still queues presentation callbacks, and two fixtures lack their expected Equip Sword and Equip Chainmail controls. |
+| `stage5-assist-checks.html` | 1 | The Rival chooses different equipment from the fixture expectation. |
+| `stage6-status-checks.html` | 1 | The fixture collects a landing count that its expected array omits. |
+| `token-movement-checks.html` | 1 | The Turn Controls phase label is Spell when the test expects Move. |
+| `collection-checks.html` | 2 | The fixture's Starter Deck is marked illegal, and the current title menu also includes Audio. |
+| `deck-select-checks.html` | 1 | The expected title menu omits Audio. |
+| `audio-checks.html` | 2 | The registry fixture rejects `victory`, `defeat`, and `draw`. The first modal-open cue is absent in the synthetic click sequence. |
+
+- The three layout failures concern the seventh hand slot at 1280×720 and 1920×1080, plus overflow in the 1920×1080 Turn Controls prompt. The inspection page passed 34 checks at each desktop size.
+- At 390×844, the initial title and the Card Collection grid clip in portrait. The owned-cards panel measured 28 px across with 175 px of scroll width and 150 px cards. The export, development, and preview had identical geometry. Panning in the emulated touch viewport affected which card targets were reachable.
+- The reward card viewer exceeds the viewport height in the fixture at both mobile sizes. Its portrait reward grid is 8 px wider than the viewport. These issues also occur on the export.
+- Muting an already-ringing synthesized cue lets that cue complete. Inspect the cue lifetime and the synthetic modal-open sequence separately from the migration.
+- The Exchange Inspector says a player can trade by passing space 12. The game only offers a trade when movement ends there, as documented in **How to Play**.
+- Some live checklists still refer to the removed Restart Prototype control. The victory checklist also says there are no rewards after a completed match, while an eligible Player victory awards a pack. Reconcile these checklists and the baseline fixture expectations with the shipped game before expanding gameplay.
+- The live run used scripted scenarios. Bankruptcy recovery was covered by deterministic fixtures and simulations, and a Base victory and its reward screen were covered with a seeded browser state. The ordinary Play checklist that calls for two consecutive natural match endings remains open. Steps that require the removed Restart Prototype control could not run.
+- Obtain the separately approved Prompt 5 JSON to perform the independent catalog comparison, and verify rights for the retained soundtrack before distributing it. [Audio Asset Reference](./AUDIO_ASSETS.md)
+
 ## M01 — Standalone Vite migration
 
 - Vite builds the game, the deterministic runner and individual verification pages, the layout and inspector checks, and the seeded simulation. See [README.md](./README.md) for setup and verification routes.

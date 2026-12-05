@@ -40,6 +40,8 @@ On `verification.html`, use **Seeded match simulation** to play through the prod
 
 The verification runner also links to the manual liquidation, Exchange, and match-ending checks. The independent catalog comparison on `stage2-checks.html` requires the original approved catalog JSON supplied by the tester.
 
+Use a separate browser profile or a different local origin when checking saved progress, rewards, or audio settings. The baseline results and outstanding checks are recorded in the [M02 project notes](./PROJECT_NOTES.md#m02--post-migration-verification).
+
 ## Architecture
 
 | Area | Source |
