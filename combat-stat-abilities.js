@@ -91,6 +91,7 @@ const auras = {
   card_153: { affinities: ['Fire', 'Earth'], modifiers: [health(10)] },
   card_166: { affinities: ['Air'], modifiers: [attack(-10)] },
   card_212: { affinities: ['Water', 'Air'], modifiers: [attack(10)] },
+  card_226: { affinities: ['Earth'], modifiers: [health(-10)] },
 };
 
 for (const modifiers of [...Object.values(creatureStats), ...Object.values(itemStats), ...Object.values(combatStatusStats)]) Object.freeze(modifiers);

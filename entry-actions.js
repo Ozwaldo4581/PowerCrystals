@@ -1,6 +1,7 @@
 import { applyStatus, makeStatus } from './shared-status.js';
 
 const entryStatuses = new Map([
+  ['card_54', 'terrain-bond'],
   ['card_127', 'long-march'],
   ['card_130', 'land-ward'],
   ['card_140', 'heavy-toll'],

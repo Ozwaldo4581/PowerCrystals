@@ -5,7 +5,7 @@ import { territoryCommandOptions } from './territory-view.js';
 import { cardNode as node } from './card-detail.js';
 import { movementRule } from './movement-status.js';
 import { statusDeadline, statusDefinition } from './shared-status.js';
-import { creatureCardUseReason } from './status-rule-gates.js';
+import { creatureCardUseReason, enteringCombatStatus, equipmentSelectionBlockReason } from './status-rule-gates.js';
 import { affinityLabel } from './affinities.js';
 import { activeGlobalEffects } from './deployed-effects.js';
 
@@ -172,8 +172,12 @@ export function renderTurn(el, state) {
   let needs = 'Waiting…';
   if (state.matchResult) needs = 'Match complete';
   else if (state.combatResult) needs = 'Continue from the combat result';
-  else if (state.phase === PHASES.EQUIPMENT) needs = state.equipmentDecision.actor === 'player' ? 'Your input: choose equipment or pass' : 'Rival is choosing equipment';
-  else if (state.phase === PHASES.COMBAT) needs = 'Resolving invasion…';
+  else if (state.phase === PHASES.EQUIPMENT) {
+    const { actor, battle, role } = state.equipmentDecision;
+    const blocked = equipmentSelectionBlockReason(enteringCombatStatus(battle, role));
+    if (actor === 'player') needs = blocked ? 'Your input: pass equipment (Paralysis)' : 'Your input: choose equipment or pass';
+    else needs = blocked ? 'Rival is passing equipment (Paralysis)' : 'Rival is choosing equipment';
+  } else if (state.phase === PHASES.COMBAT) needs = 'Resolving invasion…';
   else if (state.phase === PHASES.LANDING_DECISION) {
     const decision = getLandingDecision(state, active?.id);
     needs = decision.ok && !decision.toll ? 'Enemy territory · No toll due' : 'Enemy territory: Invade or Pay Toll';

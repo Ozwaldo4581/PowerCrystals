@@ -4,6 +4,7 @@ import { PHASES, canDiscard, checkSpell, checkSummon, checkInvasion, previewTerr
   previewLiquidation, previewDebtShareSale, previewExchange, commandSpacesFor, creatureNeighbors,
   activatedAbilityOptions, creatureMovementTargets } from './rules.js';
 import { checkEquipment } from './equipment.js';
+import { enteringCombatStatus } from './status-rule-gates.js';
 import { SHARE_ELEMENTS, deriveShareMarket } from './shares.js';
 import { createMatchAudit, requireState } from './simulation-audit.js';
 
@@ -34,7 +35,9 @@ function playerAction(s, game, cards, rng) {
   if (s.combatResult) return run('acknowledge combat', () => game.continueCombat(s.combatResult));
   const decision = s.equipmentDecision;
   if (decision?.actor === PLAYER) {
-    const items = hand.filter(c => checkEquipment(s.participants.player, decision.battle[decision.role].cardId, c.instanceId, cards, s).ok);
+    const { battle, role } = decision;
+    const status = enteringCombatStatus(battle, role);
+    const items = hand.filter(c => checkEquipment(s.participants.player, battle[role].cardId, c.instanceId, cards, s, status).ok);
     const choice = items.length && rng() < .75 ? pick(items).instanceId : null;
     return run('choose Player equipment or pass', () => game.chooseEquipment(decision, choice));
   }

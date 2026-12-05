@@ -24,7 +24,7 @@ import { destroyBoardCreature } from './destruction.js';
 import { creatureMovementActivationOptions, creatureMovementOptions, planCreatureMovementActivation, planCreatureRelocation } from './creature-movement.js';
 import { hasGlobalEffect } from './deployed-effects.js';
 import { activatedAbilityBlockReason, applyBankCredit, applyBonusShare, applyTurnStatusPayment, boardEffectDamage,
-  creatureCardUseReason, deploymentRequirements, hasRemoteCommand, invasionBlockReason, territoryCommandBlockReason,
+  creatureCardUseReason, deploymentRequirements, enteringCombatStatus, hasRemoteCommand, invasionBlockReason, territoryCommandBlockReason,
   territoryLevelChangeReason, tollShareCredit } from './status-rule-gates.js';
 
 export { ownedTerritoryCount, creatureNeighbors };
@@ -433,7 +433,8 @@ export function commitEquipment(state, actor, decision, instanceId, cardsById, r
   const { battle, role } = decision;
   const sealed = sealedEquipment.get(state);
   if (!sealed || Object.hasOwn(sealed, role)) return reject('This equipment choice is already committed.');
-  const choice = checkEquipment(state.participants[actor], battle[role].cardId, instanceId, cardsById, state);
+  const choice = checkEquipment(state.participants[actor], battle[role].cardId, instanceId, cardsById, state,
+    enteringCombatStatus(battle, role));
   if (!choice.ok) return choice;
   if (expected && (!expected.ok || !sameEquipmentQuote(expected.equipment, choice.equipment))) {
     return reject('The equipment cost or card changed. Choose again.');
@@ -447,7 +448,8 @@ export function commitEquipment(state, actor, decision, instanceId, cardsById, r
   const loadout = { invader: sealed.invader, defender: choice.equipment };
   if (sealed.invader) {
     const invader = state.participants[battle.invader.controller];
-    const current = checkEquipment(invader, battle.invader.cardId, sealed.invader.instance.instanceId, cardsById, state);
+    const current = checkEquipment(invader, battle.invader.cardId, sealed.invader.instance.instanceId, cardsById, state,
+      enteringCombatStatus(battle, 'invader'));
     if (!current.ok || !sameEquipmentQuote(sealed.invader, current.equipment)) {
       delete sealed.invader;
       state.equipmentDecision = Object.freeze({ battle, role: 'invader', actor: battle.invader.controller });

@@ -1,6 +1,6 @@
 import { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, opponentAffinities, opponentStat, wearerAffinities } from './combat-abilities.js';
 import { equipmentStatModifiers } from './combat-stat-abilities.js';
-import { creatureCardUseReason } from './status-rule-gates.js';
+import { creatureCardUseReason, equipmentSelectionBlockReason } from './status-rule-gates.js';
 import { CARD_USE, quoteCardCost } from './card-costs.js';
 
 // Only items whose entire printed effect is supported are eligible.
@@ -72,8 +72,10 @@ export function equipmentBonuses(cardId) {
 
 // Shared by authoritative commitments, the private picker, and public-information AI.
 export function checkEquipment(participant, creatureId, instanceId, cardsById,
-  state = { participants: { [participant.id]: participant }, territories: {} }) {
+  state = { participants: { [participant.id]: participant }, territories: {} }, creatureStatus) {
   if (instanceId === null) return { ok: true, equipment: null };
+  const blocked = equipmentSelectionBlockReason(creatureStatus);
+  if (blocked) return { ok: false, reason: blocked };
   const instance = participant.hand.find(copy => copy.instanceId === instanceId);
   if (!instance) return { ok: false, reason: 'Choose a card from your own hand.' };
   const card = cardsById[instance.cardId];

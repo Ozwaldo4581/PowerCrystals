@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_31",
+      "name": "Flying Claw",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Hit effect: Paralysis / Equipment creature",
+      "element": "Neutral",
+      "attack": 10,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_54",
+      "name": "Web Spider",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Hit effect: Paralysis / Status: Terrain Bond",
+      "element": "Neutral",
+      "attack": 30,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_124",
+      "name": "Alchemist",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 50,
+      "printedText": "Activated ability (50 C): Adds Paralysis to target creature.",
+      "element": "Water",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [
+        "Fire"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_139",
+      "name": "Sea Monk",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Defensive / During combat: No effects or abilities can be used during combat.",
+      "element": "Water",
+      "attack": 20,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [
+        "Fire",
+        "Earth"
+      ],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_218",
+      "name": "Winged Duelist",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "First strike / Hit effect: Paralysis",
+      "element": "Air",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_226",
+      "name": "Riddle Sphinx",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 80,
+      "printedText": "Hit effect: Confusion / Combat modifier: Health-10 to Earth creatures.",
+      "element": "Air",
+      "attack": 40,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [
+        "Earth"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air"
+        ],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_371",
+      "name": "Bare Knuckles",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "No effects or abilities can be used during combat on the target territory. / Extra cast",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_418",
+      "name": "Stun Curse",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Adds Paralysis to target creature. / Extra cast",
+      "spellType": "Single-target status"
+    }
+  ]
+}

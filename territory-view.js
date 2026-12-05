@@ -6,6 +6,7 @@ import { cardNode as node } from './card-detail.js';
 import { checkEquipment } from './equipment.js';
 import { createDeploymentDiscardPicker } from './deployment-cost-view.js';
 import { statusDefinition } from './shared-status.js';
+import { enteringCombatStatus, equipmentSelectionBlockReason } from './status-rule-gates.js';
 import { CARD_USE, quoteCardCost } from './card-costs.js';
 import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
 
@@ -117,10 +118,14 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
       const name = fighter => cardsById[fighter.cardId].name;
       const equipmentState = { ...state, territories: { ...state.territories,
         [originId]: { ...origin, owner: null, creature: null } } };
-      const options = fighter => {
+      const options = role => {
+        const fighter = battle[role];
+        const status = enteringCombatStatus(battle, role);
+        const blocked = equipmentSelectionBlockReason(status);
+        if (blocked) return blocked;
         const owner = { ...state.participants[fighter.controller], crystals: after.participants[fighter.controller].wallet };
         const legal = owner.hand.flatMap(copy => {
-          const choice = checkEquipment(owner, fighter.cardId, copy.instanceId, cardsById, equipmentState);
+          const choice = checkEquipment(owner, fighter.cardId, copy.instanceId, cardsById, equipmentState, status);
           return choice.ok ? [`${cardsById[copy.cardId].name} (${choice.equipment.assist ? 'Assist · ' : ''}${choice.equipment.cost} C)`] : [];
         });
         return ['Pass', ...new Set(legal)].join(', ');
@@ -132,8 +137,8 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
         ['Moving creature', `${name(invader)} · ATK ${invader.permanentAttack} · HP ${invader.permanentCurrentHealth}/${invader.permanentMaxHealth}`],
         ['Destination', `Space ${battle.spaceId} · ${battle.terrain} · Level ${battle.level}`],
         ['Defender', `${name(defender)} · HP ${defender.permanentCurrentHealth}/${defender.permanentMaxHealth}`],
-        ['Your equipment options', options(invader)],
-        ['Rival equipment options', options(defender)],
+        ['Your equipment options', options('invader')],
+        ['Rival equipment options', options('defender')],
       ]) facts.append(node('dt', label), node('dd', value));
       details.append(node('p', 'The origin becomes vacant and resets to Level 1 even if the invasion fails. The creature never returns there automatically.', 'command-reason'),
         facts, node('p', `${activated ? 'Activated movement' : 'Normal movement'} pays no printed summon cost and creates no landing toll. ` +

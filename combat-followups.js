@@ -3,6 +3,7 @@ import { ABILITY, hasAbility } from './combat-abilities.js';
 import { healCombatHealth, survivingHealth } from './combat-preparation.js';
 import { changePermanentStat, trainPermanentStats } from './permanent-stats.js';
 import { statusDefinition } from './shared-status.js';
+import { hasStatusTargetingImmunity } from './status-protections.js';
 
 const opponent = role => role === 'invader' ? 'defender' : 'invader';
 const equipmentId = fighter => fighter.equipment?.instance?.cardId;
@@ -47,10 +48,20 @@ function destroyHandCard(target, sourceCardId, context) {
     ...(cardId && { cardId, instanceId }) };
 }
 
-function applyCombatStatus(fighters, role, target, id, sourceCardId, context) {
-  if (!fighters[target].alive || !context.applyStatus(role, target, id, sourceCardId)) return null;
+function applyCombatStatus(fighters, role, target, id, sourceCardId, context, allowProvisional = false) {
+  if (!fighters[target].alive && !allowProvisional) return null;
+  if (allowProvisional && !context.explicitlyDestroyed?.(target) && hasStatusTargetingImmunity(fighters[target].cardId)) {
+    return { effect: 'status-resisted', target, statusId: id, reason: 'status-targeting-immunity' };
+  }
+  const status = allowProvisional ? context.applyStatus(role, target, id, sourceCardId, true) :
+    context.applyStatus(role, target, id, sourceCardId);
+  if (!status) return null;
   return { effect: 'status', target, statusId: id };
 }
+
+const statusHit = (id, allowProvisional) => (fighters, role, target, source, context) =>
+  applyCombatStatus(fighters, role, target, id, source, context, allowProvisional);
+const paralysisHit = statusHit('paralysis', true);
 
 function stealCrystals(role, target, amount, context) {
   const stolen = amount > 0 ? context.steal(role, target, amount) : 0;
@@ -69,12 +80,16 @@ function drainHit(fighters, role, _target, _source, context, strike) {
 
 const creatureHitEffects = Object.freeze({
   card_4: (_fighters, role, target, _source, context, strike) => stealCrystals(role, target, strike.dealt * 2, context),
-  card_63: (fighters, role, target, source, context) => applyCombatStatus(fighters, role, target, 'sleep', source, context),
+  card_31: paralysisHit,
+  card_54: paralysisHit,
+  card_63: statusHit('sleep'),
   card_105: (fighters, role, target, _source, context) => !isItem(fighters[role].equipment) &&
     stealCrystals(role, target, context.lap(role) * 20, context),
   card_116: (_fighters, _role, target, source, context) => destroyHandCard(target, source, context),
-  card_166: (fighters, role, target, source, context) => applyCombatStatus(fighters, role, target, 'poison', source, context),
+  card_166: statusHit('poison'),
   card_187: drainHit,
+  card_218: paralysisHit,
+  card_226: statusHit('confusion', true),
   card_228: (fighters, _role, target) => {
     const defender = fighters[target];
     const from = defender.combatAttack;
@@ -117,16 +132,20 @@ export function reserveSuccessfulHit(fighters, strike, context) {
   const { role, target, attempt } = strike;
   const fighter = fighters[role];
   const creature = fighter.cardId, equipment = equipmentId(fighter);
+  const equipmentStatus = fighter.equipment?.hitStatus;
   const sources = [
     { kind: 'creature', id: creature, effect: creatureHitEffects[creature], instantDeath: creatureInstantDeath[creature] },
-    { kind: 'equipment', id: equipment, effect: equipmentHitEffects[equipment], instantDeath: equipmentInstantDeath[equipment] },
+    { kind: 'equipment', id: equipment, effect: equipmentStatus ? statusHit(equipmentStatus, true) : equipmentHitEffects[equipment],
+      instantDeath: equipmentInstantDeath[equipment] },
   ].filter(({ kind, effect, instantDeath }) => (effect || instantDeath) && !effectsSuppressed(context, role, 'hit', kind));
 
   return () => {
-    const checked = new Set();
-    for (const { kind, id: sourceCardId, effect, instantDeath } of sources) {
+    for (const { id: sourceCardId, effect } of sources) {
       const result = effect?.(fighters, role, target, sourceCardId, context, strike);
       if (result) context.emit({ type: 'hit_effect', role, sourceCardId, attempt, ...result });
+    }
+    const checked = new Set();
+    for (const { kind, id: sourceCardId, instantDeath } of sources) {
       if (!instantDeath || checked.has(sourceCardId) || context.explicitlyDestroyed?.(target)) continue;
       const [chance, condition] = instantDeath;
       if (condition && !condition(fighters[target])) continue;
@@ -330,6 +349,7 @@ export function combatFollowupText(event, fighters, cardNameById) {
         `${event.lethal ? (recipient ? ' and destroyed it' : ' and was destroyed') : ''}.`;
     }
     case 'status': return `${source} applied ${statusDefinition(statusId)?.name ?? statusId} to ${recipient}.`;
+    case 'status-resisted': return `${recipient}’s innate protection prevented ${source} from applying ${statusDefinition(statusId)?.name ?? statusId}.`;
     case 'destroy-hand-card': return `${source} destroyed ${(cardId && cardNameById?.(cardId)) || 'a card'} in ` +
       `${role === target ? 'its controller’s' : 'the opposing'} hand.`;
     case 'crystals': return `${source} earned its controller ${amount} C from damage received.`;

@@ -13,7 +13,7 @@ export function resolveVictoryShareRewards(fighters, role, context, stage) {
 
   const { cardId, amount } = rewards[stage];
   const actual = stage === 'creature' ? fighter.cardId : fighter.equipment?.instance?.cardId;
-  if (actual !== cardId) return;
+  if (actual !== cardId || context.effectSuppressed?.(role, 'victory_effect', stage)) return;
 
   context.grantShares(role, element, amount);
   context.emit({ type: 'victory_effect', role, sourceCardId: cardId, effect: 'share-grant', element, amount });

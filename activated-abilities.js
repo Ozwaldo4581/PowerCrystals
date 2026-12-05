@@ -28,6 +28,7 @@ const abilities = Object.freeze({
   card_104: board(80, 'owned-territory', 'terrain', { terrain: 'Water', ownedByActor: true }),
   card_113: hand(40, 'opposing-hand', 'destroy', { guardScope: 'opposing-player' }),
   card_119: hand(40, 'caster', 'draw', { count: 1, needsHandSpace: true }),
+  card_124: status(50, 'creature', 'paralysis'),
   card_127: board(40, 'creature', 'attack', { delta: -20 }),
   card_134: cleanse(50, 'area'),
   card_143: status(50, 'player', 'roll-zero'),
