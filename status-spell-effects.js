@@ -38,6 +38,7 @@ export const STATUS_SPELLS = Object.freeze({
   card_405: apply('land-ward', 'territory'),
   card_406: apply('wild-form', 'creature'),
   card_412: apply('life-ward', 'area'),
+  card_413: apply('beast-form', 'player'),
   card_414: apply('terrain-bond', 'creature', { extraCast: true }),
   card_416: apply('poison', 'creature', { growth: Object.freeze({ maxHealthDelta: 20, maxHealthCap: 100 }) }),
   card_418: apply('paralysis', 'creature', { extraCast: true }),

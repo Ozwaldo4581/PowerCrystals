@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_293_1",
+      "name": "Reed Stalker",
+      "kind": "creature",
+      "rarity": "Special",
+      "costCrystals": 250,
+      "printedText": "First strike / During combat: Attack+ (number of opponent's cards in hand x10).",
+      "element": "Neutral",
+      "attack": 40,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    }
+  ]
+}

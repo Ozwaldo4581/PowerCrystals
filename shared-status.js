@@ -40,6 +40,7 @@ const definitions = {
   'far-command': player('Remote command', 'restriction', 'Your normal command may target any owned territory.', 2),
   'quick-command': player('Remote command', 'restriction', 'Your normal command may target any owned territory.', undefined, 'next-complete-turn'),
   'guard-chant': player('Guard Chant', 'combat', 'Your creatures gain 20 Health in combat.', 4),
+  'beast-form': player('Beast Form', 'combat', 'Your participating creature temporarily becomes Thunder Lizard during combat.', 3),
   'bonus-share': player('Bonus Share', 'economy', 'The bank copies the other player’s qualifying Base bonus to you.', 2),
   'lap-boost': player('Lap Boost', 'economy', 'Your next Base arrival pays 1.5 times the bonus if you qualify for one.', undefined, 'until-base'),
   'free-summons': player('Free Summons', 'economy', 'Pay 0 C to deploy a hand creature if a deployed creature has a higher printed crystal cost.', undefined, 'until-base'),

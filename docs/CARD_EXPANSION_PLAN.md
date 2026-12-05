@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–9 and releases B1–B5 of Increment 10 are implemented. B1 extends ordered combat events. B2 adds ordered defensive responses and Timed Bounty. B3 adds cross-phase statuses and effect-free combat. B4 adds ordered equipment conflicts. B5 adds resumable combat-time controller choices and brings the ordinary catalog to 421 cards. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 report](INCREMENT_10_COMPLETION.md#b5-resumable-combat-time-controller-choices) · [Machine-readable card coverage](catalog/implementation-coverage.json)
+Increments 1–9 and releases B1–B5 of Increment 10 are implemented. B1 extends ordered combat events. B2 adds ordered defensive responses and Timed Bounty. B3 adds cross-phase statuses and effect-free combat. B4 adds ordered equipment conflicts. B5 adds resumable combat-time controller choices. Increment 11 C1–C2 introduces typed combat identities and temporary forms, bringing the ordinary catalog to 425 cards. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 report](INCREMENT_10_COMPLETION.md#b5-resumable-combat-time-controller-choices) · [Increment 11 report](INCREMENT_11_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–9 and releases B1–B5 of Increment 10 are implemented. B1 extend
 
 ## Recommended increments
 
-Counts through B5 record actual ordinary card activations. Pending counts carry the original projections, which depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
+Counts through C1–C2 record actual ordinary card activations. Pending counts depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -25,7 +25,7 @@ Counts through B5 record actual ordinary card activations. Pending counts carry 
 | 8 | Complete bounded combat follow-ups ✓ | 25 | — |
 | 9 | Generalize economy obligations and the card-cost lifecycle ✓ | 0 | — |
 | 10 | Extend the ordered combat event pipeline | 26 active in B1, ten in B2, eight in B3, 11 in B4 and two in B5. Three original candidates pending. | Fire Lily supported, Doomsayer pending |
-| 11 | Implement typed forms and replacement | 26 | 5 named forms |
+| 11 | Implement typed forms and replacement | Four active in C1–C2. 22 original Increment 11 and three carried Increment 10 candidates pending. | Reed Stalker active. Four named forms pending. |
 | 12 | Extend hand, deck and conditional action systems | 11 pending (1 source hold) | 2 Rival-only |
 | 13 | Finish shared global rules and cross-system cards | 4 (1 source hold) | — |
 | 14 | Release complete general creature pools | 4 | — |
@@ -335,13 +335,15 @@ B1 activates 23 candidates from the ordered-event group, Headsman and Banshee fr
 
 ### 11. Implement typed forms and replacement
 
+C1–C2 implements temporary creature, player and equipment transformations on the typed identity lifecycle. Copycat, Ghoul, Beast Form and Shape Belt are active, and Shape Belt has the named match-only Reed Stalker path. C3–C6 retain permanent evolution, fusion, Hit and spell transformations, defeat replacement and finite lookup work. [C1–C2 activation](INCREMENT_11_COMPLETION.md#ordinary-activation) · [Remaining roster](INCREMENT_11_COMPLETION.md#remaining-increment-11-work)
+
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
 | Permanent and temporary transformations | 30 | 21 | High / High | Ordered equipment conflicts and permission checks, Cross-phase status triggers and suppression, Snapshot combat formulas and B/S/T/L Health |
 | Named form generation and defeat replacements | 4 | 3 | High / High | Permanent and temporary transformations, Ordered equipment conflicts and permission checks, Ordered hit, death, victory and after-combat events |
 | Bounded named transformation lookups | 2 | 2 | Medium / Medium | Permanent and temporary transformations |
 
-**Permanent and temporary transformations.** Track entering, current combat and permanent definitions independently. Implement evolution, temporary equipment/creature/status forms, permanent mutation, named copy and restoration rules. Retain or clear status and stats by the documented branch. [combat.js](../combat.js) `describeCombat` · [combat.js](../combat.js) `prepareCombat` · [combat.js](../combat.js) `settleCombat` · [rules.js](../rules.js) `checkDeployment`
+**Permanent and temporary transformations.** Combat tracks entering and permanent definitions, the current form and effective affinity independently. C1–C2 establishes the temporary form order and cleanup. C3 and C4 add permanent evolution, combat and spell callers. Retain or clear status and stats as specified by the effect. [Combat preparation](../combat-preparation.js) · [Combat settlement](../combat.js) · [Deployment rules](../rules.js)
 
 - Test nested form ordering and nonrecursive Copycat snapshots.
 - Check suppressed injury, permanent death, every exit and no accidental entry trigger.
@@ -353,9 +355,9 @@ B1 activates 23 candidates from the ordered-event group, Headsman and Banshee fr
 - Test all five generated ID paths, exact known source IDs, fusion consumes assist once and no entry trigger.
 - Check defeat replacement, full-hand return, counters and both starting-deck exclusions.
 
-**Bounded named transformation lookups.** Implement the exact five-card Dragon Egg draw and Wall Shape’s fixed terrain-to-card lookup. Validate every target and either uniform sampling or deterministic lookup, as printed. [playable-catalog.js](../playable-catalog.js) · [docs/Power_Crystals_GDD_v1_2.md](../docs/Power_Crystals_GDD_v1_2.md)
+**Bounded named transformation lookups.** Implement the exact five-card Dragon Egg draw and Wall Shape’s fixed creature-affinity lookup. Validate every target and use uniform sampling or the caster’s legal constituent-affinity choice as specified. [Playable catalog](../playable-catalog.js) · [GDD named lookups](Power_Crystals_GDD_v1_2.md#b3-transformations-copies-and-generated-cards)
 
-- Check exact ID membership, dual/Neutral terrain cases and unsupported-target activation gate.
+- Check exact ID membership, dual and Neutral creature affinity, a creature on terrain of another element and the unsupported-target activation gate.
 - Verify no fallback to general random generation or an ordinary acquisition path.
 
 ### 12. Extend hand, deck and conditional action systems
@@ -809,7 +811,7 @@ The original appendix listed 23 candidates. Centaur Archer shipped in Increment 
 | --- | --- | --- | --- |
 | `card_29` | War Lion | D | Explicit Rival recipe only |
 | `card_6_1` | Titan Golem | D | Named creation in increment 11 through `card_23_1`, `card_6` |
-| `card_293_1` | Reed Stalker | D | Named creation in increment 11 through `card_293` |
+| `card_293_1` | Reed Stalker | Existing | Temporary combat form from Shape Belt (`card_293`) in C2 |
 | `card_229_1` | Sword Queen | D | Named creation in increment 11 through `card_229` |
 | `card_241` | Rain Nymph | D | Explicit Rival recipe only |
 | `card_334` | Emberquake | B | Explicit Rival recipe only |

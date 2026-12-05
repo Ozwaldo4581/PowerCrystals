@@ -1,0 +1,87 @@
+import { affinitiesOf } from './affinities.js';
+import { combatSuppressionSource } from './combat-abilities.js';
+import { combatRoles, opposingRole } from './combat-events.js';
+import { captureCreatureIdentity } from './creature-transformations.js';
+import { enteringCombatStatus, isParalyzed } from './status-rule-gates.js';
+
+function formSnapshot(fighter) {
+  return Object.freeze({
+    cardId: fighter.cardId,
+    cardName: fighter.cardName ?? fighter.cardId,
+    affinities: Object.freeze(affinitiesOf(fighter).slice()),
+    attack: fighter.currentBaseAttack ?? fighter.permanentAttack,
+    health: fighter.combatForm?.health ?? fighter.permanentCurrentHealth,
+    maxHealth: fighter.currentMaxHealth ?? fighter.permanentMaxHealth,
+  });
+}
+
+const intrinsicForms = {
+  card_13(battle, role) {
+    const opponent = battle[opposingRole(role)];
+    const definition = opponent.identity?.enteringDefinition;
+    return { cardId: definition?.id ?? opponent.cardId, definition };
+  },
+  card_176(battle) {
+    if (battle.territoryStatus) return { cardId: 'card_187' };
+  },
+};
+
+export const hasTemporaryCreatureForm = cardId => Object.hasOwn(intrinsicForms, cardId);
+const playerForms = { 'beast-form': 'card_56' };
+export const playerCombatFormId = statusId => Object.hasOwn(playerForms, statusId) ? playerForms[statusId] : undefined;
+
+function intrinsicForm(battle, fighter, role) {
+  if (!hasTemporaryCreatureForm(fighter.cardId) || isParalyzed(enteringCombatStatus(battle, role))) return;
+  const change = intrinsicForms[fighter.cardId](battle, role);
+  if (change) return { ...change, sourceCardId: fighter.cardId, sourceInstanceId: fighter.instanceId };
+}
+
+const formLayers = [
+  ['intrinsic', intrinsicForm],
+  ['player status', (battle, fighter) => {
+    const participant = battle.setupSnapshot?.participants[fighter.controller];
+    const cardId = playerCombatFormId(participant?.statusId);
+    if (cardId) {
+      const status = participant.playerStatus;
+      return { cardId, sourceCardId: status?.sourceCardId ?? 'card_413', statusId: participant.statusId,
+        ...(status?.appliedBy && { appliedBy: status.appliedBy }) };
+    }
+  }],
+  ['equipment', (_battle, _fighter, _role, equipment) => {
+    if (equipment?.temporaryFormId) {
+      return { cardId: equipment.temporaryFormId, sourceCardId: equipment.instance.cardId,
+        sourceInstanceId: equipment.instance.instanceId };
+    }
+  }],
+];
+
+/** Resolve each temporary form layer once after the original Before combat sources. */
+export function resolveTemporaryCombatForms(battle, beforeCombat) {
+  const fighters = { ...beforeCombat.fighters };
+  const formEvents = [];
+  let suppression = beforeCombat.suppression;
+  for (const [layer, resolve] of formLayers) {
+    for (const role of combatRoles) {
+      if (suppression) break;
+      const fighter = fighters[role];
+      if (fighter.alive === false) continue;
+      const change = resolve(battle, fighter, role, beforeCombat.equipment[role]);
+      if (!change) continue;
+      const { cardId, definition: enteringDefinition, ...source } = change;
+      const definition = enteringDefinition ?? battle.cardDefinitions?.[cardId];
+      if (definition?.kind !== 'creature') throw new Error(`Missing combat form definition for ${cardId}.`);
+      const affinities = Object.freeze(affinitiesOf(definition).slice());
+      const to = Object.freeze({ cardId, cardName: definition.name, affinities,
+        attack: definition.attack, health: definition.health, maxHealth: definition.maxHealth });
+      const identity = fighter.identity ?? captureCreatureIdentity(battle.cardDefinitions?.[fighter.instance?.cardId ?? fighter.cardId]);
+      fighters[role] = Object.freeze({ ...fighter, cardId, cardName: to.cardName, affinities, affinity: affinities.join(' + '), combatForm: to,
+        identity: Object.freeze({ ...identity, combatDefinition: definition }),
+        currentBaseAttack: to.attack, currentMaxHealth: to.maxHealth });
+      formEvents.push(Object.freeze({ type: 'temporary_transformation', role, layer, ...source,
+        permanentCardId: fighter.instance?.cardId ?? beforeCombat.fighters[role].cardId, from: formSnapshot(fighter), to }));
+      suppression = combatSuppressionSource({ ...fighters, territoryStatus: battle.territoryStatus });
+    }
+  }
+  return { combatForms: Object.freeze(fighters), formEvents: Object.freeze(formEvents), suppression,
+    lateFormSuppression: Boolean(suppression && !beforeCombat.suppression) };
+}

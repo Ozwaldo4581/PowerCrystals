@@ -5,8 +5,9 @@ import { activatedAbility } from './activated-abilities.js';
 import { movementDirectionOptions, movementRollRule } from './movement-status.js';
 import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
 import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatSetupOutcomes,
-  equipmentReturnDestination, prepareCombat, resolveBeforeCombat, resolveCombat } from './combat.js';
+  equipmentReturnDestination, landingCaptureEntryDefinition, prepareCombat, resolveBeforeCombat, resolveCombat } from './combat.js';
 import { combatAttackBlockReason, combatEffectSuppressed, combatSuppressionSource } from './combat-abilities.js';
+import { playerCombatFormId } from './combat-forms.js';
 import { poisonDamage } from './combat-hostile-status.js';
 import { combatChanceOutcomes, combatDrawCount } from './combat-events.js';
 import { applyCombatShareChange, applyCombatShareGrants, combatShareChangeForOption } from './combat-victory-shares.js';
@@ -62,8 +63,12 @@ function durationWeight(s, pid, status) {
   return 0.25 + 0.1875 * turns;
 }
 
-function guardedStats(c, territoryStatus, playerStatus, weight) {
+function guardedStats(c, territoryStatus, playerStatus, weight, form) {
   const stats = { attack: c.attack, health: c.health };
+  if (form) {
+    stats.attack += weight * (form.attack - stats.attack);
+    stats.health += weight * (form.health - stats.health);
+  }
   for (const [status, duration] of [[territoryStatus, 1], [playerStatus, weight]]) {
     for (const { changes, value } of combatStatusModifiers(status?.id) ?? []) {
       const average = typeof value === 'number' ? value : mean(value.outcomes);
@@ -83,7 +88,8 @@ function guard(t, id, cards, s, globals) {
   const effectContext = { ...fighter, combatEffectsDisabled: effectFree };
   const terrainHealth = defenderTerrainHealth(def, element, level, t.status, { effectFree });
   const status = s.participants[owner].status;
-  const stats = effectFree ? { attack: c.attack, health: c.health } : guardedStats(c, t.status, status, durationWeight(s, owner, status));
+  const form = cards[playerCombatFormId(status?.id)];
+  const stats = effectFree ? { attack: c.attack, health: c.health } : guardedStats(c, t.status, status, durationWeight(s, owner, status), form);
   if (!effectFree && globals.has('combat-modifier')) {
     const deployedFighter = { ...def, ...fighter, instanceId: c.instance.instanceId };
     for (const { cardId } of combatModifierSources(s, deployedFighter, 'defender')) {
@@ -590,6 +596,8 @@ function equipmentRecovery(destination, handSize) {
 // equivalent; our own exact instances are all checked. Cache shape by outcome
 // and persistent Health, before charging the contemplated equipment.
 export function equipmentPlan(s, battle, role, cards) {
+  // A projected matchup carries public creature IDs. Resolve forms with the public definition map.
+  if (!battle.cardDefinitions) battle = Object.defineProperty({ ...battle }, 'cardDefinitions', { value: cards });
   const enemyRole = role === 'invader' ? 'defender' : 'invader';
   const own = loadouts(s.participants[R], battle[role], cards, false, s, enteringCombatStatus(battle, role));
   const replies = loadouts(s.participants[P], battle[enemyRole], cards, true, s, enteringCombatStatus(battle, enemyRole));
@@ -621,9 +629,9 @@ export function equipmentPlan(s, battle, role, cards) {
           gains = { ...gains, [controller]: { ...recipient, crystals: recipient.crystals + amount } };
         }
         const { crystals: rivalCash } = gains[R], { crystals: playerCash } = gains[P];
-        const capture = battle.kind === INVASION.LANDING && fight.invader.alive && !fight.defender.alive;
-        const hasEntry = capture && (entryStatusFor(fight.invader.cardId) || hasQuickAction(fight.invader.cardId));
-        const key = `${tile.owner}/${tile.level}/${tile.creature?.health}/${tile.creature?.maxHealth}/${tile.creature?.attack}/` +
+        const entry = !fight.defender.alive && landingCaptureEntryDefinition(battle, tile);
+        const hasEntry = entry && (entryStatusFor(entry.id) || hasQuickAction(entry.id));
+        const key = `${tile.owner}/${tile.level}/${tile.creature?.instance.cardId}/${tile.creature?.health}/${tile.creature?.maxHealth}/${tile.creature?.attack}/` +
           `${tile.status?.id}/${tile.status?.appliedBy}/${rivalCash}/${playerCash}` +
           (fight.shareGrants || fight.shareChanges ? `/${JSON.stringify([gains[R].shares, gains[P].shares, marketAdjustments])}` : '') +
           (hasEntry ? `/${equipment?.instance.instanceId}/${reply?.instance.instanceId}` : '');
@@ -639,7 +647,7 @@ export function equipmentPlan(s, battle, role, cards) {
                 return [pid, used ? { ...participant, crystals: participant.crystals - used.cost,
                   hand: participant.hand.filter(copy => copy.instanceId !== used.instance.instanceId) } : participant];
               })) });
-            resolveNormalEntry(after, controller, battle.spaceId, cards[fight.invader.cardId]);
+            resolveNormalEntry(after, controller, battle.spaceId, entry);
           }
           const econ = deriveEconomy(after);
           // Equipment is charged separately from the final position and combat gains.

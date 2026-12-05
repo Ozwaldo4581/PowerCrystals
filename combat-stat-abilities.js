@@ -53,6 +53,7 @@ const creatureStats = {
   card_240: [setAttack(countTerrains(['Fire', 'Earth'], 10))],
   card_245: [setBoth(countTerrains(['Fire', 'Earth'], 15))],
   card_246: [setBoth(countTerrains(['Water', 'Air'], 15))],
+  card_293_1: [attack(measure('opponentHandCount', { factor: 10 }))],
 };
 
 const combatStatusStats = {

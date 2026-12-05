@@ -6,7 +6,8 @@ import { deriveShareMarket, qualifyingShareDividend, quoteShareTrade, shareValue
 import { applyObligationCash, enqueueObligations, hasPendingObligations, projectObligations } from './obligations.js';
 import { ABILITY, INVASION, getCreatureAbility, hasAbility, creatureNeighbors, describeLandingCombat, describeMovementCombat,
   prepareCombat, resolveBeforeCombat, startCombatResolution, settleCombat, commitCombatProgress,
-  recordCombatProgress, recordBattle, combatEffectText, sampleCombatSetup } from './combat.js';
+  landingCaptureEntryDefinition, recordCombatProgress, recordBattle, combatEffectText, sampleCombatSetup } from './combat.js';
+import { creatureWithPrintedStats } from './creature-transformations.js';
 import { combatDrawCount } from './combat-events.js';
 import { activatedAbility } from './activated-abilities.js';
 import { entryEffects, makeEntryStatus, resolveNormalEntry } from './entry-actions.js';
@@ -520,7 +521,7 @@ export function completeInvasion(state, encounter, drawOptions) {
     combat = { encounter, resolution, discardDecisions, drawOptions, loggedEvents: 0 };
     combatBeforeSettlement.set(state, combat);
     const cardName = id => drawOptions?.cardsById?.[id]?.name;
-    for (const event of encounter.equipmentEvents ?? []) {
+    for (const event of [...(encounter.equipmentEvents ?? []), ...(encounter.formEvents ?? [])]) {
       log(state, combatEffectText(event, encounter, false, cardName), 'combat-effect');
     }
   }
@@ -595,11 +596,8 @@ function advanceCombat(state, combat, optionId) {
   const summary = outcome === 'captured' ? `${name(state, owner)} captured space ${spaceId} at level ${state.territories[spaceId].level}.` :
     outcome === 'vacant' ? `Space ${spaceId} became vacant.` : `${name(state, defender.controller)} held space ${spaceId}.`;
   log(state, summary + (returned ? ` The invader returned as a fresh card ${returned === 'spent' ? 'and was discarded.' : 'in hand.'}` : ''), 'combat');
-  const { invader } = encounter;
-  if (outcome === 'captured' && encounter.kind === INVASION.LANDING &&
-    state.territories[spaceId].creature?.instance.instanceId === invader.instanceId) {
-    resolveNormalEntry(state, owner, spaceId, { id: invader.cardId, name: invader.cardName });
-  }
+  const entry = outcome === 'captured' && landingCaptureEntryDefinition(encounter, state.territories[spaceId]);
+  if (entry) resolveNormalEntry(state, owner, spaceId, entry);
   const combatObligations = fight.obligations ? enqueueObligations(state, fight.obligations,
     { kind: 'combat', phase: PHASES.LANDING }) : [];
   const tollObligation = encounter.kind === INVASION.LANDING ?
@@ -1132,7 +1130,7 @@ export function summonCreature(state, actor, instanceId, cardsById, discardInsta
   const participant = state.participants[actor];
   payDeployment(state, actor, result);
   territory.owner = actor;
-  territory.creature = deployAtPrintedStats(instance, definition);
+  territory.creature = creatureWithPrintedStats(instance, definition);
   state.boardActionUsed = true;
   if (actor === 'player') {
     state.selectedSpaceId = spaceId;
@@ -1141,10 +1139,6 @@ export function summonCreature(state, actor, instanceId, cardsById, discardInsta
   log(state, `${participant.name} summoned ${definition.name} on space ${spaceId} (${territory.element}) for ${result.cost} crystals${discardSummary(result)}.`, 'summon');
   resolveNormalEntry(state, actor, spaceId, definition);
   return { ok: true };
-}
-
-function deployAtPrintedStats(instance, definition) {
-  return { instance, attack: definition.attack, health: definition.health, maxHealth: definition.maxHealth };
 }
 
 const reject = reason => ({ ok: false, reason });
@@ -1274,7 +1268,7 @@ function planCommand(state, actor, command, cardsById) {
       if (!exchange.ok) return exchange;
       const { instance, definition } = exchange;
       cost = exchange.cost;
-      changes = { [spaceId]: { creature: deployAtPrintedStats(instance, definition) } };
+      changes = { [spaceId]: { creature: creatureWithPrintedStats(instance, definition) } };
       description = `exchanged ${cardsById?.[creature.instance.cardId]?.name ?? creature.instance.cardId} for ${definition.name} on space ${spaceId}`;
       break;
     }
