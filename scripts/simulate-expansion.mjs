@@ -100,11 +100,22 @@ function createCoverage(additions, observeEntryEffects, observeBattle) {
     }
   }
 
-  return { observeMatch, print, printCommands };
+  function printCardUsage() {
+    for (const [id, value] of Object.entries(usage)) {
+      const observed = sides.map(side => {
+        const fields = ['drawn', 'played', 'fought', 'equipped'].filter(field => value[field].has(side));
+        return `${side}: ${fields.join(', ') || 'none'}`;
+      });
+      console.log(`${id} · ${observed.join(' · ')}`);
+    }
+  }
+
+  return { observeMatch, print, printCommands, printCardUsage };
 }
 
 export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, copiesByKind, defaultCount = 100,
-  showCombatUsage = false, showCommandUsage = false, additionCopies = 1, observeEntryEffects, observeBattle }) {
+  showCombatUsage = false, showCommandUsage = false, showCardUsage = false, additionCopies = 1,
+  preferredFillerIds = [], observeEntryEffects, observeBattle }) {
   const seed = Number(process.argv[2] ?? FIRST_SIMULATION_SEED);
   const count = Number(process.argv[3] ?? defaultCount);
   assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Expected a 32-bit unsigned start seed.');
@@ -114,7 +125,14 @@ export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, 
   const earlier = earlierWaves.flatMap(loadExpansion);
   const additions = loadExpansion(wave);
   const catalog = createPlayableCatalog(fixed, { ordinary: [...earlier, ...additions] });
-  const fillerCards = [...Object.values(fixed.cardsById), ...earlier];
+  const fillerById = new Map([...Object.values(fixed.cardsById), ...earlier].map(card => [card.id, card]));
+  const preferred = preferredFillerIds.map(id => {
+    assert(fillerById.has(id), `Unknown or duplicate preferred filler card: ${id}.`);
+    const card = fillerById.get(id);
+    fillerById.delete(id);
+    return card;
+  });
+  const fillerCards = [...preferred, ...fillerById.values()];
   const recipes = Array.from({ length: recipeCount }, (_, index) =>
     createRecipe(index, recipeCount, additions, fillerCards, copiesByKind, additionCopies));
   assert(additions.every(({ id }) => recipes.some(recipe => Object.hasOwn(recipe, id))));
@@ -155,4 +173,5 @@ export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, 
     coverage.print('equipped', 'item');
   }
   if (showCommandUsage) coverage.printCommands();
+  if (showCardUsage) coverage.printCardUsage();
 }

@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through the ordered combat event portion of Increment 10. Active ID lists distinguish current playability from later work and source holds.",
+  "scope": "Live card coverage through the defensive response portion of Increment 10. Active ID lists distinguish current playability from later work and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "be50bf7 (merged Prompt 34A), with the subsequent audio-only main commit 4d82382",
+    "implementationBase": "9511aae1bdfc18ead412b9cc23c6a5f56e268a81 (merged PR #11, Increment 10 B1)",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
@@ -15,6 +15,7 @@
     "expansionFDefinitions": "../../assets/power-crystals-expansion-f.json",
     "expansionGDefinitions": "../../assets/power-crystals-expansion-g.json",
     "expansionHDefinitions": "../../assets/power-crystals-expansion-h.json",
+    "expansionIDefinitions": "../../assets/power-crystals-expansion-i.json",
     "rivalOnlyDefinitions": "../../assets/power-crystals-rival-only.json"
   },
   "tierLabels": {
@@ -27,14 +28,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 390,
+    "currentlyPlayable": 400,
     "byTier": {
-      "Existing": 391,
+      "Existing": 401,
       "A": 0,
       "B": 2,
       "C": 1,
-      "D": 10,
-      "E": 83
+      "D": 9,
+      "E": 74
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -55,19 +56,19 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 358,
-      "ordinaryRemaining": 1,
-      "remainingTechnicalCandidates": 11
+      "ordinaryActivated": 368,
+      "ordinaryRemaining": 0,
+      "remainingTechnicalCandidates": 10
     },
     "playableByKind": {
-      "creature": 194,
-      "item": 61,
-      "spell": 135
+      "creature": 198,
+      "item": 64,
+      "spell": 138
     },
     "playableByRarity": {
-      "Common": 152,
-      "Uncommon": 128,
-      "Rare": 110
+      "Common": 153,
+      "Uncommon": 130,
+      "Rare": 117
     },
     "registeredRivalOnlyCardIds": [
       "card_240"
@@ -1086,7 +1087,17 @@
         "card_264",
         "card_267",
         "card_279",
-        "card_319"
+        "card_319",
+        "card_32",
+        "card_115",
+        "card_213",
+        "card_242",
+        "card_265",
+        "card_307",
+        "card_312",
+        "card_432",
+        "card_450",
+        "card_394"
       ],
       "activatedRivalOnlyCardIds": [
         "card_240"
@@ -4788,7 +4799,7 @@
         "combat-followups.js",
         "combat-victory-shares.js"
       ],
-      "requiredChanges": "Ordered physical Hit reservation, attack damage accounting, defeat and survival checkpoints and survivor effects are implemented for the registered roster. Timed Bounty still requires verified attribution across terminal reflections, recoil and the remaining combat paths. Replacement forms and destinations are scheduled for Increment 11. Share effects requiring an in-combat owner decision remain pending.",
+      "requiredChanges": "Ordered physical Hit reservation, attack damage accounting, defeat and survival checkpoints and survivor effects are implemented for the registered roster. B2 adds Timed Bounty awards with terminal reflection and self-inflicted recoil attribution. Replacement forms and destinations are scheduled for Increment 11. Share effects requiring an in-combat owner decision remain pending.",
       "verification": [
         "Cover valid hits, terminal packets, healing rescue and double strikes",
         "Exercise simultaneous defeats, revenge, self-destruction, suppression, surviving events, origin reservation and toll"
@@ -4911,7 +4922,8 @@
         "card_264",
         "card_267",
         "card_279",
-        "card_319"
+        "card_319",
+        "card_394"
       ],
       "activatedRivalOnlyCardIds": [
         "card_240"
@@ -4922,11 +4934,12 @@
       "complexity": "High",
       "interactionRisk": "High",
       "currentSupport": [
+        "combat-responses.js",
         "combat.js#resolveCombat",
-        "combat.js#applyDamage",
-        "equipment.js"
+        "equipment.js",
+        "obligations.js"
       ],
-      "requiredChanges": "Run free immunity, full reflection, absorption, paid immunity, half reflection and half reduction in order. Support terminal reflected payloads, status-only scrolls and the documented per-hit responses. Route paid effects into the shared compulsory obligation handling.",
+      "requiredChanges": "Scatter Scroll remains deferred for its relocation and retreat rules. B3 status events remain a separate combat stage.",
       "verification": [
         "Test odd splits, reflected numeric/status payloads, two mirrors, scroll immunity and paid versus free immunity",
         "Verify no recursive hit, reflection or recoil events and correct settlement on simultaneous death"
@@ -4961,7 +4974,17 @@
         "card_450"
       ],
       "initialCandidateIds": [],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_32",
+        "card_115",
+        "card_213",
+        "card_242",
+        "card_265",
+        "card_307",
+        "card_312",
+        "card_432",
+        "card_450"
+      ]
     },
     "status-events": {
       "title": "Cross-phase status triggers and suppression",
@@ -4973,7 +4996,7 @@
         "combat.js#prepareCombat",
         "combat.js#resolveCombat"
       ],
-      "requiredChanges": "Headsman Instant Death and Banshee armed destruction are implemented in the ordered attack and end stages. Complete paralysis, confusion, and effect-free combat while preserving structural permissions, terrain, adjacency and previously paid costs.",
+      "requiredChanges": "The ordered stages implement Headsman Instant Death, Banshee armed destruction and terminal Confusion recoil with self-inflicted source attribution. Complete Paralysis, Confusion application and effect-free combat while preserving structural permissions, terrain, adjacency and previously paid costs.",
       "verification": [
         "Check immune entry/structural effects and spell/ability protections",
         "Test effect-free combat and new forms, Poison before regeneration, arming and per-hit recoil",
@@ -6516,32 +6539,36 @@
       "name": "Floating Mirror",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "One concealed equipment slot and scroll payload resolution exist.",
-        "Existing item category restrictions for Weapon, Armor, Scroll."
+        "Reflects numerical and status-only scroll payloads as a fielded creature or as an Equipment creature, with printed stat transfer in the equipment slot."
       ],
-      "missingRequirements": [
-        "Allow this Equipment creature in the slot and transfer printed stats plus scroll reflection. Pass the reflected payload back once before death checks, prevent re-reflection and preserve physical versus scroll handling."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads",
         "attack-responses"
       ],
-      "recommendedGroup": "attack-responses",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B2",
+        "increment": 10,
+        "mechanicGroup": "attack-responses",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_33",
@@ -9613,33 +9640,37 @@
       "name": "Ferryman",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Armor."
+        "Prevents a qualifying physical attack and queues 2 C per prevented damage point for the controller. Its response takes precedence over Paid Shield if both qualify. One owned Water territory is required for hand deployment."
       ],
-      "missingRequirements": [
-        "Prevent all incoming physical attack damage unless already prevented by a higher-priority response. Charge 2 C per prevented point to Ferryman’s controller. Insufficient wallet does not partially disable immunity; carry the obligation into insolvency handling after atomic combat.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Water territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "advanced-economy",
         "attack-responses"
       ],
-      "recommendedGroup": "attack-responses",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B2",
+        "increment": 10,
+        "mechanicGroup": "attack-responses",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_116",
@@ -13041,19 +13072,19 @@
       "name": "Phantom",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Apply persistent Paid Shield on normal placement. Negate qualifying physical damage and charge the current controller 3 C per point prevented, even when that creates debt after atomic combat; free immunity outranks it."
+      "supportedAbilities": [
+        "Applies persistent Paid Shield on normal placement, protecting from qualifying physical attacks at 3 C per prevented point through the compulsory obligation queue."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
@@ -13061,11 +13092,18 @@
         "advanced-economy",
         "attack-responses"
       ],
-      "recommendedGroup": "attack-responses",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B2",
+        "increment": 10,
+        "mechanicGroup": "attack-responses",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_214",
@@ -14111,23 +14149,19 @@
       "name": "Ice Beast",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Current physical response and damage-pool code accepts amount and affinity-related predicates."
+        "Reflects physical attacks from current Fire, Water, Earth or Air creatures, and qualifies defensively on Water or Air terrain. Hand deployment requires distinct Water and Air territories."
       ],
-      "missingRequirements": [
-        "Reflect qualifying physical Fire, Water, Earth or Air attacker damage. Resolve terminal reflection as a same-hit packet bypassing terrain, applying damage to temporary before base Health without repeating a reflection or hit response; defer death confirmation to the hit checkpoint.",
-        "Count 1 Water, 1 Air distinct owned ordinary territories at summon, landing invasion, and hand exchange. Preview and commit through the same eligibility check; a Creature assist ignores this deployment condition.",
-        "Use dual affinities in shared predicates and defender terrain qualification (Water or Air). Count once in a combined OR test and compare complete sets for exact same-element rules."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -14135,11 +14169,18 @@
         "combat-events",
         "attack-responses"
       ],
-      "recommendedGroup": "attack-responses",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B2",
+        "increment": 10,
+        "mechanicGroup": "attack-responses",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_243",
@@ -14906,31 +14947,37 @@
       "name": "Mirror Pendant",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Set Attack to 0 at the equipment layer, preserving subsequent global modifiers and adjacency.",
-        "Reflect the entire qualifying physical payload to its original attacker unless free full immunity takes precedence. Leave zero damage on the wearer. Consume the attacker's T then B and bypass additional defensive responses and terrain, with no recursive Hit or reflection."
+      "supportedAbilities": [
+        "Assigns Attack to 0 at the equipment layer and reflects all incoming physical attacks as terminal damage."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "combat-events",
         "attack-responses"
       ],
-      "recommendedGroup": "attack-responses",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B2",
+        "increment": 10,
+        "mechanicGroup": "attack-responses",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_266",
@@ -16273,30 +16320,36 @@
       "name": "Sleep Scroll",
       "kind": "item",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Replace the attack with an unblocked zero-damage scroll payload that applies persistent Sleep to the opponent's creature/status slot.",
-        "Implement Sleep's zero toll without preventing attacks, equipment, movement or activation. Maintain scroll immunity/reflection and normal status replacement/clear rules."
+      "supportedAbilities": [
+        "Replaces strikes with a status-only scroll payload. An unblocked connection applies Sleep to the target; a reflected connection applies it to the original attacker."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "attack-responses"
       ],
-      "recommendedGroup": "attack-responses",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B2",
+        "increment": 10,
+        "mechanicGroup": "attack-responses",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_308",
@@ -16432,30 +16485,36 @@
       "name": "Thorn Shield",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Reflect floor(outgoing physical damage ÷ 2) and leave the remainder to the wearer. Resolve terminal reflected damage against attacker T then B, ignoring attacker terrain and further defensive responses.",
-        "Apply one prioritized response, preserve odd damage, settle simultaneous lethal results together, and expose both damage packets to combat review. Ignore scroll attacks."
+      "supportedAbilities": [
+        "Reflects the rounded-down half of incoming physical damage as a terminal packet. The wearer takes the remainder, which can trigger an eligible physical Hit effect."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-events",
         "attack-responses"
       ],
-      "recommendedGroup": "attack-responses",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B2",
+        "increment": 10,
+        "mechanicGroup": "attack-responses",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_313",
@@ -19245,21 +19304,19 @@
       "name": "Bounty",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Shared status clocks support the duration. Ordered combat checkpoints preserve controller provenance for attributable pre-strike Health suppression, qualifying strikes and supported follow-up destruction."
+        "Applies a four-round player status. Each opposing creature death attributed to the beneficiary’s combat source awards 200 C once at its confirmed death checkpoint, including reflection, hostile suppression and later defeat or victory effects."
       ],
-      "missingRequirements": [
-        "Verify attribution for reflected attacks and Confusion recoil in the defensive and status stages. Award 200 C once for each confirmed opposing-source combat death and no payout for self-inflicted deaths, retreat or hand and equipment consumption."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "destruction-record",
@@ -19267,12 +19324,19 @@
         "standalone-combat-events",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "notes": "Held after the ordered-event release for remaining combat attribution. Death Bounty uses separate spell or activated-ability provenance and stays enabled.",
+      "notes": "Printed Bounty. Death Bounty uses a separate spell or activated-ability trigger. Confusion recoil is attributed to the recoiling creature, with the applying status recorded separately.",
       "technicalIncrement": 10,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B2",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "D",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_395",
@@ -20560,31 +20624,36 @@
       "name": "Mirror Ward",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Combat already selects one immunity/reduction response and tracks separate Health pools."
+        "Applies persistent territory status granting full physical reflection. The returned packet uses temporary then base Health and bypasses further responses."
       ],
-      "missingRequirements": [
-        "Add persistent full physical reflection at the mandated response priority. Prevent the incoming physical payload and route a terminal reflected packet to the original attacker’s T then B, with no terrain absorption, recursive defense, critical or Hit effects. Publish correct lethal outcomes and records."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "attack-responses"
       ],
-      "recommendedGroup": "attack-responses",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B2",
+        "increment": 10,
+        "mechanicGroup": "attack-responses",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_433",
@@ -21199,32 +21268,37 @@
       "name": "Paid Shield",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Physical immunity, outgoing damage and post-combat liquidation each have partial foundation paths."
+        "Applies persistent territory status that prevents qualifying physical attacks and queues 3 C per prevented damage point against the protected creature’s current controller."
       ],
-      "missingRequirements": [
-        "Apply persistent Paid Shield, prevent eligible non-scroll attacks at the paid response stage, and accrue 3 C per prevented point against the protected creature’s controller. Freeze bank debt and resolve after the atomic combat, with free immunity taking priority."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "advanced-economy",
         "attack-responses"
       ],
-      "recommendedGroup": "attack-responses",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B2",
+        "increment": 10,
+        "mechanicGroup": "attack-responses",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_451",

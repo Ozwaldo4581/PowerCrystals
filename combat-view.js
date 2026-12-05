@@ -26,13 +26,18 @@ function equipmentEffects(item) {
     rank === INITIATIVE.LAST && 'Last strike',
     item.attacksTwice && 'Attacks twice',
     item.scrollAttack != null && `Scroll ${item.scrollAttack}${scrollCritical} · Ignores terrain HP`,
+    item.scrollStatus && `Applies ${statusDefinition(item.scrollStatus)?.name ?? item.scrollStatus} on a scroll connection`,
+    item.statModifiers?.some(modifier => modifier.changes.attack === 'set' && modifier.value === 0) && 'Combat ATK set to 0',
     item.affinityOverride && `Becomes ${item.affinityOverride} during combat`,
     item.terrainBypass && bypassText(item.terrainBypass),
     item.scrollImmunity && 'Scroll immunity',
+    item.scrollReflection && 'Reflects scroll attacks',
     item.bypassImmunity && 'Terrain-bypass immunity',
     item.physicalImmunityAll && 'Physical immunity',
     item.physicalCritical && `Physical Critical Hit if ${combatPredicateText(item.physicalCritical)}`,
     item.physicalImmunity && `Physical immunity if ${item.physicalImmunity.map(combatPredicateText).join(' or ')}`,
+    item.physicalReflection && 'Reflects physical attacks',
+    item.physicalHalfReflection && 'Reflects half of incoming physical damage (round down)',
     item.physicalReduction && 'Incoming physical damage halved (round down)',
     item.returnToHand && 'Returns to hand if the wearer survives',
   ].filter(Boolean).join(' · ');
@@ -44,14 +49,19 @@ function creatureEffects(cardId) {
   const regenerates = getCreatureAbility(cardId, ABILITY.REGENERATES);
   const bypass = getCreatureAbility(cardId, ABILITY.TERRAIN_BYPASS);
   const absorption = getCreatureAbility(cardId, ABILITY.ABSORPTION);
+  const reflection = getCreatureAbility(cardId, ABILITY.PHYSICAL_REFLECTION);
+  const paidImmunity = getCreatureAbility(cardId, ABILITY.PAID_IMMUNITY);
   const regenerationTerrain = regenerates?.exceptTerrain ? ` outside ${regenerates.exceptTerrain} territory` : '';
   return [
     critical && `Physical Critical Hit if ${combatPredicateText(critical)}`,
     immunity && `Physical immunity if ${combatPredicateText(immunity)}`,
     hasAbility(cardId, ABILITY.SCROLL_IMMUNITY) && 'Scroll immunity',
+    hasAbility(cardId, ABILITY.SCROLL_REFLECTION) && 'Reflects scroll attacks',
     bypass && bypassText(bypass),
     hasAbility(cardId, ABILITY.BYPASS_IMMUNITY) && 'Terrain-bypass immunity',
     absorption && `Absorbs physical damage if ${combatPredicateText(absorption)}`,
+    reflection && `Reflects physical damage if ${combatPredicateText(reflection)}`,
+    paidImmunity && `Blocks physical damage for ${paidImmunity} C per point prevented`,
     hasAbility(cardId, ABILITY.SCROLL_CRITICAL) && 'Scroll Critical Hit',
     hasAbility(cardId, ABILITY.PHYSICAL_REDUCTION) && 'Incoming physical damage halved (round down)',
     regenerates && `Regenerates persistent HP after combat if alive${regenerationTerrain}`,
@@ -65,6 +75,7 @@ const roles = ['invader', 'defender'];
 const roleName = role => role === 'invader' ? 'Invader' : 'Defender';
 const eventTitle = { equipment_reveal: 'Equipment Reveal', prepare: 'Combat Stats Prepared', survival: 'Survival Result',
   hit_effect: 'Successful Physical Hit', death_checkpoint: 'Destruction Confirmed', defeat_effect: 'On Defeat', victory_effect: 'On Victory',
+  timed_bounty: 'Bounty',
   after_combat: 'After Combat', poison: 'Poison', hunger_curse: 'Hunger Curse',
   death_sentence: 'Death Sentence', creature_self_destruction: 'Creature Self-Destruction', equipment_self_destruction: 'Equipment Self-Destruction',
   regeneration: 'Regeneration', anti_regeneration: 'Anti-Regeneration', settlement: 'Territory Settlement',
@@ -78,7 +89,7 @@ function followupCue(event) {
   if (event.type === 'hunger_curse' && event.count) return 'card_destroy';
   if (event.effect === 'destroy-hand-card') return 'card_destroy';
   if (event.effect === 'draw') return 'card_draw';
-  if (event.effect === 'crystals' || event.effect === 'crystal-gain' || event.effect === 'steal-crystals') return 'crystal_gain';
+  if (event.type === 'timed_bounty' || event.effect === 'crystals' || event.effect === 'crystal-gain' || event.effect === 'steal-crystals') return 'crystal_gain';
   if (event.effect === 'drain-health') return 'combat_regenerate';
   if (event.effect === 'territory-level' && event.to > event.from) return 'territory_upgrade';
   return null;
@@ -104,7 +115,7 @@ export function createCombatView(dialog, session, cardsById, {
   function strikeCues(event, run) {
     sfx(event.damageType === 'scroll' ? 'combat_scroll' : event.criticalHit ? 'combat_critical' : 'combat_attack');
     if (event.defeated) return;
-    const follow = event.immunity || event.paidImmunity || event.reduction || event.absorbed ? 'combat_block' :
+    const follow = event.immunity || event.paidImmunity || event.reduction || event.absorbed || event.reflected || event.scrollPayload?.reflected ? 'combat_block' :
       event.dealt > 0 ? 'combat_damage' : null;
     if (follow) schedule(() => { if (playback === run) sfx(follow); }, 200);
   }
@@ -220,7 +231,7 @@ export function createCombatView(dialog, session, cardsById, {
     return row;
   }
 
-  function fighterCard(role, fighter, { revealed, prepared, health, hit, settled }) {
+  function fighterCard(role, fighter, { revealed, prepared, health, hit, pendingDeath, settled }) {
     const card = node('article', undefined, `combat-fighter ${role}${hit ? ' combat-hit' : ''}`);
     const identity = node('header', undefined, 'combat-identity');
     const portrait = node('div', undefined, 'combat-portrait');
@@ -237,8 +248,9 @@ export function createCombatView(dialog, session, cardsById, {
     const item = revealed ? fighter.equipment : null;
     const stats = node('dl', undefined, 'combat-stats');
     const scroll = prepared && combatScroll(fighter);
-    const strikeStat = scroll ? [scroll.source === 'intrinsic' ? 'Intrinsic scroll damage' : 'Base scroll damage', scroll.attack] :
-      ['Combat ATK', prepared ? fighter.combatAttack : '—'];
+    const strikeStat = scroll?.status ? ['Scroll payload', statusDefinition(scroll.status)?.name ?? scroll.status] :
+      scroll ? [scroll.source === 'intrinsic' ? 'Intrinsic scroll damage' : 'Base scroll damage', scroll.attack] :
+        ['Combat ATK', prepared ? fighter.combatAttack : '—'];
     for (const [label, value] of [['Permanent ATK', fighter.permanentAttack], ['Adjacency ATK', `+${fighter.adjacencyAttack}`],
       ['Terrain HP bonus', `+${fighter.terrainBonusHealth}`], strikeStat]) {
       const stat = node('div');
@@ -279,19 +291,22 @@ export function createCombatView(dialog, session, cardsById, {
     card.append(pools);
     const modifiers = prepared && statModifiers(fighter);
     if (modifiers) card.append(modifiers);
-    if (health?.alive === false) {
+    if (pendingDeath) {
+      name.append(node('span', ' · Zero Health', 'combat-affinity'));
+    } else if (health?.alive === false) {
       card.classList.add('combat-defeated');
       name.append(node('span', ' · Defeated', 'combat-affinity'));
     }
     return card;
   }
 
-  function matchup(fighters, { revealed = false, prepared = revealed, health, stats, target, settled = false } = {}) {
+  function matchup(fighters, { revealed = false, prepared = revealed, health, stats, targets = [], pendingDeaths, settled = false } = {}) {
     const row = node('div', undefined, 'combat-matchup');
     for (const role of roles) {
       const unresolved = fighters.setupResolved === false && fighters.setupRandomness?.some(roll => roll.role === role);
       const fighter = stats?.[role] ? { ...fighters[role], ...stats[role] } : fighters[role];
-      row.append(fighterCard(role, fighter, { revealed, prepared: prepared && !unresolved, health: health?.[role], hit: target === role, settled }));
+      row.append(fighterCard(role, fighter, { revealed, prepared: prepared && !unresolved, health: health?.[role], hit: targets.includes(role),
+        pendingDeath: pendingDeaths?.has(role), settled }));
     }
     body.append(row);
   }
@@ -578,6 +593,7 @@ export function createCombatView(dialog, session, cardsById, {
     const skip = button('Skip to result', () => { if (playback === run) showResult(result); }, true);
     const update = node('p', '', 'combat-step');
     update.setAttribute('role', 'status');
+    const pendingDeaths = new Set();
     function frame(i) {
       if (playback !== run || current !== result) return;
       const event = record.events[i];
@@ -586,8 +602,17 @@ export function createCombatView(dialog, session, cardsById, {
       body.replaceChildren(node('p', battleLocation(result.encounter, settled ? settlement.level : undefined), 'combat-context'));
       const target = event.target ?? (event.type === 'poison' || event.type === 'death_sentence' ||
         event.type === 'equipment_self_destruction' || event.type === 'death_checkpoint' ? event.role : null);
+      const reflectedTarget = event.reflected?.target ?? (event.scrollPayload?.reflected ? event.scrollPayload.target : null);
+      const targets = reflectedTarget ? [reflectedTarget, ...(event.dealt > 0 ? [target] : [])] : [target];
+      for (const role of pendingDeaths) {
+        if (event.health[role].alive || (event.type === 'death_checkpoint' && event.role === role)) pendingDeaths.delete(role);
+      }
+      if (event.reflected?.defeated) pendingDeaths.add(event.reflected.target);
+      if (event.recoil?.defeated) pendingDeaths.add(event.recoil.target);
+      if ((event.reflected || event.recoil) && event.defeated) pendingDeaths.add(event.target);
+      if (event.recoil?.dealt > 0) targets.push(event.recoil.target);
       matchup(record.fighters, { revealed: true, prepared: event.type !== 'equipment_reveal', health: event.health,
-        stats: settled ? settlement.stats : event.stats, target, settled });
+        stats: settled ? settlement.stats : event.stats, targets, pendingDeaths, settled });
       body.append(update);
       update.textContent = `${i + 1}/${record.events.length} · ${eventHeading(event)} — ${eventText(event, record)}`;
       if (voice) eventCue(event, run);

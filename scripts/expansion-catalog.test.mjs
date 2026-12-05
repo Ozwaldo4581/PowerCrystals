@@ -21,12 +21,14 @@ const movementAdditions = validateExpansionCards(await readJson('../assets/power
 const entryAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-f.json'));
 const combatAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-g.json'));
 const orderedCombatAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-h.json'));
+const defensiveCombatAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-i.json'));
 const rivalOnly = validateRivalOnlyCards(await readJson('../assets/power-crystals-rival-only.json'));
 const priorAdditions = [...earlierAdditions, ...layeredAdditions];
 const beforeEntry = [...priorAdditions, ...directAdditions, ...statusAdditions, ...movementAdditions];
 const beforeCombat = [...beforeEntry, ...entryAdditions];
 const beforeOrderedCombat = [...beforeCombat, ...combatAdditions];
-const additions = [...beforeOrderedCombat, ...orderedCombatAdditions];
+const beforeDefensiveCombat = [...beforeOrderedCombat, ...orderedCombatAdditions];
+const additions = [...beforeDefensiveCombat, ...defensiveCombatAdditions];
 const catalog = createPlayableCatalog(fixed, { ordinary: additions, rivalOnly });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
@@ -40,6 +42,7 @@ test('The runtime keeps foundation definitions, fixed recipes, and prior reward 
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeEntry.length), beforeEntry.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeCombat.length), beforeCombat.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeOrderedCombat.length), beforeOrderedCombat.map(({ id }) => id));
+  assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeDefensiveCombat.length), beforeDefensiveCombat.map(({ id }) => id));
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));
@@ -93,7 +96,7 @@ test('Dual-affinity runtime definitions keep both printed affinities and deploym
 
 test('Source holds, deferred cards, and match-only definitions stay outside play and rewards', () => {
   const starter = original.decks[original.selectedDeckId];
-  for (const id of ['card_22', 'card_30', 'card_38', 'card_70', 'card_83', 'card_95', 'card_175', 'card_281', 'card_394',
+  for (const id of ['card_22', 'card_30', 'card_38', 'card_70', 'card_83', 'card_95', 'card_175', 'card_281',
     'card_418', 'card_438', 'card_29', 'card_41', 'card_23_1']) {
     assert(!Object.hasOwn(catalog.cardsById, id));
     assert(!Object.hasOwn(deckCardsById, id));

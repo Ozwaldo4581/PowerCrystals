@@ -15,7 +15,11 @@ const fixedDecks = validateFixedDecks(JSON.parse(readFileSync(new URL('../Power_
 const creatureId = 'card_94';
 const creature = { ...fixedDecks.cardsById[creatureId], summonRequirements: { ownedTerrains: ['Fire', 'Fire', 'Earth'], discardCount: 2 } };
 const [fireLily] = JSON.parse(readFileSync(new URL('../assets/power-crystals-rival-only.json', import.meta.url))).cards;
-const cards = { ...fixedDecks.cardsById, [creatureId]: creature, [fireLily.id]: fireLily };
+const defensiveCards = JSON.parse(readFileSync(new URL('../assets/power-crystals-expansion-i.json', import.meta.url))).cards;
+const ferryman = defensiveCards.find(card => card.id === 'card_115');
+const iceBeast = defensiveCards.find(card => card.id === 'card_242');
+const cards = { ...fixedDecks.cardsById, [creatureId]: creature, [fireLily.id]: fireLily,
+  [ferryman.id]: ferryman, [iceBeast.id]: iceBeast };
 const target = 2;
 const ids = copies => copies.map(copy => copy.instanceId);
 
@@ -90,6 +94,66 @@ for (const action of ['summon', 'invade', 'exchange']) {
 }
 
 for (const actor of ['player', 'rival']) {
+  test(`${actor} Ferryman requires owned Water for each hand deployment`, () => {
+    for (const action of ['summon', 'invade', 'exchange']) {
+      const { state, participant, opponent, incoming, quote, commit } = fixture(actor, action, ferryman.id);
+      state.territories[target].element = 'Earth';
+      place(state, 7, opponent);
+      const before = JSON.stringify(state);
+      assert.match(quote().reason, /Requires owned terrain: Water/);
+      assert.equal(commit().ok, false);
+      assert.equal(JSON.stringify(state), before);
+
+      state.territories[7].owner = actor;
+      const crystals = participant.crystals;
+      assert.equal(quote().cost, ferryman.costCrystals);
+      assert.equal(commit().ok, true);
+      assert.equal(participant.crystals, crystals - ferryman.costCrystals);
+      assert(!participant.hand.includes(incoming));
+    }
+  });
+
+  test(`${actor} Ice Beast requires distinct owned Water and Air for each hand deployment`, () => {
+    for (const action of ['summon', 'invade', 'exchange']) {
+      const { state, participant, opponent, incoming, quote, commit } = fixture(actor, action, iceBeast.id);
+      state.territories[target].element = 'Earth';
+      place(state, 4, actor);
+      place(state, 7, opponent);
+      place(state, 11, opponent);
+      assert.match(quote().reason, /Requires owned terrain: Water, Air/);
+      assert.equal(commit().ok, false);
+
+      state.territories[4].owner = opponent;
+      state.territories[7].owner = actor;
+      state.territories[11].owner = actor;
+      const before = JSON.stringify(state);
+      assert.match(quote().reason, /Requires owned terrain: Water, Air/);
+      assert.equal(commit().ok, false);
+      assert.equal(JSON.stringify(state), before);
+
+      state.territories[4].owner = actor;
+      const crystals = participant.crystals;
+      assert.equal(quote().cost, iceBeast.costCrystals);
+      assert.equal(commit().ok, true);
+      assert.equal(participant.crystals, crystals - iceBeast.costCrystals);
+      assert(!participant.hand.includes(incoming));
+    }
+  });
+
+  test(`${actor} can use Ferryman and Ice Beast as Creature assists without owned terrain`, () => {
+    const state = createInitialState();
+    const participant = state.participants[actor];
+    for (const card of [ferryman, iceBeast]) {
+      participant.hand = expandRecipe({ [card.id]: 1 });
+      const quote = checkEquipment(participant, 'card_183', participant.hand[0].instanceId, cards, state);
+      assert.equal(quote.ok, true, quote.reason);
+      assert.equal(quote.equipment.assist, true);
+      assert.equal(quote.equipment.cost, card.costCrystals);
+      assert.equal(quote.equipment.attack, card.attack);
+      assert.equal(quote.equipment.health, card.maxHealth);
+    }
+  });
+
   for (const action of ['summon', 'invade', 'exchange']) {
     test(`${actor} ${action} checks distinct owned terrain and pays exactly the chosen copies once`, () => {
       const { state, participant, opponent, incoming, first, chosen, last, enemyCard, outgoing, quote, commit } = fixture(actor, action);

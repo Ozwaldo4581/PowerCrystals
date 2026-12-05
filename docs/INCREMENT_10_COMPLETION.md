@@ -1,4 +1,6 @@
-# Increment 10 completion report — B1 release
+# Increment 10 completion report
+
+The first part records B1. The [B2 section](#b2-defensive-responses) records the defensive response release and its comparison against the merged B1 baseline.
 
 ## Starting revision and roster
 
@@ -157,3 +159,122 @@ The standalone manual browser checklists were outside this run. Verification of 
 ### Increment 11 sequence
 
 Finish Increment 10's remaining combat stages before Increment 11. Establish permanent, current and entering form identities with explicit cleanup on every exit. Then implement and verify the named form endpoints and the one replacement slot per defeated participant, including item priority and the reserved territory through consecutive deaths. Finish the exact bounded form lookups and returns after that. Preserve cleared statuses, printed replacement Health, no new attack opportunity and the documented Sea Monk remainder-of-battle rule. [Forms and replacement plan](CARD_EXPANSION_PLAN.md#11-implement-typed-forms-and-replacement)
+
+## B2 defensive responses
+
+B2 starts from `9511aae1bdfc18ead412b9cc23c6a5f56e268a81`, the merge commit of PR #11 on `main`. The PR's development head was `26d8e3efcc5f365af5ca074aec85ce01086b26b4`. B2 compares against the merged revision. [Merged PR #11](https://github.com/Ozwaldo4581/PowerCrystals/pull/11)
+
+### B2 activation
+
+| Roster | Creatures | Items | Spells | Common | Uncommon | Rare | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Merged B1 ordinary playable | 194 | 61 | 135 | 152 | 128 | 110 | 390 |
+| B2 additions | 4 | 3 | 3 | 1 | 2 | 7 | 10 |
+| B2 ordinary playable | 198 | 64 | 138 | 153 | 130 | 117 | 400 |
+
+| Card | Stable ID | Kind | Rarity | Effect |
+| --- | --- | --- | --- | --- |
+| Floating Mirror | `card_32` | Creature | Rare | Reflects scrolls as a fighter or as an Equipment creature with printed stats. |
+| Ferryman | `card_115` | Creature | Rare | Prevents physical attacks for 2 C per prevented point. Hand deployment requires owned Water. |
+| Phantom | `card_213` | Creature | Uncommon | Applies persistent Paid Shield on normal placement. |
+| Ice Beast | `card_242` | Creature | Rare | Reflects physical Fire, Water, Earth and Air attacks. Hand deployment requires owned Water and Air. |
+| Mirror Pendant | `card_265` | Item | Rare | Assigns Attack to 0 in the equipment layer and reflects physical attacks. |
+| Sleep Scroll | `card_307` | Item | Common | Applies Sleep through a status-only scroll connection. |
+| Thorn Shield | `card_312` | Item | Uncommon | Reflects the rounded-down half of physical damage and leaves the remainder to the wearer. |
+| Mirror Ward | `card_432` | Spell | Rare | Applies persistent full physical reflection to the target creature. |
+| Paid Shield | `card_450` | Spell | Rare | Applies persistent paid full physical immunity at 3 C per prevented point. |
+| Bounty (Timed Bounty) | `card_394` | Spell | Rare | Gives the target player 200 C for each opposing creature destroyed by their combat sources for four rounds. |
+
+Both original 50-card recipes, stable IDs, version 1 profiles and saved decks carry forward. Player victories still award nine uniform draws from the ordinary pool. Fire Lily retains its separate Rival recipe registration and the generated pool remains empty. [B2 definitions](../assets/power-crystals-expansion-i.json) · [Catalog coverage](catalog/implementation-coverage.json)
+
+### B2 mechanics
+
+1. Each strike evaluates the current fighter, equipment, status and attack predicates. Free full immunity comes first, followed by full reflection, conversion into Health, paid full immunity, half reflection, half reduction and ordinary damage. The first matching tier supplies the response, and repeated identical responses apply once. The project owner authorized Ferryman's 2 C per prevented point to take precedence when its response and Paid Shield's 3 C response both qualify. [Defensive response rules](RULES_OVERRIDES.md#defensive-responses)
+2. Full reflection returns the payload to the original attacker. Half reflection returns floor(damage ÷ 2) and applies the remainder to the defender. Half reduction lets floor(damage ÷ 2) reach the defender. Numerical reflection is terminal, consumes T then B and bypasses every further defense, critical, ordinary Hit and Instant Death check. The strike records attempted, prevented, actual, reflected and excess damage independently. Positive physical damage to the defender can reserve ordinary Hit effects, including healing that rescues provisional zero Health before the shared death checkpoint. Explicit destruction remains final. [Combat](../combat.js) · [Checkpoints](../combat-events.js)
+3. Flame Newt prevents eligible physical damage and converts the full amount to Health gain. It repairs persistent injury up to Max Health and puts the rest in temporary Health. Numerical scrolls use printed Attack and applicable scroll-specific criticals, immunity and reflection. Sleep Scroll connects without numerical damage. Immunity blocks the status and full scroll reflection applies it to the original attacker. Sleep sets the affected territory's toll to zero. [GDD combat rules](Power_Crystals_GDD_v1_2.md#physical-attacks-scrolls-and-defensive-responses) · [Shared statuses](../shared-status.js)
+4. Paid immunity freezes the full amount against the protected creature's current controller when the strike resolves. The existing bank obligations queue preserves event order across multiple attacks. The battle resolves Health and destruction and determines final territory and toll before the queue runs. Atomic settlement applies available cash and can resolve automatic bankruptcy when the debtor has exhausted their assets. If liquidation remains pending, the session resumes it after the Player acknowledges the result. [Obligations](../obligations.js) · [Combat settlement](../rules.js) · [Session](../session.js)
+5. Committed events carry defensive responses and confirmed destruction into combat review. Rival forecasts resolve the same public rule paths from legal hypothetical choices and bounded outcomes, keeping live randomness and sealed choices private. [Combat view](../combat-view.js) · [Rival evaluation](../rival-evaluator.js) · [Rival public state](../rival-public.js)
+
+### Timed Bounty
+
+At each confirmed checkpoint, the four-round Bounty status earns 200 C for an opposing creature death attributed to the beneficiary's combat source. The award uses the destroyed creature's permanent identity. Settlement pays the award only for a newly committed record in the existing ledger. The rule includes attributed Fever and Heavy Toll deaths before a strike, lethal reflections, both sides of simultaneous death and later deaths caused by defeat or victory effects. Lethal creature or equipment preparation modifiers identify their current controller and permanent creature. Confusion recoil identifies the recoiling creature as the source of self-damage and separately records who applied the status. [Preparation](../combat-preparation.js) · [Ordered checkpoints](../combat-events.js) · [Combat settlement](../combat.js) · [Destruction ledger](../destruction.js)
+
+Hand destruction, equipment or assist consumption, retreat, return and transformation are outside the payout trigger. Death Bounty still uses its separate spell or activated-ability destruction rule. Bounty's deterministic cases cover actual casts on both player targets, shared expiry, Spell Guard, distinct opposing and self-inflicted deaths, and one committed award after off-turn hand overflow resumes the same fight. Confusion applications remain scheduled for B3. [Deterministic cases](../scripts/expansion-increment-10-defensive-responses.test.mjs) · [GDD statuses](Power_Crystals_GDD_v1_2.md#b4-status-definitions-and-all-status-spells)
+
+### B2 verification
+
+Catalog validation passed for all 487 master definitions, 367 indexed references, 400 ordinary registrations, the reserved Fire Lily registration and both original 50-card recipes. The deterministic expansion suite passed **1,443 tests**, up from 1,363 on exact merged B1. The additions include 60 focused defensive response and Bounty cases, four Rival forecast cases, six terrain requirement and Creature assist cases, and ten catalog eligibility cases. [Catalog validator](../scripts/validate-catalog.mjs) · [Defensive response and Bounty cases](../scripts/expansion-increment-10-defensive-responses.test.mjs) · [Rival forecasts](../scripts/expansion-combat-followups-rival.test.mjs) · [Deployment cases](../scripts/expansion-prerequisites.test.mjs)
+
+#### B2 production Chromium
+
+Vite 7.3.8 built both revisions, compiling 173 modules at merged B1 and 174 in B2. Chromium 156.0.8078.79 completed both builds' automated checks with zero uncaught page errors. The 18 regression failures and three layout failures reproduced the [known baseline cases](#known-baseline-failures). The messages matched after normalizing generated card instance IDs in two cases. [Regression runner](../verification.html) · [Layout checks](../layout-checks.html)
+
+| Check | Exact merged B1 | B2 |
+| --- | --- | --- |
+| Regression runner | 524 passed, 18 failed across all 32 suites | 524 passed, same 18 failures |
+| Layout | 23 passed, 3 failed | 23 passed, same three failures |
+| Inspection at 1280×720 and 1920×1080 | 68 passed | 68 passed |
+| Deployment | 4 passed | 4 passed |
+| Layered combat | 28 passed | 48 passed, including all 28 carried cases |
+| Carried-forward targeted production smoke | 38 passed | 38 passed |
+| B2 targeted production smoke | — | 4 passed |
+
+The 20 added layered checks cover lethal numerical reflection, reflected Sleep, scroll immunity priority, duplicate physical reflection, odd half reflection, absorption before paid immunity, consecutive Ferryman payments with Paid Shield present, free physical immunity before paid immunity, half reduction and confirmed Bounty playback. The same ten cases ran at 1280×720 and 393×852. The 38 carried-forward smoke cases were reconstructed from the B1 report and its earlier scenario descriptions. Launch, pass, roll, cancel and confirm concession, rematch and byte-for-byte profile retention passed in landscape desktop, portrait mobile and landscape mobile. The standalone manual Play checklists were outside this run. [Layered checks](../layered-combat-view-checks.html) · [Original targeted smoke scope](#production-chromium)
+
+The four added live smoke checks exercised the shipped controls at 1280×720 and 393×852. Each viewport verified Ferryman's protection with an insufficient wallet, then Continue, liquidation and the frozen landing toll. Each also verified a Bounty cast followed by lethal Mirror Pendant reflection and a single 200 C award. [Combat view](../combat-view.js) · [Settlement](../rules.js)
+
+#### Fixed-recipe and obligation comparisons
+
+The 200 fixed-recipe replays use the original decks, seeded exploratory Player and production Rival policies. Node matched all per-match metrics and canonical terminal state, including game logs, destruction history and card zones. Comparison normalized generated match and card-copy identifiers and ignored only the additive response descriptions in committed event records. Production Chromium separately matched all 200 serialized replay results and their metrics. [Match simulation](../match-simulation.js) · [Simulation audit](../simulation-audit.js)
+
+| Seed | Matches | Player wins | Rival wins | Draws | Ended at Base |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| `20270701` | 100 | 2 | 98 | 0 | 100 |
+| `4294967246` | 100 | 4 | 96 | 0 | 100 |
+
+All 48 carried-forward obligation and protection matches matched exact merged B1 and the documented Increment 9 outcomes. Every match ended at Base. Metrics count events, with bank payments assigned to the debtor and Spell Guard cancellations assigned to the caster whose spell was canceled. No combat obligation queue was observed with these recipes. The focused tests and expansion runs exercised the new combat payments. [Increment 9 metrics](INCREMENT_9_COMPLETION.md#seeded-obligation-and-protection-matches) · [Focused combat payments](../scripts/expansion-increment-10-defensive-responses.test.mjs)
+
+| Seed | Player / Rival wins | Bank payments P / R | Guard cancellations P / R | Liquidations P / R | Bankruptcies P / R |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| `20270701` | 0 / 24 | 36 / 82 | 18 / 0 | 127 / 31 | 14 / 0 |
+| `4294967246` | 1 / 23 | 43 / 78 | 26 / 0 | 131 / 46 | 16 / 0 |
+
+#### Expansion simulations
+
+All 480 expansion matches passed the gameplay and event audits. The runner uses three 50-card decks with four copies of each B2 addition and six directed deck pairings per batch. Each recipe has 24 creatures, eight items and 18 spells, with Water and Air territory prerequisites and numerical scroll combinations represented. Wins describe the exploratory Player and production Rival policies used for exercising the rules. [B2 simulation runner](../scripts/simulate-increment-10-b2.mjs) · [Gameplay audit](../simulation-audit.js)
+
+| Seed | Matches | Player wins | Rival wins | Draws | Ended at Base |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| `20270701` | 240 | 4 | 236 | 0 | 240 |
+| `4294967246` | 240 | 3 | 237 | 0 | 240 |
+
+Both participants drew and used all ten additions in each batch. Each participant fought with all four new creatures and equipped all three new items and Floating Mirror. Committed effects across both batches are counted below. Mirror Ward produced two Player reflections in the second batch, and every other new card produced its audited effect for both participants in each batch. Focused deterministic cases separately verify the interactions and boundary cases. [Autonomous usage and effect audit](../scripts/simulate-increment-10-b2.mjs)
+
+| Card | Committed effect | Player | Rival |
+| --- | --- | ---: | ---: |
+| Floating Mirror | Full scroll reflection | 10 | 64 |
+| Ferryman | Paid immunity | 137 | 75 |
+| Phantom | Paid immunity from entry status | 40 | 80 |
+| Ice Beast | Full physical reflection | 75 | 113 |
+| Mirror Pendant | Full physical reflection | 166 | 161 |
+| Sleep Scroll | Direct Sleep application | 154 | 58 |
+| Sleep Scroll | Reflected Sleep application, counted for the original user | 33 | 8 |
+| Thorn Shield | Half physical reflection | 186 | 93 |
+| Mirror Ward | Full physical reflection | 2 | 82 |
+| Paid Shield | Paid immunity from spell status | 13 | 62 |
+| Timed Bounty | 200 C award | 57 | 189 |
+
+Each paid response observed in these runs created one ordered obligation for its frozen amount. The Bounty audit matched each payout to its immediately preceding qualifying confirmed death and checked uniqueness by permanent creature identity. The first batch earned 30 Player and 98 Rival Bounty payments. The second earned 27 Player and 91 Rival payments. [Event audit](../scripts/simulate-increment-10-b2.mjs)
+
+### B2 remaining work
+
+| Cards or stage | Dependency |
+| --- | --- |
+| Ancient Bones (`card_22`), Rat Bones (`card_30`), Ashbird (`card_95`) | Increment 11's replacement slot, equipped-revival priority, printed replacement stats or return and no new attack or entry trigger. The Bones cards also require zero toll for their occupied lands. |
+| Rakshasa (`card_175`), Tithe Pike (`card_281`) | Resumable combat-time controller choices for tied most-numerous share elements and a defeated creature's dual affinities, respectively. |
+| Coal Golem (`card_70`), Pyre Hound (`card_83`), Solitude Stone (`card_38`), Substitute (`card_438`) | The existing explicit source decisions. [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) |
+| Scatter Scroll (`card_257`) | Increment 12 relocation and retreat handling for a successful status-only scroll connection. |
+| B3 cross-phase statuses | Paralysis timing and protection, status applications, Bare Knuckles and Sea Monk suppression and their placement, external aura and structural exceptions. |
+| B4 equipment conflicts | Original-source ordering, live slot protection, destruction, theft, gifting and replacement before preparation. |
+
+B3 should wire the remaining status sources and suppression checks through their documented phases and then rerun the strike, source-controller and settlement fixtures under those effects. The response resolver still needs the current combatant and status snapshots after suppression and before damage, and B1's reserved effects still need resolution before death confirmation. [Expansion sequence](CARD_EXPANSION_PLAN.md#10-extend-the-ordered-combat-event-pipeline) · [GDD combat sequence](Power_Crystals_GDD_v1_2.md#resolving-each-hit)

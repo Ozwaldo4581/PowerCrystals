@@ -66,6 +66,7 @@ const combatStatusStats = {
 
 const itemStats = {
   card_252: [attack(measure('maxHealth'))],
+  card_265: [setAttack(0)],
   card_269: [attack(-30), health(60)],
   card_275: [health(hand)],
   card_276: [attack(hand)],

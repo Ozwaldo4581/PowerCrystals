@@ -3,6 +3,16 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34B2 — Increment 10 defensive responses
+
+B2 starts at `9511aae1bdfc18ead412b9cc23c6a5f56e268a81`, the merged head of PR #11 on `main`. Nine defensive response cards and Timed Bounty bring the ordinary playable pool to **400** with 198 creatures, 64 items and 138 spells, and 153 Common, 130 Uncommon and 117 Rare cards. [B2 roster](docs/INCREMENT_10_COMPLETION.md#b2-activation) · [Coverage JSON](docs/catalog/implementation-coverage.json)
+
+- Each strike resolves one ordered defensive response, including terminal reflection and conversion to Health. Sleep Scroll uses a status-only connection. Ordinary and reflected damage use the shared strike checkpoint and its reserved healing rules. [Defensive responses](docs/RULES_OVERRIDES.md#defensive-responses)
+- Paid protection creates a compulsory bank obligation for the protected creature's controller even when the wallet is empty. Ferryman's 2 C per point takes precedence when Paid Shield also qualifies, as authorized for B2. The session uses the existing combat result acknowledgment and payment continuation. [B2 mechanics](docs/INCREMENT_10_COMPLETION.md#b2-mechanics)
+- Timed Bounty grants 200 C once per opposing creature death attributed to the beneficiary's combat source. Terminal reflection identifies its controller, and terminal Confusion recoil identifies the recoiling controller. The sources that apply Confusion remain scheduled for B3. [Bounty attribution](docs/INCREMENT_10_COMPLETION.md#timed-bounty)
+
+Catalog validation, the Vite build and all **1,443 deterministic tests** passed. Chromium repeated the 18 known regression failures and three known layout failures, and passed 48 layered combat checks, 38 carried-forward production smoke checks and four new live smoke checks. All 200 fixed-recipe replays and 48 obligation and protection matches matched merged B1. Both participants used all ten additions in each of the two audited 240-match expansion batches. [B2 verification](docs/INCREMENT_10_COMPLETION.md#b2-verification)
+
 ## Prompt 34B — Increment 10 B1 combat events
 
 The first Increment 10 release adds 26 ordinary cards and brings the playable pool to **390**. The pool contains 194 creatures, 61 items and 135 spells, with 152 Common, 128 Uncommon and 110 Rare cards. Fire Lily has a reserved Rival-only definition. Both fixed recipes remain in use. [Activation roster](docs/INCREMENT_10_COMPLETION.md#ordinary-activation) · [Coverage JSON](docs/catalog/implementation-coverage.json)

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { combatTerritory, describeLandingCombat, describeMovementCombat, prepareCombat, resolveCombat } from '../combat.js';
+import { combatChanceOutcomes } from '../combat-events.js';
+import { landingToll } from '../economy.js';
+import { checkEquipment } from '../equipment.js';
 import { validateFixedDecks } from '../fixed-decks.js';
 import { expandRecipe } from '../opening-deal.js';
 import { createPlayableCatalog, validateExpansionCards } from '../playable-catalog.js';
@@ -14,7 +17,7 @@ import { createInitialState } from '../state.js';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const fixed = validateFixedDecks(read('../Power_Crystals_Fixed_Decks.json'));
-const ordinary = [...'abcdefg'].flatMap(wave => validateExpansionCards(read(`../assets/power-crystals-expansion-${wave}.json`)));
+const ordinary = [...'abcdefghi'].flatMap(wave => validateExpansionCards(read(`../assets/power-crystals-expansion-${wave}.json`)));
 const { cardsById: cards } = createPlayableCatalog(fixed, { ordinary });
 const copy = id => expandRecipe({ [id]: 1 })[0];
 const spaceId = 3;
@@ -57,6 +60,110 @@ test('Rival sees equivalent public choices after either of two sealed equipment 
   assert.deepEqual(first, second);
   assert.equal(Object.hasOwn(first.participants.player, 'drawPile'), false);
   assert.deepEqual(pickRival(first, 'equipment', cards), pickRival(second, 'equipment', cards));
+});
+
+test('Rival models Mirror Pendant against each legal sealed reply without sampling live chance', () => {
+  const state = board();
+  const [invader, sunfireScroll, sleepScroll, pendant] = ['card_138', 'card_297', 'card_307', 'card_265'].map(copy);
+  occupy(state, 'rival', 'card_16', { attack: 0 });
+  state.territories[spaceId].element = 'Air';
+  state.participants.player.hand = [invader, sunfireScroll, sleepScroll];
+  state.participants.rival.hand = [pendant];
+  state.participants.player.drawPile = [copy('card_16'), copy('card_270')];
+  const other = structuredClone(state);
+  other.participants.player.drawPile.reverse();
+  for (const [match, equipment] of [[state, sunfireScroll], [other, sleepScroll]]) {
+    assert(commitInvasion(match, 'player', match.lastLanding, invader.instanceId, cards).ok);
+    assert(commitEquipment(match, 'player', match.equipmentDecision, equipment.instanceId, cards, () => assert.fail('Sealed equipment sampled RNG')).ok);
+  }
+  const first = rivalPublicState(state), second = rivalPublicState(other);
+  assert.deepEqual(first, second);
+  const before = structuredClone(first);
+  const encounter = first.equipmentDecision.battle;
+  const equipment = checkEquipment(first.participants.rival, 'card_16', pendant.instanceId, cards, first).equipment;
+  const outcomes = loadout => [...combatChanceOutcomes(checkChance => resolveCombat(prepareCombat(encounter, loadout), { checkChance }))];
+  assert.deepEqual(outcomes({}).map(({ result }) => result.defender.alive), [false, true]);
+  const reflected = outcomes({ defender: equipment });
+  assert.equal(reflected.length, 1);
+  assert.equal(reflected[0].result.defeats[0].source.cardId, pendant.cardId);
+  assert.equal(reflected[0].result.defender.alive, true);
+  assert.equal(reflected[0].result.events.some(event => event.effect === 'instant-death'), false);
+  const plan = projection => pickRival(projection, 'equipment', cards);
+  const originalRandom = Math.random;
+  Math.random = () => assert.fail('Rival forecast sampled RNG');
+  try {
+    assert.deepEqual(plan(first), plan(second));
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.deepEqual(first, before);
+});
+
+test('Rival chooses Sleep Scroll to suppress the defending toll and passes when it would reflect', () => {
+  const state = board('rival');
+  const tile = occupy(state, 'player', 'card_16', { attack: 0, health: 100, maxHealth: 100 });
+  tile.level = 5;
+  const sleepScroll = copy('card_307');
+  state.participants.rival.hand = [sleepScroll];
+  const encounter = battle(state, 'card_16', { attack: 0 });
+  const before = structuredClone(state);
+  const choice = forecast(state, encounter, 'invader');
+  assert.equal(choice.instanceId, sleepScroll.instanceId);
+  const fight = resolveCombat(prepareCombat(publicBattle(encounter), { invader: choice.equipment }));
+  const after = { ...state, territories: { ...state.territories, [spaceId]: combatTerritory(tile, fight) } };
+  assert(landingToll(state, 'rival', spaceId) > 0);
+  assert.equal(landingToll(after, 'rival', spaceId), 0);
+  assert.deepEqual(state, before);
+
+  occupy(state, 'player', 'card_32', { attack: 0, health: 100, maxHealth: 100 });
+  const againstMirror = battle(state, 'card_16', { attack: 0 });
+  const reflected = resolveCombat(prepareCombat(publicBattle(againstMirror), { invader: choice.equipment }));
+  assert.equal(reflected.invader.combatStatus?.id, 'sleep');
+  assert.equal(combatTerritory(tile, reflected).status, undefined);
+  assert.equal(forecast(state, againstMirror, 'invader').instanceId, null);
+});
+
+test('Rival forecasts the current lower paid immunity rate on the shared public battle', () => {
+  const state = board();
+  const tile = occupy(state, 'rival', 'card_115', { attack: 0 });
+  tile.status = makeStatus('paid-shield', 'card_450', spaceId, 'player', state);
+  state.participants.rival.crystals = 0;
+  const encounter = battle(state, 'card_16', { attack: 50 });
+  const actual = resolveCombat(prepareCombat(encounter));
+  const prediction = resolveCombat(prepareCombat(publicBattle(encounter)));
+  assert.deepEqual(prediction, actual);
+  assert.deepEqual(prediction.obligations.map(({ debtor, amount, source }) => [debtor, amount, source.cardId]),
+    [['rival', 100, 'card_115']]);
+  assert(prediction.defender.alive);
+  const before = structuredClone(state);
+  const withBoth = forecast(state, encounter, 'defender');
+  assert.deepEqual(state, before);
+  occupy(state, 'rival', 'card_16', { attack: 0, health: 30, maxHealth: 30 });
+  const statusOnly = battle(state, 'card_16', { attack: 50 });
+  assert(withBoth.score > forecast(state, statusOnly, 'defender').score);
+});
+
+test('Rival projects a Bounty award for lethal reflection and none for its opponent’s self-inflicted recoil', () => {
+  const reflecting = board();
+  occupy(reflecting, 'rival', 'card_16', { attack: 0 }).status = makeStatus('mirror-ward', 'card_432', spaceId, 'rival', reflecting);
+  const withoutBounty = forecast(reflecting, battle(reflecting, 'card_16'), 'defender');
+  reflecting.participants.rival.status = makeStatus('bounty', 'card_394', 'rival', 'rival', reflecting);
+  const encounter = battle(reflecting, 'card_16');
+  const projection = resolveCombat(prepareCombat(publicBattle(encounter)));
+  assert.deepEqual(projection.cashGains, [{ controller: 'rival', amount: 200, deathInstanceId: encounter.invader.instanceId }]);
+  assert.equal(projection.defeats[0].source.kind, 'combat-reflection');
+  assert(forecast(reflecting, encounter, 'defender').score >= withoutBounty.score + 200);
+
+  const recoiling = board('rival');
+  occupy(recoiling, 'player', 'card_16', { health: 1 }).status = makeStatus('confusion', 'card_226', spaceId, 'rival', recoiling);
+  const invaderStats = { attack: 0, health: 100, maxHealth: 100 };
+  const baseline = forecast(recoiling, battle(recoiling, 'card_16', invaderStats), 'invader');
+  recoiling.participants.rival.status = makeStatus('bounty', 'card_394', 'rival', 'rival', recoiling);
+  const rematch = battle(recoiling, 'card_16', invaderStats);
+  const forecastRecoil = resolveCombat(prepareCombat(publicBattle(rematch)));
+  assert.deepEqual(forecastRecoil.cashGains, []);
+  assert.deepEqual([forecastRecoil.defeats[0].source.kind, forecastRecoil.defeats[0].source.actor], ['combat-recoil', 'player']);
+  assert.deepEqual(forecast(recoiling, rematch, 'invader'), baseline);
 });
 
 test('Rival forecasts compulsory combat payments from public fighter data', () => {

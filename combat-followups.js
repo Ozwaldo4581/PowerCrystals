@@ -213,8 +213,8 @@ const creatureAfterCombat = Object.freeze({
   card_110: discardOwnHandCard,
   card_120: (_fighters, _role, _source, _context, before) => ({ effect: 'permanent-stats', stats: trainPermanentStats(before, growMaxHealth) }),
   card_121: (_fighters, role, _source, context) => {
-    const received = context.attackTotals?.[role]?.received;
-    const damage = received ? sumAttackDamage(received, 'scroll') : context.strikes.reduce((total, strike) =>
+    const totals = context.attackTotals?.[role];
+    const damage = totals ? sumAttackDamage(totals.received, 'scroll') - (totals.scrollReflectionReceived ?? 0) : context.strikes.reduce((total, strike) =>
       total + (strike.target === role && strike.damageType !== 'scroll' ? strike.dealt : 0), 0);
     const amount = damage * 5;
     if (!amount) return null;

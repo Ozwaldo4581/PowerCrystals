@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_32",
+      "name": "Floating Mirror",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "Reflects: Scroll attacks. / Equipment creature",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_115",
+      "name": "Ferryman",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Damage immunity: All non-scroll attacks. / User pays (amount of prevented damage x2) crystals.",
+      "element": "Water",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_213",
+      "name": "Phantom",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Status: Paid Shield",
+      "element": "Air",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_242",
+      "name": "Ice Beast",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "Reflects: Fire+Water+Earth+Air",
+      "affinities": [
+        "Water",
+        "Air"
+      ],
+      "attack": 0,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water",
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_265",
+      "name": "Mirror Pendant",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "Attack=0 / Reflects: All non-scroll attacks.",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_307",
+      "name": "Sleep Scroll",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Scroll Attack: Adds Sleep to opponent.",
+      "itemType": "Scroll"
+    },
+    {
+      "id": "card_312",
+      "name": "Thorn Shield",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Reflects: 1/2 of damage received (excluding scroll attacks).",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_432",
+      "name": "Mirror Ward",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 80,
+      "printedText": "Target creature reflects all non-scroll attack damage during combat.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_450",
+      "name": "Paid Shield",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "Target creature negates all non-scroll attack damage in combat. User loses (amount of prevented damage x3) crystals.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_394",
+      "name": "Bounty",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 10,
+      "printedText": "Player effect: Target player gains 200 crystals for every creature they destroy in combat for 4 rounds.",
+      "spellType": "Single-target status"
+    }
+  ]
+}
