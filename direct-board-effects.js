@@ -1,4 +1,4 @@
-import { hasAffinity, hasTerrainAffinity, matchesAnyAffinity, MULTI_TERRAIN } from './affinities.js';
+import { affinitiesOf, hasAffinity, hasTerrainAffinity, matchesAnyAffinity, MULTI_TERRAIN } from './affinities.js';
 import { ABILITY, hasAbility } from './combat-abilities.js';
 import { activatedAbility } from './activated-abilities.js';
 import { MAP, SPACE_TYPES } from './config.js';
@@ -31,6 +31,10 @@ const board = (operation, scope, parameters = {}) => Object.freeze({ effect: 'bo
 const areaDamage = (amount, parameters) => board('damage', 'area', { amount, ...parameters });
 const earthAndFire = Object.freeze(['Fire', 'Earth']);
 const waterAndAir = Object.freeze(['Water', 'Air']);
+
+export const WALL_SHAPE_RESULTS = Object.freeze({
+  Neutral: 'card_57', Fire: 'card_72', Water: 'card_147', Earth: 'card_189', Air: 'card_233',
+});
 
 export const BOARD_SPELLS = Object.freeze({
   card_327: areaDamage(30, { ability: ABILITY.DEFENSIVE }),
@@ -72,6 +76,7 @@ export const BOARD_SPELLS = Object.freeze({
   card_468: board('restore', 'area'),
   card_470: board('trade', 'territory-pair'),
   card_473: board('terrain', 'territory', { terrain: 'Fire' }),
+  card_475: board('transform', 'creature', { affinityResults: WALL_SHAPE_RESULTS }),
   card_477: board('terrain', 'territory', { terrain: 'Air' }),
   card_478: board('terrain', 'territory', { terrain: 'Earth' }),
 });
@@ -313,8 +318,55 @@ function quoteTransformation(land, result) {
     after: { cardId: result.id, attack: result.attack, health: result.health, maxHealth: result.maxHealth } };
 }
 
+function transformationStatusKey(status) {
+  return status && [status.id, status.sourceCardId, status.appliedBy, status.round, status.phase,
+    status.expiry?.kind, status.expiry?.participant, status.expiry?.round, status.expiry?.phase];
+}
+
+function quoteAffinityTransformationTargets(context, lands, cardsById) {
+  const { state, spell } = context;
+  const results = Object.entries(spell.affinityResults).map(([affinity, cardId]) => ({ affinity, cardId, result: cardsById?.[cardId] }));
+  if (results.some(({ affinity, cardId, result }) => result?.kind !== 'creature' || result.id !== cardId ||
+    affinitiesOf(result).length !== 1 || !hasAffinity(result, affinity) || !hasAbility(cardId, ABILITY.DEFENSIVE))) return [];
+  return lands.flatMap(land => {
+    if (!land.owner || land.definition?.kind !== 'creature' || !(land.creature?.health > 0)) return [];
+    // Use the permanent board identity. The mapping's order also breaks equal Rival option scores.
+    const options = results.filter(({ affinity }) => hasAffinity(land.definition, affinity)).map(({ affinity, cardId, result }) => {
+      const change = quoteTransformation(land, result);
+      const plan = quoteTarget(land.id, describeLand(state, land), boardTarget(land.id), [change], {
+        controller: land.owner, instance: land.instance, previousStatus: land.status, affinity,
+      });
+      return { id: affinity, label: `${affinity} → ${result.name}`, resultCardId: cardId, plan };
+    });
+    if (!options.length || blocked(context, land, BOARD_PROTECTION.SELECTION)) return [];
+    if (options.length === 1) return [options[0].plan];
+    return [quoteTarget(land.id, describeLand(state, land), boardTarget(land.id), [], {
+      controller: land.owner, instance: land.instance, previousStatus: land.status,
+      choiceKind: 'creature-affinity', options,
+      summary: 'Choose an affinity to determine the resulting Defensive creature.',
+      signature: JSON.stringify(options.map(({ id, plan }) => [id, plan.signature])),
+    })];
+  });
+}
+
 function quoteTransformationTargets(context, lands, cardsById) {
   const { state, playerId, spell, ops } = context;
+  if (spell.affinityResults) return quoteAffinityTransformationTargets(context, lands, cardsById);
+  if (spell.resultCardIds) {
+    const land = lands.find(land => land.id === ops?.sourceSpaceId && land.owner === playerId && land.instance === ops.instance);
+    const results = spell.resultCardIds.map(id => cardsById?.[id]);
+    if (!land || results.some((result, index) => result?.kind !== 'creature' || result.id !== spell.resultCardIds[index])) return [];
+    const outcomes = results.map(result => quoteTransformation(land, result));
+    if (outcomes.some(change => !change)) return [];
+    const names = results.map(result => result.name).join(', ');
+    const { status, ...before } = outcomes[0].before;
+    return [quoteTarget('self', describeLand(state, land), boardTarget(land.id), [], {
+      controller: land.owner, instance: land.instance,
+      summary: `Evolve into one of five dragons with equal probability: ${names}. Keep this territory, reset to the dragon's printed stats and clear the creature's status.`,
+      signature: JSON.stringify([before, transformationStatusKey(status), outcomes.map(({ after }) => after)]),
+      transformationOutcomes: spell.resultCardIds,
+    })];
+  }
   const result = cardsById?.[spell.resultCardId];
   if (result?.kind !== 'creature' || result.id !== spell.resultCardId) return [];
   if (spell.scope === 'area') {
@@ -352,9 +404,7 @@ function quoteHighestHealthCopyTargets(context, lands) {
     const change = quoteTransformation(caster, land.definition);
     if (!change) return [];
     const { status, ...before } = change.before;
-    const statusKey = status && [status.id, status.sourceCardId, status.appliedBy, status.round, status.phase,
-      status.expiry?.kind, status.expiry?.participant, status.expiry?.round, status.expiry?.phase];
-    const commitKey = JSON.stringify([reference, before, statusKey, change.after]);
+    const commitKey = JSON.stringify([reference, before, transformationStatusKey(status), change.after]);
     return [quoteTarget(reference.instanceId, label, boardTarget(caster.id), [change], {
       controller: caster.owner, instance: caster.instance, reference, commitKey, signature: commitKey,
     })];
@@ -488,12 +538,42 @@ export function applyBoardSpell(state, playerId, spell, target, ops) {
     const isArea = spell.scope === 'area';
     const targets = spell.highestPermanentMaxHealth ? quoteHighestHealthCopyTargets(context, lands) :
       quoteTransformationTargets(context, isArea ? lands : lands.filter(land => land.id === target.destination.id), ops.cardsById);
-    const fresh = targets.find(option => option.id === target.id);
+    const current = targets.find(option => option.id === target.id);
+    const fresh = current?.options?.find(option => option.id === target.affinity)?.plan ?? current;
     if (!fresh || fresh.signature !== target.signature || fresh.instance !== target.instance) {
       return { ok: false, reason: 'The creature or territory changed before transformation.' };
     }
     const { reference } = fresh;
-    const definition = ops.cardsById[reference?.cardId ?? spell.resultCardId];
+    if (spell.affinityResults) {
+      const [{ after }] = fresh.changes;
+      const transformation = transformBoardCreature(state, fresh.destination.id, ops.cardsById[after.cardId], {
+        kind: 'spell', actor: playerId, cardId: ops.instance.cardId, instanceId: ops.instance.instanceId,
+        affinity: fresh.affinity,
+      });
+      return { ok: true, summary: fresh.summary, changes: fresh.changes, transformations: Object.freeze([transformation]) };
+    }
+    let resultCardId = reference?.cardId ?? spell.resultCardId;
+    let changes = fresh.changes;
+    let summary = fresh.summary;
+    if (fresh.transformationOutcomes) {
+      const { transformationOutcomes } = fresh;
+      if (ops.project) {
+        // A quote can show the certain status removal without choosing a dragon.
+        if (ops.projectResultCardId === undefined) {
+          clearStatus(state, 'territory', fresh.destination.id);
+          return { ok: true, summary, changes };
+        }
+        resultCardId = ops.projectResultCardId;
+        if (!transformationOutcomes.includes(resultCardId)) return { ok: false, reason: 'Invalid projected transformation result.' };
+      } else {
+        const { rng = Math.random } = ops;
+        resultCardId = transformationOutcomes[Math.floor(rng() * transformationOutcomes.length)];
+      }
+      const land = lands.find(land => land.id === fresh.destination.id);
+      changes = [quoteTransformation(land, ops.cardsById[resultCardId])];
+      summary = `${describeChange(changes[0])}.`;
+    }
+    const definition = ops.cardsById[resultCardId];
     if (isArea) {
       const source = { kind: 'spell', actor: playerId, cardId: ops.instance.cardId, instanceId: ops.instance.instanceId };
       // Apply the full ordered snapshot before any changed definition can affect eligibility.
@@ -504,7 +584,7 @@ export function applyBoardSpell(state, playerId, spell, target, ops) {
       kind: 'activated-ability', actor: playerId, cardId: ops.instance.cardId,
       instanceId: ops.instance.instanceId, spaceId: ops.sourceSpaceId, ...(reference && { reference }),
     });
-    return { ok: true, summary: fresh.summary, changes: fresh.changes, transformation };
+    return { ok: true, summary, changes, transformation };
   }
   if (spell.operation === 'swap-creatures') {
     const [first, second] = landsInOrder(state, ops.cardsById).filter(land => target.changes.some(change => change.id === land.id));

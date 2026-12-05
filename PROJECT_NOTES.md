@@ -3,6 +3,14 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34C6 — Increment 11 finite permanent transformations
+
+C6 starts at merged PR #19, `455463c69c7e7b830f0fdd62df25d7b196392463`. Dragon Egg (`card_14`) pays 100 C and makes one uniform draw from the five documented dragons. Wall Shape (`card_475`) costs 80 C and uses the fixed Defensive form for the target's actual board affinity. The caster chooses one constituent on a dual-affinity target before committing. Both keep the permanent instance and territory, restore printed statistics and clear the old territory status. Rival forecasts score the same legal results on public state. [C6 report](docs/INCREMENT_11_COMPLETION.md#fifth-review--c6-exact-dragon-evolution-and-wall-shape) · [Rules](docs/RULES_OVERRIDES.md#finite-permanent-transformations)
+
+Catalog validation, the Vite production build and all 2,002 deterministic tests passed. Chromium matched the 18 known regression and three known layout failures and passed all 80 layered combat checks, 154 individual historical smoke checks across 152 groups, and ten new desktop and mobile checks. All 200 fixed-recipe and 48 obligation replays matched merged C5. The two seeded batches audited 480 matches and 3,488 battles and observed both cards' committed effects for both participants. [C6 verification](docs/INCREMENT_11_COMPLETION.md#c6-verification)
+
+Increment 11 closes with 29 ordinary additions since merged B5 and **450 ordinary cards** in play. The roster includes 232 creatures, 75 items and 143 spells, with 165 Common, 149 Uncommon and 136 Rare. All 59 original Increment 10 candidates, all five named forms and reserved Fire Lily are supported. The live catalog contains 456 total registrations. Eleven ordinary Increment 12 candidates remain, including Substitute on source hold, and Gravestone remains an early B1 activation. [Reconciliation](docs/INCREMENT_11_COMPLETION.md#final-increment-11-reconciliation) · [Increment 12 dependencies](docs/INCREMENT_11_COMPLETION.md#increment-12-dependencies)
+
 ## Prompt 34C5 — Increment 11 ordered defeat replacements
 
 C5 starts from merged PR #18 at `32ae2dbd9422be2f49b7212af1cf12ca61de1610`. Ancient Bones, Rat Bones, Ashbird and Bone Brooch bring the ordinary catalog to **448 cards**, with 231 creatures, 75 items and 142 spells, and 165 Common, 148 Uncommon and 135 Rare. All five named forms remain match-only, and Fire Lily remains reserved for explicit Rival recipes. [C5 roster](docs/INCREMENT_11_COMPLETION.md#c5-ordinary-activation) · [Machine-readable coverage](docs/catalog/implementation-coverage.json)

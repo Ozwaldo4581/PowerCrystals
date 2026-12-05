@@ -66,7 +66,16 @@ export function* candidates(s, kind, cards, { economy, reserve, discardValue = (
       if (!spell.ok) continue;
       for (const { id: targetId } of spell.targets) {
         const quote = previewSpell(s, R, instanceId, targetId, cards, discardInstanceIds);
-        if (quote.ok) yield { type: kind, instanceId, targetId, quote, discardInstanceIds };
+        if (!quote.ok) continue;
+        if (!quote.awaitingChoice) {
+          yield { type: kind, instanceId, targetId, quote, discardInstanceIds };
+          continue;
+        }
+        for (const option of quote.decision.options) {
+          const choiceSelection = { decisionId: quote.decision.id, optionId: option.id };
+          const selected = previewSpell(s, R, instanceId, targetId, cards, discardInstanceIds, choiceSelection);
+          if (selected.ok) yield { type: kind, instanceId, targetId, quote: selected, discardInstanceIds, choiceSelection };
+        }
       }
     }
   } else if (kind === 'landing') {

@@ -1,6 +1,6 @@
 # Card implementation status
 
-This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules and the playable catalog through Increment 11 C5. The repository establishes current behavior. GDD v1.2 supplies the expansion rules and specific rulings, including rules that govern combinations of cards. The tier measures the work needed before a card can be enabled. Availability determines how a supported card can enter play. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
+This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules and the playable catalog through Increment 11 C6. The repository establishes current behavior. GDD v1.2 supplies the expansion rules and specific rulings, including rules that govern combinations of cards. The tier measures the work needed before a card can be enabled. Availability determines how a supported card can enter play. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
 
 | Tier | Release criterion |
 | --- | --- |
@@ -17,17 +17,21 @@ Simple numerical effects with explicit new timing are classified by that timing.
 
 | Tier | Creatures | Items | Spells | Ordinary | Rival-only Special | Generated | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Existing | 237 | 75 | 142 | 448 | 1 | 5 | 454 |
+| Existing | 238 | 75 | 143 | 450 | 1 | 5 | 456 |
 | Tier A | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Tier B | 0 | 0 | 2 | 0 | 2 | 0 | 2 |
 | Tier C | 0 | 0 | 1 | 0 | 1 | 0 | 1 |
 | Tier D | 4 | 0 | 2 | 2 | 4 | 0 | 6 |
-| Tier E | 12 | 3 | 9 | 21 | 3 | 0 | 24 |
+| Tier E | 11 | 3 | 8 | 19 | 3 | 0 | 22 |
 | **Total** | **253** | **78** | **156** | **471** | **11** | **5** | **487** |
 
-**Increment 11 C5 enables four ordinary cards.** The active ordinary catalog contains **448 cards** across 231 creatures, 75 items and 142 spells. The live rarity totals are 165 Common, 148 Uncommon and 135 Rare. The match catalog also provides five named generated forms and reserved Fire Lily for explicit Rival recipes. Both original 50-card recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [C5 activation](INCREMENT_11_COMPLETION.md#c5-ordinary-activation)
+**Increment 11 is complete.** The active ordinary catalog contains **450 cards** across 232 creatures, 75 items and 143 spells. The live rarity totals are 165 Common, 149 Uncommon and 136 Rare. The match catalog also provides five named generated forms and reserved Fire Lily for explicit Rival recipes, bringing it to 456 runtime registrations. Both original 50-card recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [Final Increment 11 reconciliation](INCREMENT_11_COMPLETION.md#final-increment-11-reconciliation)
 
-Dragon Egg and Wall Shape are the two remaining ordinary Increment 11 candidates. Cart Ride and Nudge require spell-driven combat and spell-phase continuation. Private deck inspection remains scheduled for Increment 12. [Remaining work](INCREMENT_11_COMPLETION.md#c5-remaining-dependencies) · [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
+Twenty-one ordinary cards and ten reserved Special definitions remain disabled. Increment 12 covers private pile inspection, advanced cross-zone effects, displacement and spell-driven combat. [Remaining work](INCREMENT_11_COMPLETION.md#increment-12-dependencies) · [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
+
+## Prompt 34C6 activation
+
+Dragon Egg (`card_14`) pays 100 C through its territory command and commits one uniform draw from the five named dragons. Wall Shape (`card_475`) is an 80 C creature-targeted instant with one fixed Defensive form per affinity. For dual-affinity creatures, the caster chooses one constituent before committing the spell. Both use the permanent transformation rules for identity, printed stats, status clearing and deployment prerequisite waivers. [C6 activation and endpoints](INCREMENT_11_COMPLETION.md#c6-ordinary-activation) · [Finite transformation rules](RULES_OVERRIDES.md#finite-permanent-transformations)
 
 ## Prompt 34C5 activation
 

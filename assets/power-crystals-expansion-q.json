@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_14",
+      "name": "Dragon Egg",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 50,
+      "printedText": "Activated ability (100 C): Evolves into a random dragon.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_475",
+      "name": "Wall Shape",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Transforms target creature into a predetermined Defensive creature of the same element.",
+      "spellType": "Single-target instant"
+    }
+  ]
+}

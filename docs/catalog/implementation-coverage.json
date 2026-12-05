@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through the permanent Hit transformations, Elder Mimic and Petrify of Increment 11 C4. Active IDs distinguish current playability from later work and source holds.",
+  "scope": "Live card coverage through Increment 11 C6 and the completed named transformation and replacement release. Active IDs distinguish current playability from later work and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "62e43d5c8aa208f15965b475ded01fbbe96db51c (merged PR #17, Increment 11 C3)",
+    "implementationBase": "455463c69c7e7b830f0fdd62df25d7b196392463 (merged PR #19, Increment 11 C5)",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
@@ -23,6 +23,8 @@
     "expansionMDefinitions": "../../assets/power-crystals-expansion-m.json",
     "expansionNDefinitions": "../../assets/power-crystals-expansion-n.json",
     "expansionODefinitions": "../../assets/power-crystals-expansion-o.json",
+    "expansionPDefinitions": "../../assets/power-crystals-expansion-p.json",
+    "expansionQDefinitions": "../../assets/power-crystals-expansion-q.json",
     "generatedDefinitions": "../../assets/power-crystals-generated.json"
   },
   "tierLabels": {
@@ -35,14 +37,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 448,
+    "currentlyPlayable": 450,
     "byTier": {
-      "Existing": 454,
+      "Existing": 456,
       "A": 0,
       "B": 2,
       "C": 1,
       "D": 6,
-      "E": 24
+      "E": 22
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -63,19 +65,19 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 416,
+      "ordinaryActivated": 418,
       "ordinaryRemaining": 0,
       "remainingTechnicalCandidates": 7
     },
     "playableByKind": {
-      "creature": 231,
+      "creature": 232,
       "item": 75,
-      "spell": 142
+      "spell": 143
     },
     "playableByRarity": {
       "Common": 165,
-      "Uncommon": 148,
-      "Rare": 135
+      "Uncommon": 149,
+      "Rare": 136
     },
     "registeredRivalOnlyCardIds": [
       "card_240"
@@ -1192,7 +1194,7 @@
         "card_76_1",
         "card_229_1"
       ],
-      "activationStatus": "partial",
+      "activationStatus": "implemented",
       "activatedOrdinaryCardIds": [
         "card_13",
         "card_176",
@@ -1220,7 +1222,9 @@
         "card_22",
         "card_30",
         "card_95",
-        "card_295"
+        "card_295",
+        "card_14",
+        "card_475"
       ],
       "activatedGeneratedCardIds": [
         "card_293_1",
@@ -1229,10 +1233,7 @@
         "card_76_1",
         "card_229_1"
       ],
-      "deferredOrdinaryCardIds": [
-        "card_14",
-        "card_475"
-      ],
+      "deferredOrdinaryCardIds": [],
       "deferredGeneratedCardIds": [],
       "additionalOrdinaryCardIds": [
         "card_22",
@@ -1277,6 +1278,19 @@
         "card_194",
         "card_340",
         "card_319"
+      ],
+      "deferredOrdinaryCardIds": [
+        "card_172",
+        "card_186",
+        "card_197",
+        "card_221",
+        "card_257",
+        "card_341",
+        "card_374",
+        "card_402",
+        "card_424",
+        "card_438",
+        "card_462"
       ]
     },
     {
@@ -5404,13 +5418,17 @@
       "complexity": "Medium",
       "interactionRisk": "Medium",
       "currentSupport": [
-        "playable-catalog.js",
-        "docs/Power_Crystals_GDD_v1_2.md"
+        "activated-abilities.js",
+        "direct-board-effects.js",
+        "creature-transformations.js",
+        "rules.js",
+        "rival-evaluator.js"
       ],
-      "requiredChanges": "Implement the exact five-card Dragon Egg draw and Wall Shape’s fixed terrain-to-card lookup. Validate every target and either uniform sampling or deterministic lookup, as printed.",
+      "requiredChanges": "Dragon Egg commits one uniform draw from the five named ordinary dragon IDs. Wall Shape uses the actual board affinity and the caster selects one eligible constituent for a dual-affinity target. Both retain the permanent match instance and land and ignore resulting deployment prerequisites.",
       "verification": [
-        "Check exact ID membership, dual/Neutral terrain cases and unsupported-target activation gate",
-        "Verify no fallback to general random generation or an ordinary acquisition path"
+        "Verify the exact endpoint IDs, printed abilities, complete supported pools and the activation gate",
+        "Verify commit-only Dragon Egg RNG and Wall Shape selection from actual affinity, including dual and Neutral creatures",
+        "Check permanent stats and status, legal targeting, payments, both participants and public forecasts"
       ],
       "dependsOn": [
         "form-transitions"
@@ -5425,7 +5443,10 @@
         "card_475"
       ],
       "initialCandidateIds": [],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_14",
+        "card_475"
+      ]
     },
     "private-deck": {
       "title": "Private inspection and ordered hidden-pile effects",
@@ -6105,22 +6126,21 @@
       "name": "Dragon Egg",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing occupied territory command and cost transaction pattern.",
-        "Existing item category restrictions for Weapon, Scroll."
+        "50 C ordinary deployment without an additional requirement. Weapon and Scroll prohibited.",
+        "100 C occupied-territory activation with one uniform, commit-only draw from the exact five supported dragon IDs.",
+        "Permanent result retains instance, controller, terrain and level, resets printed stats and clears territory status."
       ],
-      "missingRequirements": [
-        "For 100 C permanently evolve to one uniform choice among card_2, card_103, card_117, card_163 and card_211. Retain land/controller, reset printed stats, clear status, and verify all five destination definitions before activation."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "command-targets",
@@ -22516,21 +22536,21 @@
       "name": "Wall Shape",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Creature definitions and occupied board targets exist; two named end forms are already supported."
+        "80 C single-target instant with existing targeting gates and one spell commitment.",
+        "Exact Neutral, Fire, Water, Earth and Air lookup from the target’s actual board affinity. The caster selects one constituent for a dual-affinity target.",
+        "Permanent result retains instance, controller, terrain and level, resets printed stats and clears territory status."
       ],
-      "missingRequirements": [
-        "Use the B3 named permanent form table for Neutral/Fire/Water/Earth/Air. For dual affinities offer the caster the matching constituent choice. Require every endpoint definition supported, preserve territory/level/owner, reset stats and clear status without entry or death events."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "fixed-form-pools"

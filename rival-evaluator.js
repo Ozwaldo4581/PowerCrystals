@@ -14,7 +14,7 @@ import { hitTransformationTargetId } from './combat-followups.js';
 import { combatReplacementDefinition } from './combat-replacements.js';
 import { applyCombatShareChange, applyCombatShareGrants, combatShareChangeForOption } from './combat-victory-shares.js';
 import { HAND_LIMIT, PHASES, checkSummon, commandSpacesFor, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors,
-  creatureMovementTargets, planMovementRoute, previewTerritoryCommand, processArrival } from './rules.js';
+  activatedAbilityOptions, creatureMovementTargets, planMovementRoute, previewTerritoryCommand, processArrival } from './rules.js';
 import { forkPublic } from './rival-public.js';
 import { candidates, commandCandidates, loadouts, R, P } from './rival-candidates.js';
 import { quoteCardUseRequirements } from './card-use-requirements.js';
@@ -498,10 +498,11 @@ const unknownDrawScore = (after, owner, quantity, kind) =>
   directionFor(owner) * unknownDrawValue(after.participants[owner].hand.length, quantity, kind);
 
 function directSpellScore(state, action, ctx, projectSpaceId) {
-  const { quote, discardInstanceIds, instanceId, targetId } = action;
+  const { quote, discardInstanceIds, instanceId, targetId, choiceSelection } = action;
   const { economy, cards, baseline } = ctx;
   const after = forkPublic(state);
   const resolution = commitSpell(after, R, instanceId, targetId, cards, undefined, { project: true, projectSpaceId, discardInstanceIds,
+    choiceSelection,
     rng: () => { throw new Error('Rival projections cannot sample match randomness.'); } });
   if (!resolution.ok) return -Infinity;
   const nextEconomy = deriveEconomy(after);
@@ -889,6 +890,27 @@ function debtScore(s, q, ctx) {
     Math.min(q.excess, W.reserve - Math.min(W.reserve, r.crystals)) * W.cashUse + waitingScore;
 }
 
+function evolutionPositionValue(state, action, actor, cards, scorePosition) {
+  const outcomes = action.quote?.target?.transformationOutcomes ?? [undefined];
+  return mean(outcomes.map(projectResultCardId => {
+    const after = forkPublic(state);
+    const applied = executeTerritoryCommand(after, actor, action.command, cards, { project: true, projectResultCardId });
+    if (!applied.ok) return -Infinity;
+    const next = scorePosition(after, applied);
+    if (!projectResultCardId) return next;
+    const { spaceId } = action.command;
+    const territory = after.territories[spaceId];
+    const fighter = { cardId: projectResultCardId, combatStatus: territory.status,
+      combatEffectsDisabled: Boolean(combatSuppressionSource({ invader: {}, defender: { combatStatus: territory.status } })) };
+    const scroll = hasAbility(projectResultCardId, ABILITY.INTRINSIC_SCROLL) && !combatEffectSuppressed(fighter, 'creature');
+    // Estimate a later legal use using the ordinary cost, affinity and target gates on the scratch board.
+    const future = { ...after, boardActionUsed: false, quickAction: null, commandSpaces: [spaceId] };
+    const threats = activatedAbilityOptions(future, actor, spaceId, cards).filter(target => target.controller !== actor && !target.negated);
+    const damage = Math.max(0, ...threats.flatMap(target => target.changes.map(({ before, after }) => before.health - after.health)));
+    return next + directionFor(actor) * (scroll ? W.abilityGuard : damage * W.defenderHealth * W.secondRoll);
+  }));
+}
+
 function score(s, a, ctx) {
   const { economy, baseline, cards, discardValue } = ctx;
   switch (a.type) {
@@ -907,6 +929,12 @@ function score(s, a, ctx) {
     }
     case 'summon':
     case 'command': {
+      if (a.quote?.target?.transformationOutcomes) {
+        return evolutionPositionValue(s, a, R, cards, after => {
+          const updated = deriveEconomy(after);
+          return boardValue(after, updated, cards) + handChangeScore(s, after, cards, economy, updated) + changedStopScore(s, after, ctx);
+        }) - baseline - W.commandFriction;
+      }
       const after = forkPublic(s);
       const applied = a.type === 'summon' ? summonCreature(after, R, a.instanceId, cards, a.discardInstanceIds) :
         executeTerritoryCommand(after, R, a.command, cards, { project: true });
@@ -946,7 +974,13 @@ function quickFollowUpValue(state, economy, cards) {
   const baseline = boardValue(state, economy, cards);
   if (actor === P) {
     let worst = 0;
-    for (const { command, quote } of commandCandidates(state, P, cards, undefined, true)) {
+    for (const action of commandCandidates(state, P, cards, undefined, true)) {
+      const { command, quote } = action;
+      if (quote.target?.transformationOutcomes) {
+        const next = evolutionPositionValue(state, action, P, cards, after => boardValue(after, deriveEconomy(after), cards));
+        worst = Math.min(worst, next - baseline);
+        continue;
+      }
       const after = forkPublic(state);
       if (!executeTerritoryCommand(after, P, command, cards, { project: true }).ok) continue;
       const next = quote.battle ? equipmentPlan(after, quote.battle, 'defender', cards).score : boardValue(after, quote.after, cards);
