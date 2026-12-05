@@ -1,4 +1,7 @@
 import { CONFIG } from './config.js';
+import { addFreshHandCard, returnToHand } from './direct-hand-effects.js';
+import { clearStatus, consumeStatus } from './shared-status.js';
+import { applyBankCredit, creatureRuleGates } from './status-rule-gates.js';
 
 /** Record a confirmed death, preserving the legacy instance ledger for match audits. */
 export function recordCreatureDestruction(state, death, { source, previousStats }) {
@@ -13,7 +16,7 @@ export function recordCreatureDestruction(state, death, { source, previousStats 
 }
 
 /** Remove a deployed creature only when the effect explicitly causes destruction. */
-export function destroyBoardCreature(state, spaceId, { kind = 'spell', actor, cardId, previousStats } = {}) {
+export function destroyBoardCreature(state, spaceId, { kind = 'spell', actor, cardId, previousStats, project = false } = {}) {
   const tile = state.territories[spaceId];
   if (!tile?.creature || !tile.owner) return null;
   const { instance, attack, health, maxHealth } = tile.creature;
@@ -21,9 +24,22 @@ export function destroyBoardCreature(state, spaceId, { kind = 'spell', actor, ca
   const record = recordCreatureDestruction(state, death, { source: { kind, actor, cardId },
     previousStats: previousStats ?? { attack, health, maxHealth } });
   if (!record) return null;
+  if (kind === 'spell' || kind === 'activated-ability') {
+    if (tile.status?.id === 'death-bounty') {
+      applyBankCredit(state, tile.status.appliedBy, 5 * record.previousStats.maxHealth, 'Death Bounty');
+      consumeStatus(state, 'territory', spaceId, 'spell-destruction', 'on destruction');
+    }
+    if (creatureRuleGates(instance.cardId)?.returnsOnEffectDestruction) {
+      const participant = state.participants[tile.owner];
+      const zone = project ? returnToHand(participant, { cardId: instance.cardId, instanceId: `projected:return:${instance.instanceId}` }) :
+        addFreshHandCard(participant, instance.cardId).zone;
+      const destination = zone === 'hand' ? 'to hand as a fresh copy' : 'to spent because its owner’s hand was full';
+      state.log.push({ round: state.round, text: `${participant.name}'s Toll Imp returned ${destination}.`, kind: 'return' });
+    }
+  }
+  clearStatus(state, 'territory', spaceId, 'on destruction');
   tile.creature.health = 0;
   Object.assign(tile, { owner: null, creature: null, level: CONFIG.territoryStartLevel });
-  delete tile.status;
   state.commandSpaces = state.commandSpaces.filter(id => id !== spaceId);
   return record;
 }

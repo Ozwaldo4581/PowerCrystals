@@ -1,7 +1,8 @@
 import { affinitiesOf, matchesAnyAffinity, sameAffinities } from './affinities.js';
 import { ABILITY, combatAttackCount, combatInitiative, getCreatureAbility, hasAbility } from './combat-abilities.js';
-import { creatureStatModifiers, deployedCombatModifier, equipmentStatModifiers } from './combat-stat-abilities.js';
+import { combatStatusModifiers, creatureStatModifiers, deployedCombatModifier, equipmentStatModifiers } from './combat-stat-abilities.js';
 import { deriveEconomy, territoryOwner } from './economy.js';
+import { statusDefinition } from './shared-status.js';
 
 const roles = ['invader', 'defender'];
 const empty = Object.freeze([]);
@@ -11,12 +12,17 @@ const neutral = Object.freeze(['Neutral']);
 /** Post-deployment, pre-equipment public inputs. No hand order, draw pile or live references. */
 export function captureCombatSetup(state, cardsById) {
   const economy = deriveEconomy(state);
-  const participants = Object.fromEntries(Object.entries(state.participants).map(([id, participant]) => [id, Object.freeze({
-    crystals: participant.crystals,
-    handCount: participant.hand.length,
-    totalPower: economy.participants[id].totalPower,
-    shares: Object.freeze({ ...participant.shares }),
-  })]));
+  const participants = Object.fromEntries(Object.entries(state.participants).map(([id, participant]) => {
+    const drawCount = participant.drawPile?.length ?? participant.drawCount ?? 0;
+    return [id, Object.freeze({
+      crystals: participant.crystals,
+      handCount: participant.hand.length,
+      ...(drawCount && { drawCount }),
+      ...(participant.status && { statusId: participant.status.id }),
+      totalPower: economy.participants[id].totalPower,
+      shares: Object.freeze({ ...participant.shares }),
+    })];
+  }));
   const deployed = Object.entries(state.territories).flatMap(([spaceId, tile]) => {
     const controller = territoryOwner(state, spaceId);
     if (!controller) return [];
@@ -45,6 +51,8 @@ function applyLoadoutToSnapshot(battle, loadout) {
       crystals: (participant?.crystals ?? 0) - (equipment?.cost ?? 0),
       totalPower: (participant?.totalPower ?? 0) - (equipment?.cost ?? 0),
       handCount: Math.max(0, (participant?.handCount ?? 0) - Number(Boolean(equipment?.instance))),
+      drawCount: participant?.drawCount ?? 0,
+      statusId: participant?.statusId,
       shares: participant?.shares ?? emptyRolls,
     }];
   }));
@@ -69,6 +77,20 @@ function statEntries(modifiers, layer, source, role) {
 const creatureLayer = (fighter, role) => statEntries(creatureStatModifiers(fighter.cardId) ?? empty, 'creature', fighter.cardName ?? fighter.cardId, role);
 const equipmentLayer = (equipment, role) => statEntries(configuredEquipmentStats(equipment), 'equipment', equipmentCardId(equipment) ?? 'Equipment', role);
 
+function statusLayers(battle, role) {
+  const fighter = battle[role];
+  const territoryStatus = role === 'defender' ? battle.territoryStatus : null;
+  const playerStatusId = battle.setupSnapshot?.participants[fighter.controller]?.statusId;
+  const creatureStatus = fighter.creatureCombatStatus;
+  const playerStatus = fighter.playerCombatStatus;
+  return {
+    creature: statEntries(combatStatusModifiers(territoryStatus?.id) ?? creatureStatus?.modifiers ?? empty,
+      'creature status', statusDefinition(territoryStatus?.id)?.name ?? creatureStatus?.name, role),
+    player: statEntries(combatStatusModifiers(playerStatusId) ?? playerStatus?.modifiers ?? empty,
+      'player status', statusDefinition(playerStatusId)?.name ?? playerStatus?.name, role),
+  };
+}
+
 function auraLayer(deployed, fighter, role) {
   const isDeployed = deployed.some(source => source.instanceId === fighter.instanceId);
   return deployed.flatMap(source => {
@@ -85,12 +107,15 @@ function auraLayer(deployed, fighter, role) {
 function randomDescriptors(battle, loadout) {
   return Object.freeze(roles.flatMap(role => {
     const fighter = battle[role], equipment = loadout[role];
-    return [...creatureLayer(fighter, role), ...equipmentLayer(equipment, role)].flatMap(({ modifier, layer, key }) => {
-      const cardId = layer === 'equipment' ? equipmentCardId(equipment) : fighter.cardId;
+    const status = statusLayers(battle, role);
+    const sourceIds = { creature: fighter.cardId, 'creature status': battle.territoryStatus?.sourceCardId,
+      equipment: equipmentCardId(equipment) };
+    const entries = [...creatureLayer(fighter, role), ...status.creature, ...status.player, ...equipmentLayer(equipment, role)];
+    return entries.flatMap(({ modifier, layer, source, key }) => {
       return ['when', 'value'].flatMap(field => {
         const formula = modifier[field];
         return formula?.type === 'random' ? [Object.freeze({
-          key: `${key}/${field}`, cardId, role, layer, outcomes: formula.outcomes, label: formula.label,
+          key: `${key}/${field}`, cardId: sourceIds[layer] ?? source, role, layer, outcomes: formula.outcomes, label: formula.label,
         })] : [];
       });
     });
@@ -120,6 +145,8 @@ const valueOf = {
   cardCount: ({ cardId, factor }, { deployed }) => deployed.filter(card => card.cardId === cardId).length * factor,
   creatureCount: ({ affinity, factor }, { deployed }) => deployed.filter(card => matchesAnyAffinity(card, [affinity])).length * factor,
   handCount: ({ factor }, { participant }) => participant.handCount * factor,
+  drawPileDeficit: ({ minimum }, { participant, opposition }) => opposition.drawCount - participant.drawCount >= minimum,
+  statusOnBattlefield: (_, { territoryStatus }) => Boolean(territoryStatus),
   standing: ({ factor }, { participant, opposition }) => (participant.totalPower >= opposition.totalPower ? 1 : 2) * factor,
   shares: ({ element }, { participant }) => participant.shares[element] ?? 0,
   round: (_, { round }) => round,
@@ -180,7 +207,7 @@ export function prepareCombatants(battle, loadout, setupRolls) {
 
   function prepare(role) {
     const fighter = forms[role], equipment = loadout[role] ?? null, enemyRole = opposite(role);
-    const context = { ...snapshot, fighter, equipment, role, level: battle.level ?? 1, rolls,
+    const context = { ...snapshot, fighter, equipment, role, level: battle.level ?? 1, rolls, territoryStatus: battle.territoryStatus,
       opponent: forms[enemyRole], participant: snapshot.participants[role], opposition: snapshot.participants[enemyRole],
       enemyEquipment: loadout[enemyRole] };
     const stats = { attack: fighter.permanentAttack, health: fighter.permanentCurrentHealth };
@@ -190,9 +217,9 @@ export function prepareCombatants(battle, loadout, setupRolls) {
     applyLayer(stats, contributions, context, creatureStats);
     const intrinsicAttack = stats.attack - fighter.permanentAttack;
 
-    const creatureStatus = fighter.creatureCombatStatus, playerStatus = fighter.playerCombatStatus;
-    applyLayer(stats, contributions, context, statEntries(creatureStatus?.modifiers ?? empty, 'creature status', creatureStatus?.name, role));
-    applyLayer(stats, contributions, context, statEntries(playerStatus?.modifiers ?? empty, 'player status', playerStatus?.name, role));
+    const status = statusLayers(battle, role);
+    applyLayer(stats, contributions, context, status.creature);
+    applyLayer(stats, contributions, context, status.player);
 
     const beforeEquipment = { ...stats };
     applyLayer(stats, contributions, context, [...equipmentLayer(equipment, role),
@@ -209,11 +236,12 @@ export function prepareCombatants(battle, loadout, setupRolls) {
     const watch = role === 'defender' ? snapshot.deployed.find(source => hasAbility(source.cardId, ABILITY.DEFENDING_FIRST_STRIKE)) : null;
     return {
       ...fighter, equipment, intrinsicAttack, equipmentAttack, equipmentHealth,
+      ...(context.participant.statusId && { playerStatusId: context.participant.statusId }),
       combatAttack: Math.max(0, stats.attack), exposedBaseHealth, suppressedBaseHealth, temporaryBonusHealth,
       alive: exposedBaseHealth + temporaryBonusHealth > 0,
       attackContributions: Object.freeze(contributions.attack), healthContributions: Object.freeze(contributions.health),
-      ...combatInitiative(fighter.cardId, equipment, { creatureStatusRank: creatureStatus?.initiative,
-        playerStatusRank: playerStatus?.initiative, defendingFirstStrike: watch?.cardId }),
+      ...combatInitiative(fighter.cardId, equipment, { creatureStatusRank: fighter.creatureCombatStatus?.initiative,
+        playerStatusRank: fighter.playerCombatStatus?.initiative, defendingFirstStrike: watch?.cardId }),
       attackCount: combatAttackCount(fighter.cardId, equipment),
     };
   }

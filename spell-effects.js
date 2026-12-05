@@ -3,11 +3,13 @@ import { matchesAnyAffinity } from './affinities.js';
 import { BOARD_SPELLS, boardSpellTargets, applyBoardSpell } from './direct-board-effects.js';
 import { ECONOMY_SPELLS, economySpellTargets, applyEconomySpell, previewEconomySpell } from './direct-economy-effects.js';
 import { HAND_SPELLS, handSpellTargets, applyHandSpell } from './direct-hand-effects.js';
+import { STATUS_SPELLS, statusSpellTargets, applyStatusSpell } from './status-spell-effects.js';
 
 export const DIRECT_SPELL_FAMILIES = Object.freeze({
   board: { definitions: BOARD_SPELLS, targets: boardSpellTargets, apply: applyBoardSpell },
   economy: { definitions: ECONOMY_SPELLS, targets: economySpellTargets, apply: applyEconomySpell, preview: previewEconomySpell },
   hand: { definitions: HAND_SPELLS, targets: handSpellTargets, apply: applyHandSpell },
+  status: { definitions: STATUS_SPELLS, targets: statusSpellTargets, apply: applyStatusSpell },
 });
 
 function instant(effect, scope, parameters = {}) {
@@ -54,6 +56,7 @@ export function spellCanTargetAffinity(spell, card) {
 
 const TARGET_LABELS = {
   player: 'Either participant',
+  'all-players': 'Both participants',
   caster: 'Caster only',
   'opposing-player': 'Opposing participant',
   creature: 'Any deployed creature (either side)',

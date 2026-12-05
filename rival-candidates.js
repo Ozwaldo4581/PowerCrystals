@@ -1,5 +1,5 @@
 import { canDiscard, canEndTurn, canUseSpellPhase, checkSpell, previewSpell, checkSummon, checkInvasion,
-  getLandingDecision, checkCommandSite, previewTerritoryCommand, creatureNeighbors, previewLiquidation,
+  getLandingDecision, checkCommandSite, commandSpacesFor, previewTerritoryCommand, creatureNeighbors, previewLiquidation,
   canTradeAtExchange, previewExchange, previewDebtShareSale } from './rules.js';
 import { checkEquipment } from './equipment.js';
 import { SHARE_ELEMENTS, MAX_SHARE_PURCHASE } from './shares.js';
@@ -57,7 +57,7 @@ export function* candidates(s, kind, cards, { economy, reserve, discardValue = (
       const check = checkSummon(s, R, instanceId, cards);
       if (check.ok) yield { type: 'summon', instanceId, discardInstanceIds: chooseDiscards(check) };
     }
-    for (const spaceId of s.commandSpaces) {
+    for (const spaceId of commandSpacesFor(s, R)) {
       const site = checkCommandSite(s, R, spaceId);
       if (!site.ok) continue;
       const commands = [];

@@ -27,6 +27,7 @@ function snapshot(state) {
     territories[id] = { owner: t.owner, level: t.level };
     statuses[`t:${id}`] = statusKey(t.status ?? t.creature?.status);
   }
+  for (const [id, status] of Object.entries(state.areaStatuses ?? {})) statuses[`a:${id}`] = statusKey(status);
   return { matchId: state.matchId, active: state.activeParticipant ?? null, crystals, statuses, territories, route };
 }
 
@@ -68,8 +69,9 @@ export function diffCues(prev, next, { combat = false } = {}) {
     else if (lead < 0) cues.push('crystal_loss');
   }
   let applied = false, expired = false;
-  for (const [key, status] of Object.entries(next.statuses)) {
+  for (const key of new Set([...Object.keys(prev.statuses), ...Object.keys(next.statuses)])) {
     const before = prev.statuses[key] ?? null;
+    const status = next.statuses[key] ?? null;
     if (status === before) continue;
     if (status) applied = true; else expired = true;
   }

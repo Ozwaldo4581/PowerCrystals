@@ -3,6 +3,43 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 33D — Shared statuses and rule gates
+
+Increment 5 enabled 48 ordinary cards. Of the original 43 projected additions, Curse Tax shipped in Increment 4. All 42 remaining candidates are active. Six moved forward from later increments: Spell Guard, Toll Share, All Roll 1, Checkpoint Pass, Far Command and Quick Command. Scoped status slots and clocks unlocked 19 cards. Target, Health, toll, level, invasion and action gates unlocked 29. The 270-card pool contains 103 creatures, 50 items and 117 spells, with 115 Common, 88 Uncommon and 67 Rare. [Exact roster by card ID and mechanics group](docs/CARD_IMPLEMENTATION_STATUS.md#prompt-33d-activation) · [Coverage JSON](docs/catalog/implementation-coverage.json)
+
+- Each participant and occupied territory has a single replaceable status slot. Land Lock has a separate area slot. The shared clock handles persistent statuses, fixed phase boundaries, actual rolls, Base arrival, the recipient’s next complete turn and one-shot events. Movement, exchange, return and destruction clear applicable territory statuses. Ownership-only transfers preserve status and its absolute expiry.
+- Spell and activation selection gates distinguish single targets from area effects. Spell Guard consumes after commitment, and explicit cleansing can pass applicable targeting protections. Health, Max Health, healing, damage, permanent Attack and destruction use distinct mutation checks. Swap Stats resolves atomically when protected.
+- Toll calculations combine multipliers before rounding. Settlement uses the final combat board and credits Toll Share from the amount actually collected, including partial bankruptcy. Level guards apply to commands and spells, and mandatory vacancy still resets the land. Truce, Safe Haven and Summon Ban restrict distinct movement and card-use paths. Remote command expands targeting for the normal command. Checkpoint Pass sets the existing clearance markers for the next qualifying Base arrival.
+- Layered combat includes temporary player and territory modifiers, shared Wild Form rolls and terrain qualification. Rival previews use the same public duration and legality rules without accessing private draw order or consuming live randomness. The Inspector, participant details, spell previews and event log explain status source, timing, replacement and blocked actions.
+
+Coal Golem and Pyre Hound remain on source hold. Timed Bounty (`card_394`) remains deferred because combat preparation deaths from effects such as Fever and Heavy Toll lack source-controller attribution. Death Bounty (`card_455`) pays on its separate spell or activated-ability destruction trigger. Roll 0, advanced movement and targeted activations continue in Increment 6. Normal-entry Status and Quick action, transformations, private deck inspection and ordered combat triggers retain their scheduled increments. [Deferred requirements](docs/CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Next increment](docs/CARD_EXPANSION_PLAN.md#6-expand-move-arrival-and-command-options)
+
+### Executed verification
+
+| Check | Passed | Failed |
+| --- | ---: | ---: |
+| Deterministic expansion tests | 774 | 0 |
+| Chromium production regression runner, 32 suites | 524 | 18 |
+| Separate production layout | 23 | 3 |
+| Separate production inspection | 68 | 0 |
+| Separate production deployment costs | 4 | 0 |
+| Layered combat view at desktop and portrait sizes | 12 | 0 |
+| Fixed-recipe seeded matches, compared in Node and Chromium | 200 | 0 |
+| Expanded test-recipe seeded matches | 480 | 0 |
+
+Catalog validation checked all 487 master definitions and both original recipes. The Vite 7.3.8 production build compiled 158 modules. `git diff --check` passed. Chromium 156 reproduced the same 18 regression failures and three layout failures as the clean Prompt 33C baseline (`ffc1668`), with no uncaught page errors. The known regression failures remain in deck overflow, summons, commands, debt, combat presentation, Creature assist, movement status, token movement, collection, deck selection and audio. The three layout failures concern fitting the seventh hand slot and discard controls at 1280×720 and 1920×1080, and fitting the longer turn prompt at 1920×1080. Separate manual checklists were outside this run.
+
+The 200 fixed-deck results matched Prompt 33C byte for byte in Node and the production browser runner. The two 100-match batches yielded 2 and 4 Player wins and 98 and 96 Rival wins. All matches finished at Base.
+
+| Expansion seed | Matches | Player wins | Rival wins | Draws | Additions played by both |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `20270701` | 240 | 4 | 236 | 0 | 40 |
+| `4294967246` | 240 | 1 | 239 | 0 | 41 |
+
+Both sides drew all 48 additions in each batch, and both fought with all 12 creatures. The seeded Player policy played all 48 cards. The autonomous Rival played 41 across both batches. Land Lock, Land Ward, Mass Life Ward, Checkpoint Pass, Life Ward, Curse Fire and Stout Heart were played only by the Player policy. Focused seeded fixtures separately committed all 36 spells for both actors and deployed all 12 creatures for both actors with committed combat coverage. Those 96 scenarios verify costs, effects, instance identity and repeat-commitment behavior where applicable. [Simulation command](README.md#verification) · [Spell scenarios](scripts/expansion-status-spell-integration.test.mjs) · [Creature scenarios](scripts/expansion-status-creature-integration.test.mjs)
+
+Production smoke checks exercised Play, Concede and Rematch at desktop and both mobile orientations. War Chant and Quick Command previews, cancellation, casts and status details passed at desktop and portrait sizes. An isolated development smoke used the existing victory test hook to grant exactly nine cards, including duplicates, and verified that a second claim granted no cards. It retained the existing saved deck, collection and prior reward history through reload, rejected an unavailable owned card and played a saved deck containing an acquired Increment 5 card.
+
 ## Prompt 33C — Direct board, economy and hand effects
 
 Enabled 66 ordinary cards in Increment 4, including 4 creatures, 2 items and 60 spells. The playable catalog now contains 222 cards across 91 creatures, 50 items and 81 spells, with 95 Common, 70 Uncommon and 57 Rare. Centaur Archer, False Summons, Share Tax, Market Tax, Crystal Curse and Curse Tax moved forward from later increments. Both fixed 50-card recipes and the existing profile and reward format carry forward. [Exact roster by mechanics group](docs/CARD_IMPLEMENTATION_STATUS.md#newly-enabled-cards) · [Coverage JSON](docs/catalog/implementation-coverage.json)

@@ -120,7 +120,7 @@ body { touch-action: none; font-family: 'Rajdhani', system-ui, sans-serif; color
 #spell-printed:empty { display: none; }
 #spell-note { background: #1e2633; border-radius: 8px; padding: 12px; margin: 14px 0; }
 #spell-confirm:not(:disabled) { background: #c9b5ff; color: #151923; }
-.log-spell, .log-status { color: #d0beff; }
+.log-spell, .log-status, .log-status-applied, .log-status-consumed { color: #d0beff; }
 .log-exchange { color: #9fe2c5; }
 #exchange-dialog .command-fields { grid-template-columns: 1fr 1.25fr 1fr; }
 #exchange-quantity { width: 100%; box-sizing: border-box; }

@@ -55,6 +55,7 @@ export function createInitialState() {
       player: createParticipant('player', 'Player'),
       rival: createParticipant('rival', 'Rival'),
     },
+    areaStatuses: {},
     territories,
     selectedSpaceId: null,
     selectedInstanceId: null,

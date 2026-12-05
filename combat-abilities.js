@@ -5,7 +5,7 @@ export const ABILITY = Object.freeze({ DEFENSIVE: 'defensive', FIRST_STRIKE: 'fi
   PHYSICAL_REDUCTION: 'physical_reduction', REGENERATES: 'regenerates', CREATURE_ASSIST: 'creature_assist',
   ACTIVATED_MOVE: 'activated_move', LAST_STRIKE: 'last_strike', DEFENDING_FIRST_STRIKE: 'defending_first_strike',
   ATTACKS_TWICE: 'attacks_twice', EQUIPMENT_CREATURE: 'equipment_creature', INTRINSIC_SCROLL: 'intrinsic_scroll',
-  SCROLL_CRITICAL: 'scroll_critical', TERRAIN_BYPASS: 'terrain_bypass', BYPASS_IMMUNITY: 'bypass_immunity',
+  SCROLL_CRITICAL: 'scroll_critical', SCROLL_IMMUNITY: 'scroll_immunity', TERRAIN_BYPASS: 'terrain_bypass', BYPASS_IMMUNITY: 'bypass_immunity',
   ABSORPTION: 'absorption', TERRAIN_COMPATIBILITY: 'terrain_compatibility', NO_LAP_RECOVERY: 'no_lap_recovery',
   LAP_ATTACK_GROWTH: 'lap_attack_growth', ASSIST_MAX_HEALTH_GROWTH: 'assist_max_health_growth',
   RETURN_EQUIPPED_ITEMS_TO_DECK: 'return_equipped_items_to_deck' });
@@ -19,6 +19,9 @@ export const wearerAffinities = (...affinities) => Object.freeze({ subject: 'wea
 export const opponentStat = (stat, comparison, value) => Object.freeze({ subject: 'opponent', stat, comparison, value });
 
 const abilitiesByCard = {
+  card_6: { [ABILITY.SCROLL_IMMUNITY]: true },
+  card_11: { [ABILITY.NO_LAP_RECOVERY]: true },
+  card_17: { [ABILITY.DEFENSIVE]: true },
   card_18: { [ABILITY.FIRST_STRIKE]: true },
   card_24: { [ABILITY.TERRAIN_COMPATIBILITY]: true },
   card_33: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.EQUIPMENT_CREATURE]: Object.freeze({ firstStrike: true }) },
@@ -32,6 +35,7 @@ const abilitiesByCard = {
   card_52: { [ABILITY.DEFENSIVE]: true, [ABILITY.NO_LAP_RECOVERY]: true },
   card_55: { [ABILITY.TERRAIN_BYPASS]: true, [ABILITY.CREATURE_ASSIST]: true },
   card_57: { [ABILITY.DEFENSIVE]: true, [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities(...ordinaryAffinities) },
+  card_68: { [ABILITY.PHYSICAL_IMMUNITY]: opponentStat('permanentAttack', 'atLeast', 40) },
   card_69: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.LAP_ATTACK_GROWTH]: Object.freeze({ amount: 10, max: 100 }) },
   card_72: { [ABILITY.DEFENSIVE]: true, [ABILITY.ACTIVATED_MOVE]: true },
   card_78: { [ABILITY.CRITICAL_HIT]: opponentAffinities('Water') },
@@ -62,6 +66,8 @@ const abilitiesByCard = {
   card_153: { [ABILITY.CREATURE_ASSIST]: true },
   card_154: { [ABILITY.ATTACKS_TWICE]: true },
   card_159: { [ABILITY.FIRST_STRIKE]: true },
+  card_162: { [ABILITY.CREATURE_ASSIST]: true },
+  card_173: { [ABILITY.CREATURE_ASSIST]: true },
   card_183: { [ABILITY.CREATURE_ASSIST]: true },
   card_185: { [ABILITY.TERRAIN_BYPASS]: opponentAffinities('Air') },
   card_189: { [ABILITY.DEFENSIVE]: true },
@@ -75,8 +81,10 @@ const abilitiesByCard = {
   card_216: { [ABILITY.FIRST_STRIKE]: true },
   card_217: { [ABILITY.TERRAIN_BYPASS]: true },
   card_219: { [ABILITY.CRITICAL_HIT]: opponentAffinities('Neutral'), [ABILITY.REGENERATES]: true },
+  card_220: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.SCROLL_IMMUNITY]: true },
   card_232: { [ABILITY.ATTACKS_TWICE]: true },
   card_233: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.DEFENSIVE]: true },
+  card_234: { [ABILITY.DEFENSIVE]: true },
   card_247: { [ABILITY.TERRAIN_BYPASS]: opponentAffinities('Water', 'Air') },
 };
 
@@ -103,6 +111,9 @@ export function combatInitiative(cardId, equipment, { creatureStatusRank, player
 
 export const combatAttackCount = (cardId, equipment) =>
   hasAbility(cardId, ABILITY.ATTACKS_TWICE) || equipment?.attacksTwice ? 2 : 1;
+
+export const blocksScrollPayload = fighter =>
+  hasAbility(fighter.cardId, ABILITY.SCROLL_IMMUNITY) || Boolean(fighter.equipment?.scrollImmunity);
 
 export function combatScroll(fighter) {
   if (fighter.equipment) {

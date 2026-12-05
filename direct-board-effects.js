@@ -3,9 +3,13 @@ import { ABILITY, hasAbility } from './combat-abilities.js';
 import { MAP, SPACE_TYPES } from './config.js';
 import { CHAIN_ELEMENTS, ownedTerrainCount } from './economy.js';
 import { expandRecipe } from './opening-deal.js';
+import { clearStatus } from './shared-status.js';
+import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
+import { territoryLevelChangeReason } from './status-rule-gates.js';
 
 export const BOARD_PROTECTION = Object.freeze({
-  SELECTION: 'selection', ATTACK: 'attack', HEALTH: 'health', DAMAGE: 'damage', LEVEL_INCREASE: 'level-increase',
+  SELECTION: 'selection', ATTACK: 'attack', HEALTH: 'health', MAX_HEALTH: 'max-health',
+  DAMAGE: 'damage', HEALING: 'healing', PERMANENT_STATS: 'permanent-stats', LEVEL_INCREASE: 'level-increase',
   LEVEL_DECREASE: 'level-decrease', TERRAIN: 'terrain', OWNERSHIP: 'ownership', PLACEMENT: 'placement',
 });
 
@@ -32,6 +36,7 @@ export const BOARD_SPELLS = Object.freeze({
   card_353: board('halve-health', 'area', { minMaxHealth: 60 }),
   card_360: board('halve-health', 'area', { mismatchedTerrain: true }),
   card_361: board('level', 'territory', { level: 1, delta: 1 }),
+  card_364: board('return', 'creature', { requiresStatus: true, requiresNoSummonConditions: true }),
   card_367: board('train', 'creature', { maxHealthDelta: 20, attackDelta: -20, extraCast: true }),
   card_368: board('return', 'creature', { lowestMaxHealth: true }),
   card_377: areaDamage(20, { affinities: earthAndFire }),
@@ -42,9 +47,11 @@ export const BOARD_SPELLS = Object.freeze({
   card_407: board('level', 'territory', { delta: -1 }),
   card_408: board('swap-stats', 'creature'),
   card_411: board('train', 'area', { maxHealthDelta: 5, maxHealthCap: 100 }),
+  card_428: areaDamage(20, { requiresStatus: true }),
   card_430: board('terrain', 'territory', { terrain: MULTI_TERRAIN }),
   card_433: board('heal', 'area'),
   card_436: board('attack', 'area', { delta: 10, cap: 100 }),
+  card_441: board('train', 'area', { maxHealth: 40, maxMaxHealth: 30, requiresStatus: true }),
   card_445: areaDamage(20, { ability: ABILITY.ACTIVATED_MOVE }),
   card_448: board('train', 'opposing-creature', { attackDelta: -10, maxHealthDelta: -10 }),
   card_451: board('terrain', 'territory', { terrain: 'Water' }),
@@ -67,16 +74,29 @@ const playerName = (state, id) => state.participants[id]?.name ?? id;
 
 function blocked(context, land, type) {
   const { state, playerId, spell, ops } = context;
-  return Boolean(ops?.isBoardEffectBlocked?.(state, playerId, spell, land, type));
+  let reason;
+  if (type === BOARD_PROTECTION.SELECTION) {
+    const kind = ['level', 'terrain', 'trade'].includes(spell.operation) ? 'territory' : 'creature';
+    reason = checkStatusTarget({ state, target: land.id, kind }).reason;
+  } else if (type === BOARD_PROTECTION.LEVEL_INCREASE || type === BOARD_PROTECTION.LEVEL_DECREASE) {
+    const direction = type === BOARD_PROTECTION.LEVEL_INCREASE ? 1 : -1;
+    reason = territoryLevelChangeReason(state, land.id, direction);
+  } else reason = territoryProtectionReason(state, land.id, type);
+  const extra = ops?.isBoardEffectBlocked?.(state, playerId, spell, land, type);
+  if (!reason && extra) reason = typeof extra === 'string' ? extra : 'Protection prevents this effect.';
+  if (!reason) return false;
+  context.protectedLands.set(land.id, reason);
+  if (type === BOARD_PROTECTION.SELECTION) ops?.onTargetBlocked?.(land.id, reason, describeLand(state, land));
+  return true;
 }
 
 function landsInOrder(state, cardsById) {
   return normalSpaceIds.flatMap(id => {
     const tile = state.territories[id];
     if (!tile) return [];
-    const { owner, creature, element, level } = tile;
+    const { owner, creature, element, level, status } = tile;
     const instance = creature?.instance;
-    return [{ id, owner, creature, instance, element, level, definition: cardsById?.[instance?.cardId] }];
+    return [{ id, owner, creature, instance, element, level, status, definition: cardsById?.[instance?.cardId] }];
   });
 }
 
@@ -93,11 +113,15 @@ function matchesSpell(context, land) {
   }
   if (spell.scope === 'owned-territory' && !owner) return false;
   if (spell.operation === 'level' || spell.operation === 'terrain') return true;
+  const requirements = definition?.summonRequirements ?? definition?.requirements;
   return Boolean(creature &&
+    (!spell.requiresStatus || land.status) &&
+    (!spell.requiresNoSummonConditions || (definition && !requirements?.ownedTerrains?.length && !requirements?.discardCount)) &&
     (!spell.affinities || matchesAnyAffinity(definition, spell.affinities)) &&
     (!spell.ability || hasAbility(instance.cardId, spell.ability)) &&
     (!spell.alreadyDamaged || creature.health < creature.maxHealth) &&
     (spell.minMaxHealth === undefined || creature.maxHealth >= spell.minMaxHealth) &&
+    (spell.maxMaxHealth === undefined || creature.maxHealth <= spell.maxMaxHealth) &&
     (!spell.mismatchedTerrain || (definition && !matchingTerrain(definition, element))));
 }
 
@@ -124,20 +148,32 @@ function planChange(land, kind, before, after) {
   return { id: land.id, owner: land.owner, instance: land.instance, kind, before, after };
 }
 
+function planProtectedStats(context, land, before, proposed) {
+  const { spell } = context;
+  const { attack, health, maxHealth } = before;
+  if (blocked(context, land, BOARD_PROTECTION.PERMANENT_STATS)) return null;
+  const changesMax = Object.hasOwn(proposed, 'maxHealth') && proposed.maxHealth !== maxHealth;
+  const changesHealth = Object.hasOwn(proposed, 'health') && (proposed.health !== health || changesMax);
+  const changesAttack = Object.hasOwn(proposed, 'attack') && proposed.attack !== attack;
+  const healthBlocked = changesHealth && (blocked(context, land, BOARD_PROTECTION.HEALTH) ||
+    (spell.operation === 'damage' && blocked(context, land, BOARD_PROTECTION.DAMAGE)) ||
+    (spell.operation === 'heal' && blocked(context, land, BOARD_PROTECTION.HEALING)));
+  const maxBlocked = changesMax && blocked(context, land, BOARD_PROTECTION.MAX_HEALTH);
+  const attackBlocked = changesAttack && blocked(context, land, BOARD_PROTECTION.ATTACK);
+  if (spell.operation === 'swap-stats' && (healthBlocked || maxBlocked || attackBlocked)) return null;
+  // Max Health writes and their linked current Health adjustments resolve together.
+  const after = Object.fromEntries(Object.entries(proposed).filter(([key]) =>
+    key === 'attack' ? !attackBlocked : !healthBlocked && !maxBlocked));
+  const lethal = after.health === 0 || after.maxHealth === 0;
+  return planChange(land, lethal ? 'destroy' : 'stats', before, after);
+}
+
 function quoteStatChange(context, land) {
   const { spell } = context;
   const { attack, health, maxHealth } = land.creature;
   const before = { attack, health, maxHealth };
   const proposed = statEffects[spell.operation](before, spell, land.definition);
-  if (!proposed) return null;
-  const changesHealth = Object.hasOwn(proposed, 'health') || Object.hasOwn(proposed, 'maxHealth');
-  const healthBlocked = changesHealth && (blocked(context, land, BOARD_PROTECTION.HEALTH) ||
-    (spell.operation === 'damage' && blocked(context, land, BOARD_PROTECTION.DAMAGE)));
-  const attackBlocked = Object.hasOwn(proposed, 'attack') && blocked(context, land, BOARD_PROTECTION.ATTACK);
-  if (spell.operation === 'swap-stats' && (healthBlocked || attackBlocked)) return null;
-  const after = Object.fromEntries(Object.entries(proposed).filter(([key]) => key === 'attack' ? !attackBlocked : !healthBlocked));
-  const lethal = after.health === 0 || after.maxHealth === 0;
-  return planChange(land, lethal ? 'destroy' : 'stats', before, after);
+  return proposed && planProtectedStats(context, land, before, proposed);
 }
 
 function quoteLandChange(context, land, terrain = context.spell.terrain) {
@@ -179,9 +215,13 @@ function describeChange(change) {
 }
 
 function quoteTarget(id, label, destination, changes, parameters = {}) {
-  const summary = changes.length ? `${changes.map(describeChange).join('. ')}.` : 'No board changes.';
-  const signature = JSON.stringify(changes.map(change => ({ ...change, instance: change.instance?.instanceId })));
-  return { id, label, destination, changes, summary, signature, ...parameters };
+  const { protectionReasons = [], ...options } = parameters;
+  const effects = changes.length ? `${changes.map(describeChange).join('. ')}.` : 'No board changes.';
+  const summary = [effects, ...protectionReasons].join(' ');
+  const plans = changes.map(change => ({ ...change, instance: change.instance?.instanceId }));
+  const signature = JSON.stringify(protectionReasons.length ? [plans, protectionReasons] : plans);
+  return { id, label, destination, changes, summary, signature,
+    ...(protectionReasons.length && { protectionReasons }), ...options };
 }
 
 function describeLand(state, land) {
@@ -230,7 +270,7 @@ function quotePlacementTargets(context, lands, cardsById) {
 
 /** Pure, public target and effect snapshots. No generated copy or random outcome is allocated here. */
 export function boardSpellTargets(state, playerId, spell, cardsById, ops) {
-  const context = { state, playerId, spell, ops };
+  const context = { state, playerId, spell, ops, protectedLands: new Map() };
   const lands = landsInOrder(state, cardsById);
   if (spell.operation === 'trade') return quoteTradeTargets(context, lands);
   if (spell.operation === 'place') return quotePlacementTargets(context, lands, cardsById);
@@ -248,15 +288,19 @@ export function boardSpellTargets(state, playerId, spell, cardsById, ops) {
   const quote = spell.operation === 'terrain' || spell.operation === 'level' ? quoteLandChange :
     spell.operation === 'return' ? quoteReturn : quoteStatChange;
   if (spell.scope === 'area') {
-    return [quoteTarget('area', MAP.name, participantTarget(playerId), eligible.map(land => quote(context, land)).filter(Boolean))];
+    const changes = eligible.map(land => quote(context, land)).filter(Boolean);
+    const protectionReasons = [...context.protectedLands].map(([id, reason]) => `Space ${id}: ${reason}`);
+    return [quoteTarget('area', MAP.name, participantTarget(playerId), changes, { protectionReasons })];
   }
   return eligible.filter(land => !blocked(context, land, BOARD_PROTECTION.SELECTION)).flatMap(land => {
     const terrains = spell.leadingTerrain ? leadingTerrainChoices(state, land.owner) : [spell.terrain];
     return terrains.map(terrain => {
       const change = quote(context, land, terrain);
       const label = `${describeLand(state, land)}${spell.leadingTerrain ? ` → ${terrain}` : ''}`;
+      const reason = context.protectedLands.get(land.id);
       return quoteTarget(spell.leadingTerrain ? `${land.id}:${terrain}` : land.id, label,
-        boardTarget(land.id), change ? [change] : [], { controller: land.owner, instance: land.instance, terrain });
+        boardTarget(land.id), change ? [change] : [], { controller: land.owner, instance: land.instance, terrain,
+          protectionReasons: reason ? [reason] : [] });
     });
   });
 }
@@ -266,6 +310,20 @@ function stillMatches(state, change) {
   if (!tile || tile.owner !== change.owner || tile.creature?.instance !== change.instance) return false;
   const source = change.kind === 'land' || change.kind === 'return' ? tile : tile.creature;
   return Object.entries(change.before).every(([key, value]) => source?.[key] === value);
+}
+
+function recheckChange(context, change) {
+  const { state, spell } = context;
+  if (!stillMatches(state, change)) return null;
+  const tile = state.territories[change.id];
+  const land = { ...tile, id: change.id, instance: tile.creature?.instance,
+    definition: context.ops?.cardsById?.[tile.creature?.instance.cardId] };
+  if (spell.scope !== 'area' && blocked(context, land, BOARD_PROTECTION.SELECTION)) return null;
+  if (spell.requiresStatus && !land.status) return null;
+  if (change.kind === 'stats' || change.kind === 'destroy') return planProtectedStats(context, land, change.before, change.after);
+  if (spell.operation === 'trade' && blocked(context, land, BOARD_PROTECTION.OWNERSHIP)) return null;
+  if (spell.operation === 'level' || spell.operation === 'terrain') return quoteLandChange(context, land, change.after.element);
+  return change;
 }
 
 function placeFromSpell(state, playerId, spell, target, ops) {
@@ -282,8 +340,8 @@ function placeFromSpell(state, playerId, spell, target, ops) {
   if (canPlace) {
     const instance = ops.project ? Object.freeze({ cardId: definition.id, instanceId: `projected:${playerId}:${location}:${definition.id}` }) :
       expandRecipe({ [definition.id]: 1 })[0];
+    clearStatus(state, 'territory', location, 'before placement');
     Object.assign(tile, { owner: playerId, creature: { instance, attack: definition.attack, health: definition.health, maxHealth: definition.maxHealth } });
-    delete tile.status;
   }
   const handResult = spell.createInHand ? ops.addCreatedCardToHand(playerId, spell.createInHand) : null;
   const placement = canPlace ? `Placed ${definition.name} on Space ${location}.` : 'No creature placed.';
@@ -295,12 +353,15 @@ function placeFromSpell(state, playerId, spell, target, ops) {
 /** Apply the freshly quoted board batch in space order; use the shared path to record deaths. */
 export function applyBoardSpell(state, playerId, spell, target, ops) {
   if (spell.operation === 'place') return placeFromSpell(state, playerId, spell, target, ops);
-  if (spell.operation === 'trade' && target.changes.some(change => !stillMatches(state, change))) {
+  const context = { state, playerId, spell, ops, protectedLands: new Map() };
+  if (spell.operation === 'trade' && target.changes.some(change => !recheckChange(context, change))) {
     return { ok: false, reason: 'A territory changed before the exchange.' };
   }
   const applied = [];
-  for (const change of target.changes) {
-    if (!stillMatches(state, change)) continue;
+  for (const planned of target.changes) {
+    // A trade has already checked both halves against the same state.
+    const change = spell.operation === 'trade' ? planned : recheckChange(context, planned);
+    if (!change) continue;
     const tile = state.territories[change.id];
     switch (change.kind) {
       case 'destroy': ops.destroyCreature(change.id); break;
@@ -317,6 +378,8 @@ export function applyBoardSpell(state, playerId, spell, target, ops) {
   if (spell.operation === 'trade' && state.commandSpaces) {
     state.commandSpaces = state.commandSpaces.filter(id => state.territories[id]?.owner === state.activeParticipant);
   }
-  const summary = applied.length ? `${applied.map(describeChange).join('. ')}.` : 'No board changes.';
+  const effects = applied.length ? `${applied.map(describeChange).join('. ')}.` : 'No board changes.';
+  const protection = [...context.protectedLands].map(([id, reason]) => `Space ${id}: ${reason}`);
+  const summary = [effects, ...new Set([...(target.protectionReasons ?? []), ...protection])].join(' ');
   return { ok: true, summary, changes: applied };
 }

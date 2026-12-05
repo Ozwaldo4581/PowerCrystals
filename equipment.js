@@ -1,5 +1,6 @@
 import { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, opponentAffinities, opponentStat, wearerAffinities } from './combat-abilities.js';
 import { equipmentStatModifiers } from './combat-stat-abilities.js';
+import { creatureCardUseReason } from './status-rule-gates.js';
 
 // Only items whose entire printed effect is supported are eligible.
 const elementalShield = affinity => Object.freeze([opponentAffinities(affinity), wearerAffinities(affinity)]);
@@ -61,6 +62,8 @@ export function checkEquipment(participant, creatureId, instanceId, cardsById) {
   if (!instance) return { ok: false, reason: 'Choose a card from your own hand.' };
   const card = cardsById[instance.cardId];
   const supportingCreature = card?.kind === 'creature';
+  const creatureUseReason = supportingCreature && creatureCardUseReason(participant);
+  if (creatureUseReason) return { ok: false, reason: creatureUseReason };
   const transfer = supportingCreature && getCreatureAbility(card.id, ABILITY.EQUIPMENT_CREATURE);
   if (supportingCreature && !transfer && !hasAbility(creatureId, ABILITY.CREATURE_ASSIST)) {
     return { ok: false, reason: 'Wrong card type: this combatant does not have Creature assist.' };

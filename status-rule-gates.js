@@ -1,0 +1,77 @@
+/** Status and innate board rules shared by live actions and public forecasts. */
+const CREATURE_RULES = Object.freeze({
+  card_17: Object.freeze({ tollMultiplier: 0 }),
+  card_65: Object.freeze({ tollMultiplier: 2, returnsOnEffectDestruction: true }),
+  card_234: Object.freeze({ protectsLevel: true }),
+});
+
+export function creatureRuleGates(cardId) {
+  return CREATURE_RULES[cardId];
+}
+
+export function hasRuleGate(cardId) {
+  return Object.hasOwn(CREATURE_RULES, cardId);
+}
+
+export function creatureCardUseReason(participant) {
+  return participant?.status?.id === 'summon-ban' ? 'Summon Ban prevents using creature cards.' : null;
+}
+
+export function hasRemoteCommand(participant) {
+  const statusId = participant?.status?.id;
+  return statusId === 'far-command' || statusId === 'quick-command';
+}
+
+export function invasionBlockReason(state, actor, spaceId) {
+  if (state.territories[spaceId]?.status?.id === 'safe-haven') return 'Safe Haven prevents invading this territory.';
+  if (state.participants[actor]?.status?.id === 'truce') return 'Truce prevents invading enemy territories.';
+  return null;
+}
+
+export function territoryLevelChangeReason(state, spaceId, delta) {
+  if (!delta) return null;
+  const tile = state.territories[spaceId];
+  if (state.areaStatuses?.['land-lock']) return 'Land Lock prevents territory level changes in Crystal Circuit.';
+  if (state.participants[tile?.owner]?.status?.id === 'land-freeze') return 'Land Freeze prevents changing the level of this territory.';
+  if (creatureRuleGates(tile?.creature?.instance.cardId)?.protectsLevel) return 'Tangleweed prevents changing the level of its territory.';
+  if (delta < 0 && tile?.status?.id === 'sanctum') return 'Sanctum prevents lowering the level of this territory.';
+  return null;
+}
+
+export function territoryTollMultiplier(state, tile, owner) {
+  const statusId = tile.status?.id;
+  const cardId = tile.creature.instance.cardId;
+  if (statusId === 'safe-haven' || statusId === 'sleep' ||
+      state.participants[owner].status?.id === 'toll-lock') return 0;
+  const statusMultiplier = statusId === 'half-toll' ? 0.5 : statusId === 'heavy-toll' ? 1.5 : 1;
+  return (creatureRuleGates(cardId)?.tollMultiplier ?? 1) * statusMultiplier;
+}
+
+export function applyBankCredit(state, recipient, amount, source) {
+  if (!amount) return;
+  const participant = state.participants[recipient];
+  participant.crystals += amount;
+  state.log.push({ round: state.round, text: `${participant.name} gained ${amount} C from ${source}.`, kind: 'income' });
+}
+
+export function applyTurnStatusPayment(state, participantId) {
+  const participant = state.participants[participantId];
+  if (participant.status?.id === 'hand-stipend') {
+    applyBankCredit(state, participantId, 10 * participant.hand.length, 'Hand Stipend');
+  }
+}
+
+function opposingStatusRecipient(state, participantId, statusId) {
+  return Object.values(state.participants).find(participant => participant.id !== participantId && participant.status?.id === statusId)?.id;
+}
+
+export function applyBonusShare(state, arrivingParticipant, baseBonus) {
+  const recipient = opposingStatusRecipient(state, arrivingParticipant, 'bonus-share');
+  if (recipient) applyBankCredit(state, recipient, baseBonus, 'Bonus Share');
+}
+
+export function tollShareCredit(state, collector, actuallyPaid) {
+  const recipient = opposingStatusRecipient(state, collector, 'toll-share');
+  const amount = Math.floor(actuallyPaid / 2);
+  return recipient && amount ? { recipient, amount } : null;
+}

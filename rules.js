@@ -1,16 +1,20 @@
 // Authoritative rules layer. Every action validates legality and returns { ok, reason?, ... }.
 import { MAP, SPACE_TYPES, CONFIG, nextSpaceId } from './config.js';
 import { buildDrawPile, startingDecks } from './opening-deal.js';
-import { CHAIN_ELEMENTS, deriveEconomy, ownedTerrainCount, ownedTerritoryCount, territoryOwner } from './economy.js';
+import { CHAIN_ELEMENTS, deriveEconomy, landingToll, ownedTerrainCount, ownedTerritoryCount, territoryOwner } from './economy.js';
 import { deriveShareMarket, qualifyingShareDividend, quoteShareTrade, shareValue } from './shares.js';
 import { ABILITY, INVASION, getCreatureAbility, hasAbility, creatureNeighbors, describeLandingCombat, describeMovementCombat,
   prepareCombat, resolveCombat, settleCombat, recordBattle, combatEffectText, sampleCombatSetup, LIVING_FLAME_ACTIVATION_COST } from './combat.js';
 import { checkEquipment } from './equipment.js';
 import { quoteCardUseRequirements } from './card-use-requirements.js';
 import { movementRule, makeMovementStatus, statusDeadline } from './movement-status.js';
+import { applyStatus, clearStatus, consumeStatus, expirePhaseStatuses, finishStatusTurn, statusDefinition } from './shared-status.js';
 import { DIRECT_SPELL_FAMILIES, spellCanTargetAffinity, spellEffect, spellTargetLabel } from './spell-effects.js';
+import { checkStatusTarget, negateGuardedEffect, spellGuardReason, territoryProtectionReason } from './status-protections.js';
 import { addFreshHandCard, discardHandCard, returnToHand } from './direct-hand-effects.js';
 import { destroyBoardCreature } from './destruction.js';
+import { applyBankCredit, applyBonusShare, applyTurnStatusPayment, creatureCardUseReason, hasRemoteCommand, invasionBlockReason,
+  territoryLevelChangeReason, tollShareCredit } from './status-rule-gates.js';
 
 export { ownedTerritoryCount, creatureNeighbors };
 export const HAND_LIMIT = 6;
@@ -20,21 +24,29 @@ const sealedEquipment = new WeakMap();
 
 function vacateTerritory(state, spaceId) {
   const tile = state.territories[spaceId];
+  clearStatus(state, 'territory', spaceId, 'when the territory became vacant');
   Object.assign(tile, { owner: null, creature: null, level: CONFIG.territoryStartLevel });
-  delete tile.status;
   state.commandSpaces = state.commandSpaces.filter(id => id !== spaceId);
 }
 
 /** Base payment for completed lap number k (1-based). */
 export function lapPayment(k, ownedTerritoryCount, dividend = 0) {
-  return CONFIG.lapBaseIncome + CONFIG.lapIncrement * (k - 1) + CONFIG.perTerritoryLapBonus * ownedTerritoryCount + dividend;
+  return baseBonus(k) + CONFIG.perTerritoryLapBonus * ownedTerritoryCount + dividend;
+}
+
+function baseBonus(k) {
+  return CONFIG.lapBaseIncome + CONFIG.lapIncrement * (k - 1);
 }
 
 /** Processes route income on entry, including pass-through; tolls are landing-only. */
-export function processArrival(state, pid, spaceId) {
+export function processArrival(state, pid, spaceId, { forcedRelocation = false } = {}) {
   if (state.matchResult) return;
   const p = state.participants[pid];
   const type = MAP.spaces[spaceId].type;
+  if (forcedRelocation) {
+    if (type === 'base') consumeStatus(state, 'player', pid, 'until-base', 'at Base');
+    return;
+  }
   if (type === 'checkpointA' || type === 'checkpointB') {
     const key = type === 'checkpointA' ? 'A' : 'B';
     if (!p.checkpoints[key]) {
@@ -46,7 +58,9 @@ export function processArrival(state, pid, spaceId) {
     if (p.checkpoints.A && p.checkpoints.B) {
       p.lapsCompleted++;
       const dividend = qualifyingShareDividend(state, pid);
-      const pay = lapPayment(p.lapsCompleted, ownedTerritoryCount(state, pid), dividend);
+      const normalPay = lapPayment(p.lapsCompleted, ownedTerritoryCount(state, pid), dividend);
+      const boosted = p.status?.id === 'lap-boost';
+      const pay = boosted ? Math.floor(normalPay * 1.5) : normalPay;
       p.crystals += pay;
       let restored = 0;
       let healed = 0;
@@ -68,12 +82,14 @@ export function processArrival(state, pid, spaceId) {
       }
       p.checkpoints.A = false;
       p.checkpoints.B = false;
-      log(state, `${p.name} completed lap ${p.lapsCompleted} at Base: +${pay} crystals (wallet ${p.crystals}). Markers cleared.${dividend ? ` Includes ${dividend} C in share dividends.` : ''}`, 'income');
+      log(state, `${p.name} completed lap ${p.lapsCompleted} at Base: +${pay} crystals (wallet ${p.crystals}). Markers cleared.${dividend ? ` Includes ${dividend} C in share dividends.` : ''}${boosted ? ' Lap Boost applied.' : ''}`, 'income');
+      applyBonusShare(state, pid, baseBonus(p.lapsCompleted));
       if (healed) log(state, `${p.name} restored ${restored} Health across ${healed} deployed creature(s).`, 'heal');
       if (grew) log(state, `${p.name} increased permanent Attack on ${grew} deployed creature(s) after the lap.`, 'income');
     } else {
       log(state, `${p.name} passed Base without both checkpoints: no payment.`, 'route');
     }
+    consumeStatus(state, 'player', pid, 'until-base', 'at Base');
   }
 }
 
@@ -94,14 +110,7 @@ export const PHASES = {
 // The phase boundary is the status clock, including Start/Draw/End even
 // when they advance synchronously. Returning from a decision is not re-entry.
 function enterPhase(state, phase) {
-  for (const target of Object.values(state.participants)) {
-    const status = target.status;
-    const expiry = status?.expiry;
-    if (expiry?.kind !== 'phase' || expiry.participant !== state.activeParticipant ||
-        expiry.round !== state.round || expiry.phase !== phase) continue;
-    target.status = null;
-    log(state, `${movementRule(status.id).name} expired on ${target.name} before ${name(state, expiry.participant)}'s Round ${state.round} ${phase} phase.`, 'status');
-  }
+  expirePhaseStatuses(state, phase);
   state.phase = phase;
 }
 
@@ -109,7 +118,7 @@ function enterPhase(state, phase) {
 function createTollObligation(state, { id, visitor, spaceId }) {
   const creditor = territoryOwner(state, spaceId);
   if (!creditor || creditor === visitor) return null;
-  const amount = deriveEconomy(state).territories[spaceId].toll;
+  const amount = landingToll(state, visitor, spaceId);
   return Object.freeze({ id: `toll-${id}`, landingId: id, debtor: visitor, creditor, spaceId, amount,
     paid: 0, remaining: amount, status: 'pending', resumePhase: state.phase });
 }
@@ -134,10 +143,12 @@ function settleDebtCash(state, drawOptions, deferRoundLimit = false) {
   if (!remaining) {
     state.phase = resumePhase;
     if (spellDebt) return { blocked: false, turnEnded: false };
-    const summary = debt.paid ?
+    const summary = !amount ? `${payer.name} owed no toll at space ${spaceId}.` : debt.paid ?
       `${payer.name} settled the toll to ${recipient.name} at space ${spaceId} (${amount} crystals paid in total).` :
       `${payer.name} paid ${recipient.name} ${amount} crystals in toll at space ${spaceId} (${state.territories[spaceId].element}).`;
     log(state, summary, 'toll');
+    const credit = tollShareCredit(state, creditor, paid);
+    if (credit) applyBankCredit(state, credit.recipient, credit.amount, 'Toll Share');
     return { blocked: false, turnEnded: false };
   }
   if (ownedTerritoryCount(state, debtor) || hasShares(payer)) {
@@ -147,6 +158,7 @@ function settleDebtCash(state, drawOptions, deferRoundLimit = false) {
   }
 
   // Wallet, shares and land are exhausted. Relocate directly; this is not arrival.
+  const credit = spellDebt ? null : tollShareCredit(state, creditor, paid);
   state.tollObligation = null;
   state.phase = resumePhase;
   payer.crystals = CONFIG.startingCrystals;
@@ -154,11 +166,11 @@ function settleDebtCash(state, drawOptions, deferRoundLimit = false) {
   payer.direction = 'clockwise';
   payer.checkpoints.A = false;
   payer.checkpoints.B = false;
-  if (payer.status?.expiry) log(state, `${payer.name}'s ${movementRule(payer.status.id).name} was cleared by bankruptcy.`, 'status');
-  payer.status = null;
+  clearStatus(state, 'player', debtor, 'by bankruptcy');
   log(state, spellDebt ? `${payer.name} went bankrupt after ${debt.sourceName}. The bank forgave ${remaining} C.` :
     `${payer.name} went bankrupt at space ${spaceId}. ${recipient.name} keeps ${paid} crystals; the bank forgave ${remaining}.`, 'bankruptcy');
   log(state, `${payer.name} recovered at Base with ${CONFIG.startingCrystals} crystals from the bank.`, 'bankruptcy');
+  if (credit) applyBankCredit(state, credit.recipient, credit.amount, 'Toll Share');
   const turnEnded = state.activeParticipant === debtor;
   // At the cap, preserve the final combat result for acknowledgment before closing the match.
   const finishFinalTurn = turnEnded && deferRoundLimit && isFinalTurn(state);
@@ -308,7 +320,8 @@ export function getLandingDecision(state, actor) {
   const territory = state.territories[landing.spaceId];
   const owner = territoryOwner(state, landing.spaceId);
   if (!owner || owner === actor) return reject('This land is not enemy-owned.');
-  return { ok: true, landing, territory, owner, toll: deriveEconomy(state).territories[landing.spaceId].toll };
+  return { ok: true, landing, territory, owner, toll: landingToll(state, actor, landing.spaceId),
+    invasionReason: invasionBlockReason(state, actor, landing.spaceId) };
 }
 
 function chargeLandingToll(state, landing, drawOptions, deferRoundLimit = false) {
@@ -329,6 +342,7 @@ function checkInvasionBattle(state, actor, instanceId, cardsById, discardInstanc
   const decision = getLandingDecision(state, actor);
   if (!decision.ok) return decision;
   if (state.boardActionUsed) return reject('Your board action has already been used.');
+  if (decision.invasionReason) return reject(decision.invasionReason);
   const quote = checkDeployment(state, actor, decision, instanceId, cardsById, discardInstanceIds, true);
   if (!quote.ok) return quote;
   // The invasion removes the creature and required payment copies before equipment.
@@ -518,6 +532,7 @@ function beginTurn(state, drawOptions) {
   state.exchangeVisit = null;
   enterPhase(state, PHASES.START);
   log(state, `Round ${state.round}: ${name(state, id)}'s turn begins.`, 'turn');
+  applyTurnStatusPayment(state, id);
   enterPhase(state, PHASES.DRAW);
   // The isolated Stage 1 movement checks deliberately omit card data.
   const decks = startingDecks(state, drawOptions?.decksById);
@@ -601,9 +616,17 @@ function spellTargets(state, actor, spell, cardsById, options) {
     const { instance, health, maxHealth } = tile.creature;
     const definition = cardsById[instance.cardId];
     if (!spellCanTargetAffinity(spell, definition)) return [];
-    const after = effect === 'heal' ? maxHealth : effect === 'destroy' ? 0 : Math.max(0, health - spell.amount);
+    const label = `Space ${spaceId} · ${name(state, controller)} · ${definition?.name ?? instance.cardId} (${health}/${maxHealth} HP)`;
+    const selection = checkStatusTarget({ state, target: spaceId, kind: 'creature' });
+    if (!selection.ok) {
+      options.onTargetBlocked?.(spaceId, selection.reason, label);
+      return [];
+    }
+    const protectionReason = effect === 'destroy' ? null : territoryProtectionReason(state, spaceId,
+      effect === 'heal' ? 'healing' : 'damage');
+    const after = protectionReason ? health : effect === 'heal' ? maxHealth : effect === 'destroy' ? 0 : Math.max(0, health - spell.amount);
     return [{ id: spaceId, controller, instance, definition, health, maxHealth, after,
-      label: `Space ${spaceId} · ${name(state, controller)} · ${definition?.name ?? instance.cardId} (${health}/${maxHealth} HP)` }];
+      label, ...(protectionReason && { protectionReason, summary: protectionReason }) }];
   });
 }
 
@@ -620,12 +643,17 @@ export function checkSpell(state, actor, instanceId, cardsById, discardInstanceI
   const requirements = quoteCardUseRequirements(definition.spellRequirements, caster.hand, instance,
     element => ownedTerrainCount(state, actor, element), discardInstanceIds);
   if (!requirements.ok) return requirements;
-  const targets = spellTargets(state, actor, spell, cardsById, { instance, cost, discards: requirements.discards });
+  const blockedTargets = [];
+  const targets = spellTargets(state, actor, spell, cardsById, { instance, cost, discards: requirements.discards,
+    onTargetBlocked: (id, reason, label) => blockedTargets.push({ id, reason, label }),
+  });
   if (!targets.length) {
     const target = spell.family && spellTargetLabel(spell);
+    if (blockedTargets.length) return { ok: false, reason: blockedTargets[0].reason, blockedTargets };
     return reject(target ? `No legal target. This spell requires ${target[0].toLowerCase()}${target.slice(1)}.` : 'No legal target.');
   }
-  return { ...requirements, instance, definition, spell, effect: spell.effect, statusId: spell.statusId, cost, targets, extraCast: Boolean(spell.extraCast) };
+  return { ...requirements, instance, definition, spell, effect: spell.effect, statusId: spell.statusId, cost, targets,
+    blockedTargets, extraCast: Boolean(spell.extraCast) };
 }
 
 const vacantSpellTerritory = 'Destroy the creature and reset its territory to vacant Level 1, preserving terrain.';
@@ -637,7 +665,10 @@ function spellSummary(state, actor, spell, status, target) {
     case 'heal': return `Restore persistent Health: ${health}.`;
     case 'bolt': return `Deal ${spell.amount} persistent damage: ${health}.${target.after === 0 ? ` ${vacantSpellTerritory}` : ''}`;
     case 'destroy': return vacantSpellTerritory;
-    case 'movement-status': return `${movementRule(status.id).effect} ${statusDeadline(status, state.participants)}.${target.previousStatus?.expiry ? ` Replaces ${movementRule(target.previousStatus.id).name}.` : ''}`;
+    case 'movement-status': {
+      const previous = statusDefinition(target.previousStatus?.id);
+      return `${movementRule(status.id).effect} ${statusDeadline(status, state.participants)}.${previous ? ` Replaces ${previous.name}.` : ''}`;
+    }
     case 'lap': return `Gain ${target.gain} C from the bank (${state.participants[actor].lapsCompleted} completed laps × ${spell.amount} C).`;
     case 'wallet': {
       const { casterAfterCost, casterAfter, transfer, targetAfter, targetBefore } = target.wallet;
@@ -654,16 +685,18 @@ export function previewSpell(state, actor, instanceId, targetId, cardsById, disc
   if (!choice.ok) return choice;
   if (choice.awaitingDiscards) return reject('Choose the required cards to discard before casting.');
   const target = choice.targets.find(option => option.id === targetId);
-  if (!target) return reject('Choose a legal target for this spell.');
+  if (!target) return reject(choice.blockedTargets.find(option => option.id === targetId)?.reason ?? 'Choose a legal target for this spell.');
   const { effect, definition, spell, statusId, extraCast, cost, instance, discards } = choice;
   const status = statusId ? makeMovementStatus(statusId, definition.id, target.id, actor, state.round, state.phase) : null;
   const details = DIRECT_SPELL_FAMILIES[spell.family]?.preview?.(state, actor, spell, target, { instance, cost, discards });
   if (details?.ok === false) return details;
-  const summary = details?.summary ?? target.summary ?? spellSummary(state, actor, spell, status, target);
+  const guard = spellGuardReason(state, spell, target);
+  const summary = guard ?? details?.summary ?? target.summary ?? spellSummary(state, actor, spell, status, target);
   const destination = target.destination ?? (status ? { kind: 'token', id: target.id } :
     target.controller && effect !== 'shatter' ? { kind: 'territory', id: target.id } :
     { kind: 'participant', id: target.controller ?? (Object.hasOwn(state.participants, target.id) ? target.id : actor) });
   return { ok: true, instance, definition, spell, effect, status, extraCast, cost, target, summary, destination, discards,
+    ...(guard && { negated: true }),
     commitKey: details?.commitKey ?? target.commitKey ?? target.signature };
 }
 
@@ -694,10 +727,13 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
   const shortages = [];
   const discardDecisions = [];
   const destroy = (spaceId, previousStats) => destroyBoardCreature(state, spaceId, {
-    kind: 'spell', actor, cardId: definition.id, previousStats,
+    kind: 'spell', actor, cardId: definition.id, previousStats, project: options.project,
   });
   const defeated = [];
-  if (spell.family) {
+  const negation = negateGuardedEffect(state, spell, target);
+  if (negation) {
+    effectResult = { ok: true, summary: negation, negated: true };
+  } else if (spell.family) {
     const domain = DIRECT_SPELL_FAMILIES[spell.family];
     effectResult = domain.apply(state, actor, spell, target, {
       ...options, decksById, cardsById, cost, instance, definition, discards,
@@ -732,14 +768,13 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
     caster.crystals = target.wallet.casterAfter;
     if (target.wallet.transfer) state.participants[target.id].crystals = target.wallet.targetAfter;
   } else if (status) {
-    state.participants[target.id].status = status;
-    if (target.previousStatus?.expiry) log(state, `${target.label}'s ${movementRule(target.previousStatus.id).name} was replaced by ${definition.name}.`, 'status');
+    applyStatus(state, status);
   } else {
     const tile = state.territories[target.id];
     if ((effect === 'bolt' || effect === 'destroy') && target.after === 0) {
       destroy(target.id);
       defeated.push({ spaceId: target.id, controller: target.controller });
-    } else tile.creature.health = target.after;
+    } else if (!target.protectionReason) tile.creature.health = target.after;
   }
   const discardCost = discards.length ? ` and ${discards.length} discard(s)` : '';
   log(state, `${caster.name} cast ${definition.name} for ${cost} C${discardCost} → ${target.label}. ${effectResult?.summary ?? effectResult?.reason ?? summary}${extraCast ? ' Extra cast available.' : ''}`, 'spell');
@@ -830,6 +865,8 @@ function checkDeployment(state, actor, site, instanceId, cardsById, discardInsta
   if (!instance) return { ok: false, reason: 'Select a creature from your own hand.' };
   const definition = cardsById?.[instance.cardId];
   if (definition?.kind !== 'creature') return reject(invading ? 'Only creatures can invade.' : 'Only creatures can be deployed.');
+  const creatureUseReason = creatureCardUseReason(participant);
+  if (creatureUseReason) return reject(creatureUseReason);
   if (invading && hasAbility(instance.cardId, ABILITY.DEFENSIVE)) return reject(`${definition.name} is Defensive and cannot invade.`);
   if (definition.forbiddenTerrains.includes(site.territory.element)) {
     return { ok: false, reason: `${definition.name} cannot occupy ${site.territory.element} terrain.` };
@@ -879,12 +916,18 @@ function deployAtPrintedStats(instance, definition) {
 
 const reject = reason => ({ ok: false, reason });
 
+/** The normal command reach, expanded to current holdings when Remote command is active. */
+export function commandSpacesFor(state, actor) {
+  if (!hasRemoteCommand(state.participants[actor])) return state.commandSpaces;
+  return Object.keys(state.territories).map(Number).filter(id => territoryOwner(state, id) === actor);
+}
+
 export function checkCommandSite(state, actor, spaceId) {
   if (state.phase === PHASES.PENDING_DEBT || state.tollObligation?.status === 'pending') return reject('Resolve the pending debt before issuing commands.');
   if (!canEndTurn(state, actor)) return reject('Commands are available only after movement on your turn.');
   if (state.boardActionUsed) return reject('Your board action has already been used.');
   if (!Number.isInteger(spaceId) || territoryOwner(state, spaceId) !== actor) return reject('Only your own occupied territories can receive commands.');
-  if (!state.commandSpaces.includes(spaceId)) return reject('Not eligible: enter this land during movement or land on Base or a checkpoint.');
+  if (!commandSpacesFor(state, actor).includes(spaceId)) return reject('Not eligible: enter this land during movement or land on Base or a checkpoint.');
   return { ok: true, spaceId, territory: state.territories[spaceId] };
 }
 
@@ -902,13 +945,16 @@ function planCommand(state, actor, command, cardsById) {
   let invasion;
   let description;
   switch (kind) {
-    case 'improve':
+    case 'improve': {
       if (level >= 5) return reject('Level 5 is already the maximum.');
       if (!Number.isInteger(target) || target <= level || target > 5) return reject('Choose a higher level, up to level 5.');
+      const reason = territoryLevelChangeReason(state, spaceId, target - level);
+      if (reason) return reject(reason);
       cost = 100 * (2 ** (target - 1) - 2 ** (level - 1));
       changes = { [spaceId]: { level: target } };
       description = `improved space ${spaceId} from level ${level} to ${target}`;
       break;
+    }
     case 'terrain':
       if (!CHAIN_ELEMENTS.includes(target) || target === element) return reject('Choose a different ordinary element.');
       cost = 100 * level + (CHAIN_ELEMENTS.includes(element) ? 200 : 0);
@@ -945,6 +991,8 @@ function planCommand(state, actor, command, cardsById) {
       delete moved.status;
       changes = { [spaceId]: { owner: null, creature: null, level: CONFIG.territoryStartLevel } };
       if (destination.creature) {
+        const reason = invasionBlockReason(state, actor, target);
+        if (reason) return reject(reason);
         invasion = { originId: spaceId, spaceId: target, creature: moved };
         description = activated ? `activated ${definition.name} at space ${spaceId} to invade space ${target}` :
           `sent ${definition.name} from space ${spaceId} to invade space ${target}`;
@@ -959,14 +1007,18 @@ function planCommand(state, actor, command, cardsById) {
   }
   const wallet = state.participants[actor].crystals;
   if (wallet < cost) return { ...reject(`Requires ${cost} crystals; you have ${wallet}.`), cost };
-  return { ok: true, cost, changes, exchange, invasion, description };
+  return { ok: true, cost, changes, exchange, invasion, description,
+    clearsStatus: kind === 'move' || kind === 'activate' || kind === 'exchange' };
 }
 
 export function previewTerritoryCommand(state, actor, command, cardsById) {
   const plan = planCommand(state, actor, command, cardsById);
   if (!plan.ok) return plan;
   const territories = { ...state.territories };
-  for (const [id, change] of Object.entries(plan.changes)) territories[id] = { ...territories[id], ...change };
+  for (const [id, change] of Object.entries(plan.changes)) {
+    territories[id] = { ...territories[id], ...change };
+    if (plan.clearsStatus) delete territories[id].status;
+  }
   const projected = { ...state, territories, participants: { ...state.participants,
     [actor]: { ...state.participants[actor], crystals: state.participants[actor].crystals - plan.cost },
   } };
@@ -978,8 +1030,10 @@ export function previewTerritoryCommand(state, actor, command, cardsById) {
   if (plan.invasion) {
     const { originId, spaceId, creature } = plan.invasion;
     quote.battle = describeMovementCombat(projected, originId, spaceId, actor, creature, cardsById, plan.cost);
+    const captured = { ...territories[spaceId], owner: actor, creature };
+    delete captured.status;
     quote.ifCaptured = deriveEconomy({ ...projected, territories: { ...territories,
-      [spaceId]: { ...territories[spaceId], owner: actor, creature },
+      [spaceId]: captured,
     } });
   }
   return quote;
@@ -999,8 +1053,8 @@ export function executeTerritoryCommand(state, actor, command, cardsById) {
   } else participant.crystals -= plan.cost;
   for (const [id, change] of Object.entries(plan.changes)) {
     const tile = state.territories[id];
+    if (plan.clearsStatus) clearStatus(state, 'territory', id, 'when the creature left');
     Object.assign(tile, change);
-    if (command.kind === 'move' || command.kind === 'activate' || command.kind === 'exchange') delete tile.status;
   }
   state.boardActionUsed = true;
   if (command.kind === 'activate' || plan.invasion) {
@@ -1022,15 +1076,14 @@ export function commitRoll(state, actor, rng = Math.random) {
   if (!canRoll(state, actor)) return { ok: false, reason: 'Roll not legal now' };
   const participant = state.participants[actor];
   const status = participant.status;
-  const source = status?.id ?? 'normal';
-  const { name: sourceName, results } = movementRule(source);
+  const { id: source, name: sourceName, results } = movementRule(status?.id);
   const value = results.length === 1 ? results[0] : results[Math.floor(rng() * results.length)];
   const path = traverse(participant.position, value);
   state.hasRolled = true;
   state.lastRoll = { participant: actor, value, source };
   state.movement = { participant: actor, path, index: 0 };
-  if (status?.expiry?.kind === 'next-roll') participant.status = null;
   log(state, `${participant.name} rolled ${value} (${sourceName}).`, 'roll');
+  consumeStatus(state, 'player', actor, 'next-roll', 'by the committed roll');
   log(state, `Route: ${participant.position} → ${path.join(' → ')}`, 'route');
   return { ok: true, value, path, source };
 }
@@ -1117,6 +1170,7 @@ function isFinalTurn(state) {
 function advanceTurn(state, actor, drawOptions) {
   enterPhase(state, PHASES.END);
   log(state, `${name(state, actor)} ended the turn.`, 'end');
+  finishStatusTurn(state);
   if (isFinalTurn(state)) {
     const economy = deriveEconomy(state);
     const { player, rival } = economy.participants;

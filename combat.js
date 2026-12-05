@@ -5,7 +5,8 @@ import { addFreshHandCard, returnToDrawPile, returnToHand } from './direct-hand-
 import { recordCreatureDestruction } from './destruction.js';
 import { captureCombatSetup, prepareCombatants, healCombatHealth, restoreCombatHealth, survivingHealth } from './combat-preparation.js';
 import { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, matchingCombatPredicate, combatMatchText,
-  combatAttackCount, combatScroll } from './combat-abilities.js';
+  combatAttackCount, combatScroll, blocksScrollPayload } from './combat-abilities.js';
+import { clearStatus } from './shared-status.js';
 
 export { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, survivingHealth };
 export { combatSetupOutcomes, sampleCombatSetup } from './combat-preparation.js';
@@ -42,7 +43,9 @@ export function describeMovementCombat(state, originId, spaceId, actor, creature
 }
 
 /** Terrain Health is determined from the entering defender, before any temporary form. */
-export function defenderTerrainHealth(definition, terrain, level) {
+export function defenderTerrainHealth(definition, terrain, level, territoryStatus) {
+  if (territoryStatus?.id === 'terrain-break') return 0;
+  if (territoryStatus?.id === 'terrain-bond') return level * 10;
   const adapts = isOrdinaryElement(terrain) && hasAbility(definition?.id, ABILITY.TERRAIN_COMPATIBILITY);
   return hasTerrainAffinity(definition, terrain) || adapts ? level * 10 : 0;
 }
@@ -53,9 +56,11 @@ function describeCombat(state, context, actor, creature, definition, cardsById) 
   const tile = state.territories[spaceId];
   const defender = tile.creature;
   const def = cardsById?.[defender.instance.cardId];
-  const terrainHealth = defenderTerrainHealth(def, tile.element, tile.level);
+  const terrainHealth = defenderTerrainHealth(def, tile.element, tile.level, tile.status);
+  const territoryStatus = tile.status && Object.freeze({ id: tile.status.id, sourceCardId: tile.status.sourceCardId });
   return Object.freeze({
     ...context, level: tile.level, terrain: tile.element, setupSnapshot: captureCombatSetup(state, cardsById),
+    ...(territoryStatus && { territoryStatus }),
     invader: describeFighter(actor, creature, definition, adjacency(state, spaceId, actor), 0),
     defender: describeFighter(tile.owner, defender, def, adjacency(state, spaceId, tile.owner), terrainHealth),
   });
@@ -112,7 +117,7 @@ function physicalTerrainBypass(attacker, target) {
 }
 
 function immunityMatchFor(attacker, target, scroll, terrainBypass) {
-  if (scroll) return target.equipment?.scrollImmunity ? 'vs scroll attacks' : null;
+  if (scroll) return blocksScrollPayload(target) ? 'vs scroll attacks' : null;
   if (terrainBypass && (hasAbility(target.cardId, ABILITY.BYPASS_IMMUNITY) || target.equipment?.bypassImmunity)) {
     return 'vs terrain bypass';
   }
@@ -137,7 +142,8 @@ function resolveStrike(fighters, role, attempt, attackCount) {
   const criticalHit = Boolean(critical);
   const attack = attacker.combatAttack;
   const terrainBypass = !scroll && physicalTerrainBypass(attacker, target);
-  const outgoing = Math.floor((scrollAttack ?? attack) * (criticalHit || scrollCriticalHit ? 1.5 : 1));
+  const gentleChant = attacker.playerStatusId === 'gentle-chant';
+  const outgoing = Math.floor((scrollAttack ?? attack) * (criticalHit || scrollCriticalHit ? 1.5 : 1) * (gentleChant ? 0.5 : 1));
   const immunityMatch = immunityMatchFor(attacker, target, scroll, terrainBypass);
   const immunity = Boolean(immunityMatch);
   const absorption = getCreatureAbility(target.cardId, ABILITY.ABSORPTION);
@@ -154,7 +160,7 @@ function resolveStrike(fighters, role, attempt, attackCount) {
     criticalMatch: critical ? combatMatchText(critical, attacker, target) : null,
     scrollAttack, scrollCriticalHit, scrollCriticalAffinity: matchingScrollAffinity ?? null,
     scrollSource: scroll?.source ?? null, terrainBypass, damageType: scroll ? 'scroll' : 'physical',
-    physicalDamage: scroll ? null : outgoing, outgoing, immunity, immunityMatch, absorbed,
+    physicalDamage: scroll ? null : outgoing, outgoing, ...(gentleChant && { gentleChant }), immunity, immunityMatch, absorbed,
     reduction, receivedDamage, overkill: receivedDamage - dealt, dealt, damage: Object.freeze(damage),
     defeated: !target.alive, ...(!target.alive && { previousStats }), health: healthFrame(fighters) });
 }
@@ -191,12 +197,14 @@ export function combatEffectText(event, fighters, includePools = false) {
   }
   const target = fighters[event.target];
   const { damageType, attack, criticalHit, criticalMatch, scrollCriticalHit, scrollCriticalAffinity, scrollAttack, outgoing,
-    immunity, immunityMatch, terrainBypass, absorbed, reduction, receivedDamage, dealt, overkill, damage, defeated,
+    gentleChant, immunity, immunityMatch, terrainBypass, absorbed, reduction, receivedDamage, dealt, overkill, damage, defeated,
     attempt, attackCount } = event;
   const scroll = damageType === 'scroll';
   const scrollCriticalMatch = scrollCriticalAffinity ? ` vs ${scrollCriticalAffinity}` : '';
-  const formula = scroll ? (scrollCriticalHit ? `Scroll Critical Hit${scrollCriticalMatch}: ${scrollAttack} × 1.5 = ${outgoing}` : `base ${scrollAttack}`) :
-    (criticalHit ? `Critical Hit ${criticalMatch}: ATK ${attack} × 1.5, rounded down to ${outgoing}` : `ATK ${attack}`);
+  const formula = gentleChant ? (scroll ? `base ${scrollAttack}` : `ATK ${attack}`) +
+    `${criticalHit || scrollCriticalHit ? ' × 1.5 Critical Hit' : ''} × 0.5 Gentle Chant, rounded down to ${outgoing}` :
+    scroll ? (scrollCriticalHit ? `Scroll Critical Hit${scrollCriticalMatch}: ${scrollAttack} × 1.5 = ${outgoing}` : `base ${scrollAttack}`) :
+      (criticalHit ? `Critical Hit ${criticalMatch}: ATK ${attack} × 1.5, rounded down to ${outgoing}` : `ATK ${attack}`);
   const response = immunity ? ` ${scroll ? 'Scroll' : 'Physical'} immunity ${immunityMatch}: ${outgoing} → 0.` :
     absorbed > 0 ? ` ${target.cardName} converted ${absorbed} damage into Health.` :
     reduction ? ` Physical damage reduction: floor(${outgoing} ÷ 2) = ${receivedDamage}.` : '';
@@ -305,8 +313,8 @@ export function settleCombat(state, encounter, fight, handLimit, rng = Math.rand
     }
   } else {
     outcome = invader.alive ? 'captured' : 'vacant';
+    clearStatus(state, 'territory', spaceId, 'when its creature was defeated');
     Object.assign(tile, combatTerritory(tile, { invader, defender }));
-    delete tile.status;
   }
   return { outcome, returned, returnedCopy, deaths, equipmentReturns, owner: tile.owner };
 }

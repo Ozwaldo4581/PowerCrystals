@@ -46,6 +46,7 @@ function creatureEffects(cardId) {
   return [
     critical && `Physical Critical Hit if ${combatPredicateText(critical)}`,
     immunity && `Physical immunity if ${combatPredicateText(immunity)}`,
+    hasAbility(cardId, ABILITY.SCROLL_IMMUNITY) && 'Scroll immunity',
     bypass && bypassText(bypass),
     hasAbility(cardId, ABILITY.BYPASS_IMMUNITY) && 'Terrain-bypass immunity',
     absorption && `Absorbs physical damage if ${combatPredicateText(absorption)}`,
@@ -217,6 +218,7 @@ export function createCombatView(dialog, session, cardsById, {
     card.append(stats, node('p', revealed ? loadout : 'Equipment: Not revealed', 'combat-loadout'));
     if (prepared) {
       card.append(node('p', initiativeDetails(fighter, item), 'combat-modifiers'));
+      if (fighter.playerStatusId === 'gentle-chant') card.append(node('p', 'Gentle Chant halves outgoing damage', 'combat-modifiers'));
       if (fighter.attackCount > 1) card.append(node('p', `${fighter.attackCount} consecutive strikes`, 'combat-modifiers'));
       const invasionBonus = role === 'invader' && getCreatureAbility(fighter.cardId, ABILITY.INVASION_ATTACK);
       if (invasionBonus) card.append(node('p', `Invasion bonus: ${signed(invasionBonus)} combat ATK`, 'combat-modifiers'));
@@ -265,7 +267,8 @@ export function createCombatView(dialog, session, cardsById, {
     const def = territory.creature, id = def.instance.cardId;
     body.append(node('p', `Space ${landing.spaceId} · ${territory.element} · Level ${territory.level} · ${actorName(owner)} owns this land`, 'combat-context'),
       node('p', `${cardName(id)} · ${affinityLabel(cardsById[id]) || 'Neutral'} · Permanent ATK ${def.attack} · HP ${def.health}/${def.maxHealth}`),
-      node('p', `Current toll: ${toll} crystals. Paying it does not use your board action.`));
+      node('p', toll ? `Current toll: ${toll} crystals. Paying it does not use your board action.` :
+        'No toll is due. Continuing preserves your board action.'));
     const label = node('label', 'Invading creature');
     const picker = node('select', undefined, 'deck-control');
     picker.add(new Option('Choose a creature…', ''));
@@ -283,12 +286,13 @@ export function createCombatView(dialog, session, cardsById, {
     if (!legal.length) {
       picker.disabled = true;
       const reasons = [...new Set(choices.filter(({ copy }) => cardsById[copy.cardId]?.kind === 'creature').map(({ quote }) => quote.reason))];
-      body.append(node('p', `Invasion unavailable: ${reasons.length ? reasons.join(' ') : 'No creature cards in your hand.'}`, 'combat-notice'));
+      const message = decision.invasionReason ?? (reasons.length ? reasons.join(' ') : 'No creature cards in your hand.');
+      body.append(node('p', `Invasion unavailable: ${message}`, 'combat-notice'));
     }
     const feedback = node('div', reason ?? '', 'combat-notice');
     feedback.setAttribute('role', 'status');
     body.append(feedback);
-    button(`Pay Toll · ${toll} C`, () => session.payToll(landing));
+    button(toll ? `Pay Toll · ${toll} C` : 'Continue · No toll', () => session.payToll(landing));
     const invade = button('Invade', () => {
       const quote = session.previewInvasion(picker.value);
       if (quote.ok) showPreview(state, decision, quote);
@@ -306,7 +310,8 @@ export function createCombatView(dialog, session, cardsById, {
     matchup(encounter, { prepared: true });
     const randomSetup = setupRollText(encounter);
     if (randomSetup) body.append(node('p', randomSetup, 'combat-notice'));
-    body.append(node('p', `This uses your board action. Both sides choose equipment after you commit. If ${actorName(decision.owner)} holds the territory, you still owe the landing toll.`, 'combat-notice'));
+    body.append(node('p', 'This uses your board action. Both sides choose equipment after you commit.' +
+      (decision.toll ? ` If ${actorName(decision.owner)} holds the territory, you still owe the landing toll.` : ''), 'combat-notice'));
     let approval = quote.awaitingDiscards ? null : quote;
     const feedback = node('div', '', 'combat-notice');
     feedback.setAttribute('role', 'status');

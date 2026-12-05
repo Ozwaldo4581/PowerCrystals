@@ -14,9 +14,10 @@ const readJson = async path => JSON.parse(await readFile(new URL(path, import.me
 const fixed = validateFixedDecks(await readJson('../Power_Crystals_Fixed_Decks.json'));
 const earlierAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-a.json'));
 const layeredAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-b.json'));
-const latestAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-c.json'));
+const directAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-c.json'));
+const statusAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-d.json'));
 const priorAdditions = [...earlierAdditions, ...layeredAdditions];
-const additions = [...priorAdditions, ...latestAdditions];
+const additions = [...priorAdditions, ...directAdditions, ...statusAdditions];
 const catalog = createPlayableCatalog(fixed, { ordinary: additions });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
@@ -27,7 +28,8 @@ test('The runtime keeps foundation definitions, fixed recipes, and prior reward 
   assert.deepEqual(catalog.rivalOnlyCardIds, []);
   const base = Object.keys(fixed.cardsById);
   assert.deepEqual(rewardCardIds.slice(0, base.length), base);
-  assert.deepEqual(rewardCardIds.slice(base.length, base.length + priorAdditions.length), priorAdditions.map(({ id }) => id));
+  const previousReleases = [...priorAdditions, ...directAdditions];
+  assert.deepEqual(rewardCardIds.slice(base.length, base.length + previousReleases.length), previousReleases.map(({ id }) => id));
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));
@@ -190,12 +192,32 @@ test('A saved Increment 3 deck and reward remain intact after Increment 4 loads'
   assert.deepEqual(startup.profile, selected);
   assert(resolveSelectedDeck(startup.profile, deckCardsById).ok);
 
-  const id = latestAdditions[0].id;
+  const id = directAdditions[0].id;
   const later = grantVictoryReward(startup.profile, 'direct-effects-win', Array(REWARD_CARD_COUNT).fill(id), 200).profile;
   assert.deepEqual(later.collection, { ...selected.collection, [id]: REWARD_CARD_COUNT });
   assert.deepEqual(later.matchRewards['layered-win'], selected.matchRewards['layered-win']);
   assert.equal(later.selectedDeckId, selected.selectedDeckId);
   assert.deepEqual(later.decks, selected.decks);
+});
+
+test('An Increment 4 profile and its reward history survive loading Increment 5', () => {
+  const directCatalog = createPlayableCatalog(fixed, { ordinary: [...priorAdditions, ...directAdditions] });
+  const earned = directAdditions[0].id;
+  const profile = grantVictoryReward(original, 'direct-effects-win', Array(REWARD_CARD_COUNT).fill(earned), 100).profile;
+  const starter = profile.decks[profile.selectedDeckId];
+  const cards = { ...starter.cards, card_16: starter.cards.card_16 - 1, [earned]: 1 };
+  const saved = saveDeck(profile, { id: 'direct-effects-deck', name: 'Direct effects deck', cards });
+  const selected = selectDeck(saved, 'direct-effects-deck', directCatalog.deckCardsById);
+  const storage = { getItem: () => JSON.stringify(selected), setItem: () => assert.fail('Startup rewrote stored profile') };
+  const startup = initializeProfile(decksById, storage);
+  assert.deepEqual(startup.profile, selected);
+  assert(resolveSelectedDeck(startup.profile, deckCardsById).ok);
+  const id = statusAdditions[0].id;
+  const later = grantVictoryReward(startup.profile, 'statuses-win', Array(REWARD_CARD_COUNT).fill(id), 200).profile;
+  assert.deepEqual(later.decks, selected.decks);
+  assert.deepEqual(later.matchRewards['direct-effects-win'], selected.matchRewards['direct-effects-win']);
+  assert.equal(later.selectedDeckId, selected.selectedDeckId);
+  assert.deepEqual(later.collection, { ...selected.collection, [id]: REWARD_CARD_COUNT });
 });
 
 test('Only a completed non-concession Player win earns a pack', () => {
