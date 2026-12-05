@@ -17,6 +17,7 @@ export const STATUS_SPELLS = Object.freeze({
   card_335: apply('toll-lock', 'opposing-player'),
   card_336: apply('war-chant', 'player'),
   card_342: clear('creature', { extraCast: true }),
+  card_344: apply('free-summons', 'caster'),
   card_351: apply('land-lock', 'area'),
   card_355: clear('player', { returnsToDeck: true }),
   card_357: apply('toll-share', 'caster'),
@@ -46,6 +47,7 @@ export const STATUS_SPELLS = Object.freeze({
   card_469: apply('guard-chant', 'player'),
   card_471: apply('bonus-share', 'caster'),
   card_472: apply('lap-boost', 'caster'),
+  card_476: apply('double-cost', 'opposing-player'),
 });
 
 function statusChange(state, actor, spell, sourceCardId, scope, id) {
@@ -82,11 +84,12 @@ function statusTarget(state, spell, id, label, destination, changes, details = {
     summary: changeSummary(changes, state, spell, batch) };
 }
 
-function territoryOptions(state, actor, spell, cardsById, sourceCardId, { onTargetBlocked, channel }) {
+function territoryOptions(state, actor, spell, cardsById, sourceCardId, { onTargetBlocked, channel, instance: sourceInstance }) {
   return Object.entries(state.territories).flatMap(([key, tile]) => {
     if (!tile.owner || !tile.creature || (spell.cleansing && !tile.status)) return [];
     const id = Number(key);
     const { instance } = tile.creature;
+    if (spell.selfOnly && instance !== sourceInstance) return [];
     const creature = cardsById[instance.cardId];
     const area = spell.scope === 'area';
     const label = `Space ${id} · ${state.participants[tile.owner].name} · ${creature?.name ?? instance.cardId}`;

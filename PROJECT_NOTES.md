@@ -3,6 +3,16 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 33F — Entry actions, global gates and card-cost modifiers
+
+Increment 7 added all 24 ordinary cards projected in the latest coverage report. Mender, Goblin Chief and Watch Stone were in the original 27-card projection and shipped in Increment 3. Review of the complete catalog found no additional fully supported ordinary cards for this release. The 339-card pool has 158 creatures, 50 items and 131 spells, with 135 Common, 114 Uncommon and 90 Rare. Both original 50-card recipes, the saved profile format and nine-card victory rewards carry forward. [Exact roster](docs/CARD_IMPLEMENTATION_STATUS.md#prompt-33f-activation) · [Coverage JSON](docs/catalog/implementation-coverage.json)
+
+- Normal hand summons, exchanges and successful normal invasion captures apply printed entry statuses and offer eligible Quick actions. A Quick command or decline consumes the immediate decision once. Its continuation honors any combat, debt or hand discard before normal progression.
+- The active-source census supplies draw, damage, command, deployment, roll and territory gates. Combat stats and rank use the preparation snapshot. Card prices use printed cost, distinct active multipliers and a final Free Summons waiver. Previews, commitments and Rival decisions use the same quotes and public equipment selection stays concealed until reveal.
+- Coal Golem and Pyre Hound remain on source hold. Timed Bounty still requires source-controller attribution for pre-strike combat defeats. Increment 8 covers bounded combat follow-ups. [Rules](docs/RULES_OVERRIDES.md#entry-actions-deployed-effects-and-prices) · [Deferred work and next increment](docs/INCREMENT_7_COMPLETION.md#deferred-cards-and-next-increment)
+
+The deterministic suite passed **1,091 tests**. Vite built 167 modules and catalog validation passed. Chromium repeated 524 passes, the same 18 regression failures and the same three layout failures. The separate inspection, deployment and layered combat checks all passed. All 200 fixed-deck replays matched the merged Prompt 33E baseline after normalizing generated IDs and the new source-location metadata. The two 240-match expansion batches passed the audit with 0 and 2 Player wins. The exploratory Player and production Rival each used all 24 new cards across both batches. Focused scenarios covered every new card and its abilities for both participants. [Completion report and verification results](docs/INCREMENT_7_COMPLETION.md)
+
 ## Prompt 33E — Movement, arrival and command options
 
 Increment 6 enabled 45 ordinary cards. All Roll 1, Checkpoint Pass, Far Command and Quick Command shipped in Increment 5. The release includes all 42 remaining projected cards plus Cutthroat, Storm Lord and Rune Mage. Cutthroat reuses destruction and hand return. Storm Lord reuses compulsory debt and combat preparation. Rune Mage reuses Spell Guard, spell-target immunity and Scroll Critical Hit. The 315-card pool contains 136 creatures, 50 items and 129 spells, with 127 Common, 102 Uncommon and 86 Rare. [Exact roster by card ID and mechanics group](docs/CARD_IMPLEMENTATION_STATUS.md#prompt-33e-activation) · [Coverage JSON](docs/catalog/implementation-coverage.json)

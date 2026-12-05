@@ -31,9 +31,9 @@ function describeFighter(controller, creature, definition, adjacencyAttack, terr
 
 export const INVASION = Object.freeze({ LANDING: 'landing_invasion', MOVEMENT: 'movement_invasion' });
 
-export function describeLandingCombat(state, landing, instance, definition, cardsById) {
+export function describeLandingCombat(state, landing, instance, definition, cardsById, cost) {
   const creature = { instance, attack: definition.attack, health: definition.health, maxHealth: definition.maxHealth };
-  return describeCombat(state, { kind: INVASION.LANDING, landing, spaceId: landing.spaceId, cost: definition.costCrystals },
+  return describeCombat(state, { kind: INVASION.LANDING, landing, spaceId: landing.spaceId, cost },
     landing.visitor, creature, definition, cardsById);
 }
 

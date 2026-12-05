@@ -1,12 +1,13 @@
 import { MAP, SPACE_TYPES, CONFIG, RULES_PROFILE } from './config.js';
 import { CHAIN_ELEMENTS, deriveEconomy, ownedTerritoryCount, territoryOwner } from './economy.js';
-import { checkCommandSite, checkSummon, checkSummonSite, commandSpacesFor, getLandingDecision, previewTerritoryCommand, PHASES } from './rules.js';
+import { checkCommandSite, checkSummon, checkSummonSite, commandSpacesFor, getLandingDecision, previewTerritoryCommand, HAND_LIMIT, PHASES } from './rules.js';
 import { territoryCommandOptions } from './territory-view.js';
 import { cardNode as node } from './card-detail.js';
 import { movementRule } from './movement-status.js';
 import { statusDeadline, statusDefinition } from './shared-status.js';
 import { creatureCardUseReason } from './status-rule-gates.js';
 import { affinityLabel } from './affinities.js';
+import { activeGlobalEffects } from './deployed-effects.js';
 
 const TOKEN_COLORS = { player: '#5fd3f3', rival: '#e86a6a' };
 
@@ -175,9 +176,11 @@ export function renderTurn(el, state) {
   else if (state.movement?.kind === 'skipped') needs = 'Die roll skipped';
   else if (state.movement?.kind === 'route' && state.movement.path.length === 0) needs = 'Resolving current space…';
   else if (state.movement) needs = 'Moving…';
-  else if (state.pendingDiscard?.actor === 'player') needs = `Click a creature or use Select below another card, then confirm discard (${state.participants.player.hand.length}/6).`;
+  else if (state.pendingDiscard?.actor === 'player') needs = `Click a creature or use Select below another card, then confirm discard (${state.participants.player.hand.length}/${HAND_LIMIT}).`;
   else if (state.pendingDiscard?.actor === 'rival') needs = 'Rival is choosing a discard';
   else if (state.phase === PHASES.SPELL) needs = state.activeParticipant === 'rival' ? 'Rival is choosing a spell' : 'Cast a spell or pass to movement';
+  else if (state.quickAction) needs = state.quickAction.actor === 'player' ?
+    `Quick action · Command space ${state.quickAction.spaceId} or decline` : `Rival has a Quick action at space ${state.quickAction.spaceId}`;
   else if (state.activeParticipant === 'rival') needs = 'Rival is acting automatically';
   else if (state.phase === 'Move') needs = 'Your input: Roll';
   else if (state.phase === PHASES.LANDING) {
@@ -319,8 +322,10 @@ export function renderMatchResult(dialog, result) {
 
 export function renderInspector(el, state, cardsById, onCommands) {
   const id = state.selectedSpaceId;
+  const globals = activeGlobalEffects(state, cardsById);
   if (id === null) {
     el.innerHTML = `<h3>INSPECTOR</h3><p class="hint">Click any board space to inspect it.</p>`;
+    appendGlobalEffects(el);
     return;
   }
   const space = MAP.spaces[id];
@@ -396,7 +401,7 @@ export function renderInspector(el, state, cardsById, onCommands) {
         const summon = checkSummonSite(state, 'player');
         const costs = summon.ok && summon.spaceId === id && cardsById ? new Set(state.participants.player.hand.flatMap(({ instanceId }) => {
           const quote = checkSummon(state, 'player', instanceId, cardsById);
-          return quote.ok ? [quote.definition.costCrystals] : [];
+          return quote.ok ? [quote.cost] : [];
         })) : new Set();
         const action = costs.size ? `Summon: ${[...costs].sort((a, b) => a - b).join(' / ')} C. ` :
           state.tollObligation?.status === 'pending' && valuation?.owner === 'player' && state.tollObligation.debtor === 'player' ? `Release for ${valuation.value} C in Sell Assets. ` : '';
@@ -408,8 +413,22 @@ export function renderInspector(el, state, cardsById, onCommands) {
     const details = statusDetails(status, state, cardsById);
     if (details) appendStatusDetails(group('Area status', [['Status', details.name]]), details);
   }
+  appendGlobalEffects(grid);
   for (const p of here) {
     const status = statusDetails(p.status, state, cardsById);
     if (status) el.append(node('p', `${p.name} · ${status.name}${status.deadline ? ` · ${status.deadline}` : ''}`, 'hint'));
+  }
+
+  function appendGlobalEffects(container) {
+    if (!globals.length) return;
+    const effectSummary = node('section', undefined, 'inspector-group');
+    effectSummary.append(node('h4', 'Deployed global effects'));
+    for (const { label, description, sources } of globals) {
+      const row = node('div', undefined, 'movement-status');
+      const locations = sources.map(({ cardName, spaceId, controller }) => `${cardName} · ${state.participants[controller].name} · Space ${spaceId}`);
+      row.append(node('b', label), node('div', description), node('div', locations.join(' / ')));
+      effectSummary.append(row);
+    }
+    container.append(effectSummary);
   }
 }

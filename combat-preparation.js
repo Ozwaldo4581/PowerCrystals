@@ -1,7 +1,8 @@
 import { affinitiesOf, matchesAnyAffinity, sameAffinities } from './affinities.js';
-import { ABILITY, combatAttackCount, combatInitiative, getCreatureAbility, hasAbility } from './combat-abilities.js';
+import { ABILITY, combatAttackCount, combatInitiative, getCreatureAbility } from './combat-abilities.js';
 import { combatStatusModifiers, creatureStatModifiers, deployedCombatModifier, equipmentStatModifiers } from './combat-stat-abilities.js';
-import { deriveEconomy, territoryOwner } from './economy.js';
+import { activeGlobalSources, combatModifierSources, deployedCreatureSources } from './deployed-effects.js';
+import { deriveEconomy } from './economy.js';
 import { statusDefinition } from './shared-status.js';
 
 const roles = ['invader', 'defender'];
@@ -23,15 +24,13 @@ export function captureCombatSetup(state, cardsById) {
       shares: Object.freeze({ ...participant.shares }),
     })];
   }));
-  const deployed = Object.entries(state.territories).flatMap(([spaceId, tile]) => {
-    const controller = territoryOwner(state, spaceId);
-    if (!controller) return [];
-    const { cardId, instanceId } = tile.creature.instance;
+  const deployed = deployedCreatureSources(state).map(source => {
+    const { cardId } = source;
     const definition = cardsById?.[cardId];
-    return [Object.freeze({
-      controller, cardId, cardName: definition?.name ?? cardId, instanceId, terrain: tile.element,
+    return Object.freeze({
+      ...source, cardName: definition?.name ?? cardId,
       affinities: Object.freeze(affinitiesOf(definition).slice()),
-    })];
+    });
   });
   return Object.freeze({
     round: state.round,
@@ -91,17 +90,9 @@ function statusLayers(battle, role) {
   };
 }
 
-function auraLayer(deployed, fighter, role) {
-  const isDeployed = deployed.some(source => source.instanceId === fighter.instanceId);
-  return deployed.flatMap(source => {
-    const aura = deployedCombatModifier(source.cardId);
-    if (!aura || source.instanceId === fighter.instanceId) return [];
-    // A named role is a printed exception. In particular, a Warlord can aid an invader who has no occupied space.
-    if (aura.role ? aura.role !== role : !isDeployed) return [];
-    if (aura.cardIds && !aura.cardIds.includes(fighter.cardId)) return [];
-    if (aura.affinities && !matchesAnyAffinity(fighter, aura.affinities)) return [];
-    return statEntries(aura.modifiers, 'combat modifier', source.cardName, role);
-  });
+function auraLayer(snapshot, fighter, role) {
+  return combatModifierSources(snapshot, fighter, role).flatMap(source =>
+    statEntries(deployedCombatModifier(source.cardId).modifiers, 'combat modifier', source.cardName, role));
 }
 
 function randomDescriptors(battle, loadout) {
@@ -147,6 +138,7 @@ const valueOf = {
   handCount: ({ factor }, { participant }) => participant.handCount * factor,
   drawPileDeficit: ({ minimum }, { participant, opposition }) => opposition.drawCount - participant.drawCount >= minimum,
   statusOnBattlefield: (_, { territoryStatus }) => Boolean(territoryStatus),
+  noStatusOnBattlefield: (_, { territoryStatus }) => !territoryStatus,
   standing: ({ factor }, { participant, opposition }) => (participant.totalPower >= opposition.totalPower ? 1 : 2) * factor,
   shares: ({ element }, { participant }) => participant.shares[element] ?? 0,
   round: (_, { round }) => round,
@@ -226,14 +218,14 @@ export function prepareCombatants(battle, loadout, setupRolls) {
       ...flatStatEntries(equipment?.attack, equipment?.health, 'equipment', equipmentCardId(equipment) ?? 'Equipment', role)]);
     const equipmentAttack = stats.attack - beforeEquipment.attack;
     const equipmentHealth = stats.health - beforeEquipment.health;
-    applyLayer(stats, contributions, context, auraLayer(snapshot.deployed, fighter, role));
+    applyLayer(stats, contributions, context, auraLayer(snapshot, fighter, role));
     applyLayer(stats, contributions, context, flatStatEntries(fighter.adjacencyAttack, 0, 'adjacency', 'Adjacent territories', role));
 
     const maxExposed = Math.max(0, stats.health);
     const exposedBaseHealth = Math.min(fighter.permanentCurrentHealth, maxExposed);
     const suppressedBaseHealth = fighter.permanentCurrentHealth - exposedBaseHealth;
     const temporaryBonusHealth = maxExposed - exposedBaseHealth;
-    const watch = role === 'defender' ? snapshot.deployed.find(source => hasAbility(source.cardId, ABILITY.DEFENDING_FIRST_STRIKE)) : null;
+    const watch = role === 'defender' ? activeGlobalSources(snapshot, 'defending-first-strike')[0] : null;
     return {
       ...fighter, equipment, intrinsicAttack, equipmentAttack, equipmentHealth,
       ...(context.participant.statusId && { playerStatusId: context.participant.statusId }),

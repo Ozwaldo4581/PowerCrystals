@@ -1,4 +1,5 @@
 import { cardNode as node } from './card-detail.js';
+import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
 
 export function createDeploymentDiscardPicker(quote, hand, cardsById, onSelection) {
   const { discardCount, discardOptions } = quote;
@@ -48,19 +49,25 @@ export function createSummonCostView(dialog) {
   return {
     open(quote, hand, cardsById, recheck, submit) {
       let selection;
-      cost.textContent = `${quote.definition.name} · Space ${quote.spaceId} (${quote.territory.element}) · ${quote.definition.costCrystals} C`;
+      const renderCost = ({ price }) => {
+        const modifiers = cardPriceExplanation(price);
+        cost.textContent = `${quote.definition.name} · Space ${quote.spaceId} (${quote.territory.element}) · ${cardPriceLabel(price, quote.definition.costCrystals)}` +
+          (modifiers ? ` · ${modifiers}` : '');
+      };
+      renderCost(quote);
       feedback.textContent = '';
       confirm.disabled = true;
       const picker = createDeploymentDiscardPicker(quote, hand, cardsById, ids => {
         const current = ids && recheck(ids);
-        selection = current?.ok && !current.awaitingDiscards ? ids : undefined;
+        selection = current?.ok && !current.awaitingDiscards ? { ids, quote: current } : undefined;
+        renderCost(selection?.quote ?? quote);
         confirm.disabled = !selection;
         feedback.textContent = current?.reason ?? '';
       });
       choices.replaceChildren(picker);
       confirm.onclick = () => {
         if (!selection) return;
-        if (submit(selection)) reset();
+        if (submit(selection.ids, selection.quote)) reset();
         else {
           selection = undefined;
           confirm.disabled = true;

@@ -1,6 +1,7 @@
 import { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, opponentAffinities, opponentStat, wearerAffinities } from './combat-abilities.js';
 import { equipmentStatModifiers } from './combat-stat-abilities.js';
 import { creatureCardUseReason } from './status-rule-gates.js';
+import { CARD_USE, quoteCardCost } from './card-costs.js';
 
 // Only items whose entire printed effect is supported are eligible.
 const elementalShield = affinity => Object.freeze([opponentAffinities(affinity), wearerAffinities(affinity)]);
@@ -56,7 +57,8 @@ export function equipmentBonuses(cardId) {
 }
 
 // Shared by authoritative commitments, the private picker, and public-information AI.
-export function checkEquipment(participant, creatureId, instanceId, cardsById) {
+export function checkEquipment(participant, creatureId, instanceId, cardsById,
+  state = { participants: { [participant.id]: participant }, territories: {} }) {
   if (instanceId === null) return { ok: true, equipment: null };
   const instance = participant.hand.find(copy => copy.instanceId === instanceId);
   if (!instance) return { ok: false, reason: 'Choose a card from your own hand.' };
@@ -75,9 +77,11 @@ export function checkEquipment(participant, creatureId, instanceId, cardsById) {
   } : equipmentBonuses(card.id);
   if (!bonuses) return { ok: false, reason: 'This equipment is unavailable in this version of the game.' };
   const forbidden = !supportingCreature && cardsById[creatureId]?.forbiddenEquipment.includes(card.itemType);
+  const price = quoteCardCost(state, participant.id, card, cardsById, CARD_USE.EQUIPMENT);
+  const { cost } = price;
   const reasons = [];
   if (forbidden) reasons.push(`Forbidden equipment category: ${card.itemType}.`);
-  if (participant.crystals < card.costCrystals) reasons.push(`Insufficient crystals: requires ${card.costCrystals} C; you have ${participant.crystals} C.`);
-  if (reasons.length) return { ok: false, reason: reasons.join(' ') };
-  return { ok: true, equipment: { instance, cost: card.costCrystals, attack: 0, health: 0, ...bonuses } };
+  if (participant.crystals < cost) reasons.push(`Insufficient crystals: requires ${cost} C; you have ${participant.crystals} C.`);
+  if (reasons.length) return { ok: false, reason: reasons.join(' '), price };
+  return { ok: true, price, equipment: { instance, cost, attack: 0, health: 0, ...bonuses } };
 }

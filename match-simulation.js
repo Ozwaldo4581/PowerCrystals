@@ -34,7 +34,7 @@ function playerAction(s, game, cards, rng) {
   if (s.combatResult) return run('acknowledge combat', () => game.continueCombat(s.combatResult));
   const decision = s.equipmentDecision;
   if (decision?.actor === PLAYER) {
-    const items = hand.filter(c => checkEquipment(s.participants.player, decision.battle[decision.role].cardId, c.instanceId, cards).ok);
+    const items = hand.filter(c => checkEquipment(s.participants.player, decision.battle[decision.role].cardId, c.instanceId, cards, s).ok);
     const choice = items.length && rng() < .75 ? pick(items).instanceId : null;
     return run('choose Player equipment or pass', () => game.chooseEquipment(decision, choice));
   }
@@ -93,6 +93,22 @@ function playerAction(s, game, cards, rng) {
     return run('pay Player landing toll', () => game.payToll(s.lastLanding));
   }
   if (s.phase !== PHASES.LANDING || s.movement) return;
+  if (s.quickAction?.actor === PLAYER) {
+    const decision = s.quickAction;
+    const { spaceId } = decision;
+    const { level } = s.territories[spaceId];
+    const commands = [
+      ...Array.from({ length: 5 - level }, (_, offset) => ({ kind: 'improve', spaceId, target: level + offset + 1 })),
+      ...SHARE_ELEMENTS.map(target => ({ kind: 'terrain', spaceId, target })),
+      ...creatureMovementTargets(s, PLAYER, spaceId, cards).map(({ id: target }) => ({ kind: 'move', spaceId, target })),
+      ...activatedAbilityOptions(s, PLAYER, spaceId, cards).map(({ id: target }) => ({ kind: 'activate', spaceId, target })),
+    ].filter(command => previewTerritoryCommand(s, PLAYER, command, cards).ok);
+    const command = commands.length && rng() < .8 ? pick(commands) : null;
+    return command ? run(`Player Quick action ${command.kind}`, () => {
+      game.inspect(spaceId);
+      return game.confirmCommand(game.previewCommand(command));
+    }) : run('decline Player Quick action', () => game.declineQuickAction(decision));
+  }
   if (!s.boardActionUsed) {
     const summon = pick(hand.map(copy => ({ copy, quote: checkSummon(s, PLAYER, copy.instanceId, cards) }))
       .filter(({ quote }) => quote.ok));

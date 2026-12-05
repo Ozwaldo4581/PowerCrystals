@@ -6,6 +6,8 @@ import { cardNode as node } from './card-detail.js';
 import { checkEquipment } from './equipment.js';
 import { createDeploymentDiscardPicker } from './deployment-cost-view.js';
 import { statusDefinition } from './shared-status.js';
+import { CARD_USE, quoteCardCost } from './card-costs.js';
+import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
 
 export function territoryCommandOptions(state, id, cardsById) {
   const tile = state.territories[id];
@@ -15,9 +17,11 @@ export function territoryCommandOptions(state, id, cardsById) {
   return {
     improve: Array.from({ length: 5 - tile.level }, (_, i) => make(tile.level + i + 1, `Level ${tile.level + i + 1}`)),
     terrain: CHAIN_ELEMENTS.filter(element => element !== tile.element).map(element => make(element, element)),
-    exchange: state.participants.player.hand.flatMap(({ cardId, instanceId }, slot) => {
+    exchange: state.quickAction ? [] : state.participants.player.hand.flatMap(({ cardId, instanceId }, slot) => {
       const card = cardsById[cardId];
-      return card?.kind === 'creature' ? [make(instanceId, `${card.name} · ${card.costCrystals} C · Hand slot ${slot + 1}`)] : [];
+      if (card?.kind !== 'creature') return [];
+      const price = quoteCardCost(state, 'player', card, cardsById, CARD_USE.DEPLOYMENT);
+      return [make(instanceId, `${card.name} · ${cardPriceLabel(price, card.costCrystals)} · Hand slot ${slot + 1}`)];
     }),
     move: creatureMovementTargets(state, 'player', id, cardsById).map(targetOption),
     activate: activatedAbilityOptions(state, 'player', id, cardsById).map(targetOption),
@@ -26,6 +30,7 @@ export function territoryCommandOptions(state, id, cardsById) {
 
 export function createTerritoryView(dialog, session, cardsById, inspector, showTargets = () => {}) {
   const heading = dialog.querySelector('#territory-title');
+  const quickLimit = dialog.querySelector('#quick-command-limit');
   const kind = dialog.querySelector('#command-kind');
   const target = dialog.querySelector('#command-target');
   const label = dialog.querySelector('#target-label');
@@ -86,6 +91,13 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
       return;
     }
     const { before, after, cost, description, battle, movement, summary } = quote;
+    if (quote.price) {
+      const modifiers = cardPriceExplanation(quote.price);
+      if (modifiers) details.append(node('p', `Printed ${quote.price.printedCost} C · ${modifiers}.`, 'command-reason'));
+    }
+    const entryStatus = statusDefinition(quote.entryStatusId);
+    if (entryStatus) details.append(node('p', `Entry Status · ${entryStatus.name}.`, 'command-reason'));
+    if (quote.grantsQuickAction) details.append(node('p', 'Quick action will offer one immediate command here.', 'command-reason'));
     if (movement || kind.value === 'exchange') {
       const status = statusDefinition(state.territories[movement?.originId ?? id].status?.id);
       if (status) details.append(node('p', `${status.name} will clear when the creature ${kind.value === 'exchange' ? 'returns to your hand' : 'moves'}.`, 'command-reason'));
@@ -103,10 +115,12 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
       const origin = state.territories[originId];
       const { invader, defender } = battle;
       const name = fighter => cardsById[fighter.cardId].name;
+      const equipmentState = { ...state, territories: { ...state.territories,
+        [originId]: { ...origin, owner: null, creature: null } } };
       const options = fighter => {
         const owner = { ...state.participants[fighter.controller], crystals: after.participants[fighter.controller].wallet };
         const legal = owner.hand.flatMap(copy => {
-          const choice = checkEquipment(owner, fighter.cardId, copy.instanceId, cardsById);
+          const choice = checkEquipment(owner, fighter.cardId, copy.instanceId, cardsById, equipmentState);
           return choice.ok ? [`${cardsById[copy.cardId].name} (${choice.equipment.assist ? 'Assist · ' : ''}${choice.equipment.cost} C)`] : [];
         });
         return ['Pass', ...new Set(legal)].join(', ');
@@ -178,6 +192,8 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     selection.options = options;
     selection.empty = { improve: 'This territory is already at level 5.', exchange: 'You have no creatures in hand.',
       activate: 'There are no eligible targets for this ability.', move: 'There are no destinations within this creature’s range.' }[kind.value];
+    const site = checkCommandSite(state, 'player', id, kind.value);
+    if (!site.ok) selection.empty = site.reason;
     selection.blocked = '';
     if (kind.value === 'activate') {
       const choice = checkActivatedAbility(state, 'player', id, cardsById);
@@ -187,9 +203,9 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     target.replaceChildren(...options.map(({ text }, i) => new Option(text, String(i))));
     if (!options.length) target.add(new Option('No choices available', ''));
     target.disabled = !options.length;
-    if (kind.value === 'activate') {
+    if (kind.value === 'activate' || state.quickAction) {
       const legal = options.findIndex(option => previewTerritoryCommand(state, 'player',
-        { kind: 'activate', spaceId: id, target: option.value }, cardsById).ok);
+        { kind: kind.value, spaceId: id, target: option.value }, cardsById).ok);
       if (legal >= 0) target.selectedIndex = legal;
     }
     preview();
@@ -215,14 +231,24 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
       if (dialog.open || !checkCommandSite(state, 'player', id).ok) return;
       selection = { state, id };
       const { level, element, creature } = state.territories[id];
+      const quick = state.quickAction?.actor === 'player';
+      if (quickLimit) quickLimit.hidden = !quick;
+      const exchange = kind.querySelector('option[value="exchange"]');
+      if (exchange) exchange.disabled = Boolean(quick);
       const activation = kind.querySelector('option[value="activate"]');
       if (activation) {
         const ability = activatedAbility(creature.instance.cardId);
         activation.hidden = activation.disabled = !ability;
         activation.textContent = ability ? `Activated Ability · ${ability.cost} C` : 'Activated Ability';
       }
-      heading.textContent = `Space ${id} · ${element} · Level ${level}`;
+      heading.textContent = `${quick ? 'Quick action · ' : ''}Space ${id} · ${element} · Level ${level}`;
       kind.value = 'improve';
+      if (quick) {
+        const options = territoryCommandOptions(state, id, cardsById);
+        const available = Object.keys(options).find(kind => options[kind].some(({ value: target }) =>
+          previewTerritoryCommand(state, 'player', { kind, spaceId: id, target }, cardsById).ok));
+        if (available) kind.value = available;
+      }
       fillTargets();
       dialog.showModal();
     },

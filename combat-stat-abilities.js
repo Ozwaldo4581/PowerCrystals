@@ -34,6 +34,7 @@ const creatureStats = {
   card_109: [both(round)],
   card_118: [setAttack(countTerrains(['Water'], 10))],
   card_128: [setAttack(hand)],
+  card_130: [health(20, measure('noStatusOnBattlefield'))],
   card_131: [setBoth(measure('shares', { element: 'Water' }))],
   card_141: [both(30, measure('atLeastRound', { round: 21 }))],
   card_146: [setHealth(countTerrains(['Water'], 20))],

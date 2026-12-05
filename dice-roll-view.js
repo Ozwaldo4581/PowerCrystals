@@ -49,8 +49,9 @@ export function createDiceRollView(cardsById, {
   function play({ participant, name, source, sourceCardId, value }, onDone) {
     reset();
     const current = generation;
-    const { results } = movementRule(source);
+    const { results, name: ruleName } = movementRule(source);
     const card = cardsById[sourceCardId];
+    const stride = source === 'stride';
     const reduce = reducedMotion();
     const fast = participant === 'rival' && fastRival();
     const pace = fast ? .25 : 1;
@@ -60,9 +61,9 @@ export function createDiceRollView(cardsById, {
 
     dialog.dataset.participant = participant;
     title.textContent = `${name} rolling`;
-    modifier.dataset.modified = String(Boolean(card));
-    cardName.textContent = card?.name ?? '';
-    effect.textContent = card?.printedText ?? 'Normal roll';
+    modifier.dataset.modified = String(stride || Boolean(card));
+    cardName.textContent = stride ? ruleName : card?.name ?? '';
+    effect.textContent = stride ? `Normal roll results · ${results.join(', ')}` : card?.printedText ?? 'Normal roll';
     face.textContent = '';
     caption.textContent = 'Rolling…';
     spokenNumber.textContent = '';

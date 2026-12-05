@@ -21,7 +21,7 @@ export function createMatchAudit(cards) {
     CONFIG.territoryStartLevel + Number(Object.hasOwn(cards, 'card_361'));
   let occupiedTerritories = new Set();
   let logIndex = 0, battleIndex = 0, landingSerial = 0, turnActions = 0, turnLandings = 0, turnRolls = 0;
-  let turnsEnded = 0, endings = 0, result, previousExchange;
+  let turnsEnded = 0, endings = 0, result, previousExchange, quickGrant, turnQuickActions = 0;
 
   function observe(s) {
     const check = requireState;
@@ -37,11 +37,16 @@ export function createMatchAudit(cards) {
       check(natural(p.crystals), `Invalid wallet for ${side}: ${p.crystals}`);
       check(Object.values(p.shares).every(natural), `Invalid share quantity for ${side}`);
       if (s.pendingDiscard?.actor === side) {
-        const { drawId, resumePhase } = s.pendingDiscard;
+        const { drawId, resumePhase, subsequentDrawIds } = s.pendingDiscard;
         check(s.phase === PHASES.DRAW && typeof drawId === 'string' && drawId.length > 0, `Invalid discard choice for ${side}`);
         if (resumePhase) {
           check(p.hand.length > HAND_LIMIT && [PHASES.SPELL, PHASES.MOVE, PHASES.LANDING].includes(resumePhase),
             `Invalid card-effect overflow for ${side}`);
+        } else if (subsequentDrawIds) {
+          const decisions = [drawId, ...subsequentDrawIds];
+          check(p.hand.length === HAND_LIMIT + decisions.length && decisions.length <= 2 && s.activeParticipant === side &&
+            new Set(decisions).size === decisions.length && decisions.every(id => typeof id === 'string' && id.length > 0),
+            `Invalid two-card turn-start overflow for ${side}`);
         } else {
           check(p.hand.length === HAND_LIMIT + 1 && s.activeParticipant === side && p.hand.some(c => c.instanceId === drawId),
             `Invalid turn-start overflow for ${side}`);
@@ -116,10 +121,14 @@ export function createMatchAudit(cards) {
     check(Object.values(economy.market).every(m => natural(m.price) && m.price > 0), 'Invalid market price');
 
     for (; logIndex < s.log.length; logIndex++) {
-      const { kind, text } = s.log[logIndex];
+      const entry = s.log[logIndex];
+      const { kind, text } = entry;
       const side = /^(Player|Rival)\b/.exec(text)?.[1].toLowerCase();
       const profile = stats[side];
-      if (kind === 'turn') turnActions = turnLandings = turnRolls = 0;
+      if (kind === 'turn') {
+        check(!quickGrant, 'Turn changed with an unresolved Quick action');
+        turnActions = turnLandings = turnRolls = turnQuickActions = 0;
+      }
       if (kind === 'end') turnsEnded++;
       if (kind === 'roll') check(++turnRolls === 1, 'More than one roll committed in a turn');
       if (kind === 'land') {
@@ -137,7 +146,18 @@ export function createMatchAudit(cards) {
       const invasion = kind === 'combat' && (/^(?:Player|Rival) invaded space /.test(text) ? 'landingInvasions' :
         /^(?:Player|Rival) (?:sent|activated) .+ to invade space /.test(text) ? 'movementInvasions' : null);
       if (invasion) { profile[invasion]++; pendingBattles.push({ side, invasion }); }
-      if (kind === 'command' || kind === 'summon' || invasion) {
+      if (entry.quickActionEvent === 'granted') {
+        check(!quickGrant && ++turnQuickActions === 1 && turnActions === 1 && sides.includes(entry.actor),
+          'Quick action was granted without a normal board action or granted more than once');
+        quickGrant = entry;
+      }
+      if (entry.quickAction || entry.quickActionEvent === 'declined') {
+        check(quickGrant && ['actor', 'spaceId', 'instanceId'].every(field => entry[field] === quickGrant[field]),
+          'Quick action was resolved twice or without a matching grant');
+        check(!entry.quickAction || kind === 'command' || invasion === 'movementInvasions', 'Invalid Quick command commitment');
+        quickGrant = undefined;
+      }
+      if (!entry.quickAction && (kind === 'command' || kind === 'summon' || invasion)) {
         check(++turnActions === 1, 'More than one board action committed in a turn');
       }
       if (kind === 'spell' && / cast /.test(text)) profile.spells++;
@@ -147,6 +167,9 @@ export function createMatchAudit(cards) {
     }
     if (s.activeParticipant) check(Boolean(turnActions) === s.boardActionUsed,
       'Board action flag disagrees with committed action ledger');
+    check(Boolean(s.quickAction) === Boolean(quickGrant) && (!quickGrant ||
+      ['actor', 'spaceId', 'instanceId'].every(field => s.quickAction[field] === quickGrant[field])),
+    'Pending Quick action disagrees with committed action ledger');
     for (; battleIndex < s.battleHistory.length; battleIndex++) {
       const record = s.battleHistory[battleIndex];
       const committed = pendingBattles.shift();

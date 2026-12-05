@@ -1,17 +1,18 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through Prompt 33E. Active ID lists record implementation separately from planned increments and source holds.",
+  "scope": "Live card coverage through Prompt 33F. Active ID lists record implementation separately from planned increments and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "fbba47a with Prompt 33E movement, arrival and command options",
+    "implementationBase": "c3ba077 with Prompt 33F entry actions, global gates and card-cost modifiers",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
     "expansionCDefinitions": "../../assets/power-crystals-expansion-c.json",
     "expansionDDefinitions": "../../assets/power-crystals-expansion-d.json",
-    "expansionEDefinitions": "../../assets/power-crystals-expansion-e.json"
+    "expansionEDefinitions": "../../assets/power-crystals-expansion-e.json",
+    "expansionFDefinitions": "../../assets/power-crystals-expansion-f.json"
   },
   "tierLabels": {
     "Existing": "Existing",
@@ -23,13 +24,13 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 315,
+    "currentlyPlayable": 339,
     "byTier": {
-      "Existing": 315,
+      "Existing": 339,
       "A": 0,
       "B": 2,
       "C": 1,
-      "D": 55,
+      "D": 31,
       "E": 114
     },
     "initialExpansion": {
@@ -51,19 +52,19 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 283,
-      "ordinaryRemaining": 46,
-      "remainingTechnicalCandidates": 56
+      "ordinaryActivated": 307,
+      "ordinaryRemaining": 22,
+      "remainingTechnicalCandidates": 32
     },
     "playableByKind": {
-      "creature": 136,
+      "creature": 158,
       "item": 50,
-      "spell": 129
+      "spell": 131
     },
     "playableByRarity": {
-      "Common": 127,
-      "Uncommon": 102,
-      "Rare": 86
+      "Common": 135,
+      "Uncommon": 114,
+      "Rare": 90
     }
   },
   "increments": [
@@ -831,6 +832,34 @@
         "card_7",
         "card_45",
         "card_49"
+      ],
+      "activationStatus": "implemented",
+      "additionalOrdinaryCardIds": [],
+      "activatedOrdinaryCardIds": [
+        "card_8",
+        "card_9",
+        "card_10",
+        "card_15",
+        "card_20",
+        "card_25",
+        "card_26",
+        "card_27",
+        "card_28",
+        "card_62",
+        "card_77",
+        "card_101",
+        "card_127",
+        "card_130",
+        "card_140",
+        "card_165",
+        "card_167",
+        "card_169",
+        "card_177",
+        "card_179",
+        "card_192",
+        "card_200",
+        "card_344",
+        "card_476"
       ]
     },
     {
@@ -4254,9 +4283,9 @@
       "complexity": "Medium",
       "interactionRisk": "High",
       "currentSupport": [
-        "rules.js#summonCreature",
-        "rules.js#executeTerritoryCommand",
-        "rules.js#completeInvasion",
+        "entry-actions.js",
+        "activated-abilities.js",
+        "rules.js",
         "session.js"
       ],
       "requiredChanges": "Add bounded entry hooks for normal placement, exchange and successful capture. Present a one-time immediate Quick action and resume the prior decision correctly. Preserve separate semantics of normal, moved, created and transformed creatures.",
@@ -4324,17 +4353,33 @@
         "card_200",
         "card_215"
       ],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_10",
+        "card_62",
+        "card_77",
+        "card_101",
+        "card_127",
+        "card_130",
+        "card_140",
+        "card_165",
+        "card_167",
+        "card_169",
+        "card_177",
+        "card_179",
+        "card_192",
+        "card_200"
+      ]
     },
     "global-gates": {
       "title": "Narrow deployed-source gates",
       "complexity": "Medium",
       "interactionRisk": "Medium",
       "currentSupport": [
-        "combat.js#describeCombat",
-        "rules.js#checkDeployment",
-        "rules.js#checkCommandSite",
-        "movement-status.js"
+        "deployed-effects.js",
+        "rules.js",
+        "combat-preparation.js",
+        "movement-status.js",
+        "status-rule-gates.js"
       ],
       "requiredChanges": "Use a small public active-source census for single-effect gates and snapshot auras, such as waiving prerequisites, barring a specific command or overriding a normal roll range or rank. Keep repeated identical sources nonstacking and check their active phase.",
       "verification": [
@@ -4385,17 +4430,25 @@
         "card_27",
         "card_28"
       ],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_8",
+        "card_9",
+        "card_15",
+        "card_20",
+        "card_25",
+        "card_27",
+        "card_28"
+      ]
     },
     "bounded-cost-hooks": {
       "title": "Base-expiring price and narrow global cost modifiers",
       "complexity": "Medium",
       "interactionRisk": "High",
       "currentSupport": [
-        "rules.js#checkDeployment",
-        "rules.js#checkSpell",
-        "rules.js#processArrival",
-        "equipment.js#checkEquipment"
+        "card-costs.js",
+        "rules.js",
+        "equipment.js",
+        "shared-status.js"
       ],
       "requiredChanges": "Quote Double Cost and Tithe Stone through one typed price path. Deduplicate Tithe sources, apply distinct multipliers, round down once, and apply the narrow Free Summons waiver last. Compare printed costs and preserve requirements, activated prices and legal assist rules.",
       "verification": [
@@ -4423,7 +4476,11 @@
         "card_344",
         "card_476"
       ],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_26",
+        "card_344",
+        "card_476"
+      ]
     },
     "standalone-combat-events": {
       "title": "Bounded combat follow-ups",
@@ -5476,92 +5533,92 @@
       "name": "Bounty Stone",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Turn-start draw, full-template renewal and repeated overflow choice for both participants exist. Rival already continues discarding while the hand remains above six.",
-        "Existing item category restrictions for Weapon, Scroll."
+        "Defensive / Global effect: All players draw two cards when drawing instead of one."
       ],
-      "missingRequirements": [
-        "While Bounty Stone is deployed, replace the normal one-card turn-start draw with two. Deduplicate identical sources and leave opening deals and printed effect draw quantities alone. Resolve the replacement draw before both players’ normal discard choices."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "draw-effects",
         "global-gates"
       ],
-      "recommendedGroup": "global-gates",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "notes": "Addendum B7 explicitly limits the aura to a normal turn-start draw. Check the last-card boundary and refill timing against the draw rule.",
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "global-gates",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_9",
       "name": "Ward Stone",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive deployment and movement gates.",
-        "Force Bolt has a direct Health damage path.",
-        "Existing item category restrictions for Weapon, Scroll."
+        "Defensive / Global effect: Damage to all creatures from spells and activated abilities is reduced by 10."
       ],
-      "missingRequirements": [
-        "Apply a 10-point global reduction to noncombat damage packets dealt to creatures by spells and activated abilities. Share the protection/rounding/death pipeline across targeted and simultaneous damage without affecting combat damage or direct destruction."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "area-effects",
         "global-gates"
       ],
-      "recommendedGroup": "global-gates",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "notes": "Current damage has one enemy-only spell path and no shared multi-target damage and death pipeline. The first-wave direct damage path can apply one active global reduction to all shared spell and activated-damage consumers.",
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "global-gates",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_10",
       "name": "Brass Owl",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Living Flame proves the channel for a paid one-per-turn creature activation.",
-        "Existing item category restrictions for Weapon, Armor.",
-        "Shared direction choices, committed route tracing, continuing direction restoration and public forecasts."
+        "Quick action / Activated ability (30 C): Target player can choose movement direction next turn."
       ],
-      "missingRequirements": [
-        "Grant the documented one immediate Quick action after a qualifying hand placement, exchange or hand-invasion capture.",
-        "Register the 30 C activation to apply the existing next-roll direction choice to a legal target player."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
@@ -5569,12 +5626,18 @@
         "command-targets",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "notes": "Quick action and the card-specific activation binding remain in Increment 7.",
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_11",
@@ -5723,31 +5786,35 @@
       "name": "Silence Stone",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive and one-command-per-turn validation in the current command path.",
-        "Existing item category restrictions for Weapon, Scroll."
+        "Defensive / Global effect: All creatures cannot use activated abilities."
       ],
-      "missingRequirements": [
-        "When Silence Stone is deployed, disable all activated creature abilities through the authoritative command eligibility gate, including Living Flame. Reuse the same prohibition in both sides’ previews and candidates and re-enable it when no source remains."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "global-gates"
       ],
-      "recommendedGroup": "global-gates",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "global-gates",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_16",
@@ -5865,32 +5932,36 @@
       "name": "Gate Stone",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive and current owned-terrain/discard quote for normal summon and hand exchange.",
-        "Existing item category restrictions for Weapon, Scroll."
+        "Defensive / Global effect: Requirements for summoning creatures other than crystal cost are ignored."
       ],
-      "missingRequirements": [
-        "While Gate Stone is deployed, waive creature deployment owned-land and discard requirements after applying the shared validator to hand invasion. Preserve actual crystal costs, forbidden terrain, Defensive invasion checks and equipment restrictions."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "global-gates"
       ],
-      "recommendedGroup": "global-gates",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "global-gates",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_21",
@@ -6040,130 +6111,144 @@
       "name": "Stride Stone",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Ordinary movement and status dice already choose a uniform value from a public distribution.",
-        "Existing item category restrictions for Weapon, Scroll."
+        "Defensive / Global effect: Die yields only 4-6 when rolled normally."
       ],
-      "missingRequirements": [
-        "While Stride Stone is deployed, replace only normal rolls by a uniform result in 4–6. Keep fixed/ranged movement rules separate, and derive the same live distribution for the Rival and presentation."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "positive-rolls",
         "global-gates"
       ],
-      "recommendedGroup": "global-gates",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "global-gates",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_26",
       "name": "Tithe Stone",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Regular crystal affordability, charge and previews exist on each card-use route.",
-        "Existing item category restrictions for Weapon, Scroll."
+        "Defensive / Global effect: Uncommon cards require 1.5x crystals to use. Rare and Special cards require double."
       ],
-      "missingRequirements": [
-        "Apply one non-stacking global multiplier for each card use: Common 1×, Uncommon 1.5×, Rare/Special 2×. Combine with any other modifiers before rounding once and use the same cost for summon, hand invasion/exchange, spell, item and assist; do not surcharge territory prerequisites, discards, or printed activation fees."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "global-gates",
         "bounded-cost-hooks"
       ],
-      "recommendedGroup": "bounded-cost-hooks",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "notes": "Combines the deployed-source census with the same reusable price quoting required by Double Cost and Free Summons.",
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "bounded-cost-hooks",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_27",
       "name": "Bedrock Stone",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The territory command layer distinguishes terrain changes, desired levels and compulsory vacancy reset.",
-        "Existing item category restrictions for Weapon, Scroll."
+        "Defensive / Global effect: All territories are prevented from undergoing land transformation via spells or activated abilities and are immune to effects that lower land levels."
       ],
-      "missingRequirements": [
-        "Block spell and activation terrain transformation and protect land from level-lowering effects while Bedrock Stone is active. Coordinate protection across combat, spells, statuses and activations while preserving ordinary commands and mandatory vacancy reset."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "state-guards",
         "global-gates"
       ],
-      "recommendedGroup": "global-gates",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "notes": "Combine the shared census with separate effect-origin terrain-conversion and level-decrease gates.",
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "global-gates",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_28",
       "name": "Anchor Stone",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive and centralized land Move and Exchange Creature command planning for both players.",
-        "Existing item category restrictions for Weapon, Scroll."
+        "Defensive / Global effect: Disables Move and Exchange commands."
       ],
-      "missingRequirements": [
-        "When Anchor Stone is deployed, disable both land Move and Exchange Creature in availability, quote, commitment and Rival candidates. Preserve the separate share Exchange and printed activated actions."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "global-gates"
       ],
-      "recommendedGroup": "global-gates",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "global-gates",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_29",
@@ -7029,7 +7114,8 @@
       },
       "supportedAbilities": [
         "Normal hand placement and physical damage logs already provide entry and hit anchors.",
-        "Existing item category restrictions for Scroll."
+        "Existing item category restrictions for Scroll.",
+        "The normal-entry Status hook and Terrain Bond already exist."
       ],
       "missingRequirements": [
         "On a qualifying normal hand deployment, hand exchange or successful hand capture, apply Terrain Bond for future defender Health qualification.",
@@ -7435,28 +7521,35 @@
       "name": "Raider",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Offer one immediate eligible command for Raider’s territory after normal hand summon, successful normal hand invasion, or hand exchange. Disallow Exchange Creature, external placements and subsequent Quick action chains; preserve normal costs, locks and the single normal action."
+      "supportedAbilities": [
+        "Quick action"
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_63",
@@ -7959,31 +8052,37 @@
       "name": "Spark Fairy",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Offer the one immediate, non-chaining Quick action after qualifying hand placement, successful normal invasion or hand exchange; no Exchange Creature.",
-        "For 60 C, raise a legally targeted creature’s permanent Attack by 20, capped at 100. Use shared target protection and activation quote/commit."
+      "supportedAbilities": [
+        "Quick action / Activated ability (60 C): Attack+20 to target creature (up to a maximum of 100)."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "command-targets",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_78",
@@ -8771,32 +8870,37 @@
       "name": "Land Broker",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Grant the scoped immediate non-chaining Quick action after eligible placement.",
-        "For 0 C, release a legally targeted own territory and convert it to crystals using the established land release value and vacancy reset. No combat/spell death trigger, no forced liquidation requirement."
+      "supportedAbilities": [
+        "Quick action / Activated ability (0 C): Releases target territory from user's control and reverts it to crystals."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "command-targets",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "notes": "Reuse the existing release valuation/reset without reusing the pending-debt-only eligibility guard.",
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_102",
@@ -9712,22 +9816,19 @@
       "name": "Snake Witch",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Long March already extends normal movement to any legal vacant territory and clears when the creature moves."
+        "Status: Long March / Activated ability (40 C): Attack-20 to target creature."
       ],
-      "missingRequirements": [
-        "Apply Long March on qualifying normal placement, exchange and hand-invasion capture.",
-        "Register the 40 C activation using the protected permanent Attack reduction operation."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
@@ -9735,11 +9836,18 @@
         "command-targets",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_128",
@@ -9813,20 +9921,19 @@
       "name": "Dreamkeeper",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Apply persistent Land Ward on qualifying normal hand placement, hand exchange or successful normal hand invasion. Apply single-target protection with the cleansing exception and area effects still allowed.",
-        "At preparation, grant +20 temporary Health only if the combat territory’s status slot is empty."
+      "supportedAbilities": [
+        "Status: Land Ward / During combat: Health+20 if combat territory has no status effect upon it."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
@@ -9834,11 +9941,18 @@
         "state-guards",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_131",
@@ -10158,19 +10272,19 @@
       "name": "Salt Witch",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "On eligible normal hand placement, exchange or capture, apply persistent Heavy Toll. Multiply the land’s toll by 1.5 before rounding, and give its occupying creature temporary Health−10 in battle with suppressed-Health cleanup."
+      "supportedAbilities": [
+        "Status: Heavy Toll"
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
@@ -10178,11 +10292,18 @@
         "state-guards",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_141",
@@ -11013,32 +11134,36 @@
       "name": "Wayfarer",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The Remote command status and next-complete-turn clock are shared."
+        "Quick action / Activated ability (50 C): Adds Remote command to user until next round."
       ],
-      "missingRequirements": [
-        "Grant one eligible same-land quick command after hand deployment, exchange or qualifying capture.",
-        "Activated ability for 50 C: apply Remote command to its controller through their next complete turn; enables remote eligible sites for their ordinary command and adds no command."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "command-targets",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_166",
@@ -11078,32 +11203,36 @@
       "name": "Sleepy Sloth",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Roll 1 effect, replacement and next-roll expiry"
+        "Quick action / Activated ability (40 C): Adds Roll 1 to target player."
       ],
-      "missingRequirements": [
-        "Grant one eligible same-land quick command on normal placement.",
-        "Activated ability for 40 C: choose a player and use the existing Roll 1 movement status; preserve absolute application and next-roll consumption."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "command-targets",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_168",
@@ -11141,33 +11270,37 @@
       "name": "Healer Fungus",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The shared direct board effect can increase permanent Max Health and current Health with the documented cap and protections."
+        "Quick action / Activated ability (40 C): Max Health+10 to target creature (up to a maximum of 100)."
       ],
-      "missingRequirements": [
-        "Grant one eligible same-land quick command on normal placement.",
-        "Activated ability for 40 C: raise one selectable creature's Max Health by 10 up to 100, and raise current Health by the actual capped increase; respect Health-change protections."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "command-targets",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_170",
@@ -11408,20 +11541,19 @@
       "name": "Shellback",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Grant one eligible same-land quick command on normal placement.",
-        "Activated ability for 40 C: apply persistent Safe Haven to its own territory, overriding its earlier status; block every invasion and make toll zero while active."
+      "supportedAbilities": [
+        "Quick action / Activated ability (40 C): Adds Safe Haven to itself."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
@@ -11429,11 +11561,18 @@
         "command-targets",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_178",
@@ -11470,24 +11609,20 @@
       "name": "Earth Shaper",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Ordinary terrain-change mutation and derived chain/economy",
-        "River Beast uses the owned-territory activation pattern for an elemental conversion."
+        "Quick action / Activated ability (80 C): Transforms target territory in user's possession to an Earth land.",
+        "Owned territory requirements: 1 Earth."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory. Preserve the separate Creature assist rules.",
-        "Grant one eligible same-land quick command on normal placement.",
-        "Activated ability for 80 C: transform one of the controller's owned territories into Earth at the printed activation price; retain occupants and apply ordinary terrain/economy recomputation."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -11495,11 +11630,18 @@
         "command-targets",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_180",
@@ -11898,30 +12040,36 @@
       "name": "Toll Badger",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Grant one eligible same-land quick command on normal placement.",
-        "Apply ×1.5 toll while deployed on that territory, using centralized toll factor order/rounding in previews and final charges rather than writing land level or value."
+      "supportedAbilities": [
+        "Quick action / Toll value for occupied territory becomes 1.5x."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "state-guards",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_193",
@@ -12153,22 +12301,20 @@
       "name": "Snare Beetle",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive",
-        "Shared extra deployment discard and the Snare stop, consumption and expiry rules."
+        "Defensive / Status: Snare",
+        "Deployment discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Apply the registered Snare status upon normal hand summon, exchange or qualifying capture."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -12176,11 +12322,18 @@
         "route-options",
         "entry-actions"
       ],
-      "recommendedGroup": "entry-actions",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "entry-actions",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_201",
@@ -13146,11 +13299,11 @@
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike"
+        "First strike",
+        "The normal-entry Status hook and Life Ward already exist."
       ],
       "missingRequirements": [
         "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory. Preserve the separate Creature assist rules.",
-        "Apply persistent Life Ward on normal placement, blocking spell/activated changes to Health and Max Health, including healing.",
         "Activated ability for 100 C: permanently evolve into generated Sword Queen (card_229_1)."
       ],
       "implementationGroups": [
@@ -16999,32 +17152,36 @@
       "name": "Free Summons",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Printed costs, ordinary prerequisites and Base arrival already exist."
+        "User can summon creatures for no crystal cost if creatures of higher cost are already in play. Lasts until user reaches the base."
       ],
-      "missingRequirements": [
-        "Keep a player status until actual Base arrival. For creature summoning, find any deployed creature with strictly higher printed cost and apply a zero-C waiver at final cost pricing; keep ownership, discard, terrain and other legality, with quote parity on applicable deployment paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "bounded-cost-hooks"
       ],
-      "recommendedGroup": "bounded-cost-hooks",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "notes": "This is a final creature-summon cost waiver with a public printed-cost predicate. Other costs and prerequisites remain unchanged.",
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "bounded-cost-hooks",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_345",
@@ -21558,32 +21715,36 @@
       "name": "Double Cost",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Player slots already replace one another and Base arrival is centralized. Card costs are quoted before being committed."
+        "Target enemy player's creature and item cards cost twice as many crystals until target reaches the base."
       ],
-      "missingRequirements": [
-        "Apply the enemy status through actual Base arrival. Share a crystal-cost quote that doubles creature and item payment, includes all applicable current modifiers, and keeps eligibility/discount and additional discard separate. Exercise summon, invasion, exchange, Creature assist classification and equipment commitments."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "bounded-cost-hooks"
       ],
-      "recommendedGroup": "bounded-cost-hooks",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "notes": "This multiplier is scoped to creature and item crystal costs until Base. It neither multiplies discards nor affects activated-ability prices.",
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "proposedOrdinaryIncrement": 7,
+      "activation": {
+        "release": "Prompt 33F",
+        "increment": 7,
+        "mechanicGroup": "bounded-cost-hooks",
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_477",
