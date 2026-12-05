@@ -2,7 +2,7 @@
 
 ## Project and development
 
-Power Crystals is a vanilla JavaScript, HTML, and CSS strategy game for one Player and one Rival. The 24-space Crystal Circuit supports dice movement, territory commands, elemental shares, combat, and 86 ordinary playable cards in the `foundation_v0_1` rules profile.
+Power Crystals is a vanilla JavaScript, HTML, and CSS strategy game for one Player and one Rival. The 24-space Crystal Circuit supports dice movement, territory commands, elemental shares, combat, and 156 ordinary playable cards in the `foundation_v0_1` rules profile.
 
 Use a maintained Node.js release at version 22.12.0 or later and npm 10 or later. Run `npm ci` to install dependencies, `npm run dev` for local development, and `npm run build` followed by `npm run preview` to check the static build. Keep Vite as a development dependency and keep assets local. Reference bundled files from JavaScript with an import or a static `new URL('./path', import.meta.url)` so they resolve from both builds and subdirectory deployments.
 
@@ -20,6 +20,8 @@ Record verified implementation differences in `docs/RULES_OVERRIDES.md`. Raise s
 ## Gameplay and presentation
 
 `config.js` defines the map and constants, `state.js` creates match state, `rules.js` owns legal transitions, and `session.js` orchestrates turns and timed decisions. The Rival evaluator receives only the public projection built by `rival-public.js`. Keep that information boundary and use the same rules for both participants.
+
+`combat-preparation.js` uses a public snapshot for layered stats, ranked initiative and setup rolls. Capture terrain qualification before temporary affinity changes. Use sampled setup only after live equipment reveal and enumerate its outcomes for Rival forecasts. `combat.js` resolves attacks and writes surviving persistent Health from exposed and suppressed base Health.
 
 `Power_Crystals_Fixed_Decks.json` and `fixed-decks.js` preserve the foundation definitions and both fixed recipes. `playable-catalog.js` loads the verified expansion definitions and supplies the runtime definition map, starting-deck map, reward pool, and separate Rival-only and named generated availability. `match-deck.js` resolves the saved Player recipe. Preserve stable IDs, including generated IDs such as `card_23_1`, and the existing deck recipe IDs.
 

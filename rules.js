@@ -1,10 +1,10 @@
 // Authoritative rules layer. Every action validates legality and returns { ok, reason?, ... }.
 import { MAP, SPACE_TYPES, CONFIG, nextSpaceId } from './config.js';
 import { buildDrawPile } from './opening-deal.js';
-import { CHAIN_ELEMENTS, deriveEconomy, ownedTerritoryCount, territoryOwner } from './economy.js';
+import { CHAIN_ELEMENTS, deriveEconomy, ownedTerrainCount, ownedTerritoryCount, territoryOwner } from './economy.js';
 import { deriveShareMarket, qualifyingShareDividend, quoteShareTrade, shareValue } from './shares.js';
 import { ABILITY, INVASION, hasAbility, creatureNeighbors, describeLandingCombat, describeMovementCombat,
-  prepareCombat, resolveCombat, settleCombat, recordBattle, combatEffectText, LIVING_FLAME_ACTIVATION_COST } from './combat.js';
+  prepareCombat, resolveCombat, settleCombat, recordBattle, combatEffectText, sampleCombatSetup, LIVING_FLAME_ACTIVATION_COST } from './combat.js';
 import { checkEquipment } from './equipment.js';
 import { quoteCardUseRequirements } from './card-use-requirements.js';
 import { movementRule, makeMovementStatus, statusDeadline } from './movement-status.js';
@@ -267,7 +267,16 @@ function checkInvasionBattle(state, actor, instanceId, cardsById, discardInstanc
   if (state.boardActionUsed) return reject('Your board action has already been used.');
   const quote = checkDeployment(state, actor, decision, instanceId, cardsById, discardInstanceIds, true);
   if (!quote.ok) return quote;
-  const battle = describeLandingCombat(state, decision.landing, quote.instance, quote.definition, cardsById);
+  // The invasion removes the creature and required payment copies before equipment.
+  // A preview can account for the count even before specific discard copies are selected.
+  const participant = state.participants[actor];
+  const removed = new Set([quote.instance, ...quote.discards]);
+  const remaining = participant.hand.filter(copy => !removed.has(copy));
+  const projected = { ...state, participants: { ...state.participants, [actor]: {
+    ...participant, crystals: participant.crystals - quote.definition.costCrystals,
+    hand: quote.awaitingDiscards ? remaining.slice(quote.discardCount) : remaining,
+  } } };
+  const battle = describeLandingCombat(projected, decision.landing, quote.instance, quote.definition, cardsById);
   return { ...quote, battle };
 }
 
@@ -299,7 +308,7 @@ function beginEquipment(state, battle) {
   return { ok: true, battle };
 }
 
-export function commitEquipment(state, actor, decision, instanceId, cardsById) {
+export function commitEquipment(state, actor, decision, instanceId, cardsById, rng = Math.random) {
   if (!decision || state.phase !== PHASES.EQUIPMENT || state.equipmentDecision !== decision || decision.actor !== actor) {
     return reject('This equipment decision is no longer available for this participant.');
   }
@@ -323,7 +332,8 @@ export function commitEquipment(state, actor, decision, instanceId, cardsById) {
     owner.hand.splice(owner.hand.indexOf(item.instance), 1);
     if (state.selectedInstanceId === item.instance.instanceId) state.selectedInstanceId = null;
   }
-  state.combatEncounter = prepareCombat(battle, sealed);
+  const setupRolls = sampleCombatSetup(battle, sealed, rng);
+  state.combatEncounter = prepareCombat(battle, sealed, { setupRolls });
   sealedEquipment.delete(state);
   state.equipmentDecision = null;
   state.phase = PHASES.COMBAT;
@@ -686,9 +696,8 @@ function checkDeployment(state, actor, site, instanceId, cardsById, discardInsta
   if (participant.crystals < definition.costCrystals) {
     return { ok: false, reason: `Requires ${definition.costCrystals} crystals; you have ${participant.crystals}.` };
   }
-  const ownedTerrainCount = element => Object.entries(state.territories)
-    .filter(([id, tile]) => tile.element === element && territoryOwner(state, id) === actor).length;
-  const quote = quoteCardUseRequirements(definition.summonRequirements, participant.hand, instance, ownedTerrainCount, discardInstanceIds);
+  const quote = quoteCardUseRequirements(definition.summonRequirements, participant.hand, instance,
+    element => ownedTerrainCount(state, actor, element), discardInstanceIds);
   return quote.ok ? { ...site, ...quote, instance, definition } : quote;
 }
 

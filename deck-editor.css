@@ -3,7 +3,7 @@
 .deck-editor::backdrop { background: #090d14cc; }
 .deck-editor h2, .deck-editor h3 { color: #e8c46a; font-family: 'Oxanium', system-ui, sans-serif; margin: 0; }
 .deck-editor h3 { margin-bottom: 10px; }
-.deck-editor button:focus-visible, .deck-editor input:focus-visible { outline: 2px solid #5fd3f3; outline-offset: 2px; }
+.deck-editor button:focus-visible, .deck-editor input:focus-visible, .deck-editor select:focus-visible { outline: 2px solid #5fd3f3; outline-offset: 2px; }
 .deck-editor-header { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .deck-editor-name { display: flex; align-items: center; gap: 8px; color: #b1bed1; flex: 1 1 320px; }
 .deck-editor-name input { flex: 1; min-width: 0; max-width: 420px; padding: 7px 10px; border: 1px solid #485365; border-radius: 6px; background: #0f141c; color: #f2f5fa; font: 700 18px 'Oxanium', system-ui, sans-serif; }
@@ -16,7 +16,8 @@
 .deck-editor-feedback li[data-tone="error"] { color: #f0a48f; }
 .deck-editor-feedback li[data-tone="warn"] { color: #e8c46a; }
 .deck-editor-feedback li[data-tone="ok"] { color: #8fe0b0; }
-.deck-editor-filters { margin: 0; }
+.deck-editor-filters { margin: 0; flex-wrap: wrap; align-items: center; }
+.deck-editor-filters label { display: flex; align-items: center; gap: 8px; color: #b1bed1; }
 .deck-editor-body { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; min-height: 0; }
 .deck-editor .collection-panel { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 14px; border: 1px solid #344153; border-radius: 10px; background: #1e2633; }
 .deck-editor-grid { list-style: none; margin: 0; padding: 4px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }

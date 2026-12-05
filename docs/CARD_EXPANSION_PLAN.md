@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1 and 2 are implemented. They enabled 54 ordinary cards and brought the live catalog to 86. Continue with increment 3 for layered combat preparation and attacks. The original plan projects 268 more ordinary additions after this release. See the implementation status for the exact 54 activated IDs. [Engine audit](CARD_IMPLEMENTATION_STATUS.md) · [Machine-readable card coverage and affected IDs](catalog/implementation-coverage.json)
+Increments 1–3 are implemented. The live catalog contains 156 ordinary cards. Increment 3 enabled 65 planned cards and five cards brought forward from increments 4 and 7. Continue with increment 4 for direct board, economy and hand effects. See the implementation status for the exact Increment 3 activation list. [Engine audit](CARD_IMPLEMENTATION_STATUS.md) · [Machine-readable card coverage and affected IDs](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,17 +11,17 @@ Increments 1 and 2 are implemented. They enabled 54 ordinary cards and brought t
 
 ## Recommended increments
 
-The first two counts are the ordinary cards activated in Prompt 33A. Later counts are estimates for their proposed cuts. Later counts assume the preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
+The first three counts are ordinary card activations. Later counts are estimates that assume preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
 | 1 | Register direct additions ✓ | 17 | — |
 | 2 | Parameterize existing effects and finish play costs ✓ | 37 | 3 Rival-only, reserved |
-| 3 | Expand deterministic combat preparation and attacks | 66 (1 source hold) | 1 Rival-only |
-| 4 | Expand direct board, economy and hand effects | 63 (1 source hold) | 2 Rival-only |
+| 3 | Expand deterministic combat preparation and attacks ✓ | 70 | 1 Rival-only, reserved |
+| 4 | Expand direct board, economy and hand effects | 61 (1 source hold) | 2 Rival-only |
 | 5 | Add shared statuses and rule gates | 43 | — |
 | 6 | Expand move, arrival and command options | 46 | 1 Rival-only |
-| 7 | Wire entry actions, global gates and price rules | 27 | — |
+| 7 | Wire entry actions, global gates and price rules | 24 | — |
 | 8 | Complete bounded combat follow-ups | 23 | — |
 | 9 | Generalize economy obligations and the card-cost lifecycle | 7 | — |
 | 10 | Extend the ordered combat event pipeline | 62 | 2 Rival-only |
@@ -421,7 +421,7 @@ Established landing-only Exchange access, the 5,000-point victory threshold, cur
 
 ## Complete Tier A–D list
 
-This is the original 322-card ordinary plan and all 10 entries with separate availability. The lists for increments 1 and 2 are now active, with their original audit tiers shown here. A dagger marks an ordinary candidate with a source hold.
+This is the original 322-card ordinary plan and all 10 entries with separate availability. The first three increments are active except for the marked holds. Mender, Goblin Chief, Watch Stone, Grave Lily and Soul Eater appear under their original planned increments below and are already active in the Increment 3 release. A dagger marks a source hold.
 
 ### Increment 1 — Register direct additions
 

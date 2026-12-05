@@ -15,6 +15,12 @@ export function ownedTerritoryCount(state, participantId) {
   return Object.keys(state.territories).filter(id => territoryOwner(state, id) === participantId).length;
 }
 
+export function ownedTerrainCount(state, participantId, element) {
+  if (!CHAIN_ELEMENTS.includes(element)) return 0;
+  return Object.entries(state.territories).filter(([id, tile]) =>
+    tile.element === element && territoryOwner(state, id) === participantId).length;
+}
+
 /** Pure snapshot: no values are stored on a territory or carried forward between decisions. */
 export function deriveEconomy(state) {
   const market = deriveShareMarket(state);

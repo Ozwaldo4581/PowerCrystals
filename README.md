@@ -36,6 +36,7 @@ Start the development server or preview the production build, then open these pa
 | [`layout-checks.html`](./layout-checks.html) | Runs match layout checks at 1280×720 and 1920×1080, with a separate live checklist. |
 | [`inspection-checks.html`](./inspection-checks.html) | Runs in-game inspection and card viewer checks at the same desktop sizes, with a separate live checklist. |
 | [`deployment-cost-checks.html`](./deployment-cost-checks.html) | Exercises the exact discard picker in summon, landing invasion and hand exchange. |
+| [`layered-combat-view-checks.html`](./layered-combat-view-checks.html) | Exercises setup previews, Health pools, initiative overrides, consecutive strikes and replay. |
 
 On `verification.html`, use **Seeded match simulation** to play through the production rules and Rival with a seeded Player policy. Choose a start seed and match count, then select **Run Simulation**. The default is ten matches starting at seed `20270701`. Replay a reported seed by setting the count to one.
 
@@ -44,6 +45,8 @@ The verification runner also links to the manual liquidation, Exchange, and matc
 Run `npm run validate:catalog` to verify the design catalog, reference IDs, and current playable definitions and recipes. Run `npm run test:expansion` for deterministic coverage of expanded abilities, prerequisites, acquisition and saved decks. [Design references](docs/README.md)
 
 Run `node scripts/simulate-expansion-a.mjs 20270701 100` to exercise the Prompt 33A additions in two test-only 50-card recipes. The simulator alternates recipes between the Player and Rival and reports which additions each participant draws and plays.
+
+Run `node scripts/simulate-expansion-b.mjs 20270701 120` for the Increment 3 combat roster. It rotates the test recipes and reports observed deployments, attacks and equipment use separately for the Player and Rival.
 
 Use a separate browser profile or a different local origin when checking saved progress, rewards, or audio settings. The baseline results and outstanding checks are recorded in the [M02 project notes](./PROJECT_NOTES.md#m02--post-migration-verification).
 

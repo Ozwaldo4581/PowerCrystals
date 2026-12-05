@@ -1,5 +1,5 @@
 import { createCheckReport } from './check-report.js';
-import { loadFixedDecks } from './fixed-decks.js';
+import { loadPlayableCatalog } from './playable-catalog.js';
 import { createProfile, saveDeck, PROFILE_KEY, loadProfile } from './profile.js';
 import { createCollectionView, summarizeCollection } from './collection-view.js';
 
@@ -66,6 +66,39 @@ async function run(reference, markup) {
     assert(h.entries().length > 0 && h.$('#collection-empty').hidden, 'Water matches shown');
   });
 
+  const dual = createProfile(decksById);
+  Object.assign(dual.collection, { card_245: 1, card_247: 2 });
+  const dualFixture = await mount(dual);
+  try {
+    const collectionFilter = dualFixture.$('#collection-element');
+    const filter = (select, value) => {
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+    };
+    await dualFixture.view.editor.open();
+    const editor = dualFixture.view.editor.dialog;
+    const deckFilter = editor.querySelector('[data-editor-element]');
+    check('Dual-affinity cards appear once under each applicable collection and deck filter', () => {
+      for (const [id, elements, excluded, label] of [
+        ['card_245', ['Fire', 'Earth'], 'Water', 'Fire + Earth'],
+        ['card_247', ['Water', 'Air'], 'Earth', 'Water + Air'],
+      ]) {
+        for (const element of elements) {
+          filter(collectionFilter, element);
+          filter(deckFilter, element);
+          equal(dualFixture.entries().filter(([cardId]) => cardId === id).length, 1, `${element} collection filter`);
+          const entries = editor.querySelectorAll(`.deck-editor-entry[data-card-id="${id}"]`);
+          equal(entries.length, 1, `${element} deck filter`);
+          assert(entries[0].querySelector('.hand-kind').textContent.includes(label), 'portrait labels both affinities');
+        }
+        filter(collectionFilter, excluded);
+        filter(deckFilter, excluded);
+        assert(!dualFixture.entries().some(([cardId]) => cardId === id), 'unrelated collection element excludes card');
+        assert(!editor.querySelector(`.deck-editor-entry[data-card-id="${id}"]`), 'unrelated deck element excludes card');
+      }
+    });
+  } finally { dualFixture.done(); }
+
   await guarded('Saved decks list names, totals, selection, legality and editor actions', custom, h => {
     const rows = [...h.dialog.querySelectorAll('.collection-deck')];
     equal(rows.map(r => [r.dataset.deckId, r.querySelector('.collection-deck-name').textContent, r.querySelector('.collection-deck-count').textContent]),
@@ -121,6 +154,6 @@ async function run(reference, markup) {
 }
 
 Promise.all([
-  loadFixedDecks(),
+  loadPlayableCatalog(),
   fetch('./index.html').then(r => r.text()).then(html => new DOMParser().parseFromString(html, 'text/html')),
 ]).then(([reference, markup]) => run(reference, markup)).catch(fail);

@@ -2,6 +2,7 @@ import { cardNode as node, KIND_LABEL } from './card-detail.js';
 import { renderCardFace } from './card-face.js';
 import { createCardViewer } from './card-viewer.js';
 import { DECK_SIZE, validateDeck, saveDeck, createDeckId } from './profile.js';
+import { affinityLabel, catalogAffinities, hasAffinity } from './affinities.js';
 
 export const DECK_NAME_MAX = 40;
 export const NEW_DECK_NAME = 'New Deck';
@@ -39,11 +40,12 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
     </div>
   </header>
   <ul class="deck-editor-feedback" role="status" aria-live="polite"></ul>
-  <div class="deck-switch deck-editor-filters" role="group" aria-label="Filter owned cards by type">
+  <div class="deck-switch deck-editor-filters" role="group" aria-label="Filter owned cards">
     <button class="deck-control" type="button" data-editor-kind="all" aria-pressed="true">All</button>
     <button class="deck-control" type="button" data-editor-kind="creature" aria-pressed="false">Creatures</button>
     <button class="deck-control" type="button" data-editor-kind="item" aria-pressed="false">Items</button>
     <button class="deck-control" type="button" data-editor-kind="spell" aria-pressed="false">Spells</button>
+    <label>Element <select class="deck-control" data-editor-element><option value="all">All elements</option></select></label>
   </div>
   <div class="deck-editor-body">
     <section class="collection-panel deck-editor-pool" aria-labelledby="deck-editor-pool-title">
@@ -66,6 +68,8 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
   const empty = $('.deck-editor-empty');
   const saveBtn = $('[data-editor-save]');
   const kindButtons = [...dialog.querySelectorAll('[data-editor-kind]')];
+  const elementInput = $('[data-editor-element]');
+  elementInput.append(...catalogAffinities(cardsById).map(element => new Option(element, element)));
   const viewer = createCardViewer(cardsById, { openModal: d => d.showModal(), closeModal: d => d.close() });
   const order = Object.keys(cardsById);
   const rank = id => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
@@ -102,8 +106,10 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
   }
 
   function renderPool(full) {
+    const element = elementInput.value;
     const ids = Object.keys(draft.collection).filter(id => owned(id) > 0 && cardsById[id] &&
-      (kind === 'all' || cardsById[id].kind === kind)).sort((a, b) => rank(a) - rank(b));
+      (kind === 'all' || cardsById[id].kind === kind) && (element === 'all' || hasAffinity(cardsById[id], element)))
+      .sort((a, b) => rank(a) - rank(b));
     grid.replaceChildren(...ids.map(id => {
       const card = cardsById[id], have = owned(id), used = inDeck(id), left = Math.max(0, have - used);
       const item = node('li', undefined, 'deck-editor-entry');
@@ -140,7 +146,8 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
       label.type = 'button';
       label.disabled = !card;
       label.setAttribute('aria-haspopup', 'dialog');
-      label.append(node('strong', name), node('span', card ? `${KIND_LABEL[card.kind]}${card.element ? ` · ${card.element}` : ''}` : 'Not in catalog'));
+      const description = card ? [KIND_LABEL[card.kind], affinityLabel(card)].filter(Boolean).join(' · ') : 'Not in catalog';
+      label.append(node('strong', name), node('span', description));
       label.onclick = () => inspect(ids, id);
       const qty = node('span', `×${used}`, 'deck-editor-row-qty');
       qty.title = `${used} in deck · ${have} owned`;
@@ -157,6 +164,8 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
     const result = validateDeck(draft, draft.collection, cardsById);
     const full = result.total >= DECK_SIZE;
     for (const b of kindButtons) b.setAttribute('aria-pressed', String(b.dataset.editorKind === kind));
+    elementInput.disabled = kind === 'item' || kind === 'spell';
+    if (elementInput.disabled) elementInput.value = 'all';
     renderPool(full);
     renderDeck(full);
     count.textContent = `${result.total} / ${DECK_SIZE} cards`;
@@ -189,6 +198,7 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
     nameInput.value = saved?.name ?? NEW_DECK_NAME;
     $('#deck-editor-title').textContent = saved ? 'Edit Deck' : 'Create New Deck';
     kind = 'all';
+    elementInput.value = 'all';
     notice = '';
     saving = false;
     render();
@@ -241,6 +251,7 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
   $('[data-editor-cancel]').addEventListener('click', cancel);
   dialog.addEventListener('cancel', event => { event.preventDefault(); cancel(); });
   for (const b of kindButtons) b.addEventListener('click', () => { kind = b.dataset.editorKind; if (draft) { render(); grid.parentElement.scrollTop = 0; } });
+  elementInput.addEventListener('change', () => { if (draft) { renderPool(total() >= DECK_SIZE); grid.parentElement.scrollTop = 0; } });
 
   return { dialog, open, close, save, cancel, isOpen: () => dialog.open };
 }

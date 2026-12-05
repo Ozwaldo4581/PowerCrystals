@@ -12,20 +12,57 @@ import {
 
 const readJson = async path => JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
 const fixed = validateFixedDecks(await readJson('../Power_Crystals_Fixed_Decks.json'));
-const additions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-a.json'));
+const earlierAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-a.json'));
+const latestAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-b.json'));
+const additions = [...earlierAdditions, ...latestAdditions];
 const catalog = createPlayableCatalog(fixed, { ordinary: additions });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
 
-test('The runtime keeps the original foundation definitions, recipe objects, and uniform pool order', () => {
+test('The runtime keeps foundation definitions, fixed recipes, and prior reward order', () => {
   assert.equal(decksById, fixed.decksById);
   assert.deepEqual(catalog.generatedCardIds, []);
   assert.deepEqual(catalog.rivalOnlyCardIds, []);
   const base = Object.keys(fixed.cardsById);
   assert.deepEqual(rewardCardIds.slice(0, base.length), base);
+  assert.deepEqual(rewardCardIds.slice(base.length, base.length + earlierAdditions.length), earlierAdditions.map(({ id }) => id));
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));
+});
+
+test('Dual-affinity runtime definitions keep both printed affinities and deployment requirements', () => {
+  const { card_245: lavaSpirit, card_246: stormSpirit, card_247: bronzeFlock } = catalog.cardsById;
+  assert.deepEqual(lavaSpirit.affinities, ['Fire', 'Earth']);
+  assert.deepEqual(stormSpirit.affinities, ['Water', 'Air']);
+  assert.deepEqual(bronzeFlock.affinities, ['Water', 'Air']);
+  assert.deepEqual(lavaSpirit.summonRequirements, { ownedTerrains: ['Fire', 'Earth'], discardCount: 0 });
+  for (const card of [lavaSpirit, stormSpirit, bronzeFlock]) {
+    assert(!Object.hasOwn(card, 'element'));
+    assert(Object.isFrozen(card.affinities));
+  }
+  for (const invalid of [{ ...lavaSpirit, element: 'Fire' }, { ...lavaSpirit, affinities: ['Fire', 'Fire'] },
+    { ...lavaSpirit, affinities: ['Neutral', 'Earth'] }]) {
+    assert.throws(() => validateExpansionCards({ schemaVersion: 1, cards: [invalid] }), /Invalid creature expansion definition/);
+  }
+});
+
+test('Source holds, deferred cards, and match-only definitions stay outside play and rewards', () => {
+  const starter = original.decks[original.selectedDeckId];
+  for (const id of ['card_70', 'card_83', 'card_388', 'card_440', 'card_29', 'card_23_1']) {
+    assert(!Object.hasOwn(catalog.cardsById, id));
+    assert(!Object.hasOwn(deckCardsById, id));
+    assert(!rewardCardIds.includes(id));
+    const profile = { ...original, collection: { ...original.collection, [id]: 1 } };
+    const cards = { ...starter.cards, card_16: starter.cards.card_16 - 1, [id]: 1 };
+    const draft = { id: 'held-card-deck', name: 'Held card deck', cards };
+    if (id === 'card_23_1') {
+      assert.throws(() => saveDeck(profile, draft), /invalid card ID card_23_1/);
+    } else {
+      const saved = saveDeck(profile, draft);
+      assert.throws(() => selectDeck(saved, draft.id, deckCardsById), /not a legal deck/);
+    }
+  }
 });
 
 for (const card of additions) {
@@ -89,6 +126,28 @@ test('Profile initialization preserves old storage bytes, and a new reward prese
   assert.equal(current.selectedDeckId, oldReward.selectedDeckId);
   assert.deepEqual(current.collection, { ...oldReward.collection, [newCard]: REWARD_CARD_COUNT });
   assert.deepEqual([...stored.keys()], [PROFILE_KEY]);
+});
+
+test('A saved expansion A deck and reward remain intact after the increment 3 catalog loads', () => {
+  const earned = earlierAdditions[0].id;
+  const oldCatalog = createPlayableCatalog(fixed, { ordinary: earlierAdditions });
+  const profile = grantVictoryReward(original, 'earlier-win', Array(REWARD_CARD_COUNT).fill(earned), 100).profile;
+  const starter = profile.decks[profile.selectedDeckId];
+  const cards = { ...starter.cards, card_16: starter.cards.card_16 - 1, [earned]: 1 };
+  const saved = saveDeck(profile, { id: 'earlier-expansion', name: 'Earlier expansion', cards });
+  const selected = selectDeck(saved, 'earlier-expansion', oldCatalog.deckCardsById);
+  const originalBytes = JSON.stringify(selected);
+  const storage = { getItem: key => key === PROFILE_KEY ? originalBytes : null, setItem: () => assert.fail('Startup rewrote saved profile') };
+  const startup = initializeProfile(decksById, storage);
+  assert.equal(startup.status, 'loaded');
+  assert.deepEqual(startup.profile, selected);
+  assert(resolveSelectedDeck(startup.profile, deckCardsById).ok);
+  const id = latestAdditions[0].id;
+  const later = grantVictoryReward(startup.profile, 'layered-win', Array(REWARD_CARD_COUNT).fill(id), 200).profile;
+  assert.deepEqual(later.collection, { ...selected.collection, [id]: REWARD_CARD_COUNT });
+  assert.deepEqual(later.matchRewards['earlier-win'], selected.matchRewards['earlier-win']);
+  assert.deepEqual(later.decks, selected.decks);
+  assert.equal(later.selectedDeckId, selected.selectedDeckId);
 });
 
 test('Only a completed non-concession Player win earns a pack', () => {

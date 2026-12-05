@@ -1,12 +1,17 @@
 import { cardNode as node, KIND_LABEL } from './card-detail.js';
 import { SPACE_TYPES } from './config.js';
+import { affinitiesOf, affinityLabel } from './affinities.js';
 
 // Presentation-only asset registry. Add a valid project-relative artwork path per stable ID.
 const ARTWORK_BY_ID = Object.freeze({});
 
 export function renderCardFace(face, card, { large = false } = {}) {
   face.classList.add('hand-card', `hand-${card.kind}`);
-  if (card.element) face.style.setProperty('--card-accent', SPACE_TYPES[card.element.toLowerCase()]?.color ?? '#929eaf');
+  const colors = affinitiesOf(card).map(element => SPACE_TYPES[element.toLowerCase()]?.color ?? '#929eaf');
+  if (colors.length) {
+    const [first, second] = colors;
+    face.style.setProperty('--card-accent', second ? `color-mix(in srgb, ${first}, ${second})` : first);
+  }
   const art = node('span', undefined, 'hand-art');
   art.setAttribute('aria-hidden', 'true');
   const artwork = ARTWORK_BY_ID[card.id];
@@ -17,7 +22,7 @@ export function renderCardFace(face, card, { large = false } = {}) {
     image.src = artwork;
     art.append(image);
   }
-  const metadata = [KIND_LABEL[card.kind], card.element, large && (card.itemType ?? card.spellType), large && card.rarity];
+  const metadata = [KIND_LABEL[card.kind], affinityLabel(card), large && (card.itemType ?? card.spellType), large && card.rarity];
   // Keep a short excerpt on the miniature; the viewer always renders the complete text.
   const summary = large ? card.printedText : card.printedText.split(' / ')[0];
   face.append(node('strong', card.name, 'hand-name'), node('span', `${card.costCrystals} C`, 'hand-cost'),

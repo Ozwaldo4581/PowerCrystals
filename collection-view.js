@@ -3,6 +3,7 @@ import { renderCardFace } from './card-face.js';
 import { createCardViewer } from './card-viewer.js';
 import { validateDeck } from './profile.js';
 import { createDeckEditor } from './deck-editor.js';
+import { catalogAffinities, hasAffinity } from './affinities.js';
 
 const sum = cards => Object.values(cards).reduce((total, n) => total + n, 0);
 
@@ -45,12 +46,12 @@ export function createCollectionView(dialog, { loadCards, getProfile, persistPro
   function visible() {
     const element = elementInput.value;
     return data.entries.filter(({ card }) => (kind === 'all' || card.kind === kind) &&
-      (element === 'all' || card.element === element));
+      (element === 'all' || hasAffinity(card, element)));
   }
 
   function renderCards() {
     for (const button of kindButtons) button.setAttribute('aria-pressed', String(button.dataset.kind === kind));
-    // Only creatures carry an element in the foundation catalog.
+    // Only creatures carry affinities.
     elementInput.disabled = kind === 'item' || kind === 'spell';
     if (elementInput.disabled) elementInput.value = 'all';
     const shown = visible();
@@ -113,8 +114,7 @@ export function createCollectionView(dialog, { loadCards, getProfile, persistPro
       editor ??= getEditor ? await getEditor() : createDeckEditor(cardsById, { getProfile, persistProfile,
         onSaved: () => { if (dialog.open) load(); } });
       if (elementInput.options.length === 1) {
-        const elements = [...new Set(Object.values(cardsById).map(c => c.element).filter(Boolean))].sort();
-        elementInput.append(...elements.map(e => new Option(e, e)));
+        elementInput.append(...catalogAffinities(cardsById).map(e => new Option(e, e)));
       }
       data = summarizeCollection(await getProfile(), cardsById);
       summary.textContent = `${data.totalOwned} cards owned · ${data.distinctOwned} distinct cards`;

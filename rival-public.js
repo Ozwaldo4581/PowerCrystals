@@ -11,13 +11,15 @@ function copyStatus(status) {
 }
 
 export function publicBattle(battle) {
-  const fighter = ({ controller, cardId, cardName, instanceId, instance, affinity, permanentAttack,
+  const fighter = ({ controller, cardId, cardName, instanceId, instance, affinity, affinities, permanentAttack,
     permanentCurrentHealth, permanentMaxHealth, adjacencyAttack, terrainBonusHealth }) =>
-    ({ controller, cardId, cardName, instanceId, instance: copyCard(instance), affinity, permanentAttack,
+    ({ controller, cardId, cardName, instanceId, instance: copyCard(instance), affinity,
+      ...(affinities && { affinities: [...affinities] }), permanentAttack,
       permanentCurrentHealth, permanentMaxHealth, adjacencyAttack, terrainBonusHealth });
-  const { kind, spaceId, level, terrain, cost, activationCost, originId, landing } = battle;
+  const { kind, spaceId, level, terrain, cost, activationCost, originId, landing, setupSnapshot } = battle;
   return { kind, spaceId, level, terrain, cost, activationCost, originId, landing: copyLanding(landing),
-    invader: fighter(battle.invader), defender: fighter(battle.defender) };
+    invader: fighter(battle.invader), defender: fighter(battle.defender),
+    ...(setupSnapshot && { setupSnapshot }) };
 }
 const copyLanding = landing => landing && { id: landing.id, visitor: landing.visitor, spaceId: landing.spaceId };
 
@@ -26,6 +28,7 @@ export function rivalPublicState(state) {
     pendingDiscard, lastLanding, tollObligation, movement, exchangeVisit, equipmentDecision } = state;
   return {
     round, phase, activeParticipant, turnIndex, turnOrder: [...turnOrder], hasRolled, boardActionUsed,
+    destructionCount: state.creatureDeaths.length,
     commandSpaces: [...commandSpaces], pendingDiscard: pendingDiscard && { ...pendingDiscard },
     lastLanding: copyLanding(lastLanding), tollObligation: tollObligation && { ...tollObligation },
     movement: movement && { participant: movement.participant, index: movement.index, path: [...movement.path] },

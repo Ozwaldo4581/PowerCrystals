@@ -3,6 +3,7 @@ import { renderCardFace } from './card-face.js';
 import { movementRule } from './movement-status.js';
 import { spellEffect, spellTargetLabel } from './spell-effects.js';
 import { ABILITY, hasAbility } from './combat.js';
+import { affinityLabel } from './affinities.js';
 
 const SPELL_NOTES = {
   shatter: 'The chosen copy goes to the spent pile. This does not destroy a creature or use your board action.',
@@ -33,7 +34,7 @@ function renderDetails(detail, card) {
   let secondary;
   const notes = [];
   if (card.kind === 'creature') {
-    identity.splice(1, 0, ['Affinity', card.element]);
+    identity.splice(1, 0, ['Affinity', affinityLabel(card)]);
     identity.push(['Printed Attack', card.attack], ['Printed Health', card.health], ['Max Health', card.maxHealth]);
     secondary = facts('Deployment & equipment', [
       ['Owned terrain required', card.summonRequirements?.ownedTerrains?.join(', ') || 'None'],

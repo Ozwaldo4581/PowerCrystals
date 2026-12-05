@@ -3,6 +3,35 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 33B — Combat preparation and attacks
+
+Enabled 70 ordinary cards in Increment 3, including 53 creatures and 17 items. The live catalog contains 156 cards across 87 creatures, 48 items and 21 spells, with 81 Common, 45 Uncommon and 30 Rare. Both fixed 50-card recipes and the existing v1 profile format remain in use. Nine-card victory packs sample uniformly with replacement from the 156 ordinary IDs. [Exact activation list](docs/CARD_IMPLEMENTATION_STATUS.md#newly-enabled-cards) · [Coverage JSON](docs/catalog/implementation-coverage.json)
+
+- Combat setup snapshots deployment, hand counts, wallets, shares, destruction count and board census. The shared layer engine applies assignments and additions in source order. The live game resolves bounded setup rolls after equipment reveal, and the Rival enumerates their probabilities against public equipment alternatives.
+- Entering affinity determines terrain qualification. Dual affinities support both membership and exact-set comparisons, and Grey Cloak's temporary Neutral affinity retains the already-qualified terrain Health. Combat separates exposed base, suppressed base, temporary and terrain Health. Survivors retain exposed plus suppressed Health up to permanent Max Health.
+- First, ordinary and Last strike follow source precedence with invader-first ties. Attacks twice runs a second strike in the same opportunity only while both combatants remain alive. Numerical scrolls replace eligible strikes. Equipment payment and consumption occur once per combat. The committed record drives playback, audio and replay.
+- Five cards moved forward. Mender, Goblin Chief and Watch Stone reuse the deployed combat snapshot. Grave Lily and Soul Eater read the existing destruction history at setup. Warlord's explicitly named invaders are eligible after vacating land when the granting Warlord is still deployed. Gate Hound bans the Scroll item category and can use Flying Scroll as a supporting creature under its written transfer rule.
+- Coal Golem and Pyre Hound remain on source hold. Roll 0, Deck Renewal, combat status spells, ordered Hit and defeat effects, and transformations remain on their planned increments. Special and generated availability remains separate. [Expansion plan](docs/CARD_EXPANSION_PLAN.md)
+
+### Executed verification
+
+| Check | Passed | Failed |
+| --- | ---: | ---: |
+| Deterministic expansion tests | 274 | 0 |
+| Chromium production regression runner, 32 suites | 524 | 18 |
+| Separate production desktop layout | 23 | 3 |
+| Separate production desktop inspection | 68 | 0 |
+| Separate production deployment-cost checks | 4 | 0 |
+| Layered combat view at desktop and portrait sizes | 12 | 0 |
+| Fixed-recipe seeded matches | 200 | 0 |
+| Expanded test-recipe seeded matches | 360 | 0 |
+
+Catalog validation and the 150-module Vite production build passed. The 18 regression failures and three layout failures reproduced the Prompt 33A baseline. The new regression pass covers dual-affinity filtering. All 200 fixed-recipe results matched the clean merged Prompt 33A revision (`59ad64b`). A separate differential check matched initiative, attacks, survival, Health pools and regeneration across 133,280 prior-catalog matchups.
+
+The expanded simulations used four rotating test-only decks and 120 seeds each starting at `20270701`, `4294967246` and `31720271`. The batches ended with 7, 5 and 5 Player wins and 113, 115 and 115 Rival wins, respectively. All 70 additions were drawn and played by both participants across the batches. Every new item was equipped by both sides and every new creature fought. River Dragon fought only for the Player in these batches. A separate deterministic Rival encounter verified its share-based combat and pre-strike Health calculation. [Simulation command](README.md#verification)
+
+Chromium smoke checks covered Play, concession, rematch and an isolated Prompt 33A profile. A test-triggered victory granted the new cards exactly once and retained the earlier reward record. A saved deck used the acquired Twinblade Guard in the live combat flow and paid for Fire Scroll once for two strikes. The standalone layered combat checks exercised hidden setup rolls, suppression and cleanup, initiative precedence, consecutive-strike audio, and replay at 1280×720 and 390×844. The manual checklists were outside this run.
+
 ## Prompt 33A — Playable catalog increments 1 and 2
 
 Enabled all 54 projected ordinary cards, including 16 creatures, 25 items and 13 spells. The live catalog contains 86 cards (34 creatures, 31 items and 21 spells), with 60 Common, 17 Uncommon and 9 Rare. Both original 50-card recipes and the v1 profile format are intact. The nine-card victory pack samples with replacement at equal odds across the 86 enabled ordinary IDs. [Exact activation list](docs/CARD_IMPLEMENTATION_STATUS.md#newly-enabled-cards) · [Coverage JSON](docs/catalog/implementation-coverage.json)

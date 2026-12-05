@@ -4,6 +4,7 @@ import { checkCommandSite, checkSummon, checkSummonSite, previewTerritoryCommand
 import { territoryCommandOptions } from './territory-view.js';
 import { cardNode as node } from './card-detail.js';
 import { movementRule, statusDeadline } from './movement-status.js';
+import { affinityLabel } from './affinities.js';
 
 const TOKEN_COLORS = { player: '#5fd3f3', rival: '#e86a6a' };
 
@@ -306,7 +307,7 @@ export function renderInspector(el, state, cardsById, onCommands) {
     const { creature } = territory;
     const definition = creature && cardsById?.[creature.instance.cardId];
     const occupant = [['Creature', definition?.name ?? creature?.instance.cardId ?? 'None']];
-    if (definition) occupant.push(['Affinity', definition.element]);
+    if (definition) occupant.push(['Affinity', affinityLabel(definition)]);
     if (creature) occupant.push(['Attack', creature.attack], ['Health', `${creature.health} / ${creature.maxHealth}`]);
     const unit = group('Occupant', occupant);
     if (definition?.printedText) unit.append(node('p', definition.printedText, 'printed-text'));
