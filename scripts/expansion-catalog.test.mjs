@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { validateFixedDecks } from '../fixed-decks.js';
-import { createPlayableCatalog, validateExpansionCards, validateRivalOnlyCards } from '../playable-catalog.js';
+import { createPlayableCatalog, validateExpansionCards, validateGeneratedCards, validateRivalOnlyCards } from '../playable-catalog.js';
 import { matchDecks, resolveSelectedDeck } from '../match-deck.js';
 import { buildDrawPile, dealOpeningHands, startingDecks } from '../opening-deal.js';
 import {
@@ -25,7 +25,9 @@ const defensiveCombatAdditions = validateExpansionCards(await readJson('../asset
 const crossPhaseAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-j.json'));
 const equipmentConflictAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-k.json'));
 const combatChoiceAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-l.json'));
+const temporaryFormAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-m.json'));
 const rivalOnly = validateRivalOnlyCards(await readJson('../assets/power-crystals-rival-only.json'));
+const generated = validateGeneratedCards(await readJson('../assets/power-crystals-generated.json'));
 const priorAdditions = [...earlierAdditions, ...layeredAdditions];
 const beforeEntry = [...priorAdditions, ...directAdditions, ...statusAdditions, ...movementAdditions];
 const beforeCombat = [...beforeEntry, ...entryAdditions];
@@ -34,14 +36,15 @@ const beforeDefensiveCombat = [...beforeOrderedCombat, ...orderedCombatAdditions
 const beforeCrossPhase = [...beforeDefensiveCombat, ...defensiveCombatAdditions];
 const beforeEquipmentConflicts = [...beforeCrossPhase, ...crossPhaseAdditions];
 const beforeCombatChoices = [...beforeEquipmentConflicts, ...equipmentConflictAdditions];
-const additions = [...beforeCombatChoices, ...combatChoiceAdditions];
-const catalog = createPlayableCatalog(fixed, { ordinary: additions, rivalOnly });
+const beforeTemporaryForms = [...beforeCombatChoices, ...combatChoiceAdditions];
+const additions = [...beforeTemporaryForms, ...temporaryFormAdditions];
+const catalog = createPlayableCatalog(fixed, { ordinary: additions, rivalOnly, generated });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
 
 test('The runtime keeps foundation definitions, fixed recipes, and prior reward order', () => {
   assert.equal(decksById, fixed.decksById);
-  assert.deepEqual(catalog.generatedCardIds, []);
+  assert.deepEqual(catalog.generatedCardIds, ['card_293_1']);
   assert.deepEqual(catalog.rivalOnlyCardIds, ['card_240']);
   const base = Object.keys(fixed.cardsById);
   assert.deepEqual(rewardCardIds.slice(0, base.length), base);
@@ -52,9 +55,30 @@ test('The runtime keeps foundation definitions, fixed recipes, and prior reward 
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeCrossPhase.length), beforeCrossPhase.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeEquipmentConflicts.length), beforeEquipmentConflicts.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeCombatChoices.length), beforeCombatChoices.map(({ id }) => id));
+  assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeTemporaryForms.length), beforeTemporaryForms.map(({ id }) => id));
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));
+});
+
+test('Reed Stalker is a named match form outside both starting decks, collection rewards and ordinary deck construction', () => {
+  const id = 'card_293_1';
+  const definition = catalog.cardsById[id];
+  assert.deepEqual([definition.element, definition.attack, definition.health, definition.maxHealth], ['Neutral', 40, 40, 40]);
+  assert.deepEqual(definition.summonRequirements, { ownedTerrains: [], discardCount: 1 });
+  assert.equal(definition.rarity, 'Special');
+  assert(Object.isFrozen(definition));
+  assert(!Object.hasOwn(deckCardsById, id));
+  assert(!rewardCardIds.includes(id));
+  assert(!Object.hasOwn(decksById.starter_fire_earth.recipe, id));
+  assert(!Object.hasOwn(decksById.rival_fixed.recipe, id));
+  assert.throws(() => validateExpansionCards({ schemaVersion: 1, cards: [definition] }), /Invalid ordinary expansion definition/);
+  assert.throws(() => validateRivalOnlyCards({ schemaVersion: 1, cards: [definition] }), /Invalid Rival-only expansion definition/);
+  assert.throws(() => validateGeneratedCards({ schemaVersion: 1, cards: [{ ...definition, rarity: 'Rare' }] }), /Invalid generated expansion definition/);
+  assert.throws(() => validateGeneratedCards({ schemaVersion: 1, cards: [catalog.cardsById.card_240] }), /Invalid generated expansion definition/);
+  const starter = original.decks[original.selectedDeckId];
+  const cards = { ...starter.cards, card_16: starter.cards.card_16 - 1, [id]: 1 };
+  assert.throws(() => saveDeck(original, { id: 'generated-form', name: 'Generated form', cards }), /invalid card ID card_293_1/);
 });
 
 test('Fire Lily is available to an explicit Rival recipe while remaining outside ordinary acquisition', () => {

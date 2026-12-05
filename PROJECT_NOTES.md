@@ -3,6 +3,14 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34C C1–C2 — Increment 11 typed identities and temporary forms
+
+C1–C2 starts from merged PR #15 at `0326c3de72a01e43f43e174d278a2ba58da4acdc`. Copycat, Ghoul, Shape Belt and Beast Form bring the ordinary catalog to **425 cards**, with 212 creatures, 72 items and 141 spells, and 157 Common, 141 Uncommon and 127 Rare cards. Shape Belt creates the temporary match-only Reed Stalker. Fire Lily continues to be available for explicit Rival recipes. [Activation and availability](docs/INCREMENT_11_COMPLETION.md#ordinary-activation) · [Coverage](docs/catalog/implementation-coverage.json)
+
+Combat keeps the entering and permanent creature definitions, current combat form, current affinity and equipment sources distinct. Preparation resolves intrinsic, player and equipment forms in order. Cleanup uses exposed and suppressed Health on the surviving permanent creature. The first Increment 11 review covers C1–C2. The other 25 candidates require C3–C6 mechanics, including the three remaining original Increment 10 cards. [Transformation rules](docs/RULES_OVERRIDES.md#typed-combat-identities-and-temporary-forms) · [Verification and remaining work](docs/INCREMENT_11_COMPLETION.md#verification)
+
+Catalog validation, the production build and all **1,680 deterministic tests** passed. Chromium reproduced B5’s 18 regression and three layout failures and passed 68 layered checks, 88 carried smoke checks and 14 new desktop and mobile smoke checks. All 200 fixed-recipe and 48 obligation replays matched merged B5. In the 480 audited expansion matches, both participants used all four ordinary additions and exercised the Reed Stalker path in both batches. [Verification results](docs/INCREMENT_11_COMPLETION.md#verification)
+
 ## Prompt 34B5 — Increment 10 resumable combat-time controller choices
 
 B5 starts from merged PR #14 at `374d4420725297d1880ef37cf6070e8f3661a65d`. Rakshasa (`card_175`) and Tithe Pike (`card_281`) bring the ordinary catalog to **421 cards**, with 210 creatures, 71 items and 140 spells, and 156 Common, 140 Uncommon and 125 Rare cards. Both original 50-card recipes and reserved Fire Lily carry forward. [B5 activation](docs/INCREMENT_10_COMPLETION.md#b5-activation) · [Coverage](docs/catalog/implementation-coverage.json)

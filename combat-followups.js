@@ -21,9 +21,11 @@ function combatSource(fighters, role, cardId, kind) {
 const permanentStats = fighter => Object.freeze({ attack: fighter.permanentAttack, health: survivingHealth(fighter),
   maxHealth: fighter.permanentMaxHealth });
 
-function setPermanentAttack(fighter, attack) {
-  const delta = attack - fighter.permanentAttack;
+function setPermanentAttack(fighter, attack, clearCombatBase = false) {
+  const from = fighter.currentBaseAttack ?? fighter.permanentAttack;
+  if (clearCombatBase && fighter.currentBaseAttack !== undefined) fighter.currentBaseAttack = 0;
   fighter.permanentAttack = attack;
+  const delta = (fighter.currentBaseAttack ?? attack) - from;
   // A prior assignment already replaced the starting base contribution.
   if (fighter.hitAttackAssigned || fighter.attackContributions?.some(entry => entry.operation === 'set')) return;
   const before = fighter.unclampedCombatAttack ?? fighter.attackContributions?.at(-1)?.after ?? fighter.combatAttack;
@@ -87,6 +89,7 @@ const creatureHitEffects = Object.freeze({
     stealCrystals(role, target, context.lap(role) * 20, context),
   card_116: (_fighters, _role, target, source, context) => destroyHandCard(target, source, context),
   card_166: statusHit('poison'),
+  card_176: paralysisHit,
   card_187: drainHit,
   card_218: paralysisHit,
   card_226: statusHit('confusion', true),
@@ -106,7 +109,7 @@ const equipmentHitEffects = Object.freeze({
     const defender = fighters[target];
     const before = permanentStats(defender);
     const fromCombatAttack = defender.combatAttack;
-    setPermanentAttack(defender, 0);
+    setPermanentAttack(defender, 0, true);
     return { effect: 'permanent-attack', target, before, after: permanentStats(defender),
       fromCombatAttack, toCombatAttack: defender.combatAttack };
   },

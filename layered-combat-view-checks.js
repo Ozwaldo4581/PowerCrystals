@@ -12,7 +12,7 @@ const { check, assert, equal, finish, fail } = createCheckReport();
 const copy = cardId => expandRecipe({ [cardId]: 1 })[0];
 
 function run(cardsById, markup) {
-  function battle({ invaderId, defenderId, defenderStats, defenderStatus, defenderPlayerStatus, defenderCrystals = 200,
+  function battle({ invaderId, defenderId, defenderStats, defenderStatus, invaderPlayerStatus, defenderPlayerStatus, defenderCrystals = 200,
     terrain, level, invaderItem, defenderItem, invaderDraw, invaderShares, defenderShares, invaderActor = 'player', watch, roll = 0 }, test) {
     const state = createInitialState();
     const tile = state.territories[1];
@@ -49,6 +49,7 @@ function run(cardsById, markup) {
     if (equipment.defender) defending.hand.push(equipment.defender);
     chooseTurnOrder(state, () => invaderActor === 'player' ? 0 : 0.75);
     if (defenderStatus) tile.status = makeStatus(...defenderStatus, 1, invaderActor, state);
+    if (invaderPlayerStatus) invading.status = makeStatus(...invaderPlayerStatus, invaderActor, invaderActor, state);
     if (defenderPlayerStatus) defending.status = makeStatus(...defenderPlayerStatus, defenderActor, invaderActor, state);
     assert(passSpell(state, invaderActor).ok && commitRoll(state, invaderActor, () => 0).ok && stepMovement(state).ok, 'land on the defender');
 
@@ -597,6 +598,59 @@ function run(cardsById, markup) {
       h.drainFrames();
       equal(h.cues.filter(cue => cue === 'combat_attack').length, 2, 'the two prior physical strikes sound exactly once each');
       assert(h.button('Continue') && h.tile.owner === 'rival', 'Player can dismiss the completed Rival result');
+    });
+  });
+
+  check('Copycat playback shows the copied creature and the restored landing return', () => {
+    battle({ invaderId: 'card_13', defenderId: 'card_18', defenderStats: { attack: 0, health: 25, maxHealth: 50 } }, h => {
+      const record = h.resolve(h.prepare());
+      const openingFrame = h.text('.combat-step');
+      h.drainFrames();
+      assert([openingFrame, ...h.shown].some(frame => frame.includes('Copycat into Rat for combat')),
+        'the temporary form has its own playback frame');
+      assert(h.shown.some(frame => frame.includes('Rat reverted to Copycat with 30/30 persistent Health.')), 'surviving Health is shown after reversion');
+      assert(h.text('.invader').includes('Fought as Rat') && h.text('.invader .persistent strong') === '30 / 30',
+        'the result shows both forms and the restored persistent Health');
+      assert(h.text('.invader').includes('Initiative: First strike (+1) · Rat'),
+        'the result attributes the First strike to the combat form');
+      equal(record.events.find(event => event.type === 'settlement').returnedCopy.cardId, 'card_13', 'the fresh card is Copycat');
+      const before = JSON.stringify(h.state);
+      h.button('Replay presentation').click();
+      h.drainFrames();
+      equal(JSON.stringify(h.state), before, 'replaying the transformation leaves the committed return intact');
+      h.button('Continue').click();
+      assert(!h.dialog.open, 'the result still requires Continue');
+    });
+  });
+
+  check('Combat playback orders Copycat, Beast Form and Shape Belt before the first strike', () => {
+    battle({ invaderId: 'card_13', defenderId: 'card_16', invaderPlayerStatus: ['beast-form', 'card_413'],
+      invaderItem: 'card_293' }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      const changes = record.events.filter(event => event.type === 'temporary_transformation');
+      equal(changes.map(event => event.to.cardId), ['card_16', 'card_56', 'card_293_1'], 'the three layers resolve in order');
+      const transcript = h.text('.combat-transcript');
+      const names = ['Copycat into Mercenary', 'Mercenary into Thunder Lizard', 'Thunder Lizard into Reed Stalker'];
+      const positions = names.map(name => transcript.indexOf(name));
+      assert(positions.every(position => position >= 0) && positions[0] < positions[1] && positions[1] < positions[2],
+        'the transcript distinguishes the source and resulting form at each layer');
+      assert(transcript.indexOf('Physical Strike') > positions[2], 'combat preparation completes before the strike');
+      assert(h.text('.invader').includes('Fought as Reed Stalker'), 'the final combat form remains identifiable after exit');
+    });
+  });
+
+  check('Late Sea Monk suppression follows the displayed transformation without repeating preparation', () => {
+    battle({ invaderId: 'card_13', defenderId: 'card_139', invaderItem: 'card_293',
+      defenderStatus: ['paralysis', 'card_418'] }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      const transcript = h.text('.combat-transcript');
+      assert(transcript.indexOf('Copycat into Sea Monk') >= 0 && transcript.indexOf('Effect-free Combat') > transcript.indexOf('Copycat into Sea Monk'),
+        'the transcript shows when Sea Monk starts suppression');
+      assert(!transcript.includes('into Reed Stalker'), 'a later equipment form is suppressed');
+      equal(record.events.filter(event => event.type === 'prepare').length, 1, 'preparation recorded once');
+      assert(h.button('Continue'), 'the effect-free result still has the manual acknowledgment');
     });
   });
 }

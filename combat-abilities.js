@@ -141,6 +141,7 @@ const abilitiesByCard = {
   card_244: { [ABILITY.LAST_STRIKE]: true },
   card_247: { [ABILITY.TERRAIN_BYPASS]: opponentAffinities('Water', 'Air') },
   card_248: { [ABILITY.SCROLL_CRITICAL]: true },
+  card_293_1: { [ABILITY.FIRST_STRIKE]: true },
 };
 
 export const getCreatureAbility = (cardId, ability) => abilitiesByCard[cardId]?.[ability];
@@ -207,15 +208,18 @@ export function combatScroll(fighter) {
   }
   const intrinsic = effectiveCreatureAbility(fighter, ABILITY.INTRINSIC_SCROLL);
   if (intrinsic == null) return null;
-  return { attack: intrinsic === 'baseAttack' ? fighter.permanentAttack : intrinsic, source: 'intrinsic' };
+  return { attack: intrinsic === 'baseAttack' ? fighter.currentBaseAttack ?? fighter.permanentAttack : intrinsic, source: 'intrinsic' };
 }
+
+const currentFormStat = { permanentAttack: 'currentBaseAttack', permanentMaxHealth: 'currentMaxHealth' };
+const combatPredicateValue = (fighter, stat) => fighter[currentFormStat[stat]] ?? fighter[stat];
 
 export function matchingCombatPredicate(predicates, wearer, opponent) {
   return predicates.find(predicate => {
     if (!predicate) return false;
     const fighter = predicate.subject === 'wearer' ? wearer : opponent;
     if (predicate.affinities) return matchesAnyAffinity(fighter, predicate.affinities);
-    const value = fighter[predicate.stat];
+    const value = combatPredicateValue(fighter, predicate.stat);
     return predicate.comparison === 'atMost' ? value <= predicate.value : value >= predicate.value;
   });
 }
@@ -230,7 +234,8 @@ export function combatPredicateText(predicate) {
 }
 
 export function combatMatchText(predicate, wearer, opponent) {
-  const context = predicate.affinities ? `${affinityLabel(predicate.subject === 'wearer' ? wearer : opponent)} affinity` :
-    `${opponent[predicate.stat]} ${statName(predicate.stat)}`;
+  const fighter = predicate.subject === 'wearer' ? wearer : opponent;
+  const context = predicate.affinities ? `${affinityLabel(fighter)} affinity` :
+    `${combatPredicateValue(fighter, predicate.stat)} ${statName(predicate.stat)}`;
   return predicate.subject === 'wearer' ? `with ${context} wearer` : `vs ${context}`;
 }

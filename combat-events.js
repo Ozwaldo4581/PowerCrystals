@@ -22,20 +22,20 @@ export function combatDeathCheckpoints(fighters, persistentStats, { onDefeat, on
     if (pending.has(role) && (!explicit || pending.get(role).explicit)) return;
     const defeated = Object.freeze({ cardId: fighter.cardId ?? fighter.instance?.cardId, instanceId: identity(role),
       permanentCardId: fighter.instance?.cardId ?? fighter.cardId, affinities: Object.freeze([...affinitiesOf(fighter)]) });
-    pending.set(role, { role, source, previousStats, explicit, defeated });
+    pending.set(role, { role, source, previousStats, explicit, defeated,
+      controller: fighter.controller, instance: fighter.instance });
   }
 
   function* confirm() {
     while (pending.size) {
       const batch = combatRoles.flatMap(role => pending.has(role) ? [pending.get(role)] : []);
       pending.clear();
-      for (const { role, source, previousStats } of batch) {
-        const fighter = fighters[role];
-        destroyed.add(identity(role));
+      for (const { role, source, previousStats, controller, instance, defeated } of batch) {
+        destroyed.add(defeated.instanceId);
         const record = Object.freeze({ role, source: Object.freeze(source), previousStats,
-          controller: fighter.controller, instance: fighter.instance });
+          controller, instance });
         confirmed.push(record);
-        onDeath(record);
+        onDeath(record, defeated);
       }
       for (const { role } of batch) onDefeat(role);
       for (const { role, defeated } of batch) {

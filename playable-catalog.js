@@ -20,10 +20,10 @@ function validCreatureDefinition(card) {
     listOf(card.forbiddenEquipment, equipmentTypes);
 }
 
-function validateCardAsset(source, availability, rarities) {
+function validateCardAsset(source, availability, rarities, idPattern = /^card_\d+$/) {
   if (source?.schemaVersion !== 1 || !Array.isArray(source.cards)) throw new Error('Invalid expansion catalog.');
   for (const card of source.cards) {
-    if (typeof card?.id !== 'string' || !/^card_\d+$/.test(card.id) ||
+    if (typeof card?.id !== 'string' || !idPattern.test(card.id) ||
       typeof card.name !== 'string' || !card.name || typeof card.printedText !== 'string' ||
       !nonnegativeInteger(card.costCrystals) || !rarities.includes(card.rarity)) {
       throw new Error(`Invalid ${availability} expansion definition: ${card?.id}.`);
@@ -38,6 +38,7 @@ function validateCardAsset(source, availability, rarities) {
 
 export const validateExpansionCards = source => validateCardAsset(source, 'ordinary', ordinaryRarities);
 export const validateRivalOnlyCards = source => validateCardAsset(source, 'Rival-only', ['Special']);
+export const validateGeneratedCards = source => validateCardAsset(source, 'generated', ['Special'], /^card_\d+_\d+$/);
 
 function freezeDefinition(value) {
   if (value && typeof value === 'object') {
@@ -89,6 +90,7 @@ export function loadPlayableCatalog() {
   pending ??= Promise.all([
     loadFixedDecks(),
     loadExpansionCards(new URL('./assets/power-crystals-rival-only.json', import.meta.url), validateRivalOnlyCards),
+    loadExpansionCards(new URL('./assets/power-crystals-generated.json', import.meta.url), validateGeneratedCards),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-a.json', import.meta.url)),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-b.json', import.meta.url)),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-c.json', import.meta.url)),
@@ -101,7 +103,8 @@ export function loadPlayableCatalog() {
     loadExpansionCards(new URL('./assets/power-crystals-expansion-j.json', import.meta.url)),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-k.json', import.meta.url)),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-l.json', import.meta.url)),
-  ]).then(([fixedDecks, rivalOnly, ...expansions]) => createPlayableCatalog(fixedDecks, { ordinary: expansions.flat(), rivalOnly })).catch((error) => {
+    loadExpansionCards(new URL('./assets/power-crystals-expansion-m.json', import.meta.url)),
+  ]).then(([fixedDecks, rivalOnly, generated, ...expansions]) => createPlayableCatalog(fixedDecks, { ordinary: expansions.flat(), rivalOnly, generated })).catch((error) => {
     pending = undefined;
     throw error;
   });

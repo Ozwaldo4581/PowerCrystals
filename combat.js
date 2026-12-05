@@ -3,6 +3,7 @@ import { territoryOwner } from './economy.js';
 import { affinitiesOf, hasAffinity } from './affinities.js';
 import { addFreshHandCard, returnToDrawPile, returnToHand } from './direct-hand-effects.js';
 import { recordCreatureDestruction } from './destruction.js';
+import { captureCreatureIdentity, creatureWithPrintedStats, withCreatureIdentity } from './creature-transformations.js';
 import { hasGlobalEffect } from './deployed-effects.js';
 import { captureCombatSetup, defenderTerrainHealth, prepareCombatants, healCombatHealth, restoreCombatHealth, survivingHealth } from './combat-preparation.js';
 import { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, matchingCombatPredicate, combatMatchText,
@@ -35,6 +36,7 @@ function describeFighter(controller, creature, definition, adjacencyAttack, terr
   const affinities = Object.freeze(affinitiesOf(definition ?? { element: 'Neutral' }).slice());
   return Object.freeze({
     controller, cardId: instance.cardId, cardName: definition?.name ?? instance.cardId, instanceId: instance.instanceId, instance,
+    identity: captureCreatureIdentity(definition),
     affinities, affinity: affinities.join(' + '), permanentAttack: attack, permanentCurrentHealth: health,
     permanentMaxHealth: maxHealth, adjacencyAttack, terrainBonusHealth,
   });
@@ -43,7 +45,7 @@ function describeFighter(controller, creature, definition, adjacencyAttack, terr
 export const INVASION = Object.freeze({ LANDING: 'landing_invasion', MOVEMENT: 'movement_invasion' });
 
 export function describeLandingCombat(state, landing, instance, definition, cardsById, cost) {
-  const creature = { instance, attack: definition.attack, health: definition.health, maxHealth: definition.maxHealth };
+  const creature = creatureWithPrintedStats(instance, definition);
   return describeCombat(state, { kind: INVASION.LANDING, landing, spaceId: landing.spaceId, cost },
     landing.visitor, creature, definition, cardsById);
 }
@@ -64,12 +66,15 @@ function describeCombat(state, context, actor, creature, definition, cardsById) 
   const territoryLevelRules = Object.freeze({ areaLocked: Boolean(state.areaStatuses?.['land-lock']),
     ownerFrozen: state.participants[tile.owner]?.status?.id === 'land-freeze' });
   const statusTiming = Object.freeze({ round: state.round, phase: state.phase });
-  return Object.freeze({
+  const battle = {
     ...context, level: tile.level, terrain: tile.element, setupSnapshot: captureCombatSetup(state, cardsById), territoryLevelRules, statusTiming,
     ...(territoryStatus && { territoryStatus }),
     invader: describeFighter(actor, creature, definition, adjacency(state, spaceId, actor), 0),
     defender: describeFighter(tile.owner, defender, def, adjacency(state, spaceId, tile.owner), terrainHealth),
-  });
+  };
+  // Definitions are public card data, kept out of matchup and replay snapshots.
+  Object.defineProperty(battle, 'cardDefinitions', { value: cardsById });
+  return Object.freeze(battle);
 }
 
 // Pure preparation for revealed equipment or hypothetical AI outcomes.
@@ -117,9 +122,14 @@ const tracksStatus = status => isParalyzed(status) || hasBareKnuckles(status) ||
 const statusFrame = fighters => Object.freeze(Object.fromEntries(roles.map(role => [role, enteringCombatStatus(fighters, role) ?? null])));
 const statFields = ['combatAttack', 'permanentAttack', 'permanentMaxHealth'];
 function changedStatFrame(prepared, fighters) {
-  if (!roles.some(role => statFields.some(field => prepared[role][field] !== fighters[role][field]))) return {};
-  return { stats: Object.freeze(Object.fromEntries(roles.map(role => [role,
-    Object.freeze(Object.fromEntries(statFields.map(field => [field, fighters[role][field]])))]))) };
+  const comparisonFields = [...statFields, 'currentBaseAttack'];
+  if (!roles.some(role => comparisonFields.some(field => prepared[role][field] !== fighters[role][field]))) return {};
+  return { stats: Object.freeze(Object.fromEntries(roles.map(role => {
+    const fighter = fighters[role];
+    const stats = Object.fromEntries(statFields.map(field => [field, fighter[field]]));
+    if (fighter.currentBaseAttack != null) stats.currentBaseAttack = fighter.currentBaseAttack;
+    return [role, Object.freeze(stats)];
+  }))) };
 }
 
 function physicalTerrainBypass(attacker, target) {
@@ -218,7 +228,8 @@ function resolveStrike(fighters, role, attempt, attackCount, context) {
 }
 
 function strikeSource(attacker, strike) {
-  return { kind: 'combat-strike', actor: attacker.controller, cardId: attacker.instance?.cardId ?? attacker.cardId,
+  const cardId = attacker.cardId ?? attacker.instance?.cardId;
+  return { kind: 'combat-strike', actor: attacker.controller, cardId,
     instanceId: attacker.instanceId, equipmentCardId: combatEquipmentForEffects(attacker)?.instance?.cardId ?? null,
     attackType: strike.damageType, attempt: strike.attempt };
 }
@@ -287,7 +298,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
   const fighters = Object.fromEntries(roles.map(role => {
     const fighter = encounter[role];
     const equipmentAtReveal = encounter.originalEquipment ? encounter.originalEquipment[role] : fighter.equipment ?? null;
-    return [role, { ...fighter, combatStatus: initialStatuses[role], equipmentAtReveal }];
+    return [role, withCreatureIdentity({ ...fighter, combatStatus: initialStatuses[role], equipmentAtReveal }, fighter.identity)];
   }));
   const attackOrder = Object.freeze(fighters.defender.initiative > fighters.invader.initiative ? ['defender', 'invader'] : ['invader', 'defender']);
   const strikes = [];
@@ -331,9 +342,10 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
         yield* resolveVictoryShareChoice(role, stage, defeated);
       }
     },
-    onDeath: record => {
+    onDeath: (record, defeated) => {
       const { role, source, instance } = record;
-      emit({ type: 'death_checkpoint', role, source });
+      emit({ type: 'death_checkpoint', role, source,
+        ...(defeated.cardId !== defeated.permanentCardId && { defeated }) });
       const beneficiary = opposingRole(role);
       const fighter = fighters[beneficiary];
       if (fighter.playerStatusId !== 'bounty' || source.actor !== fighter.controller || !instance?.instanceId ||
@@ -535,8 +547,16 @@ export function combatEffectText(event, fighters, includePools = false, cardName
   const actor = fighters[event.role];
   const sourceName = source => source?.name && source.name !== source.cardId ? source.name : cardNameById?.(source?.cardId) ?? source?.name;
   if (event.type === 'equipment_conflict') return equipmentConflictText(event, fighters, cardNameById);
+  if (event.type === 'temporary_transformation') {
+    const source = cardNameById?.(event.sourceCardId) ?? event.sourceCardId;
+    return `${source} transformed ${event.from.cardName} into ${event.to.cardName} for combat (${event.to.attack} ATK, ${event.to.health} HP, ${event.to.affinities.join(' + ')}).`;
+  }
+  if (event.type === 'temporary_reversion') {
+    return event.alive ? `${event.from.cardName} reverted to ${event.to.cardName} with ${event.persistentHealth}/${event.to.maxHealth} persistent Health.` :
+      `${event.to.cardName} was destroyed while fighting as ${event.from.cardName}.`;
+  }
   if (event.type === 'before_combat_growth') {
-    return `${actor.cardName} increased its permanent Max Health by ${event.amount} before combat.`;
+    return `${cardNameById?.(event.sourceCardId) ?? actor.cardName} increased its permanent Max Health by ${event.amount} before combat.`;
   }
   if (event.type === 'combat_suppression') {
     const source = event.kind === 'status' ? statusDefinition(event.statusId)?.name : actor.cardName;
@@ -620,7 +640,7 @@ export function combatEffectText(event, fighters, includePools = false, cardName
 
 function battleFighterSnapshots(encounter, loadout, entering = false) {
   return Object.freeze(Object.fromEntries(roles.map(role => {
-    const { instance, equipment, ...fighter } = (entering && encounter.enteringFighters?.[role]) || encounter[role];
+    const { instance, equipment, identity, ...fighter } = (entering && encounter.enteringFighters?.[role]) || encounter[role];
     const equippedItem = loadout ? loadout[role] : equipment;
     let item = null;
     if (equippedItem) {
@@ -634,7 +654,8 @@ function battleFighterSnapshots(encounter, loadout, entering = false) {
 
 function beforeCombatFrames(encounter, health, initial) {
   const events = encounter.equipmentEvents ?? [];
-  if (!events.length) return { revealHealth: health, frames: [] };
+  const forms = encounter.formEvents ?? [];
+  if (!events.length && !forms.length) return { revealHealth: health, frames: [] };
   let frame = Object.freeze(Object.fromEntries(roles.map(role => {
     const fighter = encounter.enteringFighters[role];
     const exposedBaseHealth = fighter.permanentCurrentHealth;
@@ -649,13 +670,22 @@ function beforeCombatFrames(encounter, health, initial) {
     }
     return Object.freeze({ ...event, health: frame, ...initial });
   });
+  for (const event of forms) {
+    const { role, to } = event;
+    const permanent = encounter[role].permanentCurrentHealth;
+    const exposed = Math.min(permanent, to.health);
+    frame = Object.freeze({ ...frame, [role]: Object.freeze({ ...frame[role], exposedBaseHealth: exposed,
+      suppressedBaseHealth: permanent - exposed, temporaryBonusHealth: to.health - exposed, alive: to.health > 0 }) });
+    frames.push(Object.freeze({ ...event, health: frame, ...initial }));
+  }
   return { revealHealth, frames };
 }
 
 function combatOpeningRecord(encounter, fight, tracked) {
   const fighters = battleFighterSnapshots(encounter);
   const choices = encounter.originalEquipment;
-  const revealedFighters = encounter.equipmentEvents?.length ? battleFighterSnapshots(encounter, choices, true) : fighters;
+  const changed = encounter.equipmentEvents?.length || encounter.formEvents?.length;
+  const revealedFighters = changed ? battleFighterSnapshots(encounter, choices, true) : fighters;
   const equipmentCommitments = roles.flatMap(role => {
     const choice = choices ? choices[role] : encounter[role].equipment;
     return choice ? [Object.freeze({ role, controller: encounter[role].controller, ...choice.instance, cost: choice.cost })] : [];
@@ -664,11 +694,13 @@ function combatOpeningRecord(encounter, fight, tracked) {
   const initial = tracked ? { statuses: statusFrame(encounter) } : {};
   const { revealHealth, frames } = beforeCombatFrames(encounter, health, initial);
   const event = (type, data) => Object.freeze({ type, ...data });
+  const lateSuppression = encounter.lateFormSuppression && fight.events[0]?.type === 'combat_suppression';
   const events = [event('equipment_reveal', { health: revealHealth, fighters: revealedFighters, ...initial,
     ...(equipmentCommitments.length && { equipmentCommitments: Object.freeze(equipmentCommitments) }) }),
     ...frames,
+    ...(lateSuppression ? [fight.events[0]] : []),
     event('prepare', { health, fighters, attackOrder: fight.attackOrder, ...initial }),
-    ...fight.events];
+    ...(lateSuppression ? fight.events.slice(1) : fight.events)];
   return { kind: encounter.kind, landingId: encounter.landing?.id ?? null, originId: encounter.originId ?? null,
     spaceId: encounter.spaceId, deploymentCost: encounter.cost, activationCost: encounter.activationCost ?? 0,
     setupRandomness: encounter.setupRandomness, setupRolls: encounter.setupRolls, setupResolved: encounter.setupResolved,
@@ -692,8 +724,19 @@ export function recordBattle(encounter, fight, settlement, tile, payment) {
   const final = tracked ? { statuses: statusFrame(fight) } : {};
   const settledStatuses = tracked ? { statuses: Object.freeze(Object.fromEntries(roles.map(role => [role,
     fight[role].instanceId === occupant?.instanceId ? tile.status ?? null : null]))) } : {};
+  events.push(event('survival', { health: healthFrame(fight), ...changedStatFrame(encounter, fight), outcome: settlement.outcome, ...final }));
+  for (const role of roles) {
+    const transformed = encounter.formEvents?.findLast(entry => entry.role === role);
+    if (!transformed) continue;
+    const fighter = fight[role];
+    const definition = fighter.identity?.permanentDefinition ?? encounter.enteringFighters[role];
+    const { alive, permanentMaxHealth, instance } = fighter;
+    const to = Object.freeze({ cardId: instance.cardId, cardName: definition.name ?? definition.cardName,
+      affinities: Object.freeze([...affinitiesOf(definition)]), maxHealth: permanentMaxHealth });
+    events.push(event('temporary_reversion', { role, from: transformed.to, to, alive,
+      persistentHealth: cleanup[role].exposedBaseHealth, health: cleanup, ...settledStatuses }));
+  }
   events.push(
-    event('survival', { health: healthFrame(fight), ...changedStatFrame(encounter, fight), outcome: settlement.outcome, ...final }),
     event('settlement', { health: cleanup, ...changedStatFrame(encounter, fight), outcome: settlement.outcome, returned: settlement.returned,
       owner: tile.owner, level: tile.level, terrain: tile.element, occupant, returnedCopy: settlement.returnedCopy,
       ...(settlement.equipmentReturns?.length && { equipmentReturns: settlement.equipmentReturns }),
@@ -710,11 +753,20 @@ export function combatTerritory(tile, { invader, defender, level }) {
   if (defender.alive) {
     const survivingStatus = Object.hasOwn(defender, 'combatStatus') ? defender.combatStatus : status;
     return { ...rest, level: finalLevel, ...(survivingStatus && { status: survivingStatus }),
-      creature: { ...tile.creature, ...persistentStats(defender) } };
+      creature: { ...tile.creature, instance: defender.instance ?? tile.creature.instance, ...persistentStats(defender) } };
   }
   if (!invader.alive) return { ...rest, owner: null, creature: null, level: CONFIG.territoryStartLevel };
   return { ...rest, level: finalLevel, owner: invader.controller, ...(invader.combatStatus && { status: invader.combatStatus }),
     creature: { instance: invader.instance, ...persistentStats(invader) } };
+}
+
+export function landingCaptureEntryDefinition(encounter, tile) {
+  if (encounter.kind !== INVASION.LANDING || !tile.creature) return null;
+  const entering = encounter.enteringFighters?.invader ?? encounter.invader;
+  const { instance } = tile.creature;
+  if (tile.owner !== entering.controller || instance.instanceId !== entering.instanceId ||
+    instance.cardId !== (entering.instance?.cardId ?? entering.cardId)) return null;
+  return entering.identity?.enteringDefinition ?? { id: entering.cardId, name: entering.cardName };
 }
 
 export function equipmentReturnDestination(fighter) {

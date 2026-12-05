@@ -1,19 +1,24 @@
 import { affinitiesOf, hasTerrainAffinity, isOrdinaryElement, matchesAnyAffinity, sameAffinities } from './affinities.js';
 import { ABILITY, combatAttackCount, combatEffectSuppressed, combatInitiative, effectiveCreatureAbility,
   hasAbility } from './combat-abilities.js';
-import { resolveBeforeCombat } from './combat-equipment-conflicts.js';
+import { resolveBeforeCombat as resolveOriginalSources } from './combat-equipment-conflicts.js';
+import { playerCombatFormId, resolveTemporaryCombatForms } from './combat-forms.js';
 import { combatStatusModifiers, creatureStatModifiers, deployedCombatModifier, equipmentStatModifiers } from './combat-stat-abilities.js';
+import { withCreatureIdentity } from './creature-transformations.js';
 import { activeGlobalSources, combatModifierSources, deployedCreatureSources } from './deployed-effects.js';
 import { deriveEconomy } from './economy.js';
 import { statusDefinition } from './shared-status.js';
 import { enteringCombatStatus, isParalyzed } from './status-rule-gates.js';
 
-export { resolveBeforeCombat };
-
 const roles = ['invader', 'defender'];
 const empty = Object.freeze([]);
 const emptyRolls = Object.freeze({});
 const neutral = Object.freeze(['Neutral']);
+
+export function resolveBeforeCombat(battle, loadout) {
+  const original = resolveOriginalSources(battle, loadout);
+  return Object.freeze({ ...original, ...resolveTemporaryCombatForms(battle, original) });
+}
 
 /** Post-deployment, pre-equipment public inputs. No hand order, draw pile or live references. */
 export function captureCombatSetup(state, cardsById) {
@@ -26,6 +31,7 @@ export function captureCombatSetup(state, cardsById) {
       ...(participant.lapsCompleted && { lapsCompleted: participant.lapsCompleted }),
       ...(drawCount && { drawCount }),
       ...(participant.status && { statusId: participant.status.id }),
+      ...(playerCombatFormId(participant.status?.id) && { playerStatus: Object.freeze({ ...participant.status }) }),
       totalPower: economy.participants[id].totalPower,
       shares: Object.freeze({ ...participant.shares }),
     })];
@@ -118,10 +124,10 @@ function auraLayer(snapshot, fighter, role) {
       { kind: 'combat-preparation', actor: source.controller, cardId: source.cardId, instanceId: source.instanceId }));
 }
 
-function randomDescriptors(battle, { equipment, fighters, suppression }) {
+function randomDescriptors(battle, { equipment, combatForms, suppression }) {
   if (suppression) return empty;
   return Object.freeze(roles.flatMap(role => {
-    const fighter = fighters[role], item = equipment[role];
+    const fighter = combatForms[role], item = equipment[role];
     const creature = isParalyzed(enteringCombatStatus(battle, role)) ? empty : creatureLayer(fighter, role);
     const status = statusLayers(battle, role);
     const sourceIds = { creature: fighter.cardId, 'creature status': battle.territoryStatus?.sourceCardId,
@@ -161,6 +167,7 @@ const valueOf = {
   cardCount: ({ cardId, factor }, { deployed }) => deployed.filter(card => card.cardId === cardId).length * factor,
   creatureCount: ({ affinity, factor }, { deployed }) => deployed.filter(card => matchesAnyAffinity(card, [affinity])).length * factor,
   handCount: ({ factor }, { participant }) => participant.handCount * factor,
+  opponentHandCount: ({ factor }, { opposition }) => opposition.handCount * factor,
   drawPileDeficit: ({ minimum }, { participant, opposition }) => opposition.drawCount - participant.drawCount >= minimum,
   statusOnBattlefield: (_, { territoryStatus }) => Boolean(territoryStatus),
   noStatusOnBattlefield: (_, { territoryStatus }) => !territoryStatus,
@@ -170,7 +177,7 @@ const valueOf = {
   destructionCount: ({ factor }, { destructionCount }) => destructionCount * factor,
   level: ({ factor }, { level }) => level * factor,
   inverseLevel: ({ offset, factor }, { level }) => (offset - level) * factor,
-  maxHealth: (_, { fighter }) => fighter.permanentMaxHealth,
+  maxHealth: (_, { fighter }) => fighter.currentMaxHealth ?? fighter.permanentMaxHealth,
   inPlay: ({ cardIds }, { deployed }) => deployed.some(card => cardIds.includes(card.cardId)),
   fewerCrystals: (_, { participant, opposition }) => participant.crystals < opposition.crystals,
   opponentAssisted: (_, { enemyEquipment }) => Boolean(enemyEquipment?.assist) && !enemyEquipment.equipmentCreature,
@@ -225,7 +232,7 @@ export function defenderTerrainHealth(definition, terrain, level, territoryStatu
 }
 
 export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = resolveBeforeCombat(battle, loadout)) {
-  const { suppression, originalEquipment, equipment: slots, fighters, events, consumed } = beforeCombat;
+  const { suppression, lateFormSuppression, originalEquipment, equipment: slots, combatForms, formEvents, events, consumed } = beforeCombat;
   const setupRandomness = randomDescriptors(battle, beforeCombat);
   for (const { key, outcomes } of setupRandomness) {
     if (setupRolls !== undefined && !outcomes.includes(setupRolls[key])) throw new Error(`Invalid combat setup roll for ${key}.`);
@@ -235,12 +242,12 @@ export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = re
     [key, setupRolls?.[key] ?? outcomes[0]])));
   const snapshot = applyLoadoutToSnapshot(battle, originalEquipment);
   const forms = Object.fromEntries(roles.map(role => {
-    const entering = fighters[role];
+    const entering = battle[role];
     const combatStatus = enteringCombatStatus(battle, role);
     const equipment = suppression ? null : slots[role];
     const reportStatus = isParalyzed(combatStatus) || combatStatus?.id === 'confusion' || combatStatus?.id === 'bare-knuckles';
-    const fighter = { ...entering, ...(reportStatus && { combatStatus }), ...(suppression && { combatEffectsDisabled: true }) };
-    if (suppression && role === 'defender' && battle.terrain && battle.level != null) {
+    const fighter = { ...combatForms[role], ...(reportStatus && { combatStatus }), ...(suppression && { combatEffectsDisabled: true }) };
+    if (suppression && !lateFormSuppression && role === 'defender' && battle.terrain && battle.level != null) {
       fighter.terrainBonusHealth = defenderTerrainHealth(entering, battle.terrain, battle.level, combatStatus, { effectFree: true });
     }
     return [role, temporaryFighter(fighter, equipment)];
@@ -253,14 +260,15 @@ export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = re
     const context = { ...snapshot, fighter, equipment, role, level: battle.level ?? 1, rolls, territoryStatus: battle.territoryStatus,
       opponent: forms[enemyRole], participant: snapshot.participants[role], opposition: snapshot.participants[enemyRole],
       enemyEquipment: suppression ? null : slots[enemyRole] };
-    const stats = { attack: fighter.permanentAttack, health: fighter.permanentCurrentHealth };
+    const startingAttack = fighter.currentBaseAttack ?? fighter.permanentAttack;
+    const stats = { attack: startingAttack, health: fighter.combatForm?.health ?? fighter.permanentCurrentHealth };
     const contributions = { attack: [], health: [] };
     if (useCreature) {
       const invasion = role === 'invader' ? effectiveCreatureAbility(fighter, ABILITY.INVASION_ATTACK) : 0;
       const creatureStats = [...creatureLayer(fighter, role), ...flatStatEntries(invasion, 0, 'creature', fighter.cardName ?? fighter.cardId, role)];
       applyLayer(stats, contributions, context, creatureStats);
     }
-    const intrinsicAttack = stats.attack - fighter.permanentAttack;
+    const intrinsicAttack = stats.attack - startingAttack;
 
     if (!suppression) {
       const status = statusLayers(battle, role);
@@ -280,8 +288,9 @@ export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = re
     const temporaryBonusHealth = maxExposed - exposedBaseHealth;
     const watch = !suppression && role === 'defender' ? activeGlobalSources(snapshot, 'defending-first-strike')[0] : null;
     const creatureId = useCreature ? fighter.cardId : undefined;
-    return {
-      ...fighter, equipment: equipped, intrinsicAttack, equipmentAttack, equipmentHealth,
+    const { identity, ...statsAndForm } = fighter;
+    return withCreatureIdentity({
+      ...statsAndForm, equipment: equipped, intrinsicAttack, equipmentAttack, equipmentHealth,
       ...(context.lethalHealthSource && { preparationDeathSource: Object.freeze(context.lethalHealthSource) }),
       ...(context.participant.statusId && { playerStatusId: context.participant.statusId }),
       combatAttack: Math.max(0, stats.attack), exposedBaseHealth, suppressedBaseHealth, temporaryBonusHealth,
@@ -291,13 +300,14 @@ export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = re
         playerStatusRank: suppression ? undefined : fighter.playerCombatStatus?.initiative, defendingFirstStrike: watch?.cardId }),
       // Paralysis may be replaced before the attack opportunity. Keep the potential count for that check.
       attackCount: combatAttackCount(suppression ? undefined : fighter.cardId, equipment),
-    };
+    }, identity);
   }
 
   // Representatives only support preview formatting. Authoritative resolution supplies actual sampled rolls.
   const enteringFighters = Object.freeze({ invader: battle.invader, defender: battle.defender });
   return { ...battle, ...(suppression && { effectFree: suppression }), invader: prepare('invader'), defender: prepare('defender'),
     enteringFighters, originalEquipment, equipmentEvents: events, equipmentConsumedBeforeCombat: consumed,
+    ...(formEvents.length && { formEvents }), ...(lateFormSuppression && { lateFormSuppression }),
     setupRandomness, setupResolved, setupRolls: setupResolved ? rolls : null };
 }
 

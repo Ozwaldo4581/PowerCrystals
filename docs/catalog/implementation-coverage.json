@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through the resumable combat-time controller choices of Increment 10. Active IDs distinguish current playability from later work and source holds.",
+  "scope": "Live card coverage through the temporary transformations of Increment 11 C1/C2. Active IDs distinguish current playability from later work and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "374d4420725297d1880ef37cf6070e8f3661a65d (merged PR #14, Increment 10 B4)",
+    "implementationBase": "0326c3de72a01e43f43e174d278a2ba58da4acdc (merged PR #15, Increment 10 B5)",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
@@ -19,7 +19,9 @@
     "expansionJDefinitions": "../../assets/power-crystals-expansion-j.json",
     "expansionKDefinitions": "../../assets/power-crystals-expansion-k.json",
     "expansionLDefinitions": "../../assets/power-crystals-expansion-l.json",
-    "rivalOnlyDefinitions": "../../assets/power-crystals-rival-only.json"
+    "rivalOnlyDefinitions": "../../assets/power-crystals-rival-only.json",
+    "expansionMDefinitions": "../../assets/power-crystals-expansion-m.json",
+    "generatedDefinitions": "../../assets/power-crystals-generated.json"
   },
   "tierLabels": {
     "Existing": "Existing",
@@ -31,14 +33,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 421,
+    "currentlyPlayable": 425,
     "byTier": {
-      "Existing": 422,
+      "Existing": 427,
       "A": 0,
       "B": 2,
       "C": 1,
-      "D": 9,
-      "E": 53
+      "D": 8,
+      "E": 49
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -59,24 +61,26 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 389,
+      "ordinaryActivated": 393,
       "ordinaryRemaining": 0,
-      "remainingTechnicalCandidates": 10
+      "remainingTechnicalCandidates": 9
     },
     "playableByKind": {
-      "creature": 210,
-      "item": 71,
-      "spell": 140
+      "creature": 212,
+      "item": 72,
+      "spell": 141
     },
     "playableByRarity": {
-      "Common": 156,
-      "Uncommon": 140,
-      "Rare": 125
+      "Common": 157,
+      "Uncommon": 141,
+      "Rare": 127
     },
     "registeredRivalOnlyCardIds": [
       "card_240"
     ],
-    "registeredGeneratedCardIds": []
+    "registeredGeneratedCardIds": [
+      "card_293_1"
+    ]
   },
   "increments": [
     {
@@ -1178,6 +1182,46 @@
         "card_23_1",
         "card_6_1",
         "card_293_1",
+        "card_76_1",
+        "card_229_1"
+      ],
+      "activationStatus": "partial",
+      "activatedOrdinaryCardIds": [
+        "card_13",
+        "card_176",
+        "card_293",
+        "card_413"
+      ],
+      "activatedGeneratedCardIds": [
+        "card_293_1"
+      ],
+      "deferredOrdinaryCardIds": [
+        "card_14",
+        "card_23",
+        "card_51",
+        "card_73",
+        "card_76",
+        "card_107",
+        "card_132",
+        "card_133",
+        "card_136",
+        "card_151",
+        "card_152",
+        "card_155",
+        "card_180",
+        "card_181",
+        "card_227",
+        "card_229",
+        "card_230",
+        "card_249",
+        "card_295",
+        "card_302",
+        "card_444",
+        "card_475"
+      ],
+      "deferredGeneratedCardIds": [
+        "card_23_1",
+        "card_6_1",
         "card_76_1",
         "card_229_1"
       ]
@@ -5181,7 +5225,10 @@
         "combat.js#describeCombat",
         "combat.js#prepareCombat",
         "combat.js#settleCombat",
-        "rules.js#checkDeployment"
+        "rules.js#checkDeployment",
+        "combat-preparation.js#prepareCombatants",
+        "combat-stat-abilities.js",
+        "status-spell-effects.js"
       ],
       "requiredChanges": "Track entering, current combat and permanent definitions independently. Implement evolution, temporary equipment/creature/status forms, permanent mutation, named copy and restoration rules. Retain or clear status and stats by the documented branch.",
       "verification": [
@@ -5251,7 +5298,12 @@
         "card_444"
       ],
       "initialCandidateIds": [],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_13",
+        "card_176",
+        "card_293",
+        "card_413"
+      ]
     },
     "generated-forms": {
       "title": "Named form generation and defeat replacements",
@@ -5277,6 +5329,8 @@
         "card_23",
         "card_51",
         "card_23_1",
+        "card_293",
+        "card_293_1",
         "card_295"
       ],
       "incrementalOrdinaryCardIds": [
@@ -5285,7 +5339,10 @@
         "card_295"
       ],
       "initialCandidateIds": [],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [],
+      "activatedGeneratedCardIds": [
+        "card_293_1"
+      ]
     },
     "fixed-form-pools": {
       "title": "Bounded named transformation lookups",
@@ -5953,30 +6010,37 @@
       "name": "Copycat",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Copy the opponent’s entering permanent definition once into a temporary combat form. Snapshot both identities first; exclude equipment, statuses, trained stats, injuries and later forms, and restore identity on every exit.",
-        "Choose and commit 1 other hand card(s) with the crystal cost on summon, landing invasion, and hand exchange. Preview the actual sacrifice; Creature assist ignores the deployment discard."
+      "supportedAbilities": [
+        "Snapshots and temporarily copies the opposing entering permanent definition once, with printed stats and ordinary combat abilities.",
+        "Commits one additional hand discard for summon, landing invasion and hand exchange through shared deployment requirements."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C1/C2",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_14",
@@ -7636,10 +7700,10 @@
       "name": "Reed Stalker",
       "kind": "creature",
       "rarity": "Special",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "generated",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": false,
         "playerDeckWhenEnabled": false,
         "rivalStartingDeckWhenEnabled": false,
@@ -7654,22 +7718,28 @@
         "earliestNamedCreationIncrement": 11
       },
       "supportedAbilities": [
-        "First strike and current public hand size data."
+        "Shape Belt supplies the printed temporary Neutral form, First strike and +10 Attack per card in the opposing post-commitment hand.",
+        "The printed deployment discard does not apply to temporary combat generation. This definition remains match-only."
       ],
-      "missingRequirements": [
-        "Add Attack +10 × opposing hand size from the snapshot after revealed commitments and item conflict; later hand changes do not update it."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "The prepared form’s hand-count bonus is bounded. Its separate availability depends on Shape Belt’s temporary transformation and reversion.",
       "technicalIncrement": 3,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": null
+      "proposedOrdinaryIncrement": null,
+      "activation": {
+        "release": "Prompt 34C C1/C2",
+        "increment": 11,
+        "mechanicGroup": "combat-preparation",
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_59",
@@ -11869,20 +11939,21 @@
       "name": "Ghoul",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Apply Paralysis on successful physical hit.",
-        "Use Blood Noble (card_187) as the temporary form when the combat territory already has status; restore underlying identity and injuries on every exit."
+      "supportedAbilities": [
+        "Inflicts Paralysis on a successful eligible physical Hit when fighting in Ghoul form.",
+        "Temporarily becomes Blood Noble if the combat territory has a status at entry, subject to combat suppression.",
+        "Retains its printed Air terrain restriction on normal hand deployment."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
@@ -11890,13 +11961,20 @@
         "status-events",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_187"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C1/C2",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_177",
@@ -15924,33 +16002,40 @@
       "name": "Shape Belt",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Apply an equipment-layer temporary form of Reed Stalker (card_293_1) after creature and player transforms, without requalifying terrain.",
-        "Implement and verify the generated form and its setup effects, restore underlying identity on every exit, and use B/S/T/L injury accounting."
+      "supportedAbilities": [
+        "The current eligible equipment slot temporarily supplies Reed Stalker after intrinsic and player transformations.",
+        "Reed Stalker uses the recorded terrain qualification and the underlying creature’s persistent Health accounting."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_293_1"
       ],
       "notes": "The item itself is ordinary. Its result is generated-only and must be supported before the item becomes playable.",
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C1/C2",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_294",
@@ -20029,33 +20114,39 @@
       "name": "Beast Form",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Player slot and acting-player phase expiry already support timed status replacement."
+        "Applies Beast Form to either player for three rounds through the shared player status slot and phase clock.",
+        "The recipient’s participating creature temporarily uses Thunder Lizard’s printed definition before any equipment transformation."
       ],
-      "missingRequirements": [
-        "Carry Beast Form into that player’s participating combatant for three rounds. Temporarily use supported Thunder Lizard (card_56) with its printed stats and abilities at the specified transformation layer; preserve and restore underlying identity and injury on every exit."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_56"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C1/C2",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_414",

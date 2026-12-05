@@ -21,8 +21,12 @@ const iceBeast = defensiveCards.find(card => card.id === 'card_242');
 const equipmentConflictCards = JSON.parse(readFileSync(new URL('../assets/power-crystals-expansion-k.json', import.meta.url))).cards;
 const giftImp = equipmentConflictCards.find(card => card.id === 'card_209');
 const scholar = equipmentConflictCards.find(card => card.id === 'card_178');
+const temporaryForms = JSON.parse(readFileSync(new URL('../assets/power-crystals-expansion-m.json', import.meta.url))).cards;
+const copycat = temporaryForms.find(card => card.id === 'card_13');
+const ghoul = temporaryForms.find(card => card.id === 'card_176');
 const cards = { ...fixedDecks.cardsById, [creatureId]: creature, [fireLily.id]: fireLily,
-  [ferryman.id]: ferryman, [iceBeast.id]: iceBeast, [giftImp.id]: giftImp, [scholar.id]: scholar };
+  [ferryman.id]: ferryman, [iceBeast.id]: iceBeast, [giftImp.id]: giftImp, [scholar.id]: scholar,
+  [copycat.id]: copycat, [ghoul.id]: ghoul };
 const target = 2;
 const ids = copies => copies.map(copy => copy.instanceId);
 
@@ -97,6 +101,54 @@ for (const action of ['summon', 'invade', 'exchange']) {
 }
 
 for (const actor of ['player', 'rival']) {
+  test(`${actor} Copycat commits one other card when summoned, invading, or exchanging`, () => {
+    for (const action of ['summon', 'invade', 'exchange']) {
+      const { state, participant, incoming, first, chosen, last, enemyCard, outgoing, quote, commit } = fixture(actor, action, copycat.id);
+      const before = JSON.stringify(state);
+      assert.equal(quote().discardCount, 1);
+      assert.equal(quote().awaitingDiscards, true);
+      assert.deepEqual(quote().discardOptions, [first, chosen, last]);
+      assert.equal(commit().ok, false);
+      assert.equal(commit(ids([incoming])).ok, false);
+      assert.equal(commit(ids([enemyCard])).ok, false);
+      assert.equal(commit(ids([chosen, last])).ok, false);
+      assert.equal(JSON.stringify(state), before);
+
+      const payment = quote(ids([chosen]));
+      assert.deepEqual(payment.discards, [chosen]);
+      assert.equal(commit(ids([chosen])).ok, true);
+      assert.equal(participant.crystals, 190);
+      assert.deepEqual(participant.spent, [chosen]);
+      assert.deepEqual(participant.hand, outgoing ? [first, last, outgoing] : [first, last]);
+      const permanent = action === 'invade' ? state.equipmentDecision.battle.invader : state.territories[target].creature;
+      assert.equal(permanent.instance, incoming);
+      assert.equal(commit(ids([chosen])).ok, false);
+      assert.deepEqual(participant.spent, [chosen]);
+    }
+    const state = createInitialState();
+    const participant = state.participants[actor];
+    participant.hand = expandRecipe({ [copycat.id]: 1 });
+    const assist = checkEquipment(participant, 'card_183', participant.hand[0].instanceId, cards, state);
+    assert.equal(assist.ok, true, assist.reason);
+    assert.deepEqual([assist.equipment.assist, assist.equipment.attack, assist.equipment.health], [true, 0, 30]);
+  });
+
+  test(`${actor} Ghoul cannot summon, invade, or exchange from hand onto Air`, () => {
+    for (const action of ['summon', 'invade', 'exchange']) {
+      const { state, participant, incoming, quote, commit } = fixture(actor, action, ghoul.id);
+      state.territories[target].element = 'Air';
+      const before = JSON.stringify(state);
+      assert.match(quote().reason, /Air/);
+      assert.equal(commit().ok, false);
+      assert.equal(JSON.stringify(state), before);
+      state.territories[target].element = 'Earth';
+      assert.equal(quote().ok, true);
+      assert.equal(commit().ok, true);
+      assert.equal(participant.crystals, 130);
+      assert(!participant.hand.includes(incoming));
+    }
+  });
+
   test(`${actor} Gift Imp requires owned Air for hand deployment and uses its printed assist stats without it`, () => {
     for (const action of ['summon', 'invade', 'exchange']) {
       const { state, participant, opponent, incoming, quote, commit } = fixture(actor, action, giftImp.id);
