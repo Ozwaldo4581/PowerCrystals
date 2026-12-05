@@ -116,13 +116,21 @@ body { touch-action: none; font-family: 'Rajdhani', system-ui, sans-serif; color
 :is(#territory-dialog, #spell-dialog, #exchange-dialog, #movement-direction-dialog)::backdrop { background: #090d14cc; }
 #movement-direction-options .deck-control { white-space: normal; text-align: left; }
 .command-kicker { margin: 0 0 4px; color: #5fd3f3; letter-spacing: .12em; font-size: 14px; }
-:is(#territory-title, #spell-title, #exchange-title) { margin: 0 0 16px; color: #e8c46a; font: 700 24px 'Oxanium', system-ui, sans-serif; }
+:is(#territory-title, #spell-title, #spell-pile-title, #exchange-title) { margin: 0 0 16px; color: #e8c46a; font: 700 24px 'Oxanium', system-ui, sans-serif; }
 #spell-dialog .command-fields { grid-template-columns: minmax(0, 1fr); }
 :is(#spell-target-field, #spell-affinity-field)[hidden] { display: none; }
 #spell-printed { margin: 10px 0; color: #b1bed1; }
 #spell-printed:empty { display: none; }
 #spell-note { background: #1e2633; border-radius: 8px; padding: 12px; margin: 14px 0; }
-#spell-confirm:not(:disabled) { background: #c9b5ff; color: #151923; }
+:is(#spell-confirm, #spell-pile-confirm):not(:disabled) { background: #c9b5ff; color: #151923; }
+#spell-pile-options { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 3px; margin-block-end: 14px; }
+#spell-pile-options .hand-card { width: 100%; font-size: clamp(12px, 1vw, 14px); }
+#spell-pile-options .hand-summary { display: none; }
+.spell-pile-position { color: #c3cede; }
+:is(#spell-pile-text, #spell-pile-error):empty { display: none; }
+@media (max-width: 520px) {
+  #spell-pile-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .log-spell, .log-status, .log-status-applied, .log-status-consumed { color: #d0beff; }
 .log-exchange { color: #9fe2c5; }
 #exchange-dialog .command-fields { grid-template-columns: 1fr 1.25fr 1fr; }

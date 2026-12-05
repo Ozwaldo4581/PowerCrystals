@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_374",
+      "name": "Foretell",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "User views the top 6 cards in their deck, then selects 1 to place in their hand.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_424",
+      "name": "Fate Cut",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 20,
+      "printedText": "User views the top 6 cards in target enemy player's deck, then selects 1 to destroy. / Extra cast",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_172",
+      "name": "Bone Mage",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Scroll Critical Hit / Activated ability (30 C): Returns last destroyed creature to hand.",
+      "element": "Earth",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_186",
+      "name": "Void Horror",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 20,
+      "printedText": "Last strike / Instant Death: 70% / On victory: Destroys any cards identical to defeated creature in opponent player's deck and hand.",
+      "element": "Earth",
+      "attack": 40,
+      "health": 10,
+      "maxHealth": 10,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth"
+        ],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_197",
+      "name": "Seraph",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 30,
+      "printedText": "Hit effect: 60% chance of causing creatures with Max Health of 50 and up to return to their hand.",
+      "element": "Air",
+      "attack": 10,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    }
+  ]
+}

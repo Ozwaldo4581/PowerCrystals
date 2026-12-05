@@ -191,6 +191,7 @@ export function renderTurn(el, state) {
   else if (state.movement) needs = 'Moving…';
   else if (state.pendingDiscard?.actor === 'player') needs = `Click a creature or use Select below another card, then confirm discard (${state.participants.player.hand.length}/${HAND_LIMIT}).`;
   else if (state.pendingDiscard?.actor === 'rival') needs = 'Rival is choosing a discard';
+  else if (state.phase === PHASES.SPELL_CHOICE) needs = state.activeParticipant === 'rival' ? 'Rival is resolving a private choice' : 'Choose a card to resolve your spell';
   else if (state.phase === PHASES.SPELL) needs = state.activeParticipant === 'rival' ? 'Rival is choosing a spell' : 'Cast a spell or pass to movement';
   else if (state.quickAction) needs = state.quickAction.actor === 'player' ?
     `Quick action · Command space ${state.quickAction.spaceId} or decline` : `Rival has a Quick action at space ${state.quickAction.spaceId}`;

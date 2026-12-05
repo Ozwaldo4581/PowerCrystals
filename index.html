@@ -208,24 +208,37 @@
       </div>
     </dialog>
     <dialog id="spell-dialog" aria-labelledby="spell-title">
-      <p class="command-kicker">SPELL PHASE · BEFORE MOVEMENT</p>
-      <h2 id="spell-title">Cast a spell</h2>
-      <div class="command-fields">
-        <label>Spell from your hand<select class="deck-control" id="spell-card" autofocus></select></label>
-        <label id="spell-target-field" hidden>Target<select class="deck-control" id="spell-target"></select></label>
-        <label id="spell-affinity-field" hidden>Affinity<select class="deck-control" id="spell-affinity"></select></label>
+      <div id="spell-cast-controls">
+        <p class="command-kicker">SPELL PHASE · BEFORE MOVEMENT</p>
+        <h2 id="spell-title">Cast a spell</h2>
+        <div class="command-fields">
+          <label>Spell from your hand<select class="deck-control" id="spell-card" autofocus></select></label>
+          <label id="spell-target-field" hidden>Target<select class="deck-control" id="spell-target"></select></label>
+          <label id="spell-affinity-field" hidden>Affinity<select class="deck-control" id="spell-affinity"></select></label>
+        </div>
+        <p id="spell-printed"></p>
+        <p id="spell-note" role="status"></p>
+        <div class="command-buttons hand-reference-actions">
+          <button class="deck-control" type="button" aria-haspopup="dialog" data-inspect-hand="player">Inspect Player Hand</button>
+          <button class="deck-control" type="button" aria-haspopup="dialog" data-inspect-hand="rival">Inspect Rival Hand</button>
+        </div>
+        <div class="command-buttons">
+          <button class="deck-control decision-menu" type="button" aria-haspopup="dialog" aria-controls="match-menu" data-match-menu>Menu</button>
+          <button class="deck-control" id="spell-cancel" type="button">Cancel</button>
+          <button class="deck-control" id="spell-confirm" type="button" disabled>Confirm cast</button>
+        </div>
       </div>
-      <p id="spell-printed"></p>
-      <p id="spell-note" role="status"></p>
-      <div class="command-buttons hand-reference-actions">
-        <button class="deck-control" type="button" aria-haspopup="dialog" data-inspect-hand="player">Inspect Player Hand</button>
-        <button class="deck-control" type="button" aria-haspopup="dialog" data-inspect-hand="rival">Inspect Rival Hand</button>
-      </div>
-      <div class="command-buttons">
-        <button class="deck-control decision-menu" type="button" aria-haspopup="dialog" aria-controls="match-menu" data-match-menu>Menu</button>
-        <button class="deck-control" id="spell-cancel" type="button">Cancel</button>
-        <button class="deck-control" id="spell-confirm" type="button" disabled>Confirm cast</button>
-      </div>
+      <section id="spell-pile-choice" hidden>
+        <h2 id="spell-pile-title" tabindex="-1"></h2>
+        <p id="spell-pile-note"></p>
+        <div id="spell-pile-options" role="group" aria-labelledby="spell-pile-note"></div>
+        <p id="spell-pile-text" class="printed-text" aria-live="polite"></p>
+        <p id="spell-pile-error" class="command-reason" role="status"></p>
+        <div class="command-buttons">
+          <button class="deck-control decision-menu" type="button" aria-haspopup="dialog" aria-controls="match-menu" data-match-menu>Menu</button>
+          <button class="deck-control" id="spell-pile-confirm" type="button" disabled></button>
+        </div>
+      </section>
     </dialog>
     <dialog id="territory-dialog" aria-labelledby="territory-title">
       <p class="command-kicker">TERRITORY COMMANDS</p>

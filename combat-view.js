@@ -107,6 +107,11 @@ function creatureEffects(cardId, cardName) {
 
 const outcomeTitle = { captured: 'Territory Captured', retreat: 'Defender Holds', defended: 'Invader Defeated', vacant: 'Both Defeated' };
 const roles = ['invader', 'defender'];
+function battleOutcomeTitle({ outcome, health }) {
+  if (outcome === 'defended' && health.invader.escaped) return 'Defender Holds';
+  if (outcome === 'vacant' && roles.some(role => health[role].escaped)) return 'Territory Vacant';
+  return outcomeTitle[outcome];
+}
 const roleName = role => role === 'invader' ? 'Invader' : 'Defender';
 const equipmentIdentity = item => item?.instanceId ?? item?.instance?.instanceId;
 const equipmentCardId = item => item?.cardId ?? item?.instance?.cardId;
@@ -117,7 +122,7 @@ const eventTitle = { equipment_reveal: 'Equipment Reveal', prepare: 'Combat Stat
   temporary_transformation: 'Temporary Transformation', temporary_reversion: 'Temporary Form Ends',
   combat_suppression: 'Effect-free Combat', attack_suppressed: 'Attack Suppressed',
   hit_effect: 'Successful Physical Hit', death_checkpoint: 'Destruction Confirmed', defeat_effect: 'On Defeat', victory_effect: 'On Victory',
-  death_replacement: 'Creature Revived', defeat_hand_return: 'Fresh Hand Return',
+  death_replacement: 'Creature Revived', defeat_hand_return: 'Fresh Hand Return', forced_hand_return: 'Forced Return',
   timed_bounty: 'Bounty',
   after_combat: 'After Combat', poison: 'Poison', hunger_curse: 'Hunger Curse',
   death_sentence: 'Death Sentence', creature_self_destruction: 'Creature Self-Destruction', equipment_self_destruction: 'Equipment Self-Destruction',
@@ -159,6 +164,7 @@ function resetBeforeDeath(events, index) {
   for (let next = index + 1; next < events.length; next++) {
     const { type, phase, role } = events[next];
     if (type === 'strike' || (type === 'death_checkpoint' && role === strike.target)) break;
+    if (type === 'forced_hand_return' && role === strike.target) return true;
     if (type === 'permanent_transformation' && phase === 'hit' && role === strike.target) return true;
   }
   return false;
@@ -174,7 +180,12 @@ function followupCue(event) {
     return !event.lethal && (event.dealt ?? event.amount) > 0 ? 'combat_damage' : null;
   }
   if (event.type === 'hunger_curse' && event.count) return 'card_destroy';
-  if (event.type === 'defeat_hand_return' && event.to === 'hand') return 'card_draw';
+  if ((event.type === 'defeat_hand_return' || event.type === 'forced_hand_return') && event.to === 'hand') return 'card_draw';
+  if (event.effect === 'remove-matching-copies' && (event.handRemoved.length || event.pileRemoved)) return 'card_destroy';
+  if (event.effect === 'redraw-hand') {
+    if (event.drawn.length) return 'card_draw';
+    if (event.discarded.length) return 'card_destroy';
+  }
   if (event.effect === 'destroy-hand-card') return 'card_destroy';
   if (event.effect === 'draw') return 'card_draw';
   if (event.type === 'timed_bounty' || event.effect === 'crystals' || event.effect === 'crystal-gain' || event.effect === 'steal-crystals') return 'crystal_gain';
@@ -412,7 +423,10 @@ export function createCombatView(dialog, session, cardsById, {
     card.append(pools);
     const modifiers = prepared && statModifiers(fighter);
     if (modifiers) card.append(modifiers);
-    if (pendingDeath) {
+    if (health?.escaped) {
+      card.classList.add('combat-returned');
+      name.append(node('span', 'Returned from combat', 'combat-return-label'));
+    } else if (pendingDeath) {
       name.append(node('span', ' · Zero Health', 'combat-affinity'));
     } else if (health?.alive === false) {
       card.classList.add('combat-defeated');
@@ -662,6 +676,7 @@ export function createCombatView(dialog, session, cardsById, {
       case 'survival': {
         const status = roles.map(role => {
           const hp = event.health[role];
+          if (hp.escaped) return `${roleName(role)}: returned`;
           if (!hp.alive) return `${roleName(role)}: defeated`;
           const health = hp.suppressedBaseHealth ? `${hp.exposedBaseHealth} exposed Health + ${hp.suppressedBaseHealth} suppressed Health` :
             `${hp.exposedBaseHealth}/${event.stats?.[role]?.permanentMaxHealth ?? fighters[role].permanentMaxHealth} persistent Health`;
@@ -671,7 +686,7 @@ export function createCombatView(dialog, session, cardsById, {
         const lethal = record.events.find((hit, i) => hit.type === 'strike' && hit.defeated && !resetBeforeDeath(record.events, i) &&
           !strikes.some(strike => strike.role === hit.target));
         const noReply = lethal ? ` ${roleName(lethal.target)} was defeated before striking.` : '';
-        return `${outcomeTitle[event.outcome]}. ${status}.${noReply}`;
+        return `${battleOutcomeTitle(event)}. ${status}.${noReply}`;
       }
       case 'settlement': return settlementText(event);
       case 'combat_obligation': return combatObligationText(event);
@@ -710,6 +725,7 @@ export function createCombatView(dialog, session, cardsById, {
   function showCommittedChanges(panel, record) {
     for (const event of record.events) {
       if (event.effect === 'share-loss' || event.effect === 'share-price' || event.type === 'permanent_transformation' ||
+          event.effect === 'remove-matching-copies' || event.effect === 'redraw-hand' || event.type === 'forced_hand_return' ||
           (event.type === 'death_checkpoint' && event.defeated?.cardName) ||
           event.type === 'death_replacement' || event.type === 'defeat_hand_return') {
         panel.append(node('p', eventText(event, record), 'combat-context'));
@@ -760,7 +776,7 @@ export function createCombatView(dialog, session, cardsById, {
     for (const event of record.events) {
       if (event.phase !== 'before_combat') applyRecordedIdentity(finalFighters, event);
     }
-    screen(outcomeTitle[settlement.outcome]);
+    screen(battleOutcomeTitle(settlement));
     body.append(node('p', battleLocation(result.encounter, settlement.level), 'combat-context'));
     matchup(finalFighters, { revealed: true, health: settlement.health, stats: settlement.stats,
       statuses: settlement.statuses, effectFree: Boolean(suppression), originalEquipment, settled: true });
@@ -828,7 +844,8 @@ export function createCombatView(dialog, session, cardsById, {
       const conflict = event.type === 'equipment_conflict';
       const growth = event.type === 'before_combat_growth';
       for (const role of pendingDeaths) {
-        if (event.health[role].alive || (event.type === 'death_checkpoint' && event.role === role)) pendingDeaths.delete(role);
+        if (event.health[role].alive || event.health[role].escaped ||
+          (event.type === 'death_checkpoint' && event.role === role)) pendingDeaths.delete(role);
       }
       if (event.reflected?.defeated) pendingDeaths.add(event.reflected.target);
       if (event.recoil?.defeated) pendingDeaths.add(event.recoil.target);

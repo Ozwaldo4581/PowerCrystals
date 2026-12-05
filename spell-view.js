@@ -1,7 +1,9 @@
-import { canUseSpellPhase, checkSpell } from './rules.js';
+import { canUseSpellPhase, checkSpell, PHASES } from './rules.js';
 import { createDeploymentDiscardPicker } from './deployment-cost-view.js';
 import { CARD_USE, quoteCardCost } from './card-costs.js';
 import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
+import { cardNode as node } from './card-detail.js';
+import { renderCardFace } from './card-face.js';
 
 export function createSpellView(dialog, opener, pass, roll, end, session, cardsById, onOpen = () => {}, showTargets = () => {}) {
   const cardInput = dialog.querySelector('#spell-card');
@@ -15,6 +17,14 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   discardPicker.hidden = true;
   printed.after(discardPicker);
   const confirm = dialog.querySelector('#spell-confirm');
+  const castControls = dialog.querySelector('#spell-cast-controls');
+  const pileControls = dialog.querySelector('#spell-pile-choice');
+  const pileTitle = dialog.querySelector('#spell-pile-title');
+  const pileNote = dialog.querySelector('#spell-pile-note');
+  const pileOptions = dialog.querySelector('#spell-pile-options');
+  const pileText = dialog.querySelector('#spell-pile-text');
+  const pileError = dialog.querySelector('#spell-pile-error');
+  const pileConfirm = dialog.querySelector('#spell-pile-confirm');
   let state;
   let spells = [];
   let targets = [];
@@ -22,6 +32,8 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   let quote = null;
   let decision;
   let discardInstanceIds;
+  let shownPileChoice;
+  let selectedPileCard;
   const option = (label, value) => new Option(label, value);
   const selectedCard = () => spells[cardInput.selectedIndex - 1];
   const destinations = target => target?.destinations ?? (target?.destination ? [target.destination] : []);
@@ -123,6 +135,59 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     dialog.close();
   }
 
+  function renderPileChoice(pending) {
+    if (shownPileChoice !== pending.id) {
+      shownPileChoice = pending.id;
+      selectedPileCard = undefined;
+      castControls.hidden = true;
+      pileControls.hidden = false;
+      dialog.setAttribute('aria-labelledby', pileTitle.id);
+      const take = pending.effect === 'take';
+      pileTitle.textContent = pending.sourceName;
+      pileNote.textContent = take ? 'Choose one card from the top of your draw pile to take into your hand.' :
+        'Choose one card from the top of Rival’s draw pile to destroy.';
+      pileText.textContent = '';
+      pileError.textContent = '';
+      pileConfirm.textContent = take ? 'Take selected card' : 'Destroy selected card';
+      pileConfirm.disabled = true;
+      const options = pending.cards.map(({ instanceId, cardId }, index) => {
+        const card = cardsById[cardId];
+        const button = renderCardFace(node('button'), card);
+        button.type = 'button';
+        button.setAttribute('aria-label', `Position ${index + 1}, ${card.name}`);
+        button.setAttribute('aria-pressed', 'false');
+        const position = node('span', index + 1, 'spell-pile-position');
+        position.setAttribute('aria-hidden', 'true');
+        button.prepend(position);
+        button.onclick = () => {
+          selectedPileCard = instanceId;
+          for (const current of options) current.setAttribute('aria-pressed', String(current === button));
+          pileText.textContent = card.printedText;
+          pileError.textContent = '';
+          pileConfirm.disabled = false;
+        };
+        return button;
+      });
+      pileOptions.replaceChildren(...options);
+    }
+    if (!dialog.open) {
+      dialog.showModal();
+      dialog.scrollTop = 0;
+      pileTitle.focus();
+    }
+  }
+
+  function clearPileChoice() {
+    shownPileChoice = selectedPileCard = undefined;
+    pileOptions.replaceChildren();
+    pileText.textContent = pileError.textContent = '';
+    pileConfirm.disabled = true;
+    pileControls.hidden = true;
+    castControls.hidden = false;
+    dialog.setAttribute('aria-labelledby', 'spell-title');
+    if (dialog.open) dialog.close();
+  }
+
   opener.onclick = () => {
     if (!state || !canUseSpellPhase(state, 'player') || dialog.open) return;
     spells = state.participants.player.hand.flatMap((copy, slot) => cardsById[copy.cardId]?.kind === 'spell' ? [{ ...copy, slot }] : []);
@@ -163,17 +228,29 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
       dialog.showModal();
     }
   };
-  dialog.addEventListener('cancel', event => { event.preventDefault(); cancel(); });
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (!shownPileChoice) cancel();
+  });
   dialog.querySelector('#spell-cancel').onclick = cancel;
+  pileConfirm.onclick = () => {
+    if (!shownPileChoice || !selectedPileCard) return;
+    if (!session.submitPrivatePileChoice('player', shownPileChoice, selectedPileCard)) {
+      pileError.textContent = 'The selection is no longer available.';
+    }
+  };
 
   return {
     render(next) {
       state = next;
-      if (dialog.open) cancel();
+      const pending = session.getPrivatePileDecision('player');
+      if (pending) renderPileChoice(pending);
+      else if (shownPileChoice) clearPileChoice();
+      else if (dialog.open) cancel();
       const active = canUseSpellPhase(state, 'player');
       opener.hidden = pass.hidden = !active;
       opener.disabled = !active || !state.participants.player.hand.some(copy => cardsById[copy.cardId]?.kind === 'spell');
-      roll.hidden = end.hidden = active;
+      roll.hidden = end.hidden = active || state.phase === PHASES.SPELL_CHOICE;
     },
   };
 }

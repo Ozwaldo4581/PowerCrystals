@@ -49,6 +49,7 @@ const abilities = Object.freeze({
   card_165: status(50, 'caster', 'quick-command'),
   card_167: status(40, 'player', 'roll-one'),
   card_169: board(40, 'creature', 'train', { maxHealthDelta: 10, maxHealthCap: 100 }),
+  card_172: hand(30, 'caster', 'recreate-last-destroyed'),
   card_177: status(40, 'territory', 'safe-haven', { selfOnly: true }),
   card_179: board(80, 'owned-territory', 'terrain', { terrain: 'Earth', ownedByActor: true }),
   card_180: evolution(120, 'card_153'),

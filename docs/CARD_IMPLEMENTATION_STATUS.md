@@ -1,6 +1,6 @@
 # Card implementation status
 
-This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules and the playable catalog through Increment 11 C6. The repository establishes current behavior. GDD v1.2 supplies the expansion rules and specific rulings, including rules that govern combinations of cards. The tier measures the work needed before a card can be enabled. Availability determines how a supported card can enter play. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
+This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules and the playable catalog through Increment 12 D1–D2. The repository establishes current behavior. GDD v1.2 supplies the expansion rules and specific rulings, including rules that govern combinations of cards. The tier measures the work needed before a card can be enabled. Availability determines how a supported card can enter play. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
 
 | Tier | Release criterion |
 | --- | --- |
@@ -17,17 +17,21 @@ Simple numerical effects with explicit new timing are classified by that timing.
 
 | Tier | Creatures | Items | Spells | Ordinary | Rival-only Special | Generated | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Existing | 238 | 75 | 143 | 450 | 1 | 5 | 456 |
+| Existing | 241 | 76 | 145 | 455 | 2 | 5 | 462 |
 | Tier A | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Tier B | 0 | 0 | 2 | 0 | 2 | 0 | 2 |
 | Tier C | 0 | 0 | 1 | 0 | 1 | 0 | 1 |
 | Tier D | 4 | 0 | 2 | 2 | 4 | 0 | 6 |
-| Tier E | 11 | 3 | 8 | 19 | 3 | 0 | 22 |
+| Tier E | 8 | 2 | 6 | 14 | 2 | 0 | 16 |
 | **Total** | **253** | **78** | **156** | **471** | **11** | **5** | **487** |
 
-**Increment 11 is complete.** The active ordinary catalog contains **450 cards** across 232 creatures, 75 items and 143 spells. The live rarity totals are 165 Common, 149 Uncommon and 136 Rare. The match catalog also provides five named generated forms and reserved Fire Lily for explicit Rival recipes, bringing it to 456 runtime registrations. Both original 50-card recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [Final Increment 11 reconciliation](INCREMENT_11_COMPLETION.md#final-increment-11-reconciliation)
+The active ordinary catalog contains **455 cards** across 235 creatures, 75 items and 145 spells. The live rarity totals are 166 Common, 151 Uncommon and 138 Rare. The match catalog also provides five named generated forms and two reserved Specials, Fire Lily and Chaos Blade, for a total of 462 registrations. Both original 50-card recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [D1–D2 completion](INCREMENT_12_COMPLETION.md)
 
-Twenty-one ordinary cards and ten reserved Special definitions remain disabled. Increment 12 covers private pile inspection, advanced cross-zone effects, displacement and spell-driven combat. [Remaining work](INCREMENT_11_COMPLETION.md#increment-12-dependencies) · [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
+Sixteen ordinary cards and nine reserved Specials remain disabled. Five ordinary candidates carry into D3 for displacement and spell-driven combat. Substitute remains on source hold and Seven Wishes keeps its separate composed-effect dependency. [Remaining work](INCREMENT_12_COMPLETION.md#remaining-scope) · [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
+
+## Prompt 34D1–D2 activation
+
+Foretell (`card_374`) takes one privately inspected instance from the caster’s pile. Fate Cut (`card_424`) destroys one privately inspected instance from the opposing pile and grants Extra cast. Bone Mage (`card_172`) has Scroll Critical Hit and copies the most recent qualifying destroyed creature for 30 C. Void Horror (`card_186`) has Last strike and 70% Instant Death. Its qualifying victory removes copies matching the defeated permanent definition from the opponent’s hand and remaining pile. Seraph (`card_197`) can force a fresh return on physical Hit against current-form Max Health of at least 50. Reserved Chaos Blade (`card_256`) replaces the opponent’s hand on physical Hit with up to six cards from the current pile. [D1–D2 mechanics](INCREMENT_12_COMPLETION.md#shared-mechanics)
 
 ## Prompt 34C6 activation
 
@@ -47,7 +51,7 @@ Earth Golem and Sky Golem fuse into Twin Golem, which fuses with an eligible Bea
 
 ## Prompt 34C C1–C2 activation
 
-Copycat (`card_13`) copies the opponent’s entering permanent definition for combat. Ghoul (`card_176`) takes Blood Noble’s form on a combat territory with a status and applies Paralysis on a qualifying physical Hit when Ghoul is its current form. Beast Form (`card_413`) applies a three-round player status that gives the participating creature Thunder Lizard’s form. Shape Belt (`card_293`) uses the final eligible equipment slot to create the temporary Reed Stalker (`card_293_1`) form. Reed Stalker uses First strike and the opposing hand count after commitments and conflicts. Fire Lily (`card_240`) remains the sole registered Rival-only Special. [Transformation rules](RULES_OVERRIDES.md#typed-combat-identities-and-temporary-forms) · [Generated and Special registrations](INCREMENT_11_COMPLETION.md#generated-and-rival-only-registrations)
+Copycat (`card_13`) copies the opponent’s entering permanent definition for combat. Ghoul (`card_176`) takes Blood Noble’s form on a combat territory with a status and applies Paralysis on a qualifying physical Hit when Ghoul is its current form. Beast Form (`card_413`) applies a three-round player status that gives the participating creature Thunder Lizard’s form. Shape Belt (`card_293`) uses the final eligible equipment slot to create the temporary Reed Stalker (`card_293_1`) form. Reed Stalker uses First strike and the opposing hand count after commitments and conflicts. Fire Lily (`card_240`) was the sole registered Rival-only Special at this stage. [Transformation rules](RULES_OVERRIDES.md#typed-combat-identities-and-temporary-forms) · [Generated and Special registrations](INCREMENT_11_COMPLETION.md#generated-and-rival-only-registrations)
 
 ## Prompt 34B5 activation
 

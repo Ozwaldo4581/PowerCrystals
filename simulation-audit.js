@@ -192,7 +192,7 @@ export function createMatchAudit(cards) {
       if (!entry.quickAction && (kind === 'command' || kind === 'summon' || invasion)) {
         check(++turnActions === 1, 'More than one board action committed in a turn');
       }
-      if (kind === 'spell' && / cast /.test(text)) profile.spells++;
+      if (kind === 'spell' && /^(?:Player|Rival) cast /.test(text)) profile.spells++;
       if (kind === 'liquidation') profile.liquidations++;
       if (kind === 'exchange' && / (?:bought|sold) /.test(text)) profile.trades++;
       if (kind === 'system' && / · (?:base-victory|round-limit|concession)\.$/.test(text)) endings++;

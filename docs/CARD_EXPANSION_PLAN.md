@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–11 are implemented. Increment 10 completes ordered combat events, defensive responses, cross-phase statuses, equipment conflicts and resumable controller choices. Increment 11 adds typed combat identities, temporary forms, permanent transformations, Golem fusion, ordered replacements and the two finite C6 lookups. The ordinary catalog contains 450 cards, including all 59 original Increment 10 candidates and all 26 original Increment 11 candidates. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 reconciliation](INCREMENT_10_COMPLETION.md#final-increment-10-reconciliation-after-c5) · [Increment 11 reconciliation](INCREMENT_11_COMPLETION.md#final-increment-11-reconciliation) · [Machine-readable card coverage](catalog/implementation-coverage.json)
+Increments 1–11 and Increment 12 D1–D2 are implemented. Increment 10 completes ordered combat events, defensive responses, cross-phase statuses, equipment conflicts and resumable controller choices. Increment 11 adds typed combat identities, temporary forms, permanent transformations, Golem fusion, ordered replacements and the two finite C6 lookups. D1–D2 adds private pile choices and cross-zone effects, bringing the ordinary catalog to 455 cards. All 59 original Increment 10 candidates and all 26 original Increment 11 candidates are active. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [D1–D2 completion](INCREMENT_12_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–11 are implemented. Increment 10 completes ordered combat events,
 
 ## Recommended increments
 
-Counts through C6 record actual ordinary card activations. Pending counts depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
+Counts through D1–D2 record actual ordinary card activations. Pending counts depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -26,11 +26,11 @@ Counts through C6 record actual ordinary card activations. Pending counts depend
 | 9 | Generalize economy obligations and the card-cost lifecycle ✓ | 0 | — |
 | 10 | Extend the ordered combat event pipeline | 25 original candidates active in B1, ten in B2, eight in B3, 11 in B4, two in B5 and three in C5. Gravestone shipped early from Increment 12. | Fire Lily supported, Doomsayer pending |
 | 11 | Implement typed forms and replacement | Complete. 26 original candidates and three carried Increment 10 candidates active. | All five named forms active. |
-| 12 | Extend hand, deck and conditional action systems | 11 pending (1 source hold) | 2 Rival-only |
+| 12 | Extend hand, deck and conditional action systems | Five active in D1–D2, five pending for D3, one source hold | Chaos Blade supported, Seven Wishes pending |
 | 13 | Finish shared global rules and cross-system cards | 4 (1 source hold) | — |
 | 14 | Release complete general creature pools | 4 | — |
 
-Ordered combat supplies the death, status and equipment events that transformations rely on. The next release covers private deck choices, advanced cross-zone effects, spell continuations and displacement. Cross-system global restrictions and general random pools follow after their target cohorts and event consumers are verified.
+Ordered combat supplies the death, status and equipment events that transformations rely on. D3 covers structural moves, displacement and the spell-phase combat continuation. Cross-system global restrictions and general random pools follow after their target cohorts and event consumers are verified.
 
 The general random effects stay behind the full 244-card ordinary creature pool. Fixed named pools can ship earlier once their exact endpoints work. When ordinary creature cards depend on each other’s forms, ship the verified connected set together. Require every documented outcome to be supported before enabling a general random effect. [GDD transformation rules](Power_Crystals_GDD_v1_2.md#b3-transformations-copies-and-generated-cards)
 
@@ -362,21 +362,21 @@ C1–C2 implements temporary creature, player and equipment transformations on t
 
 ### 12. Extend hand, deck and conditional action systems
 
-Eleven ordinary candidates remain, including Substitute on source hold. Cutthroat (`card_194`), False Summons (`card_340`) and Gravestone (`card_319`) were activated earlier. Chaos Blade (`card_256`) and Seven Wishes (`card_482`) remain pending under reserved Special availability. [Reconciled roster and sequence](INCREMENT_11_COMPLETION.md#increment-12-dependencies)
+D1 activates Foretell and Fate Cut. D2 activates Bone Mage, Void Horror and Seraph, and registers Chaos Blade (`card_256`) for explicit Rival recipes. Cutthroat (`card_194`), False Summons (`card_340`) and Gravestone (`card_319`) were activated earlier. D3 retains five ordinary candidates. Substitute remains on source hold. Seven Wishes (`card_482`) depends on composed effects. [D1–D2 completion](INCREMENT_12_COMPLETION.md)
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
-| Private inspection and ordered hidden-pile effects | 2 | 2 | High / High | Card-effect draws and renewal, Public hand operations and ordinary card return |
-| Cross-zone returns and removals | 6 | 3 pending, Cutthroat and Gravestone active earlier | Medium / High | Private inspection and ordered hidden-pile effects, Ordered hit, death, victory and after-combat events |
+| Private inspection and ordered hidden-pile effects | 2 | 2 active | High / High | Card-effect draws and renewal, Public hand operations and ordinary card return |
+| Cross-zone returns and removals | 6 | Three ordinary and one reserved Special active in D2, two ordinary active earlier | Medium / High | Private inspection and ordered hidden-pile effects, Ordered hit, death, victory and after-combat events |
 | Spell-caused combat, displacement and structural board moves | 7 | 5 pending, one source hold | High / High | Bounded creature movement ranges, Zero results and bounded transport, Permanent and temporary transformations |
 | Multi-step spell choices and composed effects | 1 | 0 | High / High | Spell-caused combat, displacement and structural board moves, Extended card-cost and automatic protection ordering, General debt, creditor and settlement events, Deterministic one-map batches |
 
-**Private inspection and ordered hidden-pile effects.** Expose only specifically permitted draw-pile options to the resolving controller. Implement private inspect, take, search, destroy and random substitution with stable instance identity and preserved order elsewhere. [rival-public.js](../rival-public.js) `rivalPublicState` · [opening-deal.js](../opening-deal.js) · [spell-view.js](../spell-view.js)
+**Private inspection and ordered hidden-pile effects.** Foretell and Fate Cut expose up to six committed options to the caster. The validated operation transfers or destroys one stable instance and preserves the remaining order. Earlier Seek Card and False Summons retain their own grants. [Private choice rules](../rules.js) · [Public Rival state](../rival-public.js) · [Spell view](../spell-view.js)
 
 - Test both controllers, short/empty piles and no future order leak.
 - Check exact filtered selection, seeded RNG and no fabricated deck renewal.
 
-**Cross-zone returns and removals.** Support exact-ID cross-hand/pile sweeps, copied destroyed identity, multi-stage post-combat draws and nontrivial forced return. Keep starting templates and player progress outside all match mutations. [rules.js](../rules.js) `commitSpell` · [combat.js](../combat.js) `settleCombat` · [opening-deal.js](../opening-deal.js)
+**Cross-zone returns and removals.** Bone Mage uses the shared permanent death record. Void Horror removes matching hand and pile copies at the victory event. Seraph uses the combat exit and fresh-return operation. Chaos Blade replaces the current hand with a bounded effect draw before the next strike. Match mutations preserve the starting templates and player progress. [Destruction records](../destruction.js) · [Combat](../combat.js) · [Hand effects](../direct-hand-effects.js)
 
 - Test simultaneous hand sweeps, known versus hidden information, duplicate IDs and exact returned form.
 - Exercise pending overflow, copy provenance and empty zones.

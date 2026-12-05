@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through Increment 11 C6 and the completed named transformation and replacement release. Active IDs distinguish current playability from later work and source holds.",
+  "scope": "Live card coverage through Increment 12 D1–D2. Active IDs distinguish current playability from later work and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "455463c69c7e7b830f0fdd62df25d7b196392463 (merged PR #19, Increment 11 C5)",
+    "implementationBase": "6230c95110469641a67a81f59b94d65da601ea03 (merged PR #20, Increment 11 C6)",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
@@ -25,7 +25,8 @@
     "expansionODefinitions": "../../assets/power-crystals-expansion-o.json",
     "expansionPDefinitions": "../../assets/power-crystals-expansion-p.json",
     "expansionQDefinitions": "../../assets/power-crystals-expansion-q.json",
-    "generatedDefinitions": "../../assets/power-crystals-generated.json"
+    "generatedDefinitions": "../../assets/power-crystals-generated.json",
+    "expansionRDefinitions": "../../assets/power-crystals-expansion-r.json"
   },
   "tierLabels": {
     "Existing": "Existing",
@@ -37,14 +38,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 450,
+    "currentlyPlayable": 455,
     "byTier": {
-      "Existing": 456,
+      "Existing": 462,
       "A": 0,
       "B": 2,
       "C": 1,
       "D": 6,
-      "E": 22
+      "E": 16
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -65,22 +66,23 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 418,
+      "ordinaryActivated": 423,
       "ordinaryRemaining": 0,
       "remainingTechnicalCandidates": 7
     },
     "playableByKind": {
-      "creature": 232,
+      "creature": 235,
       "item": 75,
-      "spell": 143
+      "spell": 145
     },
     "playableByRarity": {
-      "Common": 165,
-      "Uncommon": 149,
-      "Rare": 136
+      "Common": 166,
+      "Uncommon": 151,
+      "Rare": 138
     },
     "registeredRivalOnlyCardIds": [
-      "card_240"
+      "card_240",
+      "card_256"
     ],
     "registeredGeneratedCardIds": [
       "card_293_1",
@@ -1280,17 +1282,26 @@
         "card_319"
       ],
       "deferredOrdinaryCardIds": [
-        "card_172",
-        "card_186",
-        "card_197",
         "card_221",
         "card_257",
         "card_341",
-        "card_374",
         "card_402",
-        "card_424",
         "card_438",
         "card_462"
+      ],
+      "activationStatus": "partially-implemented",
+      "activatedOrdinaryCardIds": [
+        "card_374",
+        "card_424",
+        "card_172",
+        "card_186",
+        "card_197"
+      ],
+      "activatedRivalOnlyCardIds": [
+        "card_256"
+      ],
+      "deferredRivalOnlyCardIds": [
+        "card_482"
       ]
     },
     {
@@ -5453,11 +5464,13 @@
       "complexity": "High",
       "interactionRisk": "High",
       "currentSupport": [
+        "rules.js#commitSpell",
+        "rules.js#getPrivatePileDecision",
         "rival-public.js#rivalPublicState",
         "opening-deal.js",
         "spell-view.js"
       ],
-      "requiredChanges": "Expose only specifically permitted draw-pile options to the resolving controller. Implement private inspect, take, search, destroy and random substitution with stable instance identity and preserved order elsewhere.",
+      "requiredChanges": "The documented Foretell and Fate Cut choices are implemented. Future hidden-zone targeting depends on its own printed grants and choice rules.",
       "verification": [
         "Test both controllers, short/empty piles and no future order leak",
         "Check exact filtered selection, seeded RNG and no fabricated deck renewal"
@@ -5476,18 +5489,23 @@
         "card_424"
       ],
       "initialCandidateIds": [],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_374",
+        "card_424"
+      ]
     },
     "advanced-zones": {
       "title": "Cross-zone returns and removals",
       "complexity": "Medium",
       "interactionRisk": "High",
       "currentSupport": [
-        "rules.js#commitSpell",
-        "combat.js#settleCombat",
+        "activated-abilities.js",
+        "destruction.js",
+        "combat.js",
+        "combat-followups.js",
         "opening-deal.js"
       ],
-      "requiredChanges": "Support exact-ID cross-hand/pile sweeps, copied destroyed identity, multi-stage post-combat draws and nontrivial forced return. Keep starting templates and player progress outside all match mutations.",
+      "requiredChanges": "The destruction-record copy, matching removals, combat forced return and bounded hand redraw are implemented.",
       "verification": [
         "Test simultaneous hand sweeps, known versus hidden information, duplicate IDs and exact returned form",
         "Exercise pending overflow, copy provenance and empty zones"
@@ -5513,7 +5531,14 @@
         "card_319"
       ],
       "initialCandidateIds": [],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_172",
+        "card_186",
+        "card_197"
+      ],
+      "activatedRivalOnlyCardIds": [
+        "card_256"
+      ]
     },
     "advanced-movement": {
       "title": "Spell-caused combat, displacement and structural board moves",
@@ -11963,20 +11988,20 @@
       "name": "Bone Mage",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Grant 1.5× numerical scroll damage using the shared one-critical rule.",
-        "Activated ability for 30 C: create a fresh card of the shared last destroyed creature's permanent identity in the controller's hand; preserve death and obey zone capacity and documented death ordering."
+      "supportedAbilities": [
+        "One 1.5× critical multiplier on numerical scroll attacks.",
+        "30 C activation creates a fresh hand copy of the recorded permanent definition from the latest qualifying creature death."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads",
@@ -11988,7 +12013,8 @@
       "targetDependencies": [],
       "technicalIncrement": 12,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 12
+      "proposedOrdinaryIncrement": 12,
+      "auditIncrement": 12
     },
     {
       "id": "card_173",
@@ -12472,22 +12498,21 @@
       "name": "Void Horror",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory and discard 1 additional hand card. Preserve the separate Creature assist rules.",
-        "Last Strike intrinsic initiative.",
-        "After a successful physical hit, 70% explicit death check.",
-        "At living On victory remove every copy matching the opponent's defeated permanent definition from its controller's hand and remaining draw pile; preserve deployed cards, other forms, collection and fixed recipes."
+      "supportedAbilities": [
+        "Earth territory and one additional ordinary deployment discard; Weapons prohibited.",
+        "Ranked Last strike and one 70% Instant Death check on an eligible physical Hit.",
+        "On victory remove exact matches of the confirmed defeated permanent definition from the opponent’s current hand and draw pile."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -12499,7 +12524,8 @@
       "targetDependencies": [],
       "technicalIncrement": 12,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 12
+      "proposedOrdinaryIncrement": 12,
+      "auditIncrement": 12
     },
     {
       "id": "card_187",
@@ -12837,20 +12863,20 @@
       "name": "Seraph",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory. Preserve the separate Creature assist rules.",
-        "On successful physical hit against current-form Max Health ≥50, roll 60% to return the opponent as a fresh hand card. Revert any temporary form before return and discard on full hand; relocation is not a kill."
+      "supportedAbilities": [
+        "One owned Air territory for ordinary deployment.",
+        "On an eligible physical Hit against current-form Max Health at least 50, check 60% for forced fresh-card return with temporary form cleanup."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -12861,7 +12887,8 @@
       "targetDependencies": [],
       "technicalIncrement": 12,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 12
+      "proposedOrdinaryIncrement": 12,
+      "auditIncrement": 12
     },
     {
       "id": "card_198",
@@ -15017,10 +15044,10 @@
       "name": "Chaos Blade",
       "kind": "item",
       "rarity": "Special",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "special",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": false,
         "playerDeckWhenEnabled": false,
         "rivalStartingDeckWhenEnabled": true,
@@ -15028,12 +15055,10 @@
         "sourceRuling": "Reserved for explicit Rival deck inclusion. The fixed Rival deck contains no copies. No player acquisition or named generation path."
       },
       "supportedAbilities": [
-        "Equipment Attack +40 and Health +40"
+        "Equipment Attack +40 and Health +40.",
+        "On a qualifying physical Hit discard the opposing hand and draw up to six from the current remaining pile."
       ],
-      "missingRequirements": [
-        "After actual physical damage, discard the opponent's whole hand and attempt six draws. Use card-effect draw semantics, stopping if the current pile empties and preserving the immutable renewal recipe.",
-        "Keep future draws hidden from Rival evaluation and adjudicate the effect atomically before the next strike."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-events",
@@ -15044,7 +15069,8 @@
       "notes": "B1 reserves this Special item for explicit Rival inclusion.",
       "technicalIncrement": 12,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": null
+      "proposedOrdinaryIncrement": null,
+      "auditIncrement": 12
     },
     {
       "id": "card_257",
@@ -19002,21 +19028,20 @@
       "name": "Foretell",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Match draw-pile order and hand instances already exist and are correctly hidden from the ordinary Rival projection."
+        "Privately inspect up to six own pile instances after commitment.",
+        "Take the selected exact copy into hand and preserve the remaining pile order."
       ],
-      "missingRequirements": [
-        "Privately inspect up to six current top cards; present only that information to the controller, select and move one to hand, preserve order of all other cards, and handle an empty pile without cycling it."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects",
@@ -19026,7 +19051,8 @@
       "targetDependencies": [],
       "technicalIncrement": 12,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 12
+      "proposedOrdinaryIncrement": 12,
+      "auditIncrement": 12
     },
     {
       "id": "card_375",
@@ -20729,21 +20755,21 @@
       "name": "Fate Cut",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The engine has a shuffled draw pile and Shatter commits a known instance selection with Extra cast."
+        "Respect enemy-player targeting and after-payment Spell Guard.",
+        "Privately inspect up to six opposing pile instances, spend the selected exact copy and preserve the remaining order.",
+        "Extra cast."
       ],
-      "missingRequirements": [
-        "Privately expose up to the opposing pile’s top six remaining instances to the caster only. Choose and destroy one, preserve the order of the rest, and handle an empty pile and stale choices. Scope the Rival observation to its authorized effect."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "private-deck"
@@ -20752,7 +20778,8 @@
       "targetDependencies": [],
       "technicalIncrement": 12,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 12
+      "proposedOrdinaryIncrement": 12,
+      "auditIncrement": 12
     },
     {
       "id": "card_425",

@@ -17,7 +17,7 @@ function persistentStats(fighter) {
 /** Combat has a temporary status slot for each combatant, even before final ownership is known. */
 export function applyCombatStatus(context, { role, target, id, sourceCardId, allowProvisional = false }) {
   const recipient = context.fighters[target];
-  if ((!recipient.alive && !allowProvisional) || context.explicitlyDestroyed?.(target) ||
+  if (recipient.escaped || (!recipient.alive && !allowProvisional) || context.explicitlyDestroyed?.(target) ||
     hasStatusTargetingImmunity(recipient.cardId) || statusDefinition(id)?.scope !== 'territory') return null;
   const status = makeStatus(id, sourceCardId, context.encounter.spaceId, context.fighters[role].controller, context.statusTiming ?? {});
   recipient.combatStatus = status;

@@ -21,8 +21,9 @@ import { transportationTargets } from './transportation-spells.js';
 import { applyStatus, clearStatus, consumeStatus, expirePhaseStatuses, finishStatusTurn, statusDefinition } from './shared-status.js';
 import { DIRECT_SPELL_FAMILIES, spellCanTargetAffinity, spellEffect, spellTargetLabel } from './spell-effects.js';
 import { AFTER_PAYMENT, checkStatusTarget, quoteAutomaticProtection, resolveAutomaticProtection, territoryProtectionReason } from './status-protections.js';
-import { DEFAULT_HAND_LIMIT, addFreshHandCard, applyCardEffectDraw, discardHandCard, returnToHand } from './direct-hand-effects.js';
-import { destroyBoardCreature } from './destruction.js';
+import { DEFAULT_HAND_LIMIT, PRIVATE_PILE_LIMIT, addFreshHandCard, applyCardEffectDraw, discardHandCard, removeMatchingCardCopies,
+  returnToHand, takeDrawPileCard } from './direct-hand-effects.js';
+import { destroyBoardCreature, lastDestroyedCreature } from './destruction.js';
 import { creatureMovementActivationOptions, creatureMovementOptions, planCreatureMovementActivation, planCreatureRelocation } from './creature-movement.js';
 import { hasGlobalEffect } from './deployed-effects.js';
 import { activatedAbilityBlockReason, applyBankCredit, applyBonusShare, applyTurnStatusPayment, boardEffectDamage,
@@ -34,10 +35,12 @@ export { enqueueObligations };
 export { planMovementRoute, traverse } from './participant-movement.js';
 export const HAND_LIMIT = DEFAULT_HAND_LIMIT;
 let nextLandingId = 0;
+let nextPrivatePileChoiceId = 0;
 // Only the rules coordinator can read sealed choices. Public state carries the matchup and current role, not their commitments.
 const sealedEquipment = new WeakMap();
 const combatBeforeSettlement = new WeakMap();
 const obligationAfterDiscard = new WeakMap();
+const privatePileChoices = new WeakMap();
 
 function vacateTerritory(state, spaceId) {
   const tile = state.territories[spaceId];
@@ -124,6 +127,7 @@ export const PHASES = {
   START: 'Start',
   DRAW: 'Draw',
   SPELL: 'Spell',
+  SPELL_CHOICE: 'Spell choice',
   MOVE: 'Move',
   LANDING: 'Landing and board action',
   LANDING_DECISION: 'Enemy landing',
@@ -488,9 +492,27 @@ export function commitEquipment(state, actor, decision, instanceId, cardsById, r
   return { ok: true, encounter: state.combatEncounter };
 }
 
-function resolveCombatHandEffect(state, { type, controller, count = 1, instance }, discardDecisions, rng) {
+function resolveCombatHandEffect(state, { type, controller, count = 1, instance, cardId }, discardDecisions, rng) {
   const participant = state.participants[controller];
   if (type === 'fresh-return') return { to: returnToHand(participant, instance, HAND_LIMIT) };
+  if (type === 'remove-matching-copies' || type === 'redraw-hand') {
+    let result;
+    if (type === 'remove-matching-copies') {
+      result = removeMatchingCardCopies(state, controller, cardId);
+    } else {
+      const discarded = participant.hand.slice();
+      for (const card of discarded) discardHandCard(state, controller, card.instanceId);
+      applyCardEffectDraw(participant, count, { handLimit: HAND_LIMIT });
+      result = { discarded: Object.freeze(discarded), drawn: Object.freeze(participant.hand.slice()) };
+    }
+    // An earlier combat draw can have queued an overflow which this hand change resolves.
+    if (participant.hand.length <= HAND_LIMIT) {
+      for (let i = discardDecisions.length - 1; i >= 0; i--) {
+        if (discardDecisions[i].actor === controller) discardDecisions.splice(i, 1);
+      }
+    }
+    return result;
+  }
   const drawCount = combatDrawCount(type, count, participant.hand.length, HAND_LIMIT);
   if (drawCount !== null) {
     const { drawn, pendingDiscard } = applyCardEffectDraw(participant, drawCount, { handLimit: HAND_LIMIT });
@@ -678,6 +700,7 @@ function commitMatchResult(state, reason, winner = null, economy = deriveEconomy
   state.equipmentDecision = state.combatEncounter = state.combatChoice = state.combatResult = null;
   sealedEquipment.delete(state);
   combatBeforeSettlement.delete(state);
+  privatePileChoices.delete(state);
   log(state, `${winner ? `${name(state, winner)} wins` : 'Match drawn'} · ${reason}.`, 'system');
   return result;
 }
@@ -691,6 +714,7 @@ export function concedeMatch(state) {
 export function devSkipToVictory(state) {
   if (state.matchResult || state.activeParticipant === null) return reject('No active match.');
   if (combatBeforeSettlement.get(state)?.pendingChoice) return reject('Resolve the combat choice first.');
+  if (privatePileChoices.has(state)) return reject('Resolve the private pile choice first.');
   return { ok: true, matchResult: commitMatchResult(state, 'dev-victory', 'player') };
 }
 
@@ -931,6 +955,75 @@ export function committableSpellTarget(state, actor, instanceId, targetId, cards
   return quote.targets[0].id;
 }
 
+const topPrivatePileCards = pile => pile.slice(-PRIVATE_PILE_LIMIT).reverse();
+
+function suspendForPrivatePileChoice(state, actor, quote, resumePhase) {
+  const { instance, target, definition, cost, spell } = quote;
+  const effect = spell.action === 'inspect-take' ? 'take' : 'destroy';
+  const pileOwnerId = target.destination.id;
+  const cards = Object.freeze(topPrivatePileCards(state.participants[pileOwnerId].drawPile).map(card => Object.freeze({
+    instanceId: card.instanceId, cardId: card.cardId,
+  })));
+  const id = `private-pile:${state.matchId}:${++nextPrivatePileChoiceId}`;
+  const observation = Object.freeze({ id, sourceName: definition.name, sourceCardId: definition.id,
+    effect, participantId: actor, pileOwnerId, cards });
+  const options = cards.map(card => ({ id: card.instanceId, card }));
+  privatePileChoices.set(state, { id, controller: actor, options, observation, matchId: state.matchId,
+    round: state.round, turnIndex: state.turnIndex, source: instance, cost, resumePhase });
+  state.phase = PHASES.SPELL_CHOICE;
+}
+
+function currentPrivatePileChoice(state, actor) {
+  const decision = privatePileChoices.get(state);
+  if (decision && decision.controller === actor && !state.matchResult && state.phase === PHASES.SPELL_CHOICE &&
+    state.matchId === decision.matchId && state.round === decision.round && state.turnIndex === decision.turnIndex &&
+    state.activeParticipant === actor) return decision;
+}
+
+/** The rules/session caller requests this observation only on behalf of its authorized controller. */
+export function getPrivatePileDecision(state, actor) {
+  return currentPrivatePileChoice(state, actor)?.observation ?? null;
+}
+
+export function commitPrivatePileChoice(state, actor, decisionId, instanceId, cardsById) {
+  const decision = currentPrivatePileChoice(state, actor);
+  if (!decision || decision.id !== decisionId || !state.participants[actor].spent.includes(decision.source)) {
+    return reject('This private pile choice is no longer available for this participant.');
+  }
+  const option = controllerChoiceOption(decision, actor, instanceId);
+  if (!option) return reject('Choose a card from the inspected cards.');
+  const { cards, sourceName, sourceCardId, effect, pileOwnerId } = decision.observation;
+  const owner = state.participants[pileOwnerId];
+  const current = topPrivatePileCards(owner.drawPile);
+  if (current.length !== cards.length || current.some((card, index) => card.instanceId !== cards[index].instanceId ||
+    card.cardId !== cards[index].cardId)) return reject('The inspected cards have changed.');
+
+  const index = owner.drawPile.length - cards.indexOf(option.card) - 1;
+  const takesCard = effect === 'take';
+  const caster = state.participants[actor];
+  let pendingDiscard = null;
+  if (takesCard) {
+    ({ pendingDiscard } = takeDrawPileCard(caster, index));
+  } else {
+    const [removed] = owner.drawPile.splice(index, 1);
+    owner.spent.push(removed);
+  }
+  privatePileChoices.delete(state);
+  const extraCast = decision.resumePhase === PHASES.SPELL;
+  const summary = takesCard ? `Took ${cardsById[option.card.cardId]?.name ?? 'one card'} into hand.` :
+    `Destroyed one card from ${owner.name}'s draw pile.`;
+  log(state, `${sourceName}: ${summary}${extraCast ? ' Extra cast available.' : ''}`, 'spell', {
+    action: 'private-pile-resolved', actor, sourceCardId, sourceInstanceId: decision.source.instanceId,
+    pileOwnerId, effect, drawCount: owner.drawPile.length, handCount: caster.hand.length,
+  });
+  if (!suspendForCardEffectDiscards(state, pendingDiscard ? [pendingDiscard] : [], decision.resumePhase)) {
+    if (extraCast) state.phase = PHASES.SPELL;
+    else enterPhase(state, decision.resumePhase);
+  }
+  return { ok: true, extraCast, cost: decision.cost,
+    effectResult: { ok: true, summary, drawn: Number(takesCard), pileDestroyed: Number(!takesCard), pendingDiscard } };
+}
+
 export function commitSpell(state, actor, instanceId, targetId, cardsById, expected, options = {}) {
   const discardInstanceIds = options.discardInstanceIds ?? expected?.discards?.map(copy => copy.instanceId);
   const quote = previewSpell(state, actor, instanceId, targetId, cardsById, discardInstanceIds,
@@ -1009,14 +1102,20 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
   }
   const discardCost = discards.length ? ` and ${discards.length} discard(s)` : '';
   const transformations = effectResult?.transformations;
-  const spellDetails = transformations && { action: 'cast', actor, sourceCardId: definition.id, sourceInstanceId: instanceId,
-    cost, discardedInstanceIds: discards.map(copy => copy.instanceId), transformations,
+  const privatePileSpell = spell.action === 'inspect-take' || spell.action === 'inspect-destroy';
+  const awaitsPrivatePileChoice = !options.project && effectResult?.inspected > 0;
+  const spellDetails = (transformations || privatePileSpell) && { action: 'cast', actor, sourceCardId: definition.id, sourceInstanceId: instanceId,
+    cost, discardedInstanceIds: discards.map(copy => copy.instanceId), ...(transformations && { transformations }),
     ...(quote.spellChoice && { spellChoice: quote.spellChoice }) };
-  log(state, `${caster.name} cast ${definition.name} for ${cost} C${discardCost} → ${target.label}. ${effectResult?.summary ?? effectResult?.reason ?? summary}${extraCast ? ' Extra cast available.' : ''}`, 'spell', spellDetails);
+  log(state, `${caster.name} cast ${definition.name} for ${cost} C${discardCost} → ${target.label}. ${effectResult?.summary ?? effectResult?.reason ?? summary}${extraCast && !awaitsPrivatePileChoice ? ' Extra cast available.' : ''}`, 'spell', spellDetails);
   for (const { spaceId, controller } of defeated) {
     log(state, `${name(state, controller)} lost a creature to ${definition.name} at space ${spaceId}.`, 'destroy');
   }
   const resumePhase = extraCast ? PHASES.SPELL : PHASES.MOVE;
+  if (awaitsPrivatePileChoice) {
+    suspendForPrivatePileChoice(state, actor, quote, resumePhase);
+    return { ...quote, awaitingPrivatePileChoice: true };
+  }
   const transport = effectResult?.transport;
   const arrivedAtBase = transport?.participant === actor && transport.to === 0;
   const obligations = effectObligations(shortages,
@@ -1253,6 +1352,7 @@ export function checkActivatedAbility(state, actor, spaceId, cardsById) {
   const blockedTargets = [];
   const options = {
     instance, cardsById, cost, channel: 'activated', sourceSpaceId: spaceId,
+    ...(ability.action === 'recreate-last-destroyed' && { destructionReference: lastDestroyedCreature(state) }),
     onTargetBlocked: (id, reason, label) => blockedTargets.push({ id, reason, label }),
   };
   const targets = domain.targets(state, actor, ability, cardsById, options).map(target => {
@@ -1374,11 +1474,14 @@ function applyCommandActivation(state, actor, plan, cardsById, options, actionDe
       addFreshHandCard(owner, definition.id, HAND_LIMIT).zone;
   }
   const transformation = effectResult.transformation;
-  const summary = transformation ? effectResult.summary : guard?.summary ?? target.summary;
+  const summary = transformation || effectResult.createdCardId ? effectResult.summary : guard?.summary ?? target.summary;
   const { activationChoice } = plan;
   const evolution = target.transformationOutcomes && { action: 'activate', actor, sourceCardId: definition.id,
     sourceInstanceId: instance.instanceId, spaceId, targetId: target.id, cost: plan.cost };
-  const details = transformation ? { ...actionDetails, ...evolution, transformation, ...(activationChoice && { activationChoice }) } : actionDetails;
+  const creation = effectResult.createdInstance && Object.freeze({ actor, sourceCardId: definition.id, sourceInstanceId: instance.instanceId,
+    spaceId, cost: plan.cost, destructionReference: target.destructionReference, card: effectResult.createdInstance, zone: effectResult.creationZone });
+  const details = transformation ? { ...actionDetails, ...evolution, transformation, ...(activationChoice && { activationChoice }) } :
+    creation ? { ...actionDetails, activationCreation: creation } : actionDetails;
   log(state, `${name(state, actor)} ${plan.description} for ${plan.cost} C → ${target.label}. ${summary}`, 'command', details);
   suspendForCardEffectDiscards(state, discards, state.phase);
   const obligations = effectObligations(shortages,

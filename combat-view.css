@@ -35,6 +35,7 @@
 .combat-fighter.defender { border-top-color: #df8e85; border-left-color: #354b65; }
 .combat-fighter.defender .combat-tag { color: #ffc3b7; }
 .combat-defeated .combat-portrait { filter: grayscale(1); opacity: .65; }
+.combat-return-label { display: block; color: #a8dcf2; font-size: 12px; font-weight: 700; }
 .combat-identity { display: flex; align-items: center; gap: 10px; }
 .combat-portrait { flex: 0 0 48px; width: 48px; height: 48px; color: #b5cbe6; }
 .combat-portrait[data-affinity="Fire"] { color: #ffad8f; }

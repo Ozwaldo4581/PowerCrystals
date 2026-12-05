@@ -3,6 +3,14 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34D1–D2 — Increment 12 private piles and cross-zone effects
+
+D1–D2 starts at merged PR #20, `6230c95110469641a67a81f59b94d65da601ea03`. Foretell and Fate Cut use a controller-scoped choice after spell payment and applicable automatic protection. The authorized choice binds up to six exact current copies and preserves every unselected copy's order. Bone Mage copies the latest permanent destruction record. Void Horror removes exact definition matches at its surviving victory event. Seraph returns a fresh permanent copy through the combat exit, and reserved Chaos Blade replaces the opposing hand from the current draw pile. [D1–D2 mechanics](docs/INCREMENT_12_COMPLETION.md#shared-mechanics) · [Rules](docs/RULES_OVERRIDES.md#private-pile-choices-and-cross-zone-effects)
+
+The ordinary roster now has **455 cards**, including 235 creatures, 75 items and 145 spells. It includes 166 Common, 151 Uncommon and 138 Rare cards. The runtime has 462 definitions with five named generated forms and the two reserved Specials, Fire Lily and Chaos Blade. Standard recipes, rewards and version 1 profiles retain their existing rules. Five ordinary structural movement and spell-combat candidates remain for D3, with Substitute separately on source hold. [Roster and remaining scope](docs/INCREMENT_12_COMPLETION.md) · [Machine-readable coverage](docs/catalog/implementation-coverage.json)
+
+Catalog validation, the production build and all 2,146 deterministic tests passed. Chromium reproduced the 18 known regression and three known layout failures, and passed all 80 layered checks, 164 individual historical smoke checks across 162 groups, and 24 new desktop and mobile smoke checks. All 200 fixed-recipe replays and 48 obligation replays matched merged C6. The final expansion batches audited 480 matches and 5,454 battles, with committed effects for all five ordinary additions on both sides. [Verification](docs/INCREMENT_12_COMPLETION.md#verification)
+
 ## Prompt 34C6 — Increment 11 finite permanent transformations
 
 C6 starts at merged PR #19, `455463c69c7e7b830f0fdd62df25d7b196392463`. Dragon Egg (`card_14`) pays 100 C and makes one uniform draw from the five documented dragons. Wall Shape (`card_475`) costs 80 C and uses the fixed Defensive form for the target's actual board affinity. The caster chooses one constituent on a dual-affinity target before committing. Both keep the permanent instance and territory, restore printed statistics and clear the old territory status. Rival forecasts score the same legal results on public state. [C6 report](docs/INCREMENT_11_COMPLETION.md#fifth-review--c6-exact-dragon-evolution-and-wall-shape) · [Rules](docs/RULES_OVERRIDES.md#finite-permanent-transformations)

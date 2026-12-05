@@ -17,7 +17,7 @@ export const select = (picker, value) => {
 export const stats = ({ attack, health, maxHealth }) => [attack, health, maxHealth];
 
 export function smokeFixture(cardsById, markup, { assert, equal }) {
-  return function fixture(run, { rng = () => 0, sfx } = {}) {
+  return function fixture(run, { rng = () => 0, sfx, decksById, observeRender } = {}) {
     const root = document.createElement('section');
     for (const id of ['combat-dialog', 'territory-dialog', 'inspector-scroll', 'spell-dialog', 'spells-btn', 'pass-spells-btn',
       'roll-btn', 'end-btn', 'turn-info', 'liquidation-panel']) {
@@ -30,7 +30,7 @@ export function smokeFixture(cardsById, markup, { assert, equal }) {
     const spell = get('spell-dialog');
     const work = [];
     let state;
-    const session = createSession({ cardsById, rng, schedule: callback => work.push(callback), render });
+    const session = createSession({ cardsById, decksById, rng, schedule: callback => work.push(callback), render });
     function render(next) {
       state = next;
       territoryView.reset();
@@ -40,6 +40,7 @@ export function smokeFixture(cardsById, markup, { assert, equal }) {
       get('roll-btn').disabled = !canRoll(state, 'player');
       get('end-btn').disabled = !canEndTurn(state, 'player');
       spellView.render(state);
+      observeRender?.(state, spell);
     }
     const frames = [];
     const combatView = createCombatView(combat, session, cardsById, {

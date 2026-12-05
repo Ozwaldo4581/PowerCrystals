@@ -54,6 +54,11 @@ function playerAction(s, game, cards, rng, exchangePolicy) {
     const { id, options } = s.combatChoice;
     return run('resolve Player combat choice', () => game.chooseCombatOption(id, pick(options).id));
   }
+  const privatePile = game.getPrivatePileDecision(PLAYER);
+  if (privatePile) {
+    return run('resolve Player private pile choice', () =>
+      game.submitPrivatePileChoice(PLAYER, privatePile.id, pick(privatePile.cards).instanceId));
+  }
   if (s.phase === PHASES.PENDING_DEBT && s.tollObligation?.debtor === PLAYER) {
     const market = deriveShareMarket(s);
     const sharesToSell = SHARE_ELEMENTS.map(element => [element,

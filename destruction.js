@@ -3,6 +3,11 @@ import { addFreshHandCard, returnToHand } from './direct-hand-effects.js';
 import { clearStatus, consumeStatus } from './shared-status.js';
 import { applyBankCredit, creatureRuleGates } from './status-rule-gates.js';
 
+/** Read the permanent identity of the latest confirmed death, independently of the resettable count. */
+export function lastDestroyedCreature(state) {
+  return state.destructionHistory?.at(-1)?.instance ?? state.lastDestroyedCreature;
+}
+
 /** Record a confirmed death, preserving the legacy instance ledger for match audits. */
 export function recordCreatureDestruction(state, death, { source, previousStats, defeated }) {
   const { instance } = death;

@@ -24,6 +24,15 @@
         ],
         "discardCount": 0
       }
+    },
+    {
+      "id": "card_256",
+      "name": "Chaos Blade",
+      "kind": "item",
+      "rarity": "Special",
+      "costCrystals": 80,
+      "printedText": "Attack+40 / Health+40 / Hit effect: Opponent player discards entire hand and draws 6 new cards.",
+      "itemType": "Weapon"
     }
   ]
 }

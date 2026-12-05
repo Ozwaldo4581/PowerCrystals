@@ -47,7 +47,7 @@ function destroyHandCard(target, sourceCardId, context) {
 }
 
 function applyCombatStatus(fighters, role, target, id, sourceCardId, context, allowProvisional = false) {
-  if (!fighters[target].alive && !allowProvisional) return null;
+  if (fighters[target].escaped || (!fighters[target].alive && !allowProvisional)) return null;
   if (allowProvisional && !context.explicitlyDestroyed?.(target) && hasStatusTargetingImmunity(fighters[target].cardId)) {
     return { effect: 'status-resisted', target, statusId: id, reason: 'status-targeting-immunity' };
   }
@@ -92,6 +92,20 @@ const transformHit = kind => (fighters, role, target, sourceCardId, context, { a
   });
 };
 
+const returnHitChance = 60;
+const minimumReturnMaxHealth = 50;
+const returnHitEligible = fighter => (fighter.currentMaxHealth ?? fighter.permanentMaxHealth) >= minimumReturnMaxHealth;
+
+function returnHit(fighters, role, target, sourceCardId, context, { attempt }) {
+  const recipient = fighters[target];
+  if (recipient.escaped || context.explicitlyDestroyed?.(target) || !returnHitEligible(recipient)) return null;
+  if (context.checkChance(returnHitChance)) {
+    context.forceHandReturn(target, { sourceRole: role, sourceCardId, attempt, chance: returnHitChance });
+    return null;
+  }
+  return { effect: 'forced-return', target, chance: returnHitChance, succeeded: false };
+}
+
 const creatureHitEffects = Object.freeze({
   card_4: (_fighters, role, target, _source, context, strike) => stealCrystals(role, target, strike.dealt * 2, context),
   card_31: paralysisHit,
@@ -105,6 +119,7 @@ const creatureHitEffects = Object.freeze({
   card_166: statusHit('poison'),
   card_176: paralysisHit,
   card_187: drainHit,
+  card_197: returnHit,
   card_218: paralysisHit,
   card_226: statusHit('confusion', true),
   card_228: (fighters, _role, target) => {
@@ -120,9 +135,14 @@ const creatureHitEffects = Object.freeze({
 
 const equipmentHitEffects = Object.freeze({
   card_249: transformHit('equipment'),
+  card_256: (_fighters, _role, target, source, context) => {
+    const result = context.redrawHand(target, 6, source);
+    return result && { effect: 'redraw-hand', target, ...result };
+  },
   card_302: transformHit('equipment'),
   card_303: (fighters, _role, target) => {
     const defender = fighters[target];
+    if (defender.escaped) return null;
     const before = permanentStats(defender);
     const fromCombatAttack = defender.combatAttack;
     setPermanentAttack(defender, 0, true);
@@ -138,6 +158,7 @@ const creatureInstantDeath = Object.freeze({
   card_138: [80, fighter => hasAffinity(fighter, 'Neutral')],
   card_148: [60, fighter => hasAffinity(fighter, 'Fire')],
   card_149: [80, atMost30Health],
+  card_186: [70],
   card_199: [60, fighter => hasAffinity(fighter, 'Earth')],
 });
 const equipmentInstantDeath = Object.freeze({
@@ -146,7 +167,7 @@ const equipmentInstantDeath = Object.freeze({
 
 const noHitEffects = () => {};
 
-export function reserveSuccessfulHit(fighters, strike, context, noteTransformation) {
+export function reserveSuccessfulHit(fighters, strike, context, noteProvisionalDefeat) {
   if (strike.damageType !== 'physical' || !(strike.dealt >= 1)) return noHitEffects;
   const { role, target, attempt } = strike;
   const fighter = fighters[role];
@@ -158,7 +179,9 @@ export function reserveSuccessfulHit(fighters, strike, context, noteTransformati
     { kind: 'equipment', id: equipment, effect: equipmentStatus ? statusHit(equipmentStatus, true) : equipmentHitEffects[equipment],
       instantDeath: equipmentInstantDeath[equipment] },
   ].filter(({ kind, effect, instantDeath }) => (effect || instantDeath) && !effectsSuppressed(context, role, 'hit', kind));
-  if (noteTransformation && sources.some(({ id }) => hitTransformationTargetId(id))) noteTransformation();
+  if (noteProvisionalDefeat && sources.some(({ id }) => hitTransformationTargetId(id) || (id === 'card_197' && returnHitEligible(targetAtReserve)))) {
+    noteProvisionalDefeat();
+  }
 
   return () => {
     for (const { id: sourceCardId, effect } of sources) {
@@ -167,7 +190,7 @@ export function reserveSuccessfulHit(fighters, strike, context, noteTransformati
     }
     const checked = new Set();
     for (const { kind, id: sourceCardId, instantDeath } of sources) {
-      if (!instantDeath || checked.has(sourceCardId) || context.explicitlyDestroyed?.(target)) continue;
+      if (!instantDeath || fighters[target].escaped || checked.has(sourceCardId) || context.explicitlyDestroyed?.(target)) continue;
       const [chance, condition] = instantDeath;
       if (condition && !condition(fighters[target])) continue;
       checked.add(sourceCardId);
@@ -241,6 +264,13 @@ const equipmentDefeatEffects = Object.freeze({
 const creatureVictoryEffects = Object.freeze({
   card_184: (_fighters, _role, _source, _context, before) =>
     ({ effect: 'permanent-stats', stats: trainPermanentStats(before, growAttackAndMaxHealth) }),
+  card_186: (_fighters, role, source, context, _before, defeated) => {
+    const target = opponent(role);
+    const cardId = defeated?.permanentCardId;
+    if (!cardId) return null;
+    const removed = context.removeMatchingCopies(target, cardId, source);
+    return removed && { effect: 'remove-matching-copies', target, cardId, ...removed };
+  },
   card_201: (fighters, role, source, context) => destroyCombatant(fighters, role, role, source, 'creature', context),
 });
 
@@ -313,14 +343,14 @@ export const hasCombatFollowup = id => [creatureHitEffects, equipmentHitEffects,
   creatureDefeatEffects, equipmentDefeatEffects, creatureVictoryEffects, creatureAfterCombat, equipmentAfterCombat,
   antiRegenerationEffects, armedCreatureEffects].some(registry => Object.hasOwn(registry, id));
 
-function resolveEffect(fighters, role, context, { type, kind, registry }) {
+function resolveEffect(fighters, role, context, { type, kind, registry }, defeated) {
   const fighter = fighters[role];
   const sourceCardId = kind === 'equipment' ? equipmentId(fighter) : fighter.cardId;
   const effect = registry[sourceCardId];
   if (!effect || (type !== 'defeat_effect' && !fighter.alive) || effectsSuppressed(context, role, type, kind)) return;
   if ((type === 'after_combat' || type === 'defeat_effect') && context.afterCombatBlocked?.(role, type, kind)) return;
 
-  const result = effect(fighters, role, sourceCardId, context, permanentStats(fighter));
+  const result = effect(fighters, role, sourceCardId, context, permanentStats(fighter), defeated);
   if (!result) return;
   const { stats, ...details } = result;
   const event = { type, role, sourceCardId, ...details };
@@ -352,8 +382,8 @@ export function resolveDefeatEffects(fighters, role, context) {
   resolveEffect(fighters, role, context, { type: 'defeat_effect', kind: 'equipment', registry: equipmentDefeatEffects });
 }
 
-export function resolveVictoryEffects(fighters, role, context) {
-  resolveEffect(fighters, role, context, { type: 'victory_effect', kind: 'creature', registry: creatureVictoryEffects });
+export function resolveVictoryEffects(fighters, role, context, defeated) {
+  resolveEffect(fighters, role, context, { type: 'victory_effect', kind: 'creature', registry: creatureVictoryEffects }, defeated);
 }
 
 export function resolveAntiRegeneration(fighters, role, context) {
@@ -384,6 +414,18 @@ export function combatFollowupText(event, fighters, cardNameById) {
     case 'status-resisted': return `${recipient}’s innate protection prevented ${source} from applying ${statusDefinition(statusId)?.name ?? statusId}.`;
     case 'destroy-hand-card': return `${source} destroyed ${(cardId && cardNameById?.(cardId)) || 'a card'} in ` +
       `${role === target ? 'its controller’s' : 'the opposing'} hand.`;
+    case 'remove-matching-copies': {
+      const name = cardNameById?.(cardId) ?? cardId;
+      const handCount = event.handRemoved.length, pileCount = event.pileRemoved;
+      if (handCount + pileCount === 0) return `${source} found no matching ${name} copies in the opposing hand or draw pile.`;
+      return `${source} removed ${handCount} ${name} ${handCount === 1 ? 'copy' : 'copies'} from the opposing hand ` +
+        `and ${pileCount} from the remaining draw pile.`;
+    }
+    case 'redraw-hand': {
+      const discarded = event.discarded.length, drawn = event.drawn.length;
+      return `${source} made the opponent discard their entire ${discarded}-card hand and draw ${drawn} ${drawn === 1 ? 'card' : 'cards'}.`;
+    }
+    case 'forced-return': return `${source}’s forced-return check failed against ${recipient}.`;
     case 'crystals': return `${source} earned its controller ${amount} C from damage received.`;
     case 'crystal-gain': return `${source} earned its controller ${amount} C.`;
     case 'steal-crystals': return `${source} stole ${amount} C from ${recipient}’s controller.`;
