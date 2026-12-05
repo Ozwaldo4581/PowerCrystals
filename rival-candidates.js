@@ -7,11 +7,11 @@ import { SHARE_ELEMENTS, MAX_SHARE_PURCHASE } from './shares.js';
 
 export const R = 'rival', P = 'player';
 
-export function loadouts(participant, fighter, cards, unique = false, state) {
+export function loadouts(participant, fighter, cards, unique = false, state, status = fighter.combatStatus) {
   const options = [null], seen = new Set();
   for (const { instanceId, cardId } of participant.hand) {
     if (unique && seen.has(cardId)) continue;
-    const check = checkEquipment(participant, fighter.cardId, instanceId, cards, state);
+    const check = checkEquipment(participant, fighter.cardId, instanceId, cards, state, status);
     if (check.ok) { options.push(check.equipment); seen.add(cardId); }
   }
   return options;

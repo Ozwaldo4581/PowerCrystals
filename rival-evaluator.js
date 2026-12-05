@@ -6,6 +6,7 @@ import { movementDirectionOptions, movementRollRule } from './movement-status.js
 import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
 import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatSetupOutcomes,
   equipmentReturnDestination, prepareCombat, resolveCombat } from './combat.js';
+import { combatAttackBlockReason, combatEffectSuppressed, combatSuppressionSource } from './combat-abilities.js';
 import { poisonDamage } from './combat-hostile-status.js';
 import { combatChanceOutcomes, combatDrawCount } from './combat-events.js';
 import { applyCombatShareGrants } from './combat-victory-shares.js';
@@ -16,7 +17,8 @@ import { candidates, commandCandidates, loadouts, R, P } from './rival-candidate
 import { quoteCardUseRequirements } from './card-use-requirements.js';
 import { statusAtProjectedRoll as statusAtRoll, statusDefinition } from './shared-status.js';
 import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
-import { boardEffectDamage, creatureCardUseReason, deploymentRequirements, invasionBlockReason, territoryLevelChangeReason, tollShareCredit } from './status-rule-gates.js';
+import { boardEffectDamage, creatureCardUseReason, deploymentRequirements, enteringCombatStatus,
+  invasionBlockReason, territoryLevelChangeReason, tollShareCredit } from './status-rule-gates.js';
 import { combatStatusModifiers, deployedCombatModifier } from './combat-stat-abilities.js';
 import { activeGlobalEffects, combatModifierSources } from './deployed-effects.js';
 import { handCardUse, quoteCardCost } from './card-costs.js';
@@ -76,28 +78,33 @@ function guardedStats(c, territoryStatus, playerStatus, weight) {
 
 function guard(t, id, cards, s, globals) {
   const { creature: c, element, level, owner } = t, def = cards[c.instance.cardId];
-  const terrainHealth = defenderTerrainHealth(def, element, level, t.status);
+  const fighter = { cardId: c.instance.cardId, combatStatus: t.status };
+  const effectFree = Boolean(combatSuppressionSource({ invader: {}, defender: fighter }));
+  const effectContext = { ...fighter, combatEffectsDisabled: effectFree };
+  const terrainHealth = defenderTerrainHealth(def, element, level, t.status, { effectFree });
   const status = s.participants[owner].status;
-  const stats = guardedStats(c, t.status, status, durationWeight(s, owner, status));
-  if (globals.has('combat-modifier')) {
-    const fighter = { ...def, cardId: c.instance.cardId, instanceId: c.instance.instanceId };
-    for (const { cardId } of combatModifierSources(s, fighter, 'defender')) {
+  const stats = effectFree ? { attack: c.attack, health: c.health } : guardedStats(c, t.status, status, durationWeight(s, owner, status));
+  if (!effectFree && globals.has('combat-modifier')) {
+    const deployedFighter = { ...def, ...fighter, instanceId: c.instance.instanceId };
+    for (const { cardId } of combatModifierSources(s, deployedFighter, 'defender')) {
       for (const { changes, value } of deployedCombatModifier(cardId).modifiers) {
         for (const stat of Object.keys(changes)) stats[stat] = Math.max(0, stats[stat] + value);
       }
     }
   }
-  const { attack, health } = stats;
+  const { health } = stats;
+  const attack = combatAttackBlockReason(effectContext) ? 0 : stats.attack;
   const aid = creatureNeighbors(id).filter(i => territoryOwner(s, i) === owner).length;
-  const ability = globals.has('defending-first-strike') || [ABILITY.FIRST_STRIKE, ABILITY.PHYSICAL_IMMUNITY, ABILITY.PHYSICAL_REDUCTION,
-    ABILITY.CREATURE_ASSIST, ABILITY.REGENERATES].some(a => hasAbility(c.instance.cardId, a));
+  const ability = !effectFree && (globals.has('defending-first-strike') ||
+    (!combatEffectSuppressed(effectContext, 'creature') && [ABILITY.FIRST_STRIKE, ABILITY.PHYSICAL_IMMUNITY, ABILITY.PHYSICAL_REDUCTION,
+      ABILITY.CREATURE_ASSIST, ABILITY.REGENERATES].some(a => hasAbility(c.instance.cardId, a))));
   const target = { state: s, target: id, kind: 'creature', channel: 'spell' };
   const protectedTarget = !checkStatusTarget(target).ok;
   const protectedHealth = Boolean(territoryProtectionReason(s, id, 'damage'));
   const protection = (protectedTarget ? 12 : 0) + (protectedHealth ? 8 : 0) +
     (!checkStatusTarget({ ...target, appliesStatus: true }).ok && !protectedTarget ? 5 : 0);
   const guardStrength = health + attack * W.strengthAttack + terrainHealth + (ability ? W.abilityGuard : 0) + aid * W.strengthNeighbor;
-  return { strength: guardStrength, bonus: W.defenderHealth * health + W.guardAttack * attack + protection +
+  return { effectFree, strength: guardStrength, bonus: W.defenderHealth * health + W.guardAttack * attack + protection +
     (terrainHealth ? W.defenseAffinity : 0) + (ability ? W.abilityGuard : 0) };
 }
 
@@ -139,11 +146,12 @@ function forecastDestinations(s, pid, startId = s.participants[pid].position) {
 
 function hostileStatusCost(tile, land, canInvade, exposed, handSize) {
   const exposure = exposed ? .75 : canInvade ? .35 : .12;
-  const { health, maxHealth } = tile.creature;
+  const { attack, health, maxHealth } = tile.creature;
   const stake = land.value * .65 + land.toll * W.tollReturn + W.lostCreature;
   switch (tile.status?.id) {
     case 'death-sentence': return stake * exposure;
     case 'poison': return stake * exposure * clamp01(poisonDamage(maxHealth) / Math.max(1, health));
+    case 'confusion': return stake * exposure * clamp01(Math.floor(attack * 3 / 10) / Math.max(1, health));
     case 'hunger-curse': return UNKNOWN_DRAW_VALUE * Math.min(handSize, 3) * exposure;
     default: return 0;
   }
@@ -159,7 +167,7 @@ function boardValue(s, econ, cards) {
     playerStatusValue(s, R, econ, cards) - W.rivalDenial * playerStatusValue(s, P, econ, cards) +
     deployedGlobalValue(s, econ, cards, globals);
   for (const [key, land] of Object.entries(econ.territories)) {
-    const id = Number(key), { strength, bonus } = guard(s.territories[id], id, cards, s, globals);
+    const id = Number(key), { strength, bonus, effectFree } = guard(s.territories[id], id, cards, s, globals);
     const enemy = s.participants[other(land.owner)];
     const canInvade = !invasionBlockReason(s, enemy.id, id);
     const canDeploy = !creatureCardUseReason(enemy);
@@ -171,7 +179,8 @@ function boardValue(s, econ, cards) {
     const lock = s.areaStatuses?.['land-lock'] ?? (freeze?.id === 'land-freeze' ? freeze : null);
     const growth = s.territories[id].level < 5 && territoryLevelChangeReason(s, id, 1) ? 17 * durationWeight(s, land.owner, lock) : 0;
     const status = s.territories[id].status;
-    const statusCost = status ? hostileStatusCost(s.territories[id], land, canInvade, exposed, s.participants[land.owner].hand.length) : 0;
+    const statusCost = status && !effectFree ?
+      hostileStatusCost(s.territories[id], land, canInvade, exposed, s.participants[land.owner].hand.length) : 0;
     const asset = W.futureLapLand + bonus + land.toll * W.tollReturn - land.value * risk - growth - statusCost;
     total += land.owner === R ? asset : -W.rivalDenial * asset;
     if (status?.id === 'death-bounty') {
@@ -554,8 +563,8 @@ function equipmentRecovery(destination, handSize) {
 // and persistent Health, before charging the contemplated equipment.
 export function equipmentPlan(s, battle, role, cards) {
   const enemyRole = role === 'invader' ? 'defender' : 'invader';
-  const own = loadouts(s.participants[R], battle[role], cards, false, s);
-  const replies = loadouts(s.participants[P], battle[enemyRole], cards, true, s);
+  const own = loadouts(s.participants[R], battle[role], cards, false, s, enteringCombatStatus(battle, role));
+  const replies = loadouts(s.participants[P], battle[enemyRole], cards, true, s, enteringCombatStatus(battle, enemyRole));
   const wallet = s.participants[R].crystals, shapes = new Map();
   const originalTile = s.territories[battle.spaceId];
   let baseEconomy;

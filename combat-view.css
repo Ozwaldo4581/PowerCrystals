@@ -42,6 +42,7 @@
 .combat-portrait[data-affinity="Earth"] { color: #a9dfaa; }
 .combat-portrait[data-affinity="Air"] { color: #d2bbff; }
 .combat-affinity { font-size: 12px; color: #bacadd; }
+.combat-status-label { display: block; width: fit-content; margin-top: 4px; padding: 1px 6px; border: 1px solid #aa9265; border-radius: 4px; color: #f7dda3; font-size: 12px; font-weight: 700; }
 .combat-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 9px 0; }
 .combat-stats > div, .combat-pool-label { display: flex; justify-content: space-between; gap: 4px; align-items: baseline; }
 .combat-stats dt, .combat-pool-label { color: #ced9e9; font-size: 12px; }

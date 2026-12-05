@@ -24,8 +24,19 @@ export function deploymentRequirements(state, definition) {
   return hasGlobalEffect(state, 'summon-requirements') ? undefined : definition.summonRequirements;
 }
 
+export const isParalyzed = status => status?.id === 'paralysis';
+export const hasBareKnuckles = status => status?.id === 'bare-knuckles';
+
+export function enteringCombatStatus(battle, role) {
+  return battle[role].combatStatus ?? (role === 'defender' ? battle.territoryStatus : undefined);
+}
+
+export function equipmentSelectionBlockReason(status) {
+  return isParalyzed(status) ? 'Paralysis prevents choosing equipment.' : null;
+}
+
 export function activatedAbilityBlockReason(state, territory) {
-  if (territory.status?.id === 'paralysis') return 'Paralysis prevents activated abilities.';
+  if (isParalyzed(territory.status)) return 'Paralysis prevents activated abilities.';
   return hasGlobalEffect(state, 'silence') ? 'Silence Stone prevents activated abilities.' : null;
 }
 

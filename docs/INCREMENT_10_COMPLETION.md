@@ -278,3 +278,97 @@ Each paid response observed in these runs created one ordered obligation for its
 | B4 equipment conflicts | Original-source ordering, live slot protection, destruction, theft, gifting and replacement before preparation. |
 
 B3 should wire the remaining status sources and suppression checks through their documented phases and then rerun the strike, source-controller and settlement fixtures under those effects. The response resolver still needs the current combatant and status snapshots after suppression and before damage, and B1's reserved effects still need resolution before death confirmation. [Expansion sequence](CARD_EXPANSION_PLAN.md#10-extend-the-ordered-combat-event-pipeline) · [GDD combat sequence](Power_Crystals_GDD_v1_2.md#resolving-each-hit)
+
+## B3 cross-phase statuses and combat suppression
+
+B3 starts at `a84e0cf85aa26f74e3208e3eac7577023c72c86d`, the merged head of PR #12 on `main`. The B2 development head was `612e76b2415664835e126b9aef9b94dc1c9a335f`. The ordinary pool grows from 400 to **408 cards**. The rules retain both original 50-card recipes, the stable card and deck IDs, version 1 profiles, saved collections and decks, nine uniform victory draws, the 5,000 Total Power target, landing-only Exchange, current audio settings and manual combat dismissal. [Rules overrides](RULES_OVERRIDES.md) · [Coverage](catalog/implementation-coverage.json)
+
+### B3 activation
+
+| Card | Stable ID | Kind | Rarity | Released behavior |
+| --- | --- | --- | --- | --- |
+| Flying Claw | `card_31` | Creature | Uncommon | Applies Paralysis on an eligible physical Hit and transfers that effect and printed stats as an Equipment creature. |
+| Web Spider | `card_54` | Creature | Uncommon | Applies Paralysis on an eligible physical Hit and gains Terrain Bond on normal placement. |
+| Alchemist | `card_124` | Creature | Rare | Applies Paralysis with a 50 C ordinary activated ability. |
+| Sea Monk | `card_139` | Creature | Rare | Defensive and suppresses applicable combat effects for both sides while eligible. |
+| Winged Duelist | `card_218` | Creature | Uncommon | First strike and Paralysis on an eligible physical Hit. |
+| Riddle Sphinx | `card_226` | Creature | Rare | Applies Confusion on an eligible physical Hit and grants other eligible deployed Earth combatants Health −10 in preparation. |
+| Bare Knuckles | `card_371` | Spell | Uncommon | Applies persistent effect-free combat status and grants Extra cast. |
+| Stun Curse | `card_418` | Spell | Uncommon | Applies persistent Paralysis and grants Extra cast. |
+
+The pool contains 204 creatures, 64 items and 140 spells, with 153 Common, 135 Uncommon and 120 Rare cards. Headsman and Banshee remain the B1 releases. Timed Bounty remains the B2 release. Fire Lily retains its separate explicit Rival availability and stays outside the production Rival recipe and reward pool. [B3 definitions](../assets/power-crystals-expansion-j.json) · [Roster audit](CARD_IMPLEMENTATION_STATUS.md#prompt-34b3-activation)
+
+### B3 mechanics
+
+- The shared status slot handles application, replacement and persistence. Paralysis blocks ordinary equipment selection and activation. Combat checks it at preparation and at each remaining attack opportunity, including a consecutive strike. A double-striker can use both strikes when its Paralysis is replaced before its opportunity. Mid-battle Paralysis preserves the committed equipment and its benefits where eligible. Structural status immunity, normal-placement Status, Quick action, movement clearing and external global auras retain their individual rules. The deployed Earth modifier remains active when Riddle Sphinx itself is paralyzed, as an external aura for the other combatant. Sleep continues to disable toll. [Rule gates](../status-rule-gates.js) · [Combat preparation](../combat-preparation.js) · [Status applications](../status-spell-effects.js)
+- A physical strike reserves eligible Hit effects after calculating damage and prevention. Damage, reflection and recoil resolve before the reserved effects, then Instant Death checks and confirmed deaths. Confusion recoil uses the actual physical or numerical scroll damage of each strike and consumes temporary Health before exposed base Health. A reserved healing effect can rescue a provisionally defeated source. The recoil death identifies its self-damage source separately from the status applier. Riddle Sphinx's lethal setup modifier uses the existing preparation source-controller record. Ferryman's 2 C per prevented point still takes precedence when Paid Shield also qualifies. [Combat resolver](../combat.js) · [Combat effects](../combat-followups.js) · [Combat checkpoints](../combat-events.js)
+- Bare Knuckles and an eligible Sea Monk disable combat abilities, defensive responses, equipment benefits, combat statuses and combat-end effects. Paralysis can prevent Sea Monk from starting suppression. Combat can latch suppression for the rest of a battle when a later form supplies that effect. Permanent stats, ordinary terrain, adjacency and committed costs carry through the fight. The existing destruction ledger, Health cleanup, final owner, landing toll and mandatory continuations still settle. Timed Bounty remains exactly once per qualifying opposing death in ordinary combat. Its player combat-status payout is suppressed in effect-free combat. Paralysis alone leaves its payout rule eligible. [Rules detail](RULES_OVERRIDES.md#cross-phase-statuses-and-combat-suppression) · [Settlement](../rules.js) · [Destruction ledger](../destruction.js)
+- Rival forecasts use the same combat and equipment gates, public status snapshots, legal spell and activation targets, and bounded outcome enumeration without sampling live RNG. The combat view shows the effect-free source, skipped attack opportunities, committed status applications and recoil. Equipment selection explains when Paralysis allows only Pass and when committed equipment benefits will be suppressed. [Rival forecast](../rival-evaluator.js) · [Combat playback](../combat-view.js)
+
+### B3 verification
+
+Catalog validation checked 487 master definitions, 367 references, all 408 ordinary registrations, reserved Fire Lily and both fixed recipes. All **1,517 deterministic tests** passed, including the 1,443 carried tests from the exact B2 checkout. The 74 additions exercise both controllers, including paid and automatic protections, ordered Hit reservations, terrain and adjacency, the late Sea Monk suppression latch, lethal recoil and preparation provenance, hand overflow, final toll, and Rival's public forecasts. [Combat fixtures](../scripts/expansion-increment-10-b3-combat.test.mjs) · [Status and command fixtures](../scripts/expansion-increment-10-status-commands.test.mjs) · [Settlement fixtures](../scripts/expansion-increment-10-b3-settlement.test.mjs) · [Rival fixtures](../scripts/expansion-increment-10-b3-rival.test.mjs)
+
+#### Production build and Chromium
+
+Vite 7.3.8 built 174 modules in B2 and B3. Chromium 156.0.8078.79 reproduced the exact 18 known regression failures and three layout failures, with zero uncaught page errors. The regression messages matched after normalizing generated card copy IDs in two cases. Launch, pass, roll, cancel and confirm concession, rematch and byte-for-byte profile retention passed on desktop, mobile portrait and mobile landscape. [Known failure identities](#known-baseline-failures) · [Regression runner](../verification.html) · [Layout checks](../layout-checks.html)
+
+| Check | Exact merged B2 | B3 |
+| --- | --- | --- |
+| Regression runner, 32 suites | 524 passed, 18 known failures | 524 passed, same 18 failures |
+| Layout | 23 passed, three known failures | 23 passed, same three failures |
+| Inspection at two desktop sizes | 68 passed | 68 passed |
+| Deployment | 4 passed | 4 passed |
+| Layered combat | 48 passed | 48 passed |
+| Carried targeted production smoke | 42 passed | 42 passed |
+| New targeted production smoke | — | 18 passed |
+
+The carried smoke scenarios were reconstructed from the B1 and B2 reports. An isolated browser fixture supplied initial state and drove the shipped controls at 1280×720 and 393×852. The nine new scenarios ran at both sizes and covered Winged Duelist's skipped counterattack, Stun Curse and Bare Knuckles Extra cast, spent equipment under suppression, Riddle Sphinx's visible Confusion and recoil, Alchemist's fee and activation gate, active and paralyzed Sea Monk, Web Spider's placement Status, Flying Claw's equipment transfer, and Stone Giant's resistance message. The separate manual Play checklists were outside these runs. [Carried smoke scope](#b2-production-chromium) · [Layered combat checks](../layered-combat-view-checks.html)
+
+#### Fixed-recipe and obligation comparisons
+
+All 200 Node fixed-recipe replays matched the exact merged B2 terminal gameplay records and per-match metrics, including winner, ending reason, turns, actions and power. The canonical comparison normalizes only generated match and card-copy identities. Production Chromium independently matched all 200 serialized replay results and metrics. Both 24-match obligation and protection batches matched B2's terminal records, per-match metrics and settlement summaries. The fixed recipes and the seeded coverage Player and production Rival policies carry forward. [Match simulation](../match-simulation.js) · [Obligation runner](../scripts/simulate-increment-9.mjs)
+
+| Starting seed | Fixed replays | Player / Rival wins | Ending reason |
+| ---: | ---: | ---: | --- |
+| `20270701` | 100 | 2 / 98 | 100 Base |
+| `4294967246` | 100 | 4 / 96 | 100 Base |
+
+| Starting seed | Obligation matches | Player / Rival wins | Bank payments P / R | Guard cancellations P / R | Liquidations P / R | Bankruptcies P / R |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `20270701` | 24 | 0 / 24 | 36 / 82 | 18 / 0 | 127 / 31 | 14 / 0 |
+| `4294967246` | 24 | 1 / 23 | 43 / 78 | 26 / 0 | 131 / 46 | 16 / 0 |
+
+#### Seeded expansion simulations
+
+Two 240-match batches used test-only 50-card recipes, the exploratory Player policy and the production Rival. All 480 matches passed gameplay and committed-event audits and ended at Base. Player and Rival wins were 7 / 233 from seed `20270701` and 2 / 238 from seed `4294967246`. The wins describe exploratory coverage with these recipes. Both participants drew and used all eight additions and fought with all six creatures in each batch. [B3 simulation runner](../scripts/simulate-increment-10-b3.mjs) · [Gameplay audit](../simulation-audit.js)
+
+| Card | Committed effect across both batches | Player | Rival |
+| --- | --- | ---: | ---: |
+| Flying Claw | Paralysis Hit as fighter | 54 | 22 |
+| Flying Claw | Paralysis Hit as equipment | 29 | 57 |
+| Web Spider | Terrain Bond entry | 409 | 479 |
+| Web Spider | Paralysis Hit | 131 | 164 |
+| Alchemist | Paralysis from activation | 143 | 10 |
+| Sea Monk | Effect-free combat as defender | 48 | 122 |
+| Winged Duelist | Paralysis Hit | 89 | 103 |
+| Riddle Sphinx | Confusion Hit | 61 | 96 |
+| Bare Knuckles | Persistent status application | 464 | 35 |
+| Bare Knuckles | Effect-free combat activation, by caster | 96 | 16 |
+| Stun Curse | Paralysis from spell | 498 | 11 |
+
+The two batches observed 45 Player and 261 Rival skipped strikes from Paralysis, including nine and 23 affected multi-strike opportunities. The audit recorded 19 and 16 status Hits after partial prevention, four and 21 physical recoil packets, and four and six confirmed recoil deaths. It also recorded 81 and 73 nonlethal Earth Health reductions received, 20 and 85 qualifying Timed Bounty awards, and 121 paid Player equipment uses in effect-free combat. The Rival passed on equipment in those battles. The ledger audit checked each Bounty award against its qualifying death and verified that self-inflicted recoil and effect-free combat produced no award. [Committed event audit](../scripts/simulate-increment-10-b3.mjs)
+
+Numerical scroll recoil, consecutive recoil, recoil to temporary Health, lethal Riddle Sphinx preparation damage, and Sea Monk on the invader side were covered by focused fixtures. The seeded runs observed none of those cases. Sea Monk's Defensive restriction prevents ordinary hand invasion and movement. [GDD Defensive rule](Power_Crystals_GDD_v1_2.md#keyword-and-status-reference)
+
+### B3 remaining work
+
+| Card or stage | Dependency |
+| --- | --- |
+| Ancient Bones (`card_22`), Rat Bones (`card_30`), Ashbird (`card_95`) | Increment 11 replacement handling. |
+| Rakshasa (`card_175`), Tithe Pike (`card_281`) | Resumable combat-time controller choices. |
+| Coal Golem (`card_70`), Pyre Hound (`card_83`), Solitude Stone (`card_38`), Substitute (`card_438`) | The existing explicit source decisions. |
+| Scatter Scroll (`card_257`) | Increment 12 displacement and continuation. |
+| Unsupported generated forms and reserved Special cards | Supported named generation or explicit Rival recipe eligibility, as applicable. |
+
+B4 depends on preserving the original revealed sources while the current equipment slots change. Run the four original-source stages in order, prevent a consumed source from acting again, and evaluate current-slot protections before destruction, transfer or replacement. Keep paid equipment tied to its committed copy through forecasts, combat playback and return or consumption. Retest effect-free preparation, Paralysis, the paid response queue and final settlement against each equipment conflict. [Equipment conflict rules](Power_Crystals_GDD_v1_2.md#before-combat-equipment-conflicts) · [Expansion sequence](CARD_EXPANSION_PLAN.md#10-extend-the-ordered-combat-event-pipeline)

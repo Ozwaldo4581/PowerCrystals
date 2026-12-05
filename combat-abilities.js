@@ -1,4 +1,6 @@
 import { affinityLabel, matchesAnyAffinity } from './affinities.js';
+import { enteringCombatStatus, hasBareKnuckles, isParalyzed } from './status-rule-gates.js';
+import { combatRoles } from './combat-events.js';
 
 export const ABILITY = Object.freeze({ DEFENSIVE: 'defensive', FIRST_STRIKE: 'first_strike',
   INVASION_ATTACK: 'invasion_attack', CRITICAL_HIT: 'critical_hit', PHYSICAL_IMMUNITY: 'physical_immunity',
@@ -9,7 +11,7 @@ export const ABILITY = Object.freeze({ DEFENSIVE: 'defensive', FIRST_STRIKE: 'fi
   SCROLL_REFLECTION: 'scroll_reflection', PHYSICAL_REFLECTION: 'physical_reflection', PAID_IMMUNITY: 'paid_immunity',
   ABSORPTION: 'absorption', TERRAIN_COMPATIBILITY: 'terrain_compatibility', NO_LAP_RECOVERY: 'no_lap_recovery',
   LAP_ATTACK_GROWTH: 'lap_attack_growth', ASSIST_MAX_HEALTH_GROWTH: 'assist_max_health_growth',
-  RETURN_EQUIPPED_ITEMS_TO_DECK: 'return_equipped_items_to_deck' });
+  RETURN_EQUIPPED_ITEMS_TO_DECK: 'return_equipped_items_to_deck', EFFECT_FREE_COMBAT: 'effect_free_combat' });
 
 export const INITIATIVE = Object.freeze({ LAST: -1, ORDINARY: 0, FIRST: 1 });
 
@@ -35,6 +37,7 @@ const abilitiesByCard = {
   card_26: { [ABILITY.DEFENSIVE]: true },
   card_27: { [ABILITY.DEFENSIVE]: true },
   card_28: { [ABILITY.DEFENSIVE]: true },
+  card_31: { [ABILITY.EQUIPMENT_CREATURE]: Object.freeze({ hitStatus: 'paralysis' }) },
   card_32: { [ABILITY.SCROLL_REFLECTION]: true, [ABILITY.EQUIPMENT_CREATURE]: Object.freeze({ scrollReflection: true }) },
   card_33: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.EQUIPMENT_CREATURE]: Object.freeze({ firstStrike: true }) },
   card_34: { [ABILITY.INTRINSIC_SCROLL]: 20, [ABILITY.EQUIPMENT_CREATURE]: Object.freeze({ scrollAttack: 20 }) },
@@ -82,6 +85,7 @@ const abilitiesByCard = {
   card_134: { [ABILITY.SCROLL_CRITICAL]: true },
   card_137: { [ABILITY.PHYSICAL_IMMUNITY]: opponentStat('permanentMaxHealth', 'atLeast', 50) },
   card_138: { [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities('Neutral') },
+  card_139: { [ABILITY.DEFENSIVE]: true, [ABILITY.EFFECT_FREE_COMBAT]: true },
   card_142: { [ABILITY.CRITICAL_HIT]: opponentAffinities('Fire') },
   card_143: { [ABILITY.DEFENSIVE]: true },
   card_144: { [ABILITY.LAST_STRIKE]: true },
@@ -116,6 +120,7 @@ const abilitiesByCard = {
   card_214: { [ABILITY.FIRST_STRIKE]: true },
   card_216: { [ABILITY.FIRST_STRIKE]: true },
   card_217: { [ABILITY.TERRAIN_BYPASS]: true },
+  card_218: { [ABILITY.FIRST_STRIKE]: true },
   card_219: { [ABILITY.CRITICAL_HIT]: opponentAffinities('Neutral'), [ABILITY.REGENERATES]: true },
   card_220: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.SCROLL_IMMUNITY]: true },
   card_231: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.SCROLL_CRITICAL]: true },
@@ -133,6 +138,32 @@ const abilitiesByCard = {
 
 export const getCreatureAbility = (cardId, ability) => abilitiesByCard[cardId]?.[ability];
 export const hasAbility = (cardId, ability) => Boolean(getCreatureAbility(cardId, ability));
+
+export function combatSuppressionSource(battle) {
+  for (const role of combatRoles) {
+    const status = enteringCombatStatus(battle, role);
+    if (hasBareKnuckles(status)) {
+      return Object.freeze({ role, kind: 'status', statusId: status.id, cardId: status.sourceCardId ?? 'card_371', appliedBy: status.appliedBy });
+    }
+  }
+  for (const role of combatRoles) {
+    const fighter = battle[role];
+    if (hasAbility(fighter.cardId, ABILITY.EFFECT_FREE_COMBAT) && !isParalyzed(enteringCombatStatus(battle, role)) && fighter.alive !== false) {
+      return Object.freeze({ role, kind: 'creature', cardId: fighter.cardId });
+    }
+  }
+  return null;
+}
+
+export function combatEffectSuppressed(fighter, source) {
+  return Boolean(fighter.combatEffectsDisabled || (source === 'creature' && isParalyzed(fighter.combatStatus)));
+}
+
+export const combatEquipmentForEffects = fighter => combatEffectSuppressed(fighter, 'equipment') ? null : fighter.equipment;
+export const effectiveCreatureAbility = (fighter, ability) =>
+  combatEffectSuppressed(fighter, 'creature') ? undefined : getCreatureAbility(fighter.cardId, ability);
+export const combatAttackBlockReason = fighter =>
+  !combatEffectSuppressed(fighter, 'status') && isParalyzed(fighter.combatStatus) ? 'paralysis' : null;
 
 export function combatInitiative(cardId, equipment, { creatureStatusRank, playerStatusRank, defendingFirstStrike } = {}) {
   const intrinsicFirstStrike = hasAbility(cardId, ABILITY.FIRST_STRIKE);
@@ -156,16 +187,18 @@ export const combatAttackCount = (cardId, equipment) =>
   hasAbility(cardId, ABILITY.ATTACKS_TWICE) || equipment?.attacksTwice ? 2 : 1;
 
 export const blocksScrollPayload = fighter =>
-  hasAbility(fighter.cardId, ABILITY.SCROLL_IMMUNITY) || Boolean(fighter.equipment?.scrollImmunity);
+  Boolean(effectiveCreatureAbility(fighter, ABILITY.SCROLL_IMMUNITY) || combatEquipmentForEffects(fighter)?.scrollImmunity);
 
 export function combatScroll(fighter) {
-  if (fighter.equipment) {
-    const status = fighter.equipment.scrollStatus;
+  if (combatAttackBlockReason(fighter)) return null;
+  const equipment = combatEquipmentForEffects(fighter);
+  if (equipment) {
+    const status = equipment.scrollStatus;
     if (status) return { status, source: 'equipment' };
-    const attack = fighter.equipment.scrollAttack;
+    const attack = equipment.scrollAttack;
     return attack != null ? { attack, source: 'equipment' } : null;
   }
-  const intrinsic = getCreatureAbility(fighter.cardId, ABILITY.INTRINSIC_SCROLL);
+  const intrinsic = effectiveCreatureAbility(fighter, ABILITY.INTRINSIC_SCROLL);
   if (intrinsic == null) return null;
   return { attack: intrinsic === 'baseAttack' ? fighter.permanentAttack : intrinsic, source: 'intrinsic' };
 }

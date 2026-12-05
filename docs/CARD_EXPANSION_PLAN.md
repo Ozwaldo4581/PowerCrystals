@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–9 and the first two Increment 10 releases are implemented. B1 extends ordered combat events. B2 adds ordered defensive responses and Timed Bounty, bringing the ordinary catalog to 400 cards. The later Increment 10 releases cover cross-phase statuses and equipment conflicts. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 report](INCREMENT_10_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
+Increments 1–9 and the first three Increment 10 releases are implemented. B1 extends ordered combat events. B2 adds ordered defensive responses and Timed Bounty. B3 adds cross-phase statuses and effect-free combat, bringing the ordinary catalog to 408 cards. B4 covers equipment conflicts. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 report](INCREMENT_10_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–9 and the first two Increment 10 releases are implemented. B1 ext
 
 ## Recommended increments
 
-Counts through B2 record actual ordinary card activations. Pending counts carry the original projections, which depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
+Counts through B3 record actual ordinary card activations. Pending counts carry the original projections, which depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -24,7 +24,7 @@ Counts through B2 record actual ordinary card activations. Pending counts carry 
 | 7 | Wire entry actions, global gates and price rules ✓ | 24 | — |
 | 8 | Complete bounded combat follow-ups ✓ | 25 | — |
 | 9 | Generalize economy obligations and the card-cost lifecycle ✓ | 0 | — |
-| 10 | Extend the ordered combat event pipeline | 26 active in B1, ten in B2, 24 original candidates pending | Fire Lily supported, Doomsayer pending |
+| 10 | Extend the ordered combat event pipeline | 26 active in B1, ten in B2, eight in B3, 16 original candidates pending | Fire Lily supported, Doomsayer pending |
 | 11 | Implement typed forms and replacement | 26 | 5 named forms |
 | 12 | Extend hand, deck and conditional action systems | 11 pending (1 source hold) | 2 Rival-only |
 | 13 | Finish shared global rules and cross-system cards | 4 (1 source hold) | — |
@@ -296,13 +296,13 @@ The 42 remaining projected cards plus Cutthroat, Storm Lord and Rune Mage are ac
 
 Implement in focused, dependency-ordered slices. First define strike, death and reserved-territory checkpoints and source attribution. Add the ordered attack responses through those checkpoints and route paid immunity to the shared obligation queue. Wire cross-phase status hooks at their documented checkpoints, then add the original-source equipment conflict stage before stat preparation. Verify combinations and enable cards only after their complete behavior passes. [Increment 10 implementation sequence](INCREMENT_9_COMPLETION.md#increment-10-implementation-sequence)
 
-B1 activates 23 candidates from the ordered-event group, Headsman and Banshee from the status group, and Gravestone ahead of Increment 12. B2 activates the nine defensive response candidates and Timed Bounty. The remaining ordered-event cards depend on combat-time controller choices or the replacement stage. Ancient Bones, Rat Bones and Ashbird require the replacement stage planned for Increment 11. [Increment 10 report](INCREMENT_10_COMPLETION.md#b2-remaining-work) · [Coverage](catalog/implementation-coverage.json)
+B1 activates 23 candidates from the ordered-event group, Headsman and Banshee from the status group, and Gravestone ahead of Increment 12. B2 activates the nine defensive response candidates and Timed Bounty. B3 activates the eight remaining status candidates. The remaining ordered-event cards depend on combat-time controller choices or the replacement stage. Ancient Bones, Rat Bones and Ashbird require the replacement stage planned for Increment 11. [Increment 10 report](INCREMENT_10_COMPLETION.md#b3-remaining-work) · [Coverage](catalog/implementation-coverage.json)
 
-| Shared mechanic | Needed by | Original candidates | Active through B2 | Complexity / interaction risk | Depends on |
+| Shared mechanic | Needed by | Original candidates | Active through B3 | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | ---: | --- | --- |
 | Ordered hit, death, victory and after-combat events | 55 | 29 | 24 | High / High | Bounded combat follow-ups, Shared destruction count and simple provenance |
 | Reflection, absorption and status-only scrolls | 11 | 9 | 9 | High / High | Ordered hit, death, victory and after-combat events, General debt, creditor and settlement events |
-| Cross-phase status triggers and suppression | 12 | 10 | 2 | High / High | Ordered hit, death, victory and after-combat events, Extended card-cost and automatic protection ordering, Scoped status slots and clocks |
+| Cross-phase status triggers and suppression | 12 | 10 | 10 | High / High | Ordered hit, death, victory and after-combat events, Extended card-cost and automatic protection ordering, Scoped status slots and clocks |
 | Ordered equipment conflicts and permission checks | 14 | 11 | 0 | High / High | Ordered hit, death, victory and after-combat events, Bounded attack and defensive payloads |
 | Reserved territory changes during combat | 1 | 0 | 0 | Medium / High | Ordered hit, death, victory and after-combat events, Permanent board stats and ordinary land effects, Target, Health, toll, level and invasion gates |
 
@@ -316,7 +316,7 @@ B1 activates 23 candidates from the ordered-event group, Headsman and Banshee fr
 - Test odd splits, reflected numeric/status payloads, two mirrors, scroll immunity and paid versus free immunity.
 - Verify no recursive hit, reflection or recoil events and correct settlement on simultaneous death.
 
-**Cross-phase status triggers and suppression.** Implement Paralysis, Confusion application, effect-free combat, automatic one-use protections, armed end effects and status-specific exclusions. Reuse the terminal Confusion recoil and its self-destruction attribution already verified in B2. Keep slot replacement independent of phase ordering and preserve structural permissions and terrain/adjacency where specified. [Movement statuses](../movement-status.js) · [Phase rules](../rules.js) · [Combat](../combat.js)
+**Cross-phase status triggers and suppression.** B3 applies Paralysis and Confusion through the shared status slot. It reuses terminal recoil and its self-destruction attribution. Bare Knuckles and eligible Sea Monk suppress combat effects during preparation and at later event boundaries. The effect-free state can persist after a later form change. [Shared statuses](../shared-status.js) · [Combat rules](RULES_OVERRIDES.md#cross-phase-statuses-and-combat-suppression)
 
 - Check immune entry/structural effects and spell/ability protections.
 - Test effect-free combat and new forms, Poison before regeneration, arming and per-hit recoil.

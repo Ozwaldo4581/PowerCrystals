@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through the defensive response portion of Increment 10. Active ID lists distinguish current playability from later work and source holds.",
+  "scope": "Live card coverage through the cross-phase status and suppression portion of Increment 10. Active ID lists distinguish current playability from later work and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "9511aae1bdfc18ead412b9cc23c6a5f56e268a81 (merged PR #11, Increment 10 B1)",
+    "implementationBase": "a84e0cf85aa26f74e3208e3eac7577023c72c86d (merged PR #12, Increment 10 B2)",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
@@ -16,6 +16,7 @@
     "expansionGDefinitions": "../../assets/power-crystals-expansion-g.json",
     "expansionHDefinitions": "../../assets/power-crystals-expansion-h.json",
     "expansionIDefinitions": "../../assets/power-crystals-expansion-i.json",
+    "expansionJDefinitions": "../../assets/power-crystals-expansion-j.json",
     "rivalOnlyDefinitions": "../../assets/power-crystals-rival-only.json"
   },
   "tierLabels": {
@@ -28,14 +29,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 400,
+    "currentlyPlayable": 408,
     "byTier": {
-      "Existing": 401,
+      "Existing": 409,
       "A": 0,
       "B": 2,
       "C": 1,
       "D": 9,
-      "E": 74
+      "E": 66
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -56,19 +57,19 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 368,
+      "ordinaryActivated": 376,
       "ordinaryRemaining": 0,
       "remainingTechnicalCandidates": 10
     },
     "playableByKind": {
-      "creature": 198,
+      "creature": 204,
       "item": 64,
-      "spell": 138
+      "spell": 140
     },
     "playableByRarity": {
       "Common": 153,
-      "Uncommon": 130,
-      "Rare": 117
+      "Uncommon": 135,
+      "Rare": 120
     },
     "registeredRivalOnlyCardIds": [
       "card_240"
@@ -1097,7 +1098,15 @@
         "card_312",
         "card_432",
         "card_450",
-        "card_394"
+        "card_394",
+        "card_31",
+        "card_54",
+        "card_124",
+        "card_139",
+        "card_218",
+        "card_226",
+        "card_371",
+        "card_418"
       ],
       "activatedRivalOnlyCardIds": [
         "card_240"
@@ -4939,7 +4948,7 @@
         "equipment.js",
         "obligations.js"
       ],
-      "requiredChanges": "Scatter Scroll remains deferred for its relocation and retreat rules. B3 status events remain a separate combat stage.",
+      "requiredChanges": "Scatter Scroll remains deferred for its relocation and retreat rules. B3 applies effect-free and event-time creature ability checks before defensive response selection.",
       "verification": [
         "Test odd splits, reflected numeric/status payloads, two mirrors, scroll immunity and paid versus free immunity",
         "Verify no recursive hit, reflection or recoil events and correct settlement on simultaneous death"
@@ -4991,16 +5000,18 @@
       "complexity": "High",
       "interactionRisk": "High",
       "currentSupport": [
-        "movement-status.js",
-        "rules.js#enterPhase",
-        "combat.js#prepareCombat",
-        "combat.js#resolveCombat"
+        "shared-status.js",
+        "status-rule-gates.js",
+        "status-spell-effects.js",
+        "activated-abilities.js",
+        "combat-preparation.js",
+        "combat.js"
       ],
-      "requiredChanges": "The ordered stages implement Headsman Instant Death, Banshee armed destruction and terminal Confusion recoil with self-inflicted source attribution. Complete Paralysis, Confusion application and effect-free combat while preserving structural permissions, terrain, adjacency and previously paid costs.",
+      "requiredChanges": "B1 implements Headsman Instant Death and Banshee armed destruction. B2 supplies terminal recoil. B3 completes Paralysis, Confusion applications, and effect-free combat with the shared status slot and ordered combat checkpoints. Transformations retain their Increment 11 dependencies.",
       "verification": [
-        "Check immune entry/structural effects and spell/ability protections",
-        "Test effect-free combat and new forms, Poison before regeneration, arming and per-hit recoil",
-        "Test phase consumption, target protections and replay"
+        "Check structural, placement, equipment commitment and external aura exceptions",
+        "Verify effect-free combat, hostile statuses, per-hit recoil, and the timed Bounty gate",
+        "Compare ordered event checkpoints, phase consumption, target protections, and fixed-recipe replay"
       ],
       "dependsOn": [
         "combat-events",
@@ -5037,7 +5048,15 @@
       "initialCandidateIds": [],
       "activatedOrdinaryCardIds": [
         "card_46",
-        "card_58"
+        "card_58",
+        "card_31",
+        "card_54",
+        "card_124",
+        "card_139",
+        "card_218",
+        "card_226",
+        "card_371",
+        "card_418"
       ]
     },
     "equipment-conflicts": {
@@ -6506,33 +6525,37 @@
       "name": "Flying Claw",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "One concealed equipment slot, creature-as-assist stats and use cost are already supported.",
-        "Existing item category restrictions for Weapon, Armor, Scroll."
+        "Paralysis on qualifying physical Hit as a fighter or Equipment creature. Assist contributes printed stats and uses the ordinary concealed equipment slot."
       ],
-      "missingRequirements": [
-        "Allow this Equipment creature in the normal equipment slot and transfer its stats and Paralysis Hit ability. On qualifying physical damage reserve the Hit, apply Paralysis status and remove remaining attack/equipment/ability permissions under GDD timing."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads",
         "combat-events",
         "status-events"
       ],
-      "recommendedGroup": "status-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B3",
+        "increment": 10,
+        "mechanicGroup": "status-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_32",
@@ -7305,24 +7328,19 @@
       "name": "Web Spider",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Normal hand placement and physical damage logs already provide entry and hit anchors.",
-        "Existing item category restrictions for Scroll.",
-        "The normal-entry Status hook and Terrain Bond already exist."
+        "Paralysis on qualifying physical Hit. Normal placement grants Terrain Bond in the shared territory status slot."
       ],
-      "missingRequirements": [
-        "On a qualifying normal hand deployment, hand exchange or successful hand capture, apply Terrain Bond for future defender Health qualification.",
-        "Reserve Paralysis on a successful physical Hit; replace the territory status slot and apply same-battle strike and ability restrictions according to GDD."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "affinities",
@@ -7330,11 +7348,18 @@
         "combat-events",
         "status-events"
       ],
-      "recommendedGroup": "status-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B3",
+        "increment": 10,
+        "mechanicGroup": "status-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_55",
@@ -9967,23 +9992,19 @@
       "name": "Alchemist",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden deployment and movement terrain: Fire.",
-        "Activation quotes already support territory status applications and shared protections."
+        "The 50 C ordinary activated ability applies persistent Paralysis through the shared target, payment, and protection rules."
       ],
-      "missingRequirements": [
-        "For 50 C, apply persistent Paralysis to a legal target creature. Prevent attack, equipment selection, activation and ordinary creature combat abilities; retain the specified structural targeting, entry Status and Quick action exceptions, and external auras.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Water territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -9991,11 +10012,18 @@
         "command-targets",
         "status-events"
       ],
-      "recommendedGroup": "status-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B3",
+        "increment": 10,
+        "mechanicGroup": "status-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_125",
@@ -10504,31 +10532,35 @@
       "name": "Sea Monk",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive: no normal Move or invasion from hand.",
-        "Forbidden deployment and movement terrain: Fire, Earth."
+        "Defensive. An eligible combat source suppresses combat effects for both sides and supports a remainder-of-battle transition."
       ],
-      "missingRequirements": [
-        "An unsuppressed Sea Monk disables both sides’ equipment benefits, creature/player/global/status combat abilities, and hit/death/victory/end events. Preserve base stats, ordinary terrain, adjacency and spent costs. If a transformation introduces it later, suppress remaining effects without undoing resolved ones; Paralysis can suppress Sea Monk’s own restriction."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-events"
       ],
-      "recommendedGroup": "status-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B3",
+        "increment": 10,
+        "mechanicGroup": "status-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_140",
@@ -13259,33 +13291,37 @@
       "name": "Winged Duelist",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike"
+        "First strike and Paralysis on qualifying physical Hit, before the opponent’s next attack opportunity."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory. Preserve the separate Creature assist rules.",
-        "Apply Paralysis on successful physical hit. It affects further attacks, optional equipment, activated abilities and eligible innate effects while preserving documented targeting, placement and external aura exceptions."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-events",
         "status-events"
       ],
-      "recommendedGroup": "status-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B3",
+        "increment": 10,
+        "mechanicGroup": "status-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_219",
@@ -13538,21 +13574,19 @@
       "name": "Riddle Sphinx",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory and discard 1 additional hand card. Preserve the separate Creature assist rules.",
-        "Apply Confusion on successful physical hit. On subsequent damaging attacks resolve terminal recoil floor(30% actual damage) per hit before death confirmation.",
-        "While deployed, grant another deployed Earth combatant temporary Health −10 at preparation using Health suppression."
+      "supportedAbilities": [
+        "Confusion on qualifying physical Hit. Deployed Health −10 modifier to other Earth combatants retains lethal source-controller attribution. Hand deployment requires one Air land and one additional discard."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -13560,11 +13594,18 @@
         "combat-events",
         "status-events"
       ],
-      "recommendedGroup": "status-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B3",
+        "increment": 10,
+        "mechanicGroup": "status-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_227",
@@ -18530,31 +18571,36 @@
       "name": "Bare Knuckles",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Combat already separates preparation, strikes and regeneration; ordinary terrain and adjacency are explicit."
+        "Persistent Bare Knuckles in the occupied territory status slot. Suppresses applicable combat effects for both sides. Extra cast."
       ],
-      "missingRequirements": [
-        "While the status applies, disable equipment benefits and all creature, player, global, Hit, defeat, victory and end combat effects for both sides, retaining committed costs and ordinary terrain/adjacency. Support Extra cast and status exclusivity; share the effect-free combat mode with Sea Monk."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "status-events"
       ],
-      "recommendedGroup": "status-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B3",
+        "increment": 10,
+        "mechanicGroup": "status-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_372",
@@ -20135,31 +20181,36 @@
       "name": "Stun Curse",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Shatter already preserves the Spell phase for Extra cast; attack and equipment choices have authoritative entry points."
+        "Persistent Paralysis in the occupied territory status slot. Extra cast."
       ],
-      "missingRequirements": [
-        "Apply persistent Paralysis and retain Extra cast. Suppress normal and scroll attacks, equipment, activation and ordinary creature combat abilities without suppressing structural targeting protections, explicit placement exceptions or external auras."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "status-events"
       ],
-      "recommendedGroup": "status-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B3",
+        "increment": 10,
+        "mechanicGroup": "status-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_419",

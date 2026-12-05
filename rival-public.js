@@ -19,10 +19,11 @@ function copyPaymentSource(source) {
 
 export function publicBattle(battle) {
   const fighter = ({ controller, cardId, cardName, instanceId, instance, affinity, affinities, permanentAttack,
-    permanentCurrentHealth, permanentMaxHealth, adjacencyAttack, terrainBonusHealth, paidImmunity, afterCombatPayments }) =>
+    permanentCurrentHealth, permanentMaxHealth, adjacencyAttack, terrainBonusHealth, combatStatus, paidImmunity, afterCombatPayments }) =>
     ({ controller, cardId, cardName, instanceId, instance: copyCard(instance), affinity,
       ...(affinities && { affinities: [...affinities] }), permanentAttack,
       permanentCurrentHealth, permanentMaxHealth, adjacencyAttack, terrainBonusHealth,
+      ...(combatStatus && { combatStatus: copyStatus(combatStatus) }),
       ...(paidImmunity && { paidImmunity: { costPerPoint: paidImmunity.costPerPoint, source: copyPaymentSource(paidImmunity.source) } }),
       ...(afterCombatPayments && { afterCombatPayments: afterCombatPayments.map(({ amount, debtorRole, creditorRole, source }) =>
         ({ amount, debtorRole, creditorRole, source: copyPaymentSource(source) })) }) });

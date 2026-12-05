@@ -3,6 +3,16 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34B3 — Increment 10 cross-phase statuses
+
+B3 starts from merged PR #12 at `a84e0cf85aa26f74e3208e3eac7577023c72c86d`. The eight releases bring the active ordinary pool to **408 cards**, with 204 creatures, 64 items and 140 spells, and 153 Common, 135 Uncommon and 120 Rare cards. [B3 roster and verification](docs/INCREMENT_10_COMPLETION.md#b3-cross-phase-statuses-and-combat-suppression) · [Coverage](docs/catalog/implementation-coverage.json)
+
+- Paralysis uses the shared status slot and applies at equipment choice, ordinary activated abilities and combat events. The strike resolver preserves previously reserved same-hit effects and checks each subsequent attack opportunity. Riddle Sphinx applies Confusion and uses the existing recoil and lethal modifier attribution. [Cross-phase rules](docs/RULES_OVERRIDES.md#cross-phase-statuses-and-combat-suppression)
+- Bare Knuckles and eligible Sea Monk apply effect-free combat. Permanent statistics, ordinary terrain and adjacency remain, and committed costs and mandatory settlement still apply. Timed Bounty's combat-status award is suppressed while the ordinary destruction ledger still records deaths. [Combat without abilities](docs/Power_Crystals_GDD_v1_2.md#combat-without-abilities) · [B3 mechanics](docs/INCREMENT_10_COMPLETION.md#b3-mechanics)
+- Rival equipment and combat forecasts use the public status and suppression rules. Combat results show committed changes, skipped attacks and recoil before the existing manual Continue. [Rival forecast](rival-evaluator.js) · [Combat presentation](combat-view.js)
+
+Catalog validation and Vite passed with **1,517 deterministic passes**. Chromium reproduced the 18 known regression failures and three known layout failures, and passed all 48 layered, 42 carried targeted and 18 new desktop/mobile targeted checks. All 200 fixed-recipe replays and 48 obligation and protection matches matched merged B2. Both participants played all eight additions in each of the two audited 240-match expansion batches. [B3 verification](docs/INCREMENT_10_COMPLETION.md#b3-verification)
+
 ## Prompt 34B2 — Increment 10 defensive responses
 
 B2 starts at `9511aae1bdfc18ead412b9cc23c6a5f56e268a81`, the merged head of PR #11 on `main`. Nine defensive response cards and Timed Bounty bring the ordinary playable pool to **400** with 198 creatures, 64 items and 138 spells, and 153 Common, 130 Uncommon and 117 Rare cards. [B2 roster](docs/INCREMENT_10_COMPLETION.md#b2-activation) · [Coverage JSON](docs/catalog/implementation-coverage.json)
