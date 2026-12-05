@@ -229,16 +229,16 @@ The initial package install failed because the default npm cache was outside the
 
 Chromium 156.0.8078.79 completed all suites with zero uncaught page errors. The 18 regression failures are `decks` 6, `summon` 10/11/12/14, `commands` K, `debt` I, `battle-presentation` L/N/P, `creature-assist` M, `movement-status` O, `token-movement` 7, `card-collection` 5/8, `deck-select` 8 and `audio` 1/20. The three layout failures are the seventh-slot discard controls at 1280×720 and 1920×1080 and the long turn prompt at 1920×1080. Unmodified production launch, Pass, Roll, concession cancellation and confirmation, Rematch and byte-for-byte profile retention passed at 1280×720, 393×852 and 852×393. [Regression runner](../verification.html) · [Layered combat checks](../layered-combat-view-checks.html)
 
-Standalone production smoke used temporary seeded fixtures to drive the shipped controls at 1280×720 and 393×852. The original standalone driver was unavailable in the repository. Reconstructing its documented cases produced 104 individual C3 passes across all 102 carried groups, with active and paralyzed Sea Monk counted separately at each size. All 24 new passes exercised named activations, both Twin Golem paths, Titan Golem, Flame Dragon reversion, a removed assist, legal generated hand use, generated hand return and a temporary form after fusion. The separate manual Play checklists were outside the automated runs. [Carried smoke scope](#production-chromium) · [New layered checks](../layered-combat-view-checks.js)
+Standalone production smoke used temporary seeded fixtures to drive the shipped controls at 1280×720 and 393×852. The original standalone driver was unavailable in the repository. Reconstructing its documented cases produced 104 individual passes on each revision across all 102 carried groups, with active and paralyzed Sea Monk counted separately at each size. All 24 new passes exercised named activations, both Twin Golem paths, Titan Golem, Flame Dragon reversion, a removed assist, legal generated hand use, generated hand return and a temporary form after fusion. The separate manual Play checklists were outside the automated runs. [Carried smoke scope](#production-chromium) · [New layered checks](../layered-combat-view-checks.js)
 
-| Carried smoke group | Historical groups | C3 individual passes |
-| --- | ---: | ---: |
-| Increment 9 and earlier | 28 | 28 |
-| B1 | 10 | 10 |
-| B2–B3 | 22 | 24 |
-| B4 | 20 | 20 |
-| B5 | 8 | 8 |
-| C1–C2 | 14 | 14 |
+| Carried smoke group | Historical groups | Merged C1–C2 individual passes | C3 individual passes |
+| --- | ---: | ---: | ---: |
+| Increment 9 and earlier | 28 | 28 | 28 |
+| B1 | 10 | 10 | 10 |
+| B2–B3 | 22 | 24 | 24 |
+| B4 | 20 | 20 | 20 |
+| B5 | 8 | 8 | 8 |
+| C1–C2 | 14 | 14 | 14 |
 
 The first smoke runs exposed fixture issues with status expiry, prerequisite terrain and card pricing, disabled options and displayed labels, clipped damage, committed share field names, and navigation under concurrent Chromium runs. Isolated reruns with the documented placements, values and committed outcomes passed on C3. [Carried B5 smoke scope](INCREMENT_10_COMPLETION.md#b5-production-chromium) · [Earlier smoke scope](INCREMENT_9_COMPLETION.md#production-build-and-chromium-checks)
 
