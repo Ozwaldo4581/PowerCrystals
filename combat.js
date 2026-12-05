@@ -1,7 +1,8 @@
 import { CONFIG, MAP, nextSpaceId } from './config.js';
 import { territoryOwner } from './economy.js';
 import { affinitiesOf, hasAffinity, hasTerrainAffinity, isOrdinaryElement } from './affinities.js';
-import { expandRecipe } from './opening-deal.js';
+import { addFreshHandCard, returnToDrawPile, returnToHand } from './direct-hand-effects.js';
+import { recordCreatureDestruction } from './destruction.js';
 import { captureCombatSetup, prepareCombatants, healCombatHealth, restoreCombatHealth, survivingHealth } from './combat-preparation.js';
 import { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, matchingCombatPredicate, combatMatchText,
   combatAttackCount, combatScroll } from './combat-abilities.js';
@@ -60,9 +61,20 @@ function describeCombat(state, context, actor, creature, definition, cardsById) 
   });
 }
 
+function applyBeforeCombatGrowth(fighter, equipment) {
+  const cap = getCreatureAbility(fighter.cardId, ABILITY.ASSIST_MAX_HEALTH_GROWTH);
+  if (!cap || !equipment?.assist || fighter.permanentMaxHealth >= cap) return fighter;
+  const increase = Math.min(equipment.health, cap - fighter.permanentMaxHealth);
+  return { ...fighter, beforeCombatMaxHealthIncrease: increase,
+    permanentMaxHealth: fighter.permanentMaxHealth + increase,
+    permanentCurrentHealth: fighter.permanentCurrentHealth + increase };
+}
+
 // Pure preparation for revealed equipment or hypothetical AI outcomes.
 export function prepareCombat(battle, loadout = {}, { setupRolls } = {}) {
-  return prepareCombatants(battle, loadout, setupRolls);
+  const invader = applyBeforeCombatGrowth(battle.invader, loadout.invader);
+  const defender = applyBeforeCombatGrowth(battle.defender, loadout.defender);
+  return prepareCombatants({ ...battle, invader, defender }, loadout, setupRolls);
 }
 
 function applyDamage(target, amount, bypassesTerrain) {
@@ -82,6 +94,8 @@ function applyDamage(target, amount, bypassesTerrain) {
 export const applyPhysicalDamage = (target, amount) => applyDamage(target, amount, false);
 
 const roles = ['invader', 'defender'];
+const persistentStats = fighter => Object.freeze({ attack: fighter.permanentAttack,
+  health: survivingHealth(fighter), maxHealth: fighter.permanentMaxHealth });
 const healthSnapshot = fighter => Object.freeze({
   exposedBaseHealth: fighter.exposedBaseHealth,
   suppressedBaseHealth: fighter.suppressedBaseHealth ?? 0,
@@ -133,6 +147,7 @@ function resolveStrike(fighters, role, attempt, attackCount) {
     (hasAbility(target.cardId, ABILITY.PHYSICAL_REDUCTION) || Boolean(target.equipment?.physicalReduction));
   if (absorbed > 0) healCombatHealth(target, absorbed);
   const receivedDamage = immunity || absorbs ? 0 : reduction ? Math.floor(outgoing / 2) : outgoing;
+  const previousStats = persistentStats(target);
   const damage = applyDamage(target, receivedDamage, Boolean(scroll) || terrainBypass);
   const dealt = Object.values(damage).reduce((sum, value) => sum + value, 0);
   return Object.freeze({ role, target: other, attempt, attackCount, attack, criticalHit,
@@ -141,7 +156,7 @@ function resolveStrike(fighters, role, attempt, attackCount) {
     scrollSource: scroll?.source ?? null, terrainBypass, damageType: scroll ? 'scroll' : 'physical',
     physicalDamage: scroll ? null : outgoing, outgoing, immunity, immunityMatch, absorbed,
     reduction, receivedDamage, overkill: receivedDamage - dealt, dealt, damage: Object.freeze(damage),
-    defeated: !target.alive, health: healthFrame(fighters) });
+    defeated: !target.alive, ...(!target.alive && { previousStats }), health: healthFrame(fighters) });
 }
 
 export function resolveCombat(encounter) {
@@ -216,7 +231,8 @@ export function recordBattle(encounter, fight, settlement, tile, payment) {
     ...fight.regeneration.map(healing => event('regeneration', healing)),
     event('survival', { health: healthFrame(fight), outcome: settlement.outcome }),
     event('settlement', { health: cleanup, outcome: settlement.outcome, returned: settlement.returned,
-      owner: tile.owner, level: tile.level, terrain: tile.element, occupant, returnedCopy: settlement.returnedCopy })];
+      owner: tile.owner, level: tile.level, terrain: tile.element, occupant, returnedCopy: settlement.returnedCopy,
+      ...(settlement.equipmentReturns?.length && { equipmentReturns: settlement.equipmentReturns }) })];
   if (payment.toll !== null) events.push(event('landing_toll', { health: cleanup, amount: payment.toll, ...payment.tollResolution }));
   return Object.freeze({ kind: encounter.kind, landingId: encounter.landing?.id ?? null, originId: encounter.originId ?? null,
     spaceId: encounter.spaceId, deploymentCost: encounter.cost, activationCost: encounter.activationCost ?? 0,
@@ -226,32 +242,64 @@ export function recordBattle(encounter, fight, settlement, tile, payment) {
 
 // The board outcome is shared by live settlement and public combat projections.
 export function combatTerritory(tile, { invader, defender }) {
-  if (defender.alive) return { ...tile, creature: { ...tile.creature, health: survivingHealth(defender) } };
+  if (defender.alive) return { ...tile, creature: { ...tile.creature, ...persistentStats(defender) } };
   const { status, ...rest } = tile;
   return invader.alive ? { ...rest, owner: invader.controller, creature: { instance: invader.instance,
     attack: invader.permanentAttack, health: survivingHealth(invader), maxHealth: invader.permanentMaxHealth } } :
     { ...rest, owner: null, creature: null, level: CONFIG.territoryStartLevel };
 }
 
+export function equipmentReturnDestination(fighter) {
+  if (!fighter.alive || !fighter.equipment) return null;
+  const item = fighter.equipment;
+  if (item.returnToHand) return 'hand';
+  return !item.assist && !item.equipmentCreature && hasAbility(fighter.cardId, ABILITY.RETURN_EQUIPPED_ITEMS_TO_DECK) ? 'deck' : null;
+}
+
+function returnCombatEquipment(state, fight, handLimit, rng) {
+  return Object.freeze(roles.flatMap(role => {
+    const fighter = fight[role];
+    const destination = equipmentReturnDestination(fighter);
+    if (!destination) return [];
+    const { controller, equipment: { instance } } = fighter;
+    const participant = state.participants[controller];
+    const to = destination === 'hand' ? returnToHand(participant, instance, handLimit) : 'deck';
+    if (destination === 'deck') returnToDrawPile(participant, instance, rng);
+    return [Object.freeze({ role, controller, cardId: instance.cardId, instanceId: instance.instanceId, to })];
+  }));
+}
+
+function recordCombatDeath(state, encounter, fight, role) {
+  const fighter = fight[role];
+  const strike = fight.strikes?.find(event => event.target === role && event.defeated);
+  const attacker = strike && fight[strike.role];
+  const source = strike ? { kind: 'combat-strike', actor: attacker.controller, cardId: attacker.instance.cardId,
+    instanceId: attacker.instanceId, equipmentCardId: attacker.equipment?.instance.cardId ?? null,
+    attackType: strike.damageType, attempt: strike.attempt } : { kind: 'combat-preparation' };
+  const death = { controller: fighter.controller, instance: fighter.instance, kind: encounter.kind,
+    spaceId: encounter.spaceId, ...(encounter.kind === INVASION.LANDING ?
+      { landingId: encounter.landing.id } : { originId: encounter.originId }) };
+  return recordCreatureDestruction(state, death, { source,
+    previousStats: strike?.previousStats ?? persistentStats(encounter[role]) });
+}
+
 // Apply the final survival states, independent of how the attack stage produced them.
 // The rules coordinator owns reservations, one-time commits, logs, and toll settlement.
-export function settleCombat(state, encounter, { invader, defender }, handLimit) {
+export function settleCombat(state, encounter, fight, handLimit, rng = Math.random) {
+  const { invader, defender } = fight;
   const { spaceId } = encounter;
   const tile = state.territories[spaceId];
-  const deaths = [invader, defender].filter(fighter => !fighter.alive).map(fighter => ({
-    controller: fighter.controller, instance: fighter.instance, kind: encounter.kind, spaceId,
-    ...(encounter.kind === INVASION.LANDING ? { landingId: encounter.landing.id } : { originId: encounter.originId }),
-  }));
-  state.creatureDeaths.push(...deaths);
+  const deaths = roles.filter(role => !fight[role].alive)
+    .map(role => recordCombatDeath(state, encounter, fight, role)).filter(Boolean);
+  const equipmentReturns = returnCombatEquipment(state, fight, handLimit, rng);
   let outcome, returned = null, returnedCopy = null;
   if (defender.alive) {
-    tile.creature.health = survivingHealth(defender);
+    Object.assign(tile.creature, persistentStats(defender));
     outcome = invader.alive ? 'retreat' : 'defended';
     if (invader.alive) {
       const participant = state.participants[invader.controller];
-      const [fresh] = expandRecipe({ [invader.cardId]: 1 });
-      returned = participant.hand.length < handLimit ? 'hand' : 'spent';
-      participant[returned].push(fresh);
+      const { instance: fresh, zone } = addFreshHandCard(participant, invader.instance.cardId, handLimit);
+      returned = zone;
       // Keep the original-to-fresh link in the committed record, not in a live card zone.
       returnedCopy = Object.freeze({ fromInstanceId: invader.instanceId, instanceId: fresh.instanceId, cardId: fresh.cardId });
     }
@@ -260,5 +308,5 @@ export function settleCombat(state, encounter, { invader, defender }, handLimit)
     Object.assign(tile, combatTerritory(tile, { invader, defender }));
     delete tile.status;
   }
-  return { outcome, returned, returnedCopy, deaths, owner: tile.owner };
+  return { outcome, returned, returnedCopy, deaths, equipmentReturns, owner: tile.owner };
 }

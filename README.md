@@ -48,6 +48,8 @@ Run `node scripts/simulate-expansion-a.mjs 20270701 100` to exercise the Prompt 
 
 Run `node scripts/simulate-expansion-b.mjs 20270701 120` for the Increment 3 combat roster. It rotates the test recipes and reports observed deployments, attacks and equipment use separately for the Player and Rival.
 
+Run `node scripts/simulate-expansion-c.mjs 20270701 240` to exercise the Increment 4 additions in six test-only recipes. The simulator records deployments, equipment use and spell resolutions separately for the Player and Rival.
+
 Use a separate browser profile or a different local origin when checking saved progress, rewards, or audio settings. The baseline results and outstanding checks are recorded in the [M02 project notes](./PROJECT_NOTES.md#m02--post-migration-verification).
 
 ## Architecture

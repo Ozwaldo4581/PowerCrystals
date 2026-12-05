@@ -2,7 +2,7 @@ import { MAP, SPACE_TYPES } from './config.js';
 
 export const SHARE_ELEMENTS = Object.freeze(['Fire', 'Water', 'Earth', 'Air']);
 export const MAX_SHARE_PURCHASE = 50;
-// No foundation cards or transactions can modify the market adjustment.
+// Default for old snapshots and matches before their first price effect.
 export const MARKET_ADJUSTMENTS = Object.freeze(emptyHoldings());
 
 export function emptyHoldings() {
@@ -18,9 +18,29 @@ export function deriveShareMarket(state) {
   }
   return Object.fromEntries(SHARE_ELEMENTS.map(element => {
     const structuralPrice = 10 + Math.floor(values[element] / 100);
-    const marketAdjustment = MARKET_ADJUSTMENTS[element];
+    const marketAdjustment = state.marketAdjustments?.[element] ?? MARKET_ADJUSTMENTS[element];
     return [element, { structuralPrice, marketAdjustment, price: Math.max(1, structuralPrice + marketAdjustment) }];
   }));
+}
+
+/** Price effects set the difference from current structural value, preserving later land revaluation. */
+export function quoteSharePriceChange(state, numerator, denominator, elements = SHARE_ELEMENTS) {
+  const market = deriveShareMarket(state);
+  return elements.map(element => {
+    const { price, structuralPrice } = market[element];
+    const priceAfter = Math.max(1, Math.floor(price * numerator / denominator));
+    return { element, price, priceAfter, adjustmentAfter: priceAfter - structuralPrice };
+  });
+}
+
+export function applySharePriceChange(state, changes) {
+  const adjustments = { ...MARKET_ADJUSTMENTS, ...state.marketAdjustments };
+  for (const { element, adjustmentAfter } of changes) adjustments[element] = adjustmentAfter;
+  state.marketAdjustments = Object.freeze(adjustments);
+}
+
+export function shareQuantity(holdings) {
+  return SHARE_ELEMENTS.reduce((sum, element) => sum + holdings[element], 0);
 }
 
 export function shareValue(holdings, market) {

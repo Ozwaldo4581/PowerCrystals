@@ -37,8 +37,7 @@ function playerAction(s, game, cards, rng) {
     const choice = items.length && rng() < .75 ? pick(items).instanceId : null;
     return run('choose Player equipment or pass', () => game.chooseEquipment(decision, choice));
   }
-  if (s.activeParticipant !== PLAYER) return;
-  if (s.pendingDiscard) {
+  if (s.pendingDiscard?.actor === PLAYER) {
     const { drawId } = s.pendingDiscard;
     const copy = pick(hand.filter(c => canDiscard(s, PLAYER, c.instanceId, drawId)));
     return run('discard Player overflow', () => {
@@ -47,10 +46,23 @@ function playerAction(s, game, cards, rng) {
       return game.confirmDiscard(copy.instanceId, drawId);
     });
   }
+  if (s.phase === PHASES.PENDING_DEBT && s.tollObligation?.debtor === PLAYER) {
+    const market = deriveShareMarket(s);
+    const sharesToSell = SHARE_ELEMENTS.map(element => [element,
+      Math.min(shares[element], Math.ceil(s.tollObligation.remaining / market[element].price))]);
+    const sale = sharesToSell.find(([element, quantity]) => previewDebtShareSale(s, PLAYER, element, quantity).ok);
+    const release = Object.keys(s.territories).map(Number).find(id => previewLiquidation(s, PLAYER, id).ok);
+    return run('resolve Player liquidation', () => sale ? game.confirmRelease(game.previewDebtShareSale(...sale)) :
+      release !== undefined && game.confirmRelease(game.previewRelease(release)));
+  }
+  if (s.activeParticipant !== PLAYER) return;
   if (s.phase === PHASES.SPELL) {
     const choices = hand.flatMap(copy => {
-      const quote = checkSpell(s, PLAYER, copy.instanceId, cards);
-      return quote.ok ? quote.targets.map(t => [copy.instanceId, t.id]) : [];
+      const initial = checkSpell(s, PLAYER, copy.instanceId, cards);
+      if (!initial.ok) return [];
+      const discards = deploymentDiscards(initial);
+      const quote = discards ? checkSpell(s, PLAYER, copy.instanceId, cards, discards) : initial;
+      return quote.ok ? quote.targets.map(target => [copy.instanceId, target.id, discards]) : [];
     });
     return choices.length && rng() < .75 ? run('cast legal Player spell', () => game.confirmSpell(game.previewSpell(...pick(choices)))) :
       run('pass Player spells', game.passSpell);
@@ -75,15 +87,6 @@ function playerAction(s, game, cards, rng) {
       return game.confirmInvasion(game.previewInvasion(copy.instanceId, deploymentDiscards(quote)));
     });
     return run('pay Player landing toll', () => game.payToll(s.lastLanding));
-  }
-  if (s.phase === PHASES.PENDING_DEBT && s.tollObligation?.debtor === PLAYER) {
-    const market = deriveShareMarket(s);
-    const sharesToSell = SHARE_ELEMENTS.map(element => [element,
-      Math.min(shares[element], Math.ceil(s.tollObligation.remaining / market[element].price))]);
-    const sale = sharesToSell.find(([element, quantity]) => previewDebtShareSale(s, PLAYER, element, quantity).ok);
-    const release = Object.keys(s.territories).map(Number).find(id => previewLiquidation(s, PLAYER, id).ok);
-    return run('resolve Player liquidation', () => sale ? game.confirmRelease(game.previewDebtShareSale(...sale)) :
-      release !== undefined && game.confirmRelease(game.previewRelease(release)));
   }
   if (s.phase !== PHASES.LANDING || s.movement) return;
   if (!s.boardActionUsed) {

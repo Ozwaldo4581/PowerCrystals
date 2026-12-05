@@ -1,5 +1,14 @@
 import { MOVEMENT_SPELLS } from './movement-status.js';
 import { matchesAnyAffinity } from './affinities.js';
+import { BOARD_SPELLS, boardSpellTargets, applyBoardSpell } from './direct-board-effects.js';
+import { ECONOMY_SPELLS, economySpellTargets, applyEconomySpell, previewEconomySpell } from './direct-economy-effects.js';
+import { HAND_SPELLS, handSpellTargets, applyHandSpell } from './direct-hand-effects.js';
+
+export const DIRECT_SPELL_FAMILIES = Object.freeze({
+  board: { definitions: BOARD_SPELLS, targets: boardSpellTargets, apply: applyBoardSpell },
+  economy: { definitions: ECONOMY_SPELLS, targets: economySpellTargets, apply: applyEconomySpell, preview: previewEconomySpell },
+  hand: { definitions: HAND_SPELLS, targets: handSpellTargets, apply: applyHandSpell },
+});
 
 function instant(effect, scope, parameters = {}) {
   return Object.freeze({ effect, scope, ...parameters });
@@ -33,7 +42,10 @@ export function spellEffect(cardId) {
   if (Object.hasOwn(MOVEMENT_SPELLS, cardId)) {
     return { effect: 'movement-status', scope: 'player', statusId: MOVEMENT_SPELLS[cardId] };
   }
-  return Object.hasOwn(INSTANT_SPELLS, cardId) ? INSTANT_SPELLS[cardId] : undefined;
+  if (Object.hasOwn(INSTANT_SPELLS, cardId)) return INSTANT_SPELLS[cardId];
+  for (const [family, { definitions }] of Object.entries(DIRECT_SPELL_FAMILIES)) {
+    if (Object.hasOwn(definitions, cardId)) return { ...definitions[cardId], family };
+  }
 }
 
 export function spellCanTargetAffinity(spell, card) {
@@ -47,10 +59,21 @@ const TARGET_LABELS = {
   creature: 'Any deployed creature (either side)',
   'opposing-creature': 'One opposing deployed creature',
   'opposing-hand': 'One item or spell in the opposing hand',
+  'player-hand': 'One eligible card in either hand',
+  'all-hands': 'Both hands',
+  'pile-kind': 'One available card kind in the caster’s current draw pile',
+  area: 'Crystal Circuit',
+  territory: 'One eligible ordinary territory',
+  'opposing-territory': 'One eligible opposing territory',
+  'owned-territory': 'One eligible occupied territory',
+  'territory-pair': 'One caster territory and one opposing territory at the same level',
+  'player-share': 'A participant and an element they hold shares in',
+  'random-vacant': 'One randomly selected legal vacant territory',
 };
 
 export function spellTargetLabel(spell) {
   if (!spell) return undefined;
+  if (spell.family) return spell.targetLabel ?? TARGET_LABELS[spell.scope];
   if (spell.affinities?.length) return `One deployed ${spell.affinities.join(' or ')} creature (either side)`;
   return TARGET_LABELS[spell.scope];
 }

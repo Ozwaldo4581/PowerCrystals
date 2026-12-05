@@ -1,14 +1,15 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through Prompt 33B. Active ID lists record implementation separately from planned increments and source holds.",
+  "scope": "Live card coverage through Prompt 33C. Active ID lists record implementation separately from planned increments and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "59ad64b with Prompt 33B layered combat and catalog expansion",
+    "implementationBase": "d28e702 with Prompt 33C direct board, economy and hand effects",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
-    "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json"
+    "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
+    "expansionCDefinitions": "../../assets/power-crystals-expansion-c.json"
   },
   "tierLabels": {
     "Existing": "Existing",
@@ -20,47 +21,47 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 156,
+    "currentlyPlayable": 222,
     "byTier": {
-      "Existing": 156,
+      "Existing": 222,
       "A": 0,
       "B": 2,
-      "C": 2,
-      "D": 204,
-      "E": 123
+      "C": 1,
+      "D": 143,
+      "E": 119
     },
     "initialExpansion": {
-      "technicalCandidates": 332,
-      "ordinaryCandidates": 322,
+      "technicalCandidates": 336,
+      "ordinaryCandidates": 326,
       "ordinaryPendingSourceReview": 2,
       "rivalOnlyCandidates": 7,
       "generatedFormsWithBoundedBehaviors": 3,
-      "projectedOrdinaryPlayable": 354,
-      "projectedOrdinaryPlayableWithReviewHolds": 352,
+      "projectedOrdinaryPlayable": 358,
+      "projectedOrdinaryPlayableWithReviewHolds": 356,
       "projectedOrdinaryByKind": {
         "creature": 171,
         "item": 53,
-        "spell": 130
+        "spell": 134
       },
       "projectedOrdinaryByRarity": {
-        "Common": 144,
+        "Common": 145,
         "Uncommon": 117,
-        "Rare": 93,
+        "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 124,
-      "ordinaryRemaining": 198,
-      "remainingTechnicalCandidates": 208
+      "ordinaryActivated": 190,
+      "ordinaryRemaining": 136,
+      "remainingTechnicalCandidates": 146
     },
     "playableByKind": {
-      "creature": 87,
-      "item": 48,
-      "spell": 21
+      "creature": 91,
+      "item": 50,
+      "spell": 81
     },
     "playableByRarity": {
-      "Common": 81,
-      "Uncommon": 45,
-      "Rare": 30
+      "Common": 95,
+      "Uncommon": 70,
+      "Rare": 57
     }
   },
   "increments": [
@@ -466,6 +467,83 @@
       "earlierActivationCardIds": [
         "card_106",
         "card_224"
+      ],
+      "activationStatus": "implemented-with-source-hold",
+      "activatedOrdinaryCardIds": [
+        "card_52",
+        "card_69",
+        "card_111",
+        "card_258",
+        "card_310",
+        "card_327",
+        "card_330",
+        "card_331",
+        "card_338",
+        "card_339",
+        "card_343",
+        "card_346",
+        "card_348",
+        "card_350",
+        "card_352",
+        "card_353",
+        "card_360",
+        "card_361",
+        "card_362",
+        "card_367",
+        "card_368",
+        "card_369",
+        "card_370",
+        "card_376",
+        "card_377",
+        "card_379",
+        "card_380",
+        "card_387",
+        "card_398",
+        "card_399",
+        "card_401",
+        "card_407",
+        "card_408",
+        "card_411",
+        "card_426",
+        "card_427",
+        "card_430",
+        "card_431",
+        "card_433",
+        "card_434",
+        "card_435",
+        "card_436",
+        "card_440",
+        "card_445",
+        "card_448",
+        "card_451",
+        "card_454",
+        "card_456",
+        "card_458",
+        "card_459",
+        "card_460",
+        "card_464",
+        "card_465",
+        "card_467",
+        "card_468",
+        "card_470",
+        "card_473",
+        "card_477",
+        "card_478",
+        "card_479",
+        "card_196",
+        "card_340",
+        "card_345",
+        "card_354",
+        "card_417",
+        "card_443"
+      ],
+      "additionalOrdinaryCardIds": [
+        "card_196",
+        "card_340",
+        "card_345",
+        "card_354",
+        "card_417",
+        "card_443"
       ]
     },
     {
@@ -513,7 +591,6 @@
         "card_421",
         "card_428",
         "card_441",
-        "card_443",
         "card_449",
         "card_452",
         "card_455",
@@ -523,7 +600,10 @@
       ],
       "sourceReviewCardIds": [],
       "technicallySupportedRivalOnlyCardIds": [],
-      "candidateNamedGeneratedCardIds": []
+      "candidateNamedGeneratedCardIds": [],
+      "earlierActivationCardIds": [
+        "card_443"
+      ]
     },
     {
       "increment": 6,
@@ -650,7 +730,6 @@
         "card_145",
         "card_168",
         "card_188",
-        "card_196",
         "card_210",
         "card_215",
         "card_222",
@@ -667,7 +746,10 @@
       ],
       "sourceReviewCardIds": [],
       "technicallySupportedRivalOnlyCardIds": [],
-      "candidateNamedGeneratedCardIds": []
+      "candidateNamedGeneratedCardIds": [],
+      "earlierActivationCardIds": [
+        "card_196"
+      ]
     },
     {
       "increment": 9,
@@ -681,14 +763,16 @@
         "card_212",
         "card_248",
         "card_329",
-        "card_345",
-        "card_354",
-        "card_357",
-        "card_417"
+        "card_357"
       ],
       "sourceReviewCardIds": [],
       "technicallySupportedRivalOnlyCardIds": [],
-      "candidateNamedGeneratedCardIds": []
+      "candidateNamedGeneratedCardIds": [],
+      "earlierActivationCardIds": [
+        "card_345",
+        "card_354",
+        "card_417"
+      ]
     },
     {
       "increment": 10,
@@ -837,7 +921,6 @@
         "card_221",
         "card_257",
         "card_319",
-        "card_340",
         "card_341",
         "card_374",
         "card_402",
@@ -852,7 +935,10 @@
         "card_256",
         "card_482"
       ],
-      "candidateNamedGeneratedCardIds": []
+      "candidateNamedGeneratedCardIds": [],
+      "earlierActivationCardIds": [
+        "card_340"
+      ]
     },
     {
       "increment": 13,
@@ -1403,7 +1489,6 @@
         "card_28",
         "card_29",
         "card_44",
-        "card_52",
         "card_6_1",
         "card_293_1",
         "card_61",
@@ -1411,7 +1496,6 @@
         "card_65",
         "card_66",
         "card_68",
-        "card_69",
         "card_70",
         "card_71",
         "card_74",
@@ -1430,7 +1514,6 @@
         "card_101",
         "card_104",
         "card_110",
-        "card_111",
         "card_113",
         "card_120",
         "card_121",
@@ -1456,7 +1539,6 @@
         "card_179",
         "card_188",
         "card_192",
-        "card_196",
         "card_198",
         "card_200",
         "card_202",
@@ -1476,69 +1558,38 @@
         "card_229_1",
         "card_241",
         "card_243",
-        "card_258",
         "card_270",
         "card_303",
         "card_306",
-        "card_310",
-        "card_327",
         "card_328",
-        "card_330",
-        "card_331",
         "card_332",
         "card_334",
         "card_335",
         "card_336",
         "card_337",
-        "card_338",
-        "card_339",
         "card_342",
-        "card_343",
         "card_344",
-        "card_346",
-        "card_348",
-        "card_350",
         "card_351",
-        "card_352",
-        "card_353",
         "card_355",
         "card_358",
-        "card_360",
-        "card_361",
-        "card_362",
         "card_363",
         "card_364",
         "card_365",
-        "card_367",
-        "card_368",
-        "card_369",
-        "card_370",
         "card_373",
         "card_375",
-        "card_376",
-        "card_377",
-        "card_379",
-        "card_380",
         "card_382",
         "card_383",
         "card_385",
         "card_386",
-        "card_387",
         "card_388",
         "card_394",
         "card_395",
         "card_396",
         "card_397",
-        "card_398",
-        "card_399",
         "card_400",
-        "card_401",
         "card_403",
         "card_405",
         "card_406",
-        "card_407",
-        "card_408",
-        "card_411",
         "card_412",
         "card_414",
         "card_415",
@@ -1548,52 +1599,25 @@
         "card_421",
         "card_422",
         "card_423",
-        "card_426",
-        "card_427",
         "card_428",
         "card_429",
-        "card_430",
-        "card_431",
-        "card_433",
-        "card_434",
-        "card_435",
-        "card_436",
         "card_437",
         "card_439",
-        "card_440",
         "card_441",
         "card_442",
-        "card_443",
-        "card_445",
         "card_446",
         "card_447",
-        "card_448",
         "card_449",
-        "card_451",
         "card_452",
-        "card_454",
         "card_455",
-        "card_456",
         "card_457",
-        "card_458",
-        "card_459",
-        "card_460",
         "card_461",
         "card_463",
-        "card_464",
-        "card_465",
         "card_466",
-        "card_467",
-        "card_468",
         "card_469",
-        "card_470",
         "card_471",
         "card_472",
-        "card_473",
         "card_476",
-        "card_477",
-        "card_478",
-        "card_479",
         "card_480"
       ],
       "activatedOrdinaryCardIds": [
@@ -1608,6 +1632,7 @@
         "card_42",
         "card_45",
         "card_49",
+        "card_52",
         "card_55",
         "card_56",
         "card_57",
@@ -1615,6 +1640,7 @@
         "card_60",
         "card_64",
         "card_67",
+        "card_69",
         "card_78",
         "card_80",
         "card_87",
@@ -1626,6 +1652,7 @@
         "card_103",
         "card_106",
         "card_109",
+        "card_111",
         "card_114",
         "card_117",
         "card_118",
@@ -1651,6 +1678,7 @@
         "card_185",
         "card_190",
         "card_191",
+        "card_196",
         "card_203",
         "card_205",
         "card_206",
@@ -1670,6 +1698,7 @@
         "card_252",
         "card_254",
         "card_255",
+        "card_258",
         "card_259",
         "card_260",
         "card_262",
@@ -1697,6 +1726,7 @@
         "card_304",
         "card_305",
         "card_309",
+        "card_310",
         "card_311",
         "card_313",
         "card_314",
@@ -1708,18 +1738,78 @@
         "card_324",
         "card_325",
         "card_326",
+        "card_327",
+        "card_330",
+        "card_331",
         "card_333",
+        "card_338",
+        "card_339",
+        "card_340",
+        "card_343",
+        "card_345",
+        "card_346",
+        "card_348",
+        "card_350",
+        "card_352",
+        "card_353",
+        "card_354",
         "card_356",
         "card_359",
+        "card_360",
+        "card_361",
+        "card_362",
         "card_366",
+        "card_367",
+        "card_368",
+        "card_369",
+        "card_370",
         "card_372",
+        "card_376",
+        "card_377",
         "card_378",
+        "card_379",
+        "card_380",
         "card_381",
+        "card_387",
         "card_390",
         "card_391",
         "card_393",
+        "card_398",
+        "card_399",
+        "card_401",
         "card_404",
+        "card_407",
+        "card_408",
+        "card_411",
+        "card_417",
+        "card_426",
+        "card_427",
+        "card_430",
+        "card_431",
+        "card_433",
+        "card_434",
+        "card_435",
+        "card_436",
+        "card_440",
+        "card_443",
+        "card_445",
+        "card_448",
+        "card_451",
+        "card_454",
+        "card_456",
+        "card_458",
+        "card_459",
+        "card_460",
+        "card_464",
+        "card_465",
+        "card_467",
+        "card_468",
+        "card_470",
+        "card_473",
         "card_474",
+        "card_477",
+        "card_478",
+        "card_479",
         "card_481"
       ]
     },
@@ -1906,29 +1996,29 @@
         "card_481"
       ],
       "initialCandidateIds": [
-        "card_327",
-        "card_331",
         "card_334",
-        "card_338",
-        "card_377",
-        "card_387",
-        "card_401",
         "card_428",
-        "card_433",
         "card_442",
-        "card_445",
-        "card_446",
-        "card_454",
-        "card_465"
+        "card_446"
       ],
       "activatedOrdinaryCardIds": [
+        "card_327",
+        "card_331",
         "card_333",
+        "card_338",
         "card_356",
         "card_359",
         "card_366",
+        "card_377",
         "card_378",
         "card_381",
+        "card_387",
+        "card_401",
         "card_404",
+        "card_433",
+        "card_445",
+        "card_454",
+        "card_465",
         "card_474",
         "card_481"
       ]
@@ -2128,7 +2218,6 @@
         "card_293_1",
         "card_61",
         "card_66",
-        "card_69",
         "card_70",
         "card_82",
         "card_84",
@@ -2155,16 +2244,8 @@
         "card_229_1",
         "card_241",
         "card_243",
-        "card_343",
-        "card_376",
-        "card_380",
-        "card_408",
-        "card_434",
-        "card_440",
         "card_442",
         "card_449",
-        "card_456",
-        "card_465",
         "card_480"
       ],
       "activatedOrdinaryCardIds": [
@@ -2173,6 +2254,7 @@
         "card_56",
         "card_57",
         "card_59",
+        "card_69",
         "card_78",
         "card_89",
         "card_97",
@@ -2197,7 +2279,15 @@
         "card_224",
         "card_232",
         "card_245",
-        "card_246"
+        "card_246",
+        "card_343",
+        "card_376",
+        "card_380",
+        "card_408",
+        "card_434",
+        "card_440",
+        "card_456",
+        "card_465"
       ]
     },
     "affinities": {
@@ -2247,8 +2337,7 @@
         "card_241",
         "card_243",
         "card_328",
-        "card_414",
-        "card_430"
+        "card_414"
       ],
       "activatedOrdinaryCardIds": [
         "card_24",
@@ -2256,7 +2345,8 @@
         "card_246",
         "card_247",
         "card_296",
-        "card_300"
+        "card_300",
+        "card_430"
       ]
     },
     "combat-preparation": {
@@ -2784,12 +2874,10 @@
         "card_9",
         "card_27",
         "card_44",
-        "card_69",
         "card_77",
         "card_81",
         "card_101",
         "card_104",
-        "card_111",
         "card_120",
         "card_127",
         "card_163",
@@ -2802,37 +2890,40 @@
         "card_241",
         "card_243",
         "card_306",
+        "card_351",
+        "card_358",
+        "card_386",
+        "card_416",
+        "card_441",
+        "card_466"
+      ],
+      "activatedOrdinaryCardIds": [
+        "card_69",
+        "card_111",
         "card_343",
         "card_346",
         "card_350",
-        "card_351",
         "card_352",
         "card_353",
-        "card_358",
         "card_360",
         "card_361",
         "card_367",
-        "card_386",
         "card_399",
         "card_407",
         "card_408",
         "card_411",
-        "card_416",
         "card_430",
         "card_436",
-        "card_441",
         "card_448",
         "card_451",
         "card_459",
         "card_464",
-        "card_466",
         "card_468",
         "card_470",
         "card_473",
         "card_477",
         "card_478"
-      ],
-      "activatedOrdinaryCardIds": []
+      ]
     },
     "area-effects": {
       "title": "Deterministic one-map batches",
@@ -2911,6 +3002,13 @@
         "card_9",
         "card_92",
         "card_188",
+        "card_382",
+        "card_412",
+        "card_422",
+        "card_428",
+        "card_441"
+      ],
+      "activatedOrdinaryCardIds": [
         "card_327",
         "card_331",
         "card_338",
@@ -2918,26 +3016,21 @@
         "card_348",
         "card_352",
         "card_353",
+        "card_354",
         "card_360",
         "card_362",
         "card_369",
         "card_377",
-        "card_382",
         "card_387",
         "card_401",
         "card_411",
-        "card_412",
-        "card_422",
-        "card_428",
         "card_433",
         "card_436",
-        "card_441",
         "card_445",
         "card_454",
         "card_465",
         "card_468"
-      ],
-      "activatedOrdinaryCardIds": []
+      ]
     },
     "economy-effects": {
       "title": "Bank income, bounded theft and existing share operations",
@@ -2996,30 +3089,38 @@
         "card_330",
         "card_369",
         "card_376",
-        "card_426"
+        "card_426",
+        "card_345",
+        "card_354",
+        "card_417",
+        "card_443"
       ],
       "initialCandidateIds": [
         "card_11",
         "card_12",
-        "card_52",
-        "card_69",
         "card_82",
         "card_236",
-        "card_330",
         "card_365",
+        "card_455",
+        "card_471",
+        "card_472"
+      ],
+      "activatedOrdinaryCardIds": [
+        "card_52",
+        "card_69",
+        "card_330",
+        "card_345",
+        "card_354",
         "card_369",
         "card_376",
         "card_379",
         "card_398",
+        "card_417",
         "card_426",
         "card_434",
         "card_443",
-        "card_455",
-        "card_458",
-        "card_471",
-        "card_472"
-      ],
-      "activatedOrdinaryCardIds": []
+        "card_458"
+      ]
     },
     "hand-effects": {
       "title": "Public hand operations and ordinary card return",
@@ -3085,22 +3186,29 @@
         "card_431",
         "card_458",
         "card_460",
-        "card_467"
+        "card_467",
+        "card_196",
+        "card_340"
       ],
       "initialCandidateIds": [
         "card_61",
         "card_110",
         "card_113",
-        "card_196",
         "card_198",
+        "card_337",
+        "card_355",
+        "card_364",
+        "card_437",
+        "card_461"
+      ],
+      "activatedOrdinaryCardIds": [
+        "card_196",
         "card_258",
         "card_310",
-        "card_337",
         "card_339",
+        "card_340",
         "card_348",
-        "card_355",
         "card_362",
-        "card_364",
         "card_368",
         "card_370",
         "card_380",
@@ -3108,13 +3216,10 @@
         "card_431",
         "card_434",
         "card_435",
-        "card_437",
         "card_458",
         "card_460",
-        "card_461",
         "card_467"
-      ],
-      "activatedOrdinaryCardIds": []
+      ]
     },
     "draw-effects": {
       "title": "Card-effect draws and renewal",
@@ -3159,15 +3264,16 @@
       "initialCandidateIds": [
         "card_8",
         "card_145",
+        "card_396"
+      ],
+      "activatedOrdinaryCardIds": [
         "card_370",
         "card_379",
-        "card_396",
         "card_427",
         "card_435",
         "card_440",
         "card_479"
-      ],
-      "activatedOrdinaryCardIds": []
+      ]
     },
     "simple-creation": {
       "title": "Named ordinary copies and placement",
@@ -3201,11 +3307,12 @@
       ],
       "initialCandidateIds": [
         "card_71",
-        "card_86",
+        "card_86"
+      ],
+      "activatedOrdinaryCardIds": [
         "card_434",
         "card_456"
-      ],
-      "activatedOrdinaryCardIds": []
+      ]
     },
     "destruction-record": {
       "title": "Shared destruction count and simple provenance",
@@ -3254,11 +3361,14 @@
         "card_82",
         "card_84",
         "card_394",
-        "card_398",
         "card_447",
         "card_455"
       ],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_106",
+        "card_224",
+        "card_398"
+      ]
     },
     "status-slots": {
       "title": "Scoped status slots and clocks",
@@ -3342,7 +3452,6 @@
         "card_432",
         "card_439",
         "card_441",
-        "card_443",
         "card_447",
         "card_449",
         "card_450",
@@ -3370,7 +3479,6 @@
         "card_406",
         "card_428",
         "card_441",
-        "card_443",
         "card_452",
         "card_455",
         "card_469",
@@ -3427,7 +3535,6 @@
         "card_429",
         "card_439",
         "card_441",
-        "card_443",
         "card_447",
         "card_449",
         "card_452",
@@ -4111,7 +4218,6 @@
         "card_145",
         "card_168",
         "card_188",
-        "card_196",
         "card_210",
         "card_215",
         "card_222",
@@ -4135,7 +4241,6 @@
         "card_145",
         "card_168",
         "card_188",
-        "card_196",
         "card_210",
         "card_215",
         "card_222",
@@ -4159,7 +4264,6 @@
         "card_145",
         "card_168",
         "card_188",
-        "card_196",
         "card_210",
         "card_215",
         "card_222",
@@ -4203,18 +4307,12 @@
         "card_212",
         "card_213",
         "card_244",
-        "card_345",
-        "card_354",
         "card_357",
-        "card_417",
         "card_450"
       ],
       "incrementalOrdinaryCardIds": [
         "card_212",
-        "card_345",
-        "card_354",
-        "card_357",
-        "card_417"
+        "card_357"
       ],
       "initialCandidateIds": [],
       "activatedOrdinaryCardIds": []
@@ -4706,12 +4804,10 @@
       ],
       "increment": 12,
       "affectedCardIds": [
-        "card_340",
         "card_374",
         "card_424"
       ],
       "incrementalOrdinaryCardIds": [
-        "card_340",
         "card_374",
         "card_424"
       ],
@@ -6594,31 +6690,36 @@
       "name": "Stone Figure",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive and existing lap recovery calculation.",
-        "Existing item category restrictions for Weapon, Scroll."
+        "Defensive / Does not receive lap recovery.",
+        "Forbidden equipment: Weapon, Scroll."
       ],
-      "missingRequirements": [
-        "Add the creature-specific lap recovery exclusion without blocking ordinary healing or regeneration."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects"
       ],
-      "recommendedGroup": "economy-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "economy-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_53",
@@ -7301,34 +7402,39 @@
       "name": "Lion Drake",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike (+1 intrinsic initiative).",
-        "Forbidden equipment categories: Scroll."
+        "First strike / Attack+10 each time user receives a lap bonus (up to a maximum of 100).",
+        "Deployment ownership: 1 Fire.",
+        "Forbidden equipment: Scroll."
       ],
-      "missingRequirements": [
-        "On the controller’s actual qualified lap payout while deployed, raise permanent Attack by 10 to at most 100. A mere Base arrival or Lap Bonus spell does not qualify.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Fire territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "board-effects",
         "economy-effects"
       ],
-      "recommendedGroup": "economy-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "economy-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_70",
@@ -8721,32 +8827,37 @@
       "name": "Blood Slime",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Creature assist: one eligible creature contributes its printed Attack and Max Health for its crystal cost.",
-        "Forbidden equipment categories: Scroll."
+        "Creature assist / Before combat: Max Health+ (supporting creature's Max Health). (Up to a maximum of 100).",
+        "Forbidden equipment: Scroll."
       ],
-      "missingRequirements": [
-        "When the ordinary assisting creature still occupies the slot at the ordered Before combat effect, raise permanent Max Health by its printed Max Health to cap 100, and raise current Health by the actual delta before recording C. Retain normal temporary assist stats, including when already at the cap."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "A deterministic pre-stat modifier can use the existing prepare step; later theft/destruction waves must preserve its original-source timing and surviving-slot eligibility.",
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_112",
@@ -11500,32 +11611,36 @@
       "name": "Centaur Archer",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike"
+        "First strike / After combat: Items equipped return to user's deck."
       ],
-      "missingRequirements": [
-        "Return the surviving wearer's eligible equipped item to a uniformly chosen slot in its controller's remaining draw pile, before cleanup. Returning Disc or Echo Scroll's own return-to-hand overrides; removed or consumed items cannot return."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
-        "hand-effects",
-        "standalone-combat-events"
+        "hand-effects"
       ],
-      "recommendedGroup": "standalone-combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Share the survivor return hook and uniform deck insertion. Returning Disc and Echo Scroll retain their higher-priority explicit hand return.",
-      "technicalIncrement": 8,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 8
+      "technicalIncrement": 4,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "hand-effects",
+        "auditTier": "D",
+        "auditIncrement": 8
+      }
     },
     {
       "id": "card_197",
@@ -13612,31 +13727,35 @@
       "name": "Returning Disc",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment Attack +20 and Health +10"
+        "Attack+20 / Health+10 / After combat: Returns to hand"
       ],
-      "missingRequirements": [
-        "Return the actual equipped card instance after combat if its wearer survives and its slot still holds it. Resolve before invader retreat and consume only cards that remain in equipment slots.",
-        "Honor six-card hand capacity, current controller, and item-specific hand return priority over Centaur Archer's generic deck return."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects"
       ],
-      "recommendedGroup": "hand-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "hand-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_259",
@@ -15256,30 +15375,35 @@
       "name": "Echo Scroll",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Numeric scroll Attack 30"
+        "Scroll Attack: Attack=30 / After combat: Returns to hand"
       ],
-      "missingRequirements": [
-        "Return the actual equipped card instance to its current controller's hand after combat if the wearer survives and its slot still holds it. Resolve before invader retreat. Honor six-card capacity and take priority over Centaur Archer's generic deck return."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects"
       ],
-      "recommendedGroup": "hand-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "hand-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_311",
@@ -15810,31 +15934,36 @@
       "name": "Acid Storm",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Force Bolt supplies persistent spell damage and creature-death cleanup; combat exposes the Defensive tag."
+        "Deals 30 damage to all Defensive creatures."
       ],
-      "missingRequirements": [
-        "Snapshot all occupied Defensive creatures from both sides, then deal 30 once per creature in ascending space order; honor direct Health protections and vacancy/death cleanup."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "single-spell-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_328",
@@ -15905,61 +16034,71 @@
       "name": "Market Boom",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Share valuation and structural price are already recalculated from live board state."
+        "Raises the value of all elemental shares by 20%."
       ],
-      "missingRequirements": [
-        "Store a persistent market adjustment per element; set each of four prices to floor(current price × 1.2), clamped at 1, then retain its delta from structural price across later terrain and level changes."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects"
       ],
-      "recommendedGroup": "economy-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "economy-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_331",
       "name": "Rockslide",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Force Bolt supplies persistent damage and creature-death cleanup; territory levels are public."
+        "Deals 30 damage to all creatures in level 5 territories."
       ],
-      "missingRequirements": [
-        "Snapshot both sides' creatures on Level 5 territories, then deal 30 once each in ascending space order with applicable protections."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "single-spell-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_332",
@@ -16157,94 +16296,108 @@
       "name": "Steam Storm",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The persistent damage primitive and board death cleanup are already in Force Bolt."
+        "Deals 20 damage to all Water and Air creatures."
       ],
-      "missingRequirements": [
-        "Snapshot both boards' occupied creatures with either Water or Air affinity, including a dual match only once, then deal 20 each in ascending space order."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "single-spell-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_339",
       "name": "Steal Gear",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Shatter enumerates eligible public opposing hand copies and safely removes a selected instance."
+        "User chooses an item card from target enemy player's hand and steals it."
       ],
-      "missingRequirements": [
-        "Choose one opposing Item and transfer the exact copy to the caster's hand after the spell payment frees a slot; do not put the stolen item in spent or touch persistent ownership."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects"
       ],
-      "recommendedGroup": "hand-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "hand-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_340",
       "name": "False Summons",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Fresh match instances and the immutable-template draw-pile lifecycle already exist."
+        "Transforms 2 of the cards remaining in target enemy player's deck into Briar Goblins."
       ],
-      "missingRequirements": [
-        "Choose up to two uniformly random distinct remaining positions in the opponent's hidden draw pile and replace each with a fresh Briar Goblin (card_19); preserve other positions, hand, board and starting recipe, and expose no hidden information in preview or AI scoring."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
-        "hand-effects",
-        "private-deck"
+        "hand-effects"
       ],
-      "recommendedGroup": "private-deck",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_19"
       ],
-      "technicalIncrement": 12,
+      "technicalIncrement": 4,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 12
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "hand-effects",
+        "auditTier": "E",
+        "auditIncrement": 12
+      }
     },
     {
       "id": "card_341",
@@ -16313,31 +16466,37 @@
       "name": "Meteor",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Territory levels and recomputation of economy from board state exist; creature deployment has a quoted discard choice."
+        "Lowers level of target enemy territory by 2.",
+        "Spell discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Add a spell cost quote/commit for one other chosen hand card, then lower the selected enemy territory by two with Level 1 floor and relevant level-decrease protections."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_344",
@@ -16376,62 +16535,71 @@
       "name": "Share Tax",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The share quantities and cash-first liquidation sequence already exist."
+        "Target enemy player loses (number of elemental shares owned x10) crystals."
       ],
-      "missingRequirements": [
-        "Snapshot the opposing player's total share units × 10 as a mandatory payment to the bank, not theft or market value; resume the spell or apply bankruptcy correctly when wallet and assets cannot cover it."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
-        "economy-effects",
-        "advanced-economy"
+        "economy-effects"
       ],
-      "recommendedGroup": "advanced-economy",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 9,
+      "technicalIncrement": 4,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 9
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "economy-effects",
+        "auditTier": "E",
+        "auditIncrement": 9
+      }
     },
     {
       "id": "card_346",
       "name": "Weaken",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Board creatures retain permanent Attack and combat reads it; single-area target enumeration exists."
+        "Attack-20 to all creatures in target area."
       ],
-      "missingRequirements": [
-        "Snapshot every deployed creature in the one area and subtract 20 permanent Attack, floored at zero. Preserve Health and status and apply once per target."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_347",
@@ -16463,31 +16631,36 @@
       "name": "Smash Gear",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Shatter removes a public hand copy and stores it in spent."
+        "Destroys all item cards from all players' hands."
       ],
-      "missingRequirements": [
-        "Snapshot both hands after committing this spell, then destroy every Item from the snapshot in match turn order; preserve order and identity of survivors."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "area-effects",
         "hand-effects"
       ],
-      "recommendedGroup": "hand-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "hand-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_349",
@@ -16519,30 +16692,35 @@
       "name": "Sap Strength",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Board Attack is persistent and consumed by combat; Shatter proves Extra cast."
+        "Attack=0 to target creature. / Extra cast"
       ],
-      "missingRequirements": [
-        "Set one legal creature's permanent Attack to zero without changing its Health, Max Health or status; retain Extra cast."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_351",
@@ -16581,94 +16759,108 @@
       "name": "Decay",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Territory levels and economy revaluation are already authoritative board data."
+        "Lowers the level of all level 3 territories by 1."
       ],
-      "missingRequirements": [
-        "Snapshot all territories at Level 3 and lower each unprotected level by one; observe level locks and ordinary floor/ceiling."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_353",
       "name": "Giant Pox",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Force Bolt writes persistent Health and cleans spell deaths; current Health and Max Health are distinct."
+        "Reduces Health to 1/2 of its current value for all creatures with Max Health of 60 and up."
       ],
-      "missingRequirements": [
-        "Snapshot creatures with permanent Max Health at least 60 and set only current Health to floor(current Health / 2). Apply Health protection and ascending-space death order when an odd, low Health rounds to zero."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_354",
       "name": "Market Tax",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Share quantities, match turn order and cash-first liquidation already exist."
+        "All players lose (number of elemental shares owned x5) crystals."
       ],
-      "missingRequirements": [
-        "Snapshot each participant's total share units × 5 as a bank obligation; settle separately in match turn order, handling pause/resume and bankruptcy before the next action without using price or giving the other player the payment."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "area-effects",
-        "economy-effects",
-        "advanced-economy"
+        "economy-effects"
       ],
-      "recommendedGroup": "advanced-economy",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 9,
+      "technicalIncrement": 4,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 9
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "economy-effects",
+        "auditTier": "E",
+        "auditIncrement": 9
+      }
     },
     {
       "id": "card_355",
@@ -16836,93 +17028,108 @@
       "name": "Terrain Curse",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Permanent Health writes and death cleanup exist; the board and creature definitions expose terrain and affinity."
+        "Lowers Health of all creatures whose elements differ from the territories they inhabit by 1/2."
       ],
-      "missingRequirements": [
-        "Snapshot creatures that fail the actual affinity/terrain predicate and set current Health to floor(current Health / 2), with applicable Health protection and death cleanup. On ordinary terrain, a matching member of a dual affinity qualifies; a combat-only Terrain Bond is irrelevant."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Pair this with a source check for the comparison on any newly enabled Neutral or multi-element terrain.",
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_361",
       "name": "Raise Land",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Territory levels, their bounds, and structural economy recalculation already exist."
+        "Raises the level of target level 1 territory by 1."
       ],
-      "missingRequirements": [
-        "Allow a legal Level 1 territory target and raise it one level without charging the normal improvement cost; apply current level locks and revalidate the quoted target."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_362",
       "name": "Cull Copies",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Shatter safely moves selected public hand instances to spent."
+        "If any card exists more than once across all players' hands, said copies of that card are destroyed."
       ],
-      "missingRequirements": [
-        "Snapshot both hands after removing the cast spell, identify IDs appearing at least twice across the combined snapshot, and destroy every remaining hand copy of those IDs simultaneously, preserving unrelated cards."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "area-effects",
         "hand-effects"
       ],
-      "recommendedGroup": "hand-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "hand-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_363",
@@ -17054,122 +17261,142 @@
       "name": "Bulk Up",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Permanent board Attack, Health and Max Health flow into combat; Shatter proves Extra cast."
+        "Max Health+20, Attack-20 to target creature. / Extra cast"
       ],
-      "missingRequirements": [
-        "Increase Max Health and current Health by the actual +20 increase, preserving missing Health; subtract 20 permanent Attack with zero floor. Apply no unstated cap, honor direct Health protections and retain Extra cast."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_368",
       "name": "Recall Weak",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Permanent Max Health is public; combat already returns a fresh printed-stat card or spends it at full hand."
+        "Returns target player's creature with the lowest Max Health to their hand."
       ],
-      "missingRequirements": [
-        "Select the affected player and, among that player's creatures tied for lowest permanent Max Health, let the caster choose. Return the creature at printed stats or spend if full, reset vacancy and record no destruction."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects"
       ],
-      "recommendedGroup": "hand-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "hand-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_369",
       "name": "Land Harvest",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Owned territory count and bank-funded wallet gains are already implemented."
+        "All players gain (number of territories in their possession x50) crystals."
       ],
-      "missingRequirements": [
-        "Snapshot both players' owned-land counts and award each 50 C per territory in match turn order; neither payout debits the other player."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "area-effects",
         "economy-effects"
       ],
-      "recommendedGroup": "economy-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "economy-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_370",
       "name": "Cantrip",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Turn-start draw and overflow decisions already exist; fresh match copies come from expandRecipe."
+        "User draws 1 card. / Adds Cantrip to hand."
       ],
-      "missingRequirements": [
-        "Draw up to one from the current pile without renewal, resolve the normal draw overflow if required, then add a fresh same-ID Cantrip, spending it if the hand is full. Keep the immutable deck and persistent collection intact."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects",
         "draw-effects"
       ],
-      "recommendedGroup": "draw-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "draw-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_371",
@@ -17332,62 +17559,73 @@
       "name": "Sell Shares",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The exchange trade quote already supports selling a holder's shares at current structural/adjusted price; deployment has revalidated discard choice."
+        "Target player's elemental shares of selected element and area are reverted to crystals.",
+        "Spell discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Quote one target player, one element, and one separate discard. Redeem all that holder's selected element units at current price and credit the holder; no voluntary Exchange visit or purchase limit applies."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "economy-effects"
       ],
-      "recommendedGroup": "economy-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "economy-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_377",
       "name": "Blizzard",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Force Bolt's persistent damage and vacancy reset already exist."
+        "Deals 20 damage to all Fire and Earth creatures."
       ],
-      "missingRequirements": [
-        "Snapshot Fire-or-Earth creatures on both sides, treating a Fire/Earth creature as one target, and deal 20 each in board-space order with protection checks."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "single-spell-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_378",
@@ -17427,64 +17665,75 @@
       "name": "Windfall",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Wallet credits and draw/hand-limit mechanics already exist in separate paths."
+        "Target player gains 100 crystals and draws a card."
       ],
-      "missingRequirements": [
-        "Give the chosen participant 100 C and draw up to one from the current pile without renewal, with any overflow decision controlled by that participant and a safe continuation to the caster's next phase."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects",
         "draw-effects"
       ],
-      "recommendedGroup": "draw-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "draw-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_380",
       "name": "Hidden Camp",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Briar Goblin is supported; existing summon placement sets printed creature stats, and expandRecipe creates match-only identities."
+        "Places Briar Goblin on land occupied by user if it is currently empty. / Adds Hidden Camp to hand.",
+        "Spell discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Commit the extra discard, place a fresh card_19 on the caster's actual legal vacant normal land when eligible, without a summon cost, normal action consumption or entry effects, then create a fresh card_380 for the caster's hand, discarding that copy if full."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "hand-effects"
       ],
-      "recommendedGroup": "hand-effects",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_19"
       ],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "hand-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_381",
@@ -17677,31 +17926,36 @@
       "name": "Pale Fire",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Force Bolt provides the damage/death primitive; Neutral is a defined affinity."
+        "Deals 20 damage to all Neutral creatures in target area."
       ],
-      "missingRequirements": [
-        "In the single area snapshot all Neutral creatures, then deal 20 each in ascending space order with protections."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "single-spell-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_388",
@@ -18014,61 +18268,71 @@
       "name": "Ash Tribute",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Force Bolt and combat settlement append to the shared creatureDeaths record; wallet grants already exist."
+        "User gains (number of creatures destroyed thus far x20) crystals, then number is reset."
       ],
-      "missingRequirements": [
-        "Read and reset a shared destruction count while granting 20 C per eligible death. Keep event history separate from the resettable count and expose only public count to Rival; count spell, combat and self-destruction and exclude releases, transforms and hand consumption."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects",
         "destruction-record"
       ],
-      "recommendedGroup": "destruction-record",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "destruction-record",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_399",
       "name": "Land Shift",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing territory commands change ordinary terrain and immediately recalculate chains, market and Total Power."
+        "Transforms target territory into its owner's most numerous land type."
       ],
-      "missingRequirements": [
-        "Count ordinary terrain types owned by the chosen territory's controller, choose a leading element with caster choice among ties or any ordinary element if no count qualifies, then change that space's terrain without removing occupant or resetting level."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_400",
@@ -18106,31 +18370,36 @@
       "name": "Blood Flies",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Permanent current/Max Health and Force Bolt persistent damage already exist."
+        "Deals 20 damage to all creatures in target area that have already taken damage."
       ],
-      "missingRequirements": [
-        "Snapshot all creatures in the area with permanent Health below Max Health, then deal 20 each once in ascending space order; ignore temporary combat Health or buffers."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "single-spell-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_402",
@@ -18294,61 +18563,72 @@
       "name": "Land Blight",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Territory level mutation and chain, toll, share price and Total Power recomputation exist in the command flow."
+        "Lowers target territory's level by 1."
       ],
-      "missingRequirements": [
-        "Register an instant territory-level decrease by one via a shared 1–5 clamp and applicable level protections. Preserve occupancy, terrain and status."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_408",
       "name": "Swap Stats",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Persistent Attack, current Health, Max Health and single-target board mutations exist. Force Bolt demonstrates lethal board cleanup."
+        "Swaps target creature's Attack and Health values.",
+        "Spell discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Quote one additional discard other than the cast card. Atomically snapshot A and H, then assign Attack=H and current/Max Health=A. A zero old Attack destroys the creature. A Health protection blocks the whole swap."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_409",
@@ -18405,31 +18685,36 @@
       "name": "Vital Bloom",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The board stores persistent current and maximum Health; Force Bolt and Heal already mutate persistent Health."
+        "Max Health+5 to all creatures (up to a maximum of 100)."
       ],
-      "missingRequirements": [
-        "Snapshot all eligible occupied territories in board order, including an empty result. Increase Max Health by 5 up to 100 and current Health by the actual increase. Honor applicable Health-change protection."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_412",
@@ -18596,31 +18881,35 @@
       "name": "Crystal Curse",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Wallet mutations and mandatory toll liquidation already exist."
+        "Target enemy player loses 100 crystals."
       ],
-      "missingRequirements": [
-        "Create an enemy-only mandatory 100 C bank obligation even with insufficient cash. Generalize currently toll-specific frozen debt, resume and bankruptcy for a spell and for the inactive debtor. Lower funds must not cap the loss."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
-        "economy-effects",
-        "advanced-economy"
+        "economy-effects"
       ],
-      "recommendedGroup": "advanced-economy",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 9,
+      "technicalIncrement": 4,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 9
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "economy-effects",
+        "auditTier": "E",
+        "auditIncrement": 9
+      }
     },
     {
       "id": "card_418",
@@ -18874,61 +19163,71 @@
       "name": "Market Slump",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Share valuation separates structural price and an adjustment, but runtime initializes the adjustments statically to zero."
+        "Lowers the value of all elemental shares by 30%."
       ],
-      "missingRequirements": [
-        "Store a match-local per-element adjustment. For all four shares, use floor(current price × 0.70), clamped to one, then set adjustment against current structure. Preserve it across subsequent board changes."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects"
       ],
-      "recommendedGroup": "economy-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "economy-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_427",
       "name": "Seek Card",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The draw pile and hand already maintain ordered instances and public hand counts."
+        "User draws 1 card of specified type from their deck."
       ],
-      "missingRequirements": [
-        "Offer the caster only the card kinds present in the remaining pile. Transfer its first matching instance to hand without reordering others or refreshing mid-effect. Let the Rival see only authorized kinds, not draw order."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects",
         "draw-effects"
       ],
-      "recommendedGroup": "draw-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "draw-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_428",
@@ -18998,61 +19297,71 @@
       "name": "Blend Land",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Terrain changes already preserve a deployed creature and derived economy excludes terrain outside the four share elements."
+        "Transforms target territory into a multi-element land."
       ],
-      "missingRequirements": [
-        "Create the multi-element territory classification with no chains, shares or ordinary ownership credit. Preserve value basis and occupancy, grant qualifying terrain Health to non-Neutral defenders, and allow subsequent ordinary terrain conversion."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "affinities",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_431",
       "name": "Luxury Ban",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Both hands are public and Shatter removes selected cards to spent."
+        "Destroys all cards with a crystal cost of 100 or more from all players' hands."
       ],
-      "missingRequirements": [
-        "Snapshot both hands after paying; destroy all cards with printed base cost at least 100 C in match order. Do not use Tithe or other current-price modifiers; exclude the paid spell instance from the batch."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects"
       ],
-      "recommendedGroup": "hand-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "hand-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_432",
@@ -19090,52 +19399,56 @@
       "name": "Mass Heal",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Heal restores a creature to permanent Max Health."
+        "Fully recovers Health of all creatures in target area."
       ],
-      "missingRequirements": [
-        "Snapshot occupied eligible creatures throughout Crystal Circuit and apply the shared Heal rule to each in board order, including mixed owners, empty scope and applicable Health protection."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "single-spell-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_434",
       "name": "Alms",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Lap Bonus already grants caster crystals and the deck builder can allocate fresh instances."
+        "User gains 80 crystals. / Adds Alms to hand.",
+        "Spell discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Quote one additional discard, grant exactly 80 C, and create a fresh Alms instance in the caster’s hand with the automatic full-hand discard rule. Preserve match-only ownership and normal spell allowance."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -19143,73 +19456,90 @@
         "hand-effects",
         "simple-creation"
       ],
-      "recommendedGroup": "simple-creation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "simple-creation",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_435",
       "name": "Redraw",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Hand cycling to spent, ordered draw and repeatable Extra cast already exist as separate operations."
+        "User discards all cards from current hand and draws an equal number of new cards from their deck. / Extra cast"
       ],
-      "missingRequirements": [
-        "After removing Redraw, count and discard only the remaining hand. Draw at most that many from the remaining pile, without renewal mid-effect. Leave the spell allowance open once resolution is complete."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects",
         "draw-effects"
       ],
-      "recommendedGroup": "draw-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "draw-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_436",
       "name": "Rally",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Board creatures already store permanent Attack and can be enumerated in space order."
+        "Attack+10 to all creatures in target area (up to a maximum of 100)."
       ],
-      "missingRequirements": [
-        "Snapshot all eligible creatures in the single area and add permanent Attack +10, observing the printed maximum of 100. Keep Health protection separate from Attack effects."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_437",
@@ -19313,31 +19643,37 @@
       "name": "Deck Renewal",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "C",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Normal turn-start pile exhaustion already rebuilds and shuffles the immutable 50-card recipe."
+        "Target player's deck is reverted to the state it was in when the game began.",
+        "Spell discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Select a player, quote an additional discard and route the existing deck-template shuffle to this spell at commitment. Change only the remaining pile; do not read or reveal future order or mutate the other match zones."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "draw-effects"
       ],
-      "recommendedGroup": "draw-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "draw-effects",
+        "auditTier": "C",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_441",
@@ -19408,32 +19744,36 @@
       "name": "Curse Tax",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Participant wallets can be debited and the movement status slot already identifies affected players."
+        "Decreases crystals of all players with status effects by 30%."
       ],
-      "missingRequirements": [
-        "Snapshot the participants who have a player status in match order. Deduct floor(30% of each affected current spendable wallet) as a compulsory bank loss without a creditor."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
-        "economy-effects",
-        "status-slots"
+        "economy-effects"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Each frozen loss is always covered by the same wallet it was calculated from. This card does not need the suspension or liquidation path for an underfunded obligation.",
-      "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "technicalIncrement": 4,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "economy-effects",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_444",
@@ -19474,31 +19814,36 @@
       "name": "Mage Bane",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Force Bolt applies 20 permanent damage, and executable ability IDs already identify Living Flame’s activation."
+        "Deals 20 damage to all creatures with activated abilities."
       ],
-      "missingRequirements": [
-        "Apply a shared area damage effect to the initial occupied creatures with a registered activated ability. Match the permanent definition rather than textual search or current ability availability. Use standard protections and death ordering."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "single-spell-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_446",
@@ -19569,30 +19914,35 @@
       "name": "Wither",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Persistent Attack and Max Health already have separate storage; Force Bolt uses standard vacancy and death cleanup."
+        "Attack & Max Health-10 to target enemy creature."
       ],
-      "missingRequirements": [
-        "Target one enemy, reduce permanent Attack by 10 with a zero floor and Max Health by 10 with current Health clamped. Death is possible at nonpositive Health. Respect Health protection without blocking the independent Attack change."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_449",
@@ -19663,30 +20013,35 @@
       "name": "Water Rite",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Normal command terrain mutation already preserves existing deployment and recalculates market, chains, toll and power."
+        "Transforms target territory into a Water land."
       ],
-      "missingRequirements": [
-        "Route the Water assignment through an instant spell targeting ordinary land with its own cost. Preserve occupancy and level; do not evict a creature whose forbidden terrain changes."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_452",
@@ -19749,31 +20104,36 @@
       "name": "Speed Bane",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Force Bolt has the required 20 damage primitive; intrinsic First strike is an executable ability."
+        "Deals 20 damage to all creatures with First strike ability."
       ],
-      "missingRequirements": [
-        "Snapshot all fielded creatures with the First strike ability and apply shared area spell damage with standard protections and death order. Equipment and temporary combat initiative do not turn the board creature into an intrinsic First strike target."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "single-spell-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_455",
@@ -19812,34 +20172,40 @@
       "name": "Raise Skeleton",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Skeleton Guard (card_50) is already playable, and instance creation, vacant-territory checks and printed-stat deployment exist."
+        "Places a Skeleton Guard on a random vacant land.",
+        "Spell discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Quote the additional discard, sample one legal vacant territory uniformly at commitment, and create a fresh Skeleton Guard there at printed stats. Apply no normal summon fee, normal board-action use, entry Status or Quick action."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "simple-creation"
       ],
-      "recommendedGroup": "simple-creation",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_50"
       ],
       "notes": "No general creature pool or new card definition is required.",
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "simple-creation",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_457",
@@ -19877,91 +20243,106 @@
       "name": "Buyout",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Shatter targets and destroys a public hand instance. Lap Bonus provides a bank payment primitive."
+        "User chooses a card from target player's hand and destroys it. / Target player gains 150 crystals."
       ],
-      "missingRequirements": [
-        "Allow the permitted target player’s selected hand card of any kind, with the current spell excluded from self-targets. Destroy its actual instance, then grant the target 150 C from the bank. Keep normal, non-extra spell allowance."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects",
         "hand-effects"
       ],
-      "recommendedGroup": "hand-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "hand-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_459",
       "name": "Peakfall",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Occupied land levels are publicly enumerable, and level mutation drives derived economy."
+        "Lowers level of target enemy player's highest-level territory by 1."
       ],
-      "missingRequirements": [
-        "Select among tied highest-level territories belonging to the target enemy, then lower the chosen level by one within 1–5 and applicable locks. Preserve all nonlevel land state."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_460",
       "name": "Erase Spell",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Shatter targets a public hand instance and all live card zones use stable definition IDs."
+        "User selects one spell card from target player's hand, then destroys all instances of this card in all players' hands and decks."
       ],
-      "missingRequirements": [
-        "Select a visible spell in the target hand and filter every matching ID from both current hands and remaining draw piles. Preserve all other ordering and keep starting templates, creatures and collection unchanged. Avoid exposing hidden draw order to either participant."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects"
       ],
-      "recommendedGroup": "hand-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "hand-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_461",
@@ -20062,62 +20443,73 @@
       "name": "Measure Life",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Current Health and permanent Max Health are already distinct."
+        "Max Health=30 to target creature."
       ],
-      "missingRequirements": [
-        "Set selected creature Max Health to 30. Increase current Health by the actual maximum increase or clamp on a decrease, using protection and normal death rules."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_465",
       "name": "World Storm",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Force Bolt applies the required 20 permanent damage; the board has a stable space-ID order."
+        "Deals 20 damage to all creatures.",
+        "Spell discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Quote one additional discard and snapshot all eligible board creatures for 20 damage each. Preserve area legality when no eligible creature exists and process protections and deaths in space order."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "single-spell-effects",
         "play-costs",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_466",
@@ -20155,61 +20547,71 @@
       "name": "Steal Spell",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The Shatter quote handles opposing hand instances and a spell payment frees a caster hand slot."
+        "User chooses a spell card from target enemy player's hand and steals it."
       ],
-      "missingRequirements": [
-        "Restrict the hand selector to an enemy spell and transfer its actual instance to the caster rather than to spent. Preserve match-only ownership and validate the current quote."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects"
       ],
-      "recommendedGroup": "hand-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "hand-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_468",
       "name": "Restore Stats",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Definitions and board records separately store printed and permanent Attack, Health and Max Health."
+        "Returns ability values of all creatures in target area to the original values on their cards."
       ],
-      "missingRequirements": [
-        "Snapshot creatures in Crystal Circuit and restore their stats to the current permanent card definition’s printed values. Leave identity and territory status intact. Apply direct Health protection to Health/Max Health independently of Attack."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "area-effects"
       ],
-      "recommendedGroup": "area-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "area-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_469",
@@ -20247,31 +20649,36 @@
       "name": "Land Trade",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Territories carry an explicit owner, actual level and resident and are independently valued in each owner’s chain."
+        "User chooses and exchanges equal-level territories owned by user and target enemy player."
       ],
-      "missingRequirements": [
-        "Quote the caster/enemy equal-level pair, transfer whole-territory control atomically, preserve resident permanent states and territory statuses under the ownership-only rule, and recalculate command permissions and economy for both players."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Reuse a public paired-territory quote and revalidate both controllers and levels at commitment. This swaps control without moving either creature.",
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_471",
@@ -20340,30 +20747,35 @@
       "name": "Fire Rite",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing terrain commands can assign Fire and automatically rederive the economy."
+        "Transforms target territory into a Fire land."
       ],
-      "missingRequirements": [
-        "Expose the Fire assignment as an eligible ordinary-territory spell effect at its printed cost. Preserve occupation, terrain-change restrictions and current level."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_474",
@@ -20472,90 +20884,105 @@
       "name": "Air Rite",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing terrain commands can assign Air and automatically rederive the economy."
+        "Transforms target territory into an Air land."
       ],
-      "missingRequirements": [
-        "Expose the Air assignment as an eligible ordinary-territory spell effect at its printed cost. Preserve occupation and level."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_478",
       "name": "Earth Rite",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing terrain commands can assign Earth and automatically rederive the economy."
+        "Transforms target territory into an Earth land."
       ],
-      "missingRequirements": [
-        "Expose the Earth assignment as an eligible ordinary-territory spell effect at its printed cost. Preserve occupation and level."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects"
       ],
-      "recommendedGroup": "board-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "board-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_479",
       "name": "Draw Two",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Normal turn-start draw and the mandatory hand-limit discard flow exist."
+        "User draws 2 cards from their deck."
       ],
-      "missingRequirements": [
-        "After spending the spell, draw up to two cards from the current caster pile without renewal. Resolve both attempted draws before hand overflow and then resume the correct spell/movement continuation after the player chooses discards."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "draw-effects"
       ],
-      "recommendedGroup": "draw-effects",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 4,
+      "activation": {
+        "release": "Prompt 33C",
+        "increment": 4,
+        "mechanicGroup": "draw-effects",
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_480",

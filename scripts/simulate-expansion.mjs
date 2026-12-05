@@ -56,7 +56,7 @@ function createCoverage(additions) {
       }
       for (; logIndex < state.log.length; logIndex++) {
         const entry = state.log[logIndex];
-        const cast = entry.kind === 'spell' && /^(Player|Rival) cast (.+) for \d+ C →/.exec(entry.text);
+        const cast = entry.kind === 'spell' && /^(Player|Rival) cast (.+) for \d+ C(?: and \d+ discard\(s\))? →/.exec(entry.text);
         if (cast) record(spellIds.get(cast[2]), 'played', cast[1].toLowerCase());
       }
     };

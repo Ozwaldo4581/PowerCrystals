@@ -4,7 +4,7 @@ import { qualifyingShareDividend } from './shares.js';
 import { movementRule } from './movement-status.js';
 import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
 import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatSetupOutcomes,
-  prepareCombat, resolveCombat } from './combat.js';
+  equipmentReturnDestination, prepareCombat, resolveCombat } from './combat.js';
 import { PHASES, checkSummon, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors, traverse, processArrival } from './rules.js';
 import { forkPublic } from './rival-public.js';
 import { candidates, loadouts, R, P } from './rival-candidates.js';
@@ -167,6 +167,10 @@ function cardValue(s, pid, copy, cards, econ) {
 
 function spellScore(s, action, ctx) {
   const { economy, cards, baseline, routes } = ctx, { quote: q } = action;
+  if (q.spell.family) {
+    const outcomes = q.target.vacantSpaceIds ?? [undefined];
+    return mean(outcomes.map(spaceId => directSpellScore(s, action, ctx, spaceId)));
+  }
   const after = forkPublic(s);
   commitSpell(after, R, action.instanceId, action.targetId, cards);
   let benefit = boardValue(after, deriveEconomy(after), cards) - baseline - W.cardUse;
@@ -185,6 +189,43 @@ function spellScore(s, action, ctx) {
     benefit += (pid === R ? 1 : -W.rivalDenial) * (estimate(status) - estimate(old));
   }
   return benefit;
+}
+
+function directSpellScore(state, action, ctx, projectSpaceId) {
+  const { quote, discardInstanceIds, instanceId, targetId } = action;
+  const { economy, cards, baseline } = ctx;
+  const after = forkPublic(state);
+  const resolution = commitSpell(after, R, instanceId, targetId, cards, undefined, { project: true, projectSpaceId, discardInstanceIds,
+    rng: () => { throw new Error('Rival projections cannot sample match randomness.'); } });
+  if (!resolution.ok) return -Infinity;
+  const nextEconomy = deriveEconomy(after);
+  let value = boardValue(after, nextEconomy, cards) - baseline - W.cardUse;
+  for (const id of [R, P]) {
+    const previous = state.participants[id].hand;
+    const current = after.participants[id].hand;
+    const direction = id === R ? 1 : -W.rivalDenial;
+    const removed = previous.filter(copy => copy.instanceId !== instanceId && !current.some(card => card.instanceId === copy.instanceId));
+    const added = current.filter(copy => !previous.some(card => card.instanceId === copy.instanceId));
+    value += direction * (added.reduce((sum, copy) => sum + cardValue(after, id, copy, cards, nextEconomy), 0) -
+      removed.reduce((sum, copy) => sum + cardValue(state, id, copy, cards, economy), 0));
+  }
+  const result = resolution.effectResult;
+  if (quote.spell.family === 'hand') {
+    const owner = quote.target.controller ?? quote.target.destination.id;
+    const recipient = after.participants[owner];
+    const direction = owner === R ? 1 : -W.rivalDenial;
+    const available = Math.max(0, 6 - recipient.hand.length);
+    const drawValue = { creature: 41, item: 25, spell: 28 }[quote.target.kind] ?? 34;
+    const overflow = Math.max(0, result.drawn - available);
+    value += direction * (drawValue * (result.drawn - overflow * .65) + result.created * W.cardUse - result.replaced * 11);
+    if (result.renewed) value += direction * Math.min(3, Math.max(0, 6 - state.participants[owner].drawCount)) * 6;
+  }
+  for (const { debtor, amount } of resolution.unpaid ?? []) {
+    const assets = nextEconomy.participants[debtor];
+    const expectedLoss = Math.min(amount, assets.ownedValue + assets.shareValue);
+    value += (debtor === R ? -1 : W.rivalDenial) * expectedLoss;
+  }
+  return value;
 }
 
 // Build a matrix using only public legal replies. Redundant opposing copies are
@@ -209,7 +250,7 @@ export function equipmentPlan(s, battle, role, cards) {
       for (const { setupRolls, probability } of combatSetupOutcomes(battle, loadout)) {
         const fight = resolveCombat(prepareCombat(battle, loadout, { setupRolls }));
         const tile = combatTerritory(s.territories[battle.spaceId], fight);
-        const key = `${tile.owner}/${tile.creature?.health}`;
+        const key = `${tile.owner}/${tile.creature?.health}/${tile.creature?.maxHealth}/${tile.creature?.attack}`;
         if (!shapes.has(key)) {
           const after = { ...s, territories: { ...s.territories, [battle.spaceId]: tile } };
           const econ = deriveEconomy(after);
@@ -221,7 +262,9 @@ export function equipmentPlan(s, battle, role, cards) {
         const retreat = role === 'invader' && fight.invader.alive && fight.defender.alive;
         const recovery = retreat && s.participants[R].hand.length - Number(Boolean(equipment)) < 6 ? W.cardUse : 0;
         const tollEffect = shape.toll ? cashAfterToll(funded, shape.toll, shape.economy) : 0;
-        expected += probability * (shape.value - loss + recovery + tollEffect - equipmentCost);
+        const retained = equipmentReturnDestination(fight[role]);
+        const itemRecovery = retained === 'hand' ? W.cardUse : retained === 'deck' ? W.cardUse / 2 : 0;
+        expected += probability * (shape.value - loss + recovery + itemRecovery + tollEffect - equipmentCost);
       }
       return expected;
     });

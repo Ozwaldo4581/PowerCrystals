@@ -28,16 +28,19 @@ export function rivalPublicState(state) {
     pendingDiscard, lastLanding, tollObligation, movement, exchangeVisit, equipmentDecision } = state;
   return {
     round, phase, activeParticipant, turnIndex, turnOrder: [...turnOrder], hasRolled, boardActionUsed,
-    destructionCount: state.creatureDeaths.length,
-    commandSpaces: [...commandSpaces], pendingDiscard: pendingDiscard && { ...pendingDiscard },
+    destructionCount: state.destructionCount ?? state.creatureDeaths.length,
+    marketAdjustments: { ...state.marketAdjustments },
+    commandSpaces: [...commandSpaces], pendingDiscard: pendingDiscard && {
+      actor: pendingDiscard.actor, drawId: pendingDiscard.drawId, resumePhase: pendingDiscard.resumePhase,
+    },
     lastLanding: copyLanding(lastLanding), tollObligation: tollObligation && { ...tollObligation },
     movement: movement && { participant: movement.participant, index: movement.index, path: [...movement.path] },
     exchangeVisit: exchangeVisit && { ...exchangeVisit }, combatResult: Boolean(state.combatResult),
     equipmentDecision: equipmentDecision && { actor: equipmentDecision.actor, role: equipmentDecision.role,
       battle: publicBattle(equipmentDecision.battle) },
     territories: Object.fromEntries(Object.entries(state.territories).map(([id, t]) => {
-      const { owner, element, level, baseValue, creature } = t;
-      return [id, { owner, element, level, baseValue, creature: creature && { instance: copyCard(creature.instance),
+      const { owner, element, level, baseValue, creature, status } = t;
+      return [id, { owner, element, level, baseValue, ...(status && { status: copyStatus(status) }), creature: creature && { instance: copyCard(creature.instance),
         attack: creature.attack, health: creature.health, maxHealth: creature.maxHealth } }];
     })),
     participants: Object.fromEntries(Object.entries(state.participants).map(([key, p]) => [key, {
@@ -51,7 +54,7 @@ export function rivalPublicState(state) {
 // Isolated scratch state for authoritative, deterministic transitions. Simulations
 // never call draw, live movement stepping, equip commitment or combat settlement.
 export function forkPublic(state) {
-  return { ...state, log: [], creatureDeaths: [], commandSpaces: [...state.commandSpaces],
+  return { ...state, log: [], creatureDeaths: [], destructionHistory: [], marketAdjustments: { ...state.marketAdjustments }, commandSpaces: [...state.commandSpaces],
     territories: Object.fromEntries(Object.entries(state.territories).map(([id, tile]) => [id,
       { ...tile, creature: tile.creature && { ...tile.creature } }])),
     participants: Object.fromEntries(Object.entries(state.participants).map(([id, p]) => [id,

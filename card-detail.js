@@ -1,6 +1,7 @@
 import { movementRule } from './movement-status.js';
 import { spellEffect, spellTargetLabel } from './spell-effects.js';
 import { affinityLabel } from './affinities.js';
+import { equipmentBonuses } from './equipment.js';
 
 export const KIND_LABEL = { creature: 'Creature', item: 'Item', spell: 'Spell' };
 
@@ -25,8 +26,13 @@ export function renderCardDetail(detail, card, contextFields = []) {
     if (discardCount) fields.push(['Summon discard cost', discardCount]);
   } else if (card.kind === 'item') {
     fields.push(['Item type', card.itemType]);
-  } else fields.push(['Spell type', card.spellType], ['Availability', spellEffect(card.id)
-    ? 'Playable during your Spell phase from your hand, if legal.' : 'This spell does not have a registered effect.']);
+  } else {
+    const { ownedTerrains, discardCount } = card.spellRequirements ?? {};
+    fields.push(['Spell type', card.spellType], ['Availability', spellEffect(card.id)
+      ? 'Playable during your Spell phase from your hand, if legal.' : 'This spell does not have a registered effect.']);
+    if (ownedTerrains?.length) fields.push(['Required owned terrain', ownedTerrains.join(', ')]);
+    if (discardCount) fields.push(['Cast discard cost', discardCount]);
+  }
 
   const stats = cardNode('dl', undefined, 'card-stats');
   for (const [label, value] of fields) stats.append(cardNode('dt', label), cardNode('dd', value));
@@ -47,12 +53,16 @@ export function renderHandCardDetail(detail, card, owner, slot) {
     if (ownedTerrains?.length) left.push(['Required owned terrain', ownedTerrains.join(', ')]);
     if (discardCount) left.push(['Summon discards', discardCount]);
   } else if (card.kind === 'item') {
-    left.push(['Equipment category', card.itemType], ['Use', 'During combat; spent after battle']);
+    const returns = equipmentBonuses(card.id)?.returnToHand;
+    left.push(['Equipment category', card.itemType], ['Use', returns ? 'Returns to hand if the wearer survives and has room' : 'During combat; spent after battle']);
     right.push(['Restrictions', 'Combatant must allow this equipment category']);
   } else {
     const spell = spellEffect(card.id);
     const target = spellTargetLabel(spell);
     left.push(['Spell classification', card.spellType]);
+    const { ownedTerrains, discardCount } = card.spellRequirements ?? {};
+    if (ownedTerrains?.length) left.push(['Required owned terrain', ownedTerrains.join(', ')]);
+    if (discardCount) left.push(['Cast discards', discardCount]);
     if (target) {
       left.push(['Cast window', 'Your Spell phase, before movement']);
       right.push(['Target', target]);

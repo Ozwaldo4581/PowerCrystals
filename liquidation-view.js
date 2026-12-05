@@ -35,7 +35,8 @@ export function createLiquidationView(panel, session, cardsById, endButton) {
     const { spaceId, element, level, cardId, proceeds, payment, remaining, excess, chainsBefore, chainsAfter, changes, priceChanges, bankrupt } = quote;
     details.append(node('strong', selling ? `${quote.quantity} ${element} shares · ${quote.price} C each` :
       `Space ${spaceId} · ${element} · Lv ${level} · ${cardsById[cardId]?.name ?? cardId}`));
-    for (const [label, value] of [[selling ? 'Sale proceeds' : 'Release proceeds', proceeds], ['Applied to toll', payment], ['Debt after payment', remaining], [selling ? 'Cash left from sale' : 'Cash left from release', excess]]) {
+    const obligationLabel = quote.obligation.kind === 'spell' ? 'Applied to spell debt' : 'Applied to toll';
+    for (const [label, value] of [[selling ? 'Sale proceeds' : 'Release proceeds', proceeds], [obligationLabel, payment], ['Debt after payment', remaining], [selling ? 'Cash left from sale' : 'Cash left from release', excess]]) {
       const row = node('div', undefined, 'row');
       row.append(node('span', label), node('b', `${value} C`));
       details.append(row);

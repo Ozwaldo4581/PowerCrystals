@@ -118,9 +118,11 @@ export function renderTurn(el, state) {
   const die = state.lastRoll ? `${state.lastRoll.value} · ${movementRule(state.lastRoll.source).name} (${state.participants[state.lastRoll.participant].name})` : '—';
   if (obligation?.status === 'pending') {
     const { debtor, creditor, spaceId, amount, paid, remaining } = obligation;
+    const spell = obligation.kind === 'spell';
+    const recipient = state.participants[creditor]?.name ?? 'the bank';
     el.innerHTML = `
-      <p class="debt-notice" role="status"><b>${debtor === 'player' ? 'Liquidation required' : 'Rival is liquidating'}</b><br>${state.participants[debtor].name} owes ${state.participants[creditor].name} at space ${spaceId}.</p>
-      <div class="row"><span>Original toll</span><b>${amount} crystals</b></div>
+      <p class="debt-notice" role="status"><b>${debtor === 'player' ? 'Liquidation required' : 'Rival is liquidating'}</b><br>${state.participants[debtor].name} owes ${recipient} ${spell ? `for ${obligation.sourceName}` : `at space ${spaceId}`}.</p>
+      <div class="row"><span>${spell ? 'Spell obligation' : 'Original toll'}</span><b>${amount} crystals</b></div>
       <div class="row"><span>Already paid</span><b>${paid} crystals</b></div>
       <div class="row"><span>Remaining debt</span><b>${remaining} crystals</b></div>
       <div class="row"><span>Last die</span><b>${die}</b></div>`;
@@ -135,7 +137,7 @@ export function renderTurn(el, state) {
   else if (state.phase === PHASES.LANDING_DECISION) needs = 'Enemy territory: Invade or Pay Toll';
   else if (state.exchangeVisit) needs = state.exchangeVisit.actor === 'player' ? 'Exchange: trade or pass' : 'Rival is considering a trade';
   else if (state.movement) needs = 'Moving…';
-  else if (state.pendingDiscard?.actor === 'player') needs = `Click a creature or use Select below another card, then confirm discard (${active.hand.length}/6).`;
+  else if (state.pendingDiscard?.actor === 'player') needs = `Click a creature or use Select below another card, then confirm discard (${state.participants.player.hand.length}/6).`;
   else if (state.pendingDiscard?.actor === 'rival') needs = 'Rival is choosing a discard';
   else if (state.phase === PHASES.SPELL) needs = state.activeParticipant === 'rival' ? 'Rival is choosing a spell' : 'Cast a spell or pass to movement';
   else if (state.activeParticipant === 'rival') needs = 'Rival is acting automatically';

@@ -1,32 +1,32 @@
 # Card expansion plan
 
-Increments 1–3 are implemented. The live catalog contains 156 ordinary cards. Increment 3 enabled 65 planned cards and five cards brought forward from increments 4 and 7. Continue with increment 4 for direct board, economy and hand effects. See the implementation status for the exact Increment 3 activation list. [Engine audit](CARD_IMPLEMENTATION_STATUS.md) · [Machine-readable card coverage and affected IDs](catalog/implementation-coverage.json)
+Increments 1–4 are implemented. The live catalog contains 222 ordinary cards. Increment 4 enabled 60 of its remaining planned cards and 6 additional cards. Continue with Increment 5 for scoped statuses and rule gates. See the implementation status for exact activated IDs and outstanding source holds. [Engine audit](CARD_IMPLEMENTATION_STATUS.md) · [Machine-readable card coverage and affected IDs](catalog/implementation-coverage.json)
 
 ## Release rules
 
 - Enable a card in the first increment where all its handlers, restrictions and supported targets are verified. The coverage report lists every mechanic group a card needs and the increment where their requirements meet.
 - Continue using both original fixed recipes. Keep the ordinary reward sampler and profile format. Require explicit Rival recipe authorization for reserved Special entries and explicit verified sources for generated forms.
 - Use deterministic paired tests for legality, preview and commitment by both participants. Run `npm run validate:catalog`, `npm run build`, focused fixtures, the existing browser suites and seeded simulations at each cut. Compare against known baseline failures and check Play, rematch, reward claims and saved profiles on an isolated origin.
-- Prioritize small deterministic changes with the greatest immediate releases. Keep layered combat, hidden information, new choice continuations and transformation dependencies behind the corresponding verification. Add end-to-end combinations whenever two groups enable the same card.
+- Prioritize small deterministic changes with the greatest immediate releases. Verify every new combat stage, hidden-information boundary, choice continuation and transformation dependency. Add end-to-end combinations whenever two groups enable the same card.
 
 ## Recommended increments
 
-The first three counts are ordinary card activations. Later counts are estimates that assume preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
+The first four counts are ordinary card activations. Later counts are estimates that assume preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
 | 1 | Register direct additions ✓ | 17 | — |
 | 2 | Parameterize existing effects and finish play costs ✓ | 37 | 3 Rival-only, reserved |
 | 3 | Expand deterministic combat preparation and attacks ✓ | 70 | 1 Rival-only, reserved |
-| 4 | Expand direct board, economy and hand effects | 61 (1 source hold) | 2 Rival-only |
-| 5 | Add shared statuses and rule gates | 43 | — |
+| 4 | Expand direct board, economy and hand effects ✓ | 66 | 2 Rival-only, reserved |
+| 5 | Add shared statuses and rule gates | 42 | — |
 | 6 | Expand move, arrival and command options | 46 | 1 Rival-only |
 | 7 | Wire entry actions, global gates and price rules | 24 | — |
-| 8 | Complete bounded combat follow-ups | 23 | — |
-| 9 | Generalize economy obligations and the card-cost lifecycle | 7 | — |
+| 8 | Complete bounded combat follow-ups | 22 | — |
+| 9 | Generalize economy obligations and the card-cost lifecycle | 4 | — |
 | 10 | Extend the ordered combat event pipeline | 62 | 2 Rival-only |
 | 11 | Implement typed forms and replacement | 26 | 5 named forms |
-| 12 | Extend hand, deck and conditional action systems | 14 (1 source hold) | 2 Rival-only |
+| 12 | Extend hand, deck and conditional action systems | 13 (1 source hold) | 2 Rival-only |
 | 13 | Finish shared global rules and cross-system cards | 4 (1 source hold) | — |
 | 14 | Release complete general creature pools | 4 | — |
 
@@ -132,15 +132,15 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 
 ### 4. Expand direct board, economy and hand effects
 
-| Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
+| Shared mechanic | Needed by | Activated in Increment 4 | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
 | Permanent board stats and ordinary land effects | 53 | 17 | Medium / Medium | Single-target spell parameters |
 | Deterministic one-map batches | 32 | 17 | Medium / Medium | Permanent board stats and ordinary land effects, Affinity sets and terrain qualification |
-| Bank income, bounded theft and existing share operations | 29 | 6 | Medium / Medium | Single-target spell parameters |
-| Public hand operations and ordinary card return | 31 | 11 | Medium / Medium | Single-target spell parameters |
+| Bank income, compulsory losses and share operations | 29 | 10 | Medium / Medium | Single-target spell parameters |
+| Public hand operations and ordinary card return | 31 | 13 | Medium / Medium | Single-target spell parameters |
 | Card-effect draws and renewal | 11 | 6 | Medium / Medium | Public hand operations and ordinary card return |
 | Named ordinary copies and placement | 4 | 2 | Medium / Medium | Public hand operations and ordinary card return, Deployment prerequisites and chosen discards |
-| Shared destruction count and simple provenance | 13 | 4 | Medium / Medium | Snapshot combat formulas and B/S/T/L Health, Permanent board stats and ordinary land effects |
+| Shared destruction count and simple provenance | 13 | 1 | Medium / Medium | Snapshot combat formulas and B/S/T/L Health, Permanent board stats and ordinary land effects |
 
 **Permanent board stats and ordinary land effects.** Reuse targeted Health mutation, destruction and ordinary land improvement for bounded permanent Attack/Health/Max Health changes, land levels and terrain. Separate typed protection checks from the actual mutation and preserve caps, recalculation and provenance. [rules.js](../rules.js) `commitSpell` · [rules.js](../rules.js) `planCommand` · [economy.js](../economy.js)
 
@@ -154,7 +154,7 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 - Check ascending-space death records, current versus maximum Health, and duplicate affinity matches.
 - Confirm exactly one spell payment and board refresh per batch.
 
-**Bank income, bounded theft and existing share operations.** Reuse public counts for deterministic gains, qualified lap and turn-start changes, lap-healing exclusions and bank transfers. Apply source-specific theft caps and simple forced sales, share price changes or holdings mutations where their effects are explicit. [rules.js](../rules.js) `lapPayment` · [rules.js](../rules.js) `processArrival` · [shares.js](../shares.js) `deriveShareMarket` · [economy.js](../economy.js) `deriveEconomy`
+**Bank income, compulsory losses and share operations.** Reuse public counts for deterministic gains, qualified lap changes, lap-healing exclusions and bank transfers. Apply source-specific theft caps, forced sales and persistent share price changes. Route scoped compulsory spell losses through the shared insolvency flow. Keep advanced combat obligations and status-driven revenue in their later increments. [rules.js](../rules.js) `lapPayment` · [rules.js](../rules.js) `processArrival` · [shares.js](../shares.js) `deriveShareMarket` · [economy.js](../economy.js) `deriveEconomy`
 
 - Test exact rounding, live wallet caps, unit versus value formulas and no compensation for destruction.
 - Check actual qualifying Base income and status expiry ordering.
@@ -178,17 +178,17 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 - Verify each named target is supported and ordinary.
 - Confirm exact randomness over legal destinations and unchanged collection.
 
-**Shared destruction count and simple provenance.** Record one destruction per eligible board creature or committed combatant. Preserve the history while maintaining a separately resettable shared counter. Use stable origin, controller and pre-death stats for bounded explicit noncombat loss effects. Apply a scoped combat-source Bounty payment once per qualifying death. [state.js](../state.js) · [combat.js](../combat.js) `settleCombat` · [rules.js](../rules.js) `commitSpell`
+**Shared destruction count and simple provenance.** Record one destruction per eligible board creature or committed combatant. Preserve the history while maintaining a separately resettable shared counter. Record the permanent identity, source, controller, position and pre-death stats. Ash Tribute uses the resettable count. The timed Bounty status will use combat-source attribution when its event and status dependencies are enabled. [destruction.js](../destruction.js) · [combat.js](../combat.js) `settleCombat` · [rules.js](../rules.js) `commitSpell`
 
 - Exercise shared count reset and pre- versus post-death stats.
 - Cover simultaneous ordering and deploy/assist/hand/voluntary-release exclusions.
-- Check source-specific Bounty and return eligibility.
+- Check combat-source attribution for Bounty and exclude ordinary returns.
 
 ### 5. Add shared statuses and rule gates
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
-| Scoped status slots and clocks | 75 | 18 | Medium / High | Single-target spell parameters |
+| Scoped status slots and clocks | 74 | 17 | Medium / High | Single-target spell parameters |
 | Target, Health, toll, level and invasion gates | 48 | 25 | Medium / High | Scoped status slots and clocks, Permanent board stats and ordinary land effects, Deployment prerequisites and chosen discards |
 
 **Scoped status slots and clocks.** Generalize typed player and occupied-territory slots with replacement, public source and expiry. Add only the required round, next-roll, named Base or next-complete-turn semantics. Clear or preserve at the appropriate move, exchange, destruction and transfer boundaries. [movement-status.js](../movement-status.js) · [rules.js](../rules.js) `enterPhase` · [state.js](../state.js) · [ui.js](../ui.js)
@@ -241,7 +241,7 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
 | Normal entry status and Quick action | 18 | 14 | Medium / High | Reusable targeted activations and remote commands, Bounded creature movement ranges, Scoped status slots and clocks |
-| Narrow deployed-source gates | 15 | 10 | Medium / Medium | Snapshot combat formulas and B/S/T/L Health, Reusable targeted activations and remote commands, Ranked initiative, Direction changes and bounded stops |
+| Narrow deployed-source gates | 15 | 7 | Medium / Medium | Snapshot combat formulas and B/S/T/L Health, Reusable targeted activations and remote commands, Ranked initiative, Direction changes and bounded stops |
 | Base-expiring price and narrow global cost modifiers | 3 | 3 | Medium / High | Deployment prerequisites and chosen discards, Scoped status slots and clocks, Narrow deployed-source gates |
 
 **Normal entry status and Quick action.** Add bounded entry hooks for normal placement, exchange and successful capture. Present a one-time immediate Quick action and resume the prior decision correctly. Preserve separate semantics of normal, moved, created and transformed creatures. [rules.js](../rules.js) `summonCreature` · [rules.js](../rules.js) `executeTerritoryCommand` · [rules.js](../rules.js) `completeInvasion` · [session.js](../session.js)
@@ -265,7 +265,7 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
-| Bounded combat follow-ups | 23 | 22 | Medium / High | Consecutive attacks per opportunity, Bounded attack and defensive payloads, Permanent board stats and ordinary land effects, Public hand operations and ordinary card return, Target, Health, toll, level and invasion gates |
+| Bounded combat follow-ups | 22 | 21 | Medium / High | Consecutive attacks per opportunity, Bounded attack and defensive payloads, Permanent board stats and ordinary land effects, Public hand operations and ordinary card return, Target, Health, toll, level and invasion gates |
 
 **Bounded combat follow-ups.** Provide narrow hooks for immediate combat-only Attack assignment on a damaging physical hit, survivor-only returns or stat/level changes, and bounded changes to a surviving combatant. Use the documented reserved territory and already-resolved equipment-use fact. Record affected state and result events before final tolls. Run bounded Poison and armed Death Sentence at their documented hostile or end stages, with one death record and correct Regenerates eligibility. An off-turn draw suspends and resumes its current continuation through the same owner-choice overflow path. [combat.js](../combat.js) `resolveCombat` · [combat.js](../combat.js) `settleCombat` · [rules.js](../rules.js) `completeInvasion`
 
@@ -277,7 +277,7 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
-| General debt, creditor and settlement events | 11 | 5 | High / High | Bank income, bounded theft and existing share operations, Shared destruction count and simple provenance |
+| General debt, creditor and settlement events | 8 | 2 | High / High | Bank income, bounded theft and existing share operations, Shared destruction count and simple provenance |
 | Extended card-cost and automatic protection ordering | 5 | 2 | Medium / High | Base-expiring price and narrow global cost modifiers, Target, Health, toll, level and invasion gates |
 
 **General debt, creditor and settlement events.** Generalize pending debt from a landing toll to explicit creditors or the bank, including area losses, combat immunity debt and post-combat compulsory effects. Queue simultaneous obligations, retain continuations and expose both to matched Rival and Player liquidations. [rules.js](../rules.js) `settleDebtCash` · [rules.js](../rules.js) `previewLiquidation` · [rules.js](../rules.js) `previewDebtShareSale` · [shares.js](../shares.js)
@@ -354,7 +354,7 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
-| Private inspection and ordered hidden-pile effects | 3 | 3 | High / High | Card-effect draws and renewal, Public hand operations and ordinary card return |
+| Private inspection and ordered hidden-pile effects | 2 | 2 | High / High | Card-effect draws and renewal, Public hand operations and ordinary card return |
 | Cross-zone returns and removals | 6 | 5 | Medium / High | Private inspection and ordered hidden-pile effects, Ordered hit, death, victory and after-combat events |
 | Spell-caused combat, displacement and structural board moves | 7 | 6 | High / High | Bounded creature movement ranges, Zero results and bounded transport, Permanent and temporary transformations |
 | Multi-step spell choices and composed effects | 1 | 0 | High / High | Spell-caused combat, displacement and structural board moves, Extended card-cost and automatic protection ordering, General debt, creditor and settlement events, Deterministic one-map batches |
@@ -421,7 +421,7 @@ Established landing-only Exchange access, the 5,000-point victory threshold, cur
 
 ## Complete Tier A–D list
 
-This is the original 322-card ordinary plan and all 10 entries with separate availability. The first three increments are active except for the marked holds. Mender, Goblin Chief, Watch Stone, Grave Lily and Soul Eater appear under their original planned increments below and are already active in the Increment 3 release. A dagger marks a source hold.
+This is the original 322-card ordinary plan and all 10 entries with separate availability. Increments 1–4 are active apart from the marked holds. Additional Increment 4 activations are recorded in the implementation status and coverage JSON. Mender, Goblin Chief, Watch Stone, Grave Lily and Soul Eater appear under their original planned increments below and are already active in the Increment 3 release. A dagger marks a source hold.
 
 ### Increment 1 — Register direct additions
 
@@ -559,6 +559,8 @@ This is the original 322-card ordinary plan and all 10 entries with separate ava
 | `card_320` | Twin Batons | D | Item |
 
 ### Increment 4 — Expand direct board, economy and hand effects
+
+The table records the original candidates. Grave Lily and Soul Eater were enabled in Increment 3. Coal Golem remains on source hold. [Increment 4 activation and counts](CARD_IMPLEMENTATION_STATUS.md#newly-enabled-cards)
 
 | ID | Card | Tier | Kind |
 | --- | --- | --- | --- |
