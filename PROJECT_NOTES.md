@@ -3,6 +3,14 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34C4 — Increment 11 permanent Hit and board transformations
+
+C4 starts from merged PR #17 at `62e43d5c8aa208f15965b475ded01fbbe96db51c`. Gorgon, Basilisk, Rat Charm and Statue Tome add permanent transformations to the ordered physical Hit queue. Statue Tome also transforms its surviving current wearer. Elder Mimic chooses among deployed creatures with the highest current permanent Max Health. Petrify applies a board-order area snapshot using permanent Max Health and commits one additional discard. [C4 rules and roster](docs/INCREMENT_11_COMPLETION.md#third-review--c4-permanent-hit-and-board-transformations) · [Rules](docs/RULES_OVERRIDES.md#permanent-hit-and-board-transformations)
+
+The ordinary catalog now contains **444 cards** with 228 creatures, 74 items and 142 spells, and 163 Common, 147 Uncommon and 134 Rare cards. All five named forms are available in matches, and Fire Lily remains reserved for explicit Rival recipes. [Activation and coverage](docs/INCREMENT_11_COMPLETION.md#c4-ordinary-activation) · [Machine-readable coverage](docs/catalog/implementation-coverage.json)
+
+Catalog validation, Vite and all 1,880 deterministic checks passed. Production Chromium kept the same 18 regression and three layout failures as C3, passed all 74 carried and six new layered checks, and passed 128 individual historical smoke checks across 126 groups plus ten new smoke checks. All 200 fixed-recipe and 48 obligation replays matched merged C3. Two seeded 240-match expansion batches audited 4,274 battles and observed committed effects from all six C4 additions for both participants across the batches. C5 is the next increment. [Verification](docs/INCREMENT_11_COMPLETION.md#c4-verification) · [Remaining dependencies](docs/INCREMENT_11_COMPLETION.md#c4-remaining-dependencies)
+
 ## Prompt 34C C3 — Increment 11 permanent evolution and Golem fusion
 
 C3 starts from merged PR #16 at `9fe23b91bba6c46a054ce019066b648149eeb094`. Thirteen ordinary creatures bring the catalog to **438 cards** with 225 creatures, 72 items and 141 spells, and 163 Common, 144 Uncommon and 131 Rare cards. Twin Golem, Titan Golem, Flame Dragon and Sword Queen join Reed Stalker in match-only availability. [Activation and availability](docs/INCREMENT_11_COMPLETION.md#c3-ordinary-activation) · [Coverage](docs/catalog/implementation-coverage.json)

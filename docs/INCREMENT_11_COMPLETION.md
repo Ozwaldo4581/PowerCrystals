@@ -312,3 +312,118 @@ Seeded play did not exercise Rival Sword Maiden or Wind Sprite activations, Riva
 | C6 | Dragon Egg (`card_14`), Wall Shape (`card_475`) | Exact five-dragon pool and fixed wall-by-affinity lookup, including a legal choice for dual-affinity targets. |
 
 For C4, first wire a permanent transformation into the ordered Hit queue and prove that later predicates, death checkpoints and strike opportunities see the correct identities. Add Gorgon, Basilisk and Rat Charm against that contract, then add Statue Tome's surviving equipment timing. Implement Elder Mimic's mandatory tie selection through the existing choice mechanism and Petrify through the board spell quote and commit path. Verify the ordinary deployment and casting discards alongside each activation. The source holds above remain open for Coal Golem, Pyre Hound, Solitude Stone and Substitute. [Source holds](#source-holds-and-increment-12-dependencies) · [GDD transformation and replacement rulings](Power_Crystals_GDD_v1_2.md#transformation-state-and-timing)
+
+## Third review — C4 permanent Hit and board transformations
+
+C4 starts from merged PR #17 at `62e43d5c8aa208f15965b475ded01fbbe96db51c`. The merge parents are `9fe23b91bba6c46a054ce019066b648149eeb094` and `c57114d07595e218e106d012e9f6ede49ad53108`. The remote `main` ref matched the merge before development. [Merged PR #17](https://github.com/Ozwaldo4581/PowerCrystals/pull/17)
+
+### C4 ordinary activation
+
+| Card | Stable ID | Kind and rarity | Printed cost / Tithe | Requirements and effects |
+| --- | --- | --- | ---: | --- |
+| Gorgon | `card_132` | Water creature, Uncommon | 50 / 75 C | 30 Attack and 30/30 Health. Discard one other card for ordinary deployment. A physical Hit transforms its opponent into Stone Figure (`card_52`). |
+| Elder Mimic | `card_136` | Water creature, Rare | 50 / 100 C | 20 Attack and 30/30 Health. Its 60 C activation copies a deployed definition from the highest current permanent Max Health group. |
+| Basilisk | `card_155` | Earth creature, Uncommon | 60 / 90 C | 30 Attack and 40/40 Health. Requires one owned Earth territory for ordinary deployment. Cannot equip Scrolls. A physical Hit transforms its opponent into Stone Wall (`card_189`). |
+| Statue Tome | `card_249` | Tool, Uncommon | 10 / 15 C | A physical Hit transforms its opponent into Stone Figure. The equipment After combat effect transforms its surviving current wearer into Stone Figure. |
+| Rat Charm | `card_302` | Tool, Rare | 50 / 100 C | A physical Hit transforms its opponent into Rat (`card_18`). |
+| Petrify | `card_444` | Multi-target instant spell, Rare | 150 / 300 C | Discard one other hand card. Eligible creatures on either side with current permanent Max Health at most 30 become Stone Figures. |
+
+The **444 ordinary cards** comprise 228 creatures, 74 items and 142 spells. Rarities total 163 Common, 147 Uncommon and 134 Rare. The six additions follow the original rewards and deckbuilding rules. The five named generated forms remain match-only. Fire Lily remains available for explicit Rival recipes. Both original 50-card recipes and version 1 profiles remain compatible. [Runtime definitions](../assets/power-crystals-expansion-o.json) · [Catalog coverage](catalog/implementation-coverage.json) · [Catalog checks](../scripts/expansion-catalog.test.mjs)
+
+### C4 transformation lifecycle
+
+- The resolver reserves eligible creature and equipment Hit effects in printed order after identifying actual physical damage. It applies damage, reflection and Confusion recoil, then resolves the reserved effects, Instant Death and the death checkpoint. The replacement immediately changes later applicable predicates. A Basilisk hit supplies Stone Wall's Defensive property before Siege Horn checks it. Full prevention, numerical and status-only scrolls, terminal reflection and recoil create no transformation. A provisional zero from the hit can receive the printed reset before death confirmation. Explicit or confirmed destruction cannot. [Ordered Hit rules](Power_Crystals_GDD_v1_2.md#resolving-each-hit) · [Combat follow-ups](../combat-followups.js)
+- The shared operation retains the match instance, controller, territory, terrain and level. The resulting permanent definition supplies printed Attack, current Health and Max Health. Combat Health replaces exposed B, discards the old suppressed S and carries forward any remaining temporary T and terrain L. Active temporary forms and affinity overlays retain their own timing. Form cleanup reconciles surviving persistent Health once against the updated permanent definition. Recorded preparation, equipment and strike ordering still govern the fight. A transformation grants no ordinary entry trigger, extra opportunity or destruction reward. Subsequent deaths record the resulting permanent identity and the defeated current affinity. [Permanent transformation](../creature-transformations.js) · [Combat settlement](../combat.js)
+- Statue Tome checks the surviving current equipment slot after hostile statuses, regeneration, anti-regeneration and ordinary creature After combat effects. A legally stolen or gifted Tome follows its eligible current wearer. A removed or suppressed Tome cannot act. The reset clears the previous status before armed Death Sentence and returns. The event eligibility check can support later Hush Stone work. [After-combat rules](Power_Crystals_GDD_v1_2.md#after-combat-resolution) · [Combat follow-ups](../combat-followups.js)
+- Elder Mimic allows any qualifying deployed instance from either side, including itself, and requires controller selection when tied. The board command shows each legal land and copy. It revalidates the reference group before paying 60 C and consuming the command. The chosen definition can come from an already legal Special or permanent generated creature. The selected reference keeps its injuries, training and status. Elder Mimic receives printed stats on its own match instance and clears its own previous status. Rival scores every legal tied reference using public state and breaks equal scores by lower board position. [Activation rules](../activated-abilities.js) · [Board commands](../rules.js) · [Rival evaluator](../rival-evaluator.js)
+- Petrify quotes the entire map in board order using permanent Max Health, commits its spell and chosen discard once and applies the snapshot. An empty eligible set follows ordinary area casting. Its area scope bypasses creature selection restrictions and Spell Guard. A permanent identity reset applies printed stats directly, outside numerical damage and direct Health protection paths. Gorgon uses the normal summon, landing invasion and hand exchange discard. Basilisk uses the owned Earth and Scroll limits. Creature assist continues to use the shared assist permissions. [Board effects](../direct-board-effects.js) · [Card prices](../card-costs.js) · [Deployment verification](../scripts/expansion-prerequisites.test.mjs)
+- Both participants use the same commitment paths. Rival combat and spell forecasts run on public projections and assess resulting forms, stats, abilities, statuses, position and equipment without live match RNG. Playback shows committed sources, old and new identities, Health and status clearing in chronological order. Earlier frames retain their original data and the result waits for manual Continue. [Rival evaluator](../rival-evaluator.js) · [Combat playback](../combat-view.js) · [Layered checks](../layered-combat-view-checks.js)
+
+### C4 verification
+
+#### Deterministic checks and production build
+
+Catalog validation checked all 487 master definitions, 367 indexed references, both fixed recipes, the six C4 printed definitions and Tithe reference prices, and all runtime registrations and supported fixed transformation endpoints. Vite 7.3.8 built 190 modules. C4 passed **1,880 deterministic tests**, including all 1,799 carried tests from exact merged C3. The new tests exercise ordered and partially prevented Hits, later predicates, same-hit zero Health, status and equipment lifecycles, temporary cleanup, Statue Tome timing, both controllers, exact Mimic selection, Petrify eligibility and protection, forecast purity and final settlement. [Catalog validator](../scripts/validate-catalog.mjs) · [Combat fixtures](../scripts/expansion-increment-11-c4-combat.test.mjs) · [Mimic fixtures](../scripts/expansion-increment-11-c4-mimic.test.mjs) · [Petrify fixtures](../scripts/expansion-increment-11-c4-petrify.test.mjs) · [Settlement fixtures](../scripts/expansion-increment-11-c4-settlement.test.mjs)
+
+The initial `npm ci` could not write the default cache. A writable cache completed the install. Initial focused tests exposed assumptions about Gift Imp's owned Air prerequisite, Beast Form's retained current affinity, the committed share price field, the Petrify fixture's printed card name and Rival's discard selection. The fixtures use the actual prerequisites, current-form definitions and committed fields. [Combat fixtures](../scripts/expansion-increment-11-c4-combat.test.mjs) · [Settlement fixtures](../scripts/expansion-increment-11-c4-settlement.test.mjs) · [Petrify fixtures](../scripts/expansion-increment-11-c4-petrify.test.mjs)
+
+#### Production Chromium
+
+| Check | Merged C3 | C4 |
+| --- | --- | --- |
+| All 32 regression suites | 524 passed, 18 known failures | 524 passed, same 18 known failures |
+| Layout | 23 passed, three known failures | 23 passed, same three known failures |
+| Inspection | 68 passed | 68 passed |
+| Deployment | Four passed | Four passed |
+| Layered combat at desktop and mobile portrait | 74 passed | 80 passed, including all 74 carried checks |
+| Reconstructed historical production smoke | 126 groups, 128 individual passes | 126 groups, 128 individual passes |
+| New targeted production smoke | — | Ten individual passes |
+
+Chromium 156.0.8078.79 reported zero uncaught page errors. The same 18 regression failures are `decks/6`, `summon/10`, `summon/11`, `summon/12`, `summon/14`, `commands/K`, `debt/I`, `battle-presentation/L`, `battle-presentation/N`, `battle-presentation/P`, `creature-assist/M`, `movement-status/O`, `token-movement/7`, `card-collection/5`, `card-collection/8`, `deck-select/8`, `audio/1` and `audio/20`. The three layout failures are seventh-slot discard controls at 1280×720 and 1920×1080 and the long turn prompt at 1920×1080. The production launch, Pass spells, Roll, concession cancellation and confirmation, Rematch and byte-for-byte profile retention passed at desktop, mobile portrait and mobile landscape. The separate manual Play checklists were outside the automated runs. [Regression runner](../verification.html) · [Layout checks](../layout-checks.html) · [Layered combat checks](../layered-combat-view-checks.html)
+
+The original temporary smoke driver was unavailable. The reconstructed fixtures use the production views and shared session and rule entry points, with seeded state and explicit commitments where a scenario requires them. Both revisions ran the same scenarios at 1280×720 and 393×852. Earlier fixture runs corrected spell-control refresh, target labels, deployment discards, forced equipment paths, draw order, obligation state and event assertions before the paired runs. [C4 production smoke](../increment-11-c4-smoke.html) · [Shared fixture](../production-smoke-fixture.js)
+
+| Historical release | Groups | C3 individual passes | C4 individual passes | Reconstructed fixture |
+| --- | ---: | ---: | ---: | --- |
+| Increment 8 and earlier | 22 | 22 | 22 | [Early smoke](../production-early-smoke.html) |
+| Increment 9 | 6 | 6 | 6 | [Obligations and protection](../increment-9-smoke.html) |
+| B1 | 10 | 10 | 10 | [B1–B2 smoke](../increment-10-b1-b2-smoke.html) |
+| B2–B3 | 22 | 24 | 24 | [B1–B2 smoke](../increment-10-b1-b2-smoke.html) · [B3–B5 smoke](../historical-b3-b5-smoke.html) |
+| B4 | 20 | 20 | 20 | [B3–B5 smoke](../historical-b3-b5-smoke.html) |
+| B5 | 8 | 8 | 8 | [B3–B5 smoke](../historical-b3-b5-smoke.html) |
+| C1–C2 | 14 | 14 | 14 | [Carried transformation smoke](../increment-11-carried-smoke.html) |
+| C3 | 24 | 24 | 24 | [Carried transformation smoke](../increment-11-carried-smoke.html) |
+| **Total** | **126** | **128** | **128** | Active and paralyzed Sea Monk were exercised independently. |
+
+Five new scenarios ran at each viewport. They drive Gorgon plus Rat Charm through two ordered transformations and toll settlement, Basilisk plus Siege Horn through a confirmed Stone Wall defeat, Statue Tome through its Hit and surviving wearer reset, Elder Mimic through an explicit tied choice, and Petrify through a chosen discard and a two-controller area cast. [New C4 smoke](../increment-11-c4-smoke.html)
+
+#### Fixed-recipe and obligation replays
+
+All 200 fixed-recipe and 48 obligation and protection replays matched exact merged C3 in Node. Comparisons include normalized committed gameplay records, winners, ending reasons, action metrics and terminal state. Existing normalization covers generated match and copy identifiers. The first comparison caught changed prose on legacy lethal strikes. The corrected rerun scopes the provisional-zero wording to C4 Hit reservations and matches without changing normalization. All 248 replays ended at Base with no unresolved obligations. [Exact replay tool](../scripts/compare-increment-10-b4-replays.mjs) · [Obligation recipes](../scripts/simulation-obligations.mjs)
+
+Production Chromium also matched all 200 rendered per-match rows and both aggregate summaries across the two builds, with zero uncaught page errors. [Browser simulation runner](../verification.html)
+
+| Starting seed | Fixed matches | Fixed Player / Rival wins | Obligation matches | Obligation Player / Rival wins | Bank payments P / R | Guard cancellations P / R | Liquidations P / R | Bankruptcies P / R |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `20270701` | 100 | 2 / 98 | 24 | 0 / 24 | 36 / 82 | 18 / 0 | 127 / 31 | 14 / 0 |
+| `4294967246` | 100 | 4 / 96 | 24 | 1 / 23 | 43 / 78 | 26 / 0 | 131 / 46 | 16 / 0 |
+
+#### Seeded expansion verification
+
+Two exploratory 240-match batches used test-only 50-card recipes with all six C4 cards, relevant equipment and interactions for trained Max Health, permanent and temporary forms, area casts and tied choices. All **480 matches** and **4,274 battles** passed the committed-event audit and ended at Base. Seed `20270701` produced 3 Player and 237 Rival wins across 2,087 battles. Seed `4294967246` produced 5 Player and 235 Rival wins across 2,187 battles. These recipes and policies exercise interactions. [Recipes and committed-event audit](../scripts/simulate-increment-11-c4.mjs)
+
+The audit verifies source attribution and committed cost, snapshot eligibility and board order, preserved instance and position, resulting definition and printed stats, status clearing, equipment retention and disposition, ordered phases and strike opportunities, permanent death and Bounty, Health reconciliation, final ownership and toll. Every addition was drawn and used by both participants across the two batches. The committed counts below record actual effects, separate from a draw, deployment or equipment commitment. [Expansion audit](../scripts/simulate-increment-11-c4.mjs)
+
+| Committed effect | `20270701` Player / Rival | `4294967246` Player / Rival |
+| --- | ---: | ---: |
+| Gorgon Hit transformation | 208 / 54 | 195 / 64 |
+| Basilisk Hit transformation | 160 / 76 | 161 / 114 |
+| Rat Charm Hit transformation | 195 / 22 | 210 / 38 |
+| Statue Tome Hit transformation | 215 / 111 | 227 / 122 |
+| Statue Tome surviving wearer transformation | 199 / 153 | 208 / 175 |
+| Elder Mimic permanent transformation | 55 / 4 | 52 / 5 |
+| Elder Mimic resolves tied highest choices | 30 / 2 | 35 / 1 |
+| Elder Mimic copies a permanent generated definition | 2 / 0 | 0 / 2 |
+| Petrify committed cast | 506 / 1 | 531 / 0 |
+| Basilisk enables Siege Horn against Stone Wall | 15 / 35 | 15 / 49 |
+| Multiple permanent transformations on a Hit | 113 / 3 | 90 / 5 |
+| Later affinity predicate changes | 5 / 4 | 7 / 4 |
+| Temporary cleanup restores updated permanent form | 5 / 36 | 11 / 27 |
+| Death ledger records the transformed definition | 90 / 50 | 128 / 54 |
+| Statue Tome wearer transformation after gift | 3 / 4 | 6 / 3 |
+| Statue Tome wearer transformation after steal | 2 / 4 | 9 / 1 |
+
+Petrify transformed 1,632 occupants in the first batch and 1,657 in the second. The Player affected creatures on both sides in 282 and 290 casts. Rival's one cast transformed two friendly creatures. The autonomous runs did not observe a Rival Petrify cast in the second batch, a Rival Petrify affecting opposing occupants, a later Max Health predicate flip or Elder Mimic copying reserved Fire Lily. Focused deterministic fixtures cover those effect paths, including Rival applying Petrify to both sides. An initial recipe validation rejected the deferred Seraph and the finalized recipes use Lizard Guard. Additional exploratory runs were outside the two reported batches. [Expansion audit](../scripts/simulate-increment-11-c4.mjs) · [Mimic fixtures](../scripts/expansion-increment-11-c4-mimic.test.mjs) · [Petrify fixtures](../scripts/expansion-increment-11-c4-petrify.test.mjs) · [Combat fixtures](../scripts/expansion-increment-11-c4-combat.test.mjs)
+
+### C4 remaining dependencies
+
+| Stage | Remaining cards or mechanisms |
+| --- | --- |
+| C5 | Ancient Bones (`card_22`), Rat Bones (`card_30`), Ashbird (`card_95`) and Bone Brooch (`card_295`) require ordered defeat replacement or fresh hand return. Both Bones cards also require their occupied-land toll rules. |
+| C6 | Dragon Egg (`card_14`) needs the exact five-dragon pool. Wall Shape (`card_475`) needs the finite affinity lookup and dual-affinity selection. |
+| Source holds | Coal Golem, Pyre Hound, Solitude Stone and Substitute await their existing source decisions. |
+| Increment 12 | Scatter Scroll displacement, private pile inspection, advanced cross-zone effects and spell-driven combat. |
+| Increment 13 | Advanced global effects, including Hush Stone. |
+| Increment 14 | The complete 244-creature general random pool and its dependent cards. |
+
+For C5, establish the replacement slot at the confirmed-death checkpoint. Record the defeated permanent identity and resolve non-replacement defeat and surviving victory effects first. Then select one legal replacement per defeated side, with Bone Brooch before innate replacements. Verify full printed Health, fresh hand returns and overflow, the reserved land, no extra attack opportunities or entry triggers, and final ownership and toll. Finish the two Bones toll rules after the replacement path settles correctly. [Death and revival ordering](Power_Crystals_GDD_v1_2.md#death-victory-and-revival) · [Implementation sequence](CARD_EXPANSION_PLAN.md#11-implement-typed-forms-and-replacement)

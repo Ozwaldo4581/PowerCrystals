@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { validateFixedDecks } from '../fixed-decks.js';
 import { resolveSelectedDeck } from '../match-deck.js';
 import { createPlayableCatalog, validateExpansionCards, validateGeneratedCards, validateRivalOnlyCards } from '../playable-catalog.js';
+import { handCardUse, quoteCardCost } from '../card-costs.js';
 import { ABILITY, hasAbility } from '../combat-abilities.js';
 import { hasCombatPreparation } from '../combat-stat-abilities.js';
 import { hasTemporaryCreatureForm } from '../combat-forms.js';
@@ -17,8 +18,9 @@ import { entryStatusFor, hasQuickAction } from '../entry-actions.js';
 import { hasDeployedEffect } from '../deployed-effects.js';
 import { hasCreatureMovementRange } from '../creature-movement.js';
 import { hasRouteStopAbility } from '../participant-movement.js';
-import { hasCombatFollowup } from '../combat-followups.js';
+import { hasCombatFollowup, hitTransformationTargetId, survivingEquipmentTransformationTargetId } from '../combat-followups.js';
 import { hasCombatVictoryShareEffect } from '../combat-victory-shares.js';
+import { createInitialState } from '../state.js';
 
 const cardIdPattern = 'card_\\d+(?:_\\d+)?';
 const ordinaryElements = ['Fire', 'Water', 'Earth', 'Air'];
@@ -257,7 +259,7 @@ function checkActivationHandler(card) {
 }
 
 function checkPlayableCatalog(fixedData, expansionAData, expansionBData, expansionCData, expansionDData, expansionEData, expansionFData, expansionGData,
-  expansionHData, expansionIData, expansionJData, expansionKData, expansionLData, expansionMData, expansionNData,
+  expansionHData, expansionIData, expansionJData, expansionKData, expansionLData, expansionMData, expansionNData, expansionOData,
   rivalOnlyData, generatedData, coverage, cards, markdown) {
   const fixed = validateFixedDecks(fixedData);
   const fixedIds = Object.keys(fixed.cardsById);
@@ -413,13 +415,16 @@ function checkPlayableCatalog(fixedData, expansionAData, expansionBData, expansi
   const approvedExpansionMIds = ['card_13', 'card_176', 'card_293', 'card_413'];
   const approvedExpansionNIds = ['card_23', 'card_51', 'card_73', 'card_76', 'card_107', 'card_133', 'card_151',
     'card_152', 'card_180', 'card_181', 'card_227', 'card_229', 'card_230'];
-  const approvedIncrement11Ids = [...approvedExpansionMIds, ...approvedExpansionNIds];
+  const approvedExpansionOIds = ['card_132', 'card_136', 'card_155', 'card_249', 'card_302', 'card_444'];
+  const approvedIncrement11Ids = [...approvedExpansionMIds, ...approvedExpansionNIds, ...approvedExpansionOIds];
   const expansionM = validateExpansionCards(expansionMData);
   const expansionN = validateExpansionCards(expansionNData);
+  const expansionO = validateExpansionCards(expansionOData);
   const generated = validateGeneratedCards(generatedData);
   const approvedGeneratedIds = ['card_293_1', 'card_23_1', 'card_6_1', 'card_76_1', 'card_229_1'];
   assert.deepEqual(expansionM.map(({ id }) => id), approvedExpansionMIds, 'Expansion M asset differs from the temporary form roster');
   assert.deepEqual(expansionN.map(({ id }) => id), approvedExpansionNIds, 'Expansion N asset differs from the C3 roster');
+  assert.deepEqual(expansionO.map(({ id }) => id), approvedExpansionOIds, 'Expansion O asset differs from the C4 roster');
   assert.deepEqual(eleventh.activatedOrdinaryCardIds, approvedIncrement11Ids, 'Coverage must record the activated Increment 11 cards');
   assert.deepEqual(eleventh.deferredOrdinaryCardIds, eleventh.ordinaryCardIds.filter(id => !approvedIncrement11Ids.includes(id)),
     'Coverage must record the remaining Increment 11 candidates');
@@ -437,7 +442,7 @@ function checkPlayableCatalog(fixedData, expansionAData, expansionBData, expansi
   assert.deepEqual(rivalOnly.map(({ id }) => id), approvedRivalOnlyIds, 'Fire Lily is the supported reserved Special');
   assert.deepEqual(tenth.activatedRivalOnlyCardIds, approvedRivalOnlyIds, 'Coverage must record the reserved Special registration');
   const ordinary = [...expansionA, ...expansionB, ...expansionC, ...expansionD, ...expansionE, ...expansionF, ...expansionG, ...expansionH, ...expansionI,
-    ...expansionJ, ...expansionK, ...expansionL, ...expansionM, ...expansionN];
+    ...expansionJ, ...expansionK, ...expansionL, ...expansionM, ...expansionN, ...expansionO];
   const playable = createPlayableCatalog(fixed, { ordinary, rivalOnly, generated });
   const ids = [...fixedIds, ...approvedExpansionAIds, ...approvedExpansionBIds, ...approvedExpansionCIds,
     ...approvedExpansionDIds, ...approvedExpansionEIds, ...approvedExpansionFIds, ...approvedExpansionGIds, ...approvedIncrement10Ids,
@@ -498,10 +503,21 @@ function checkPlayableCatalog(fixedData, expansionAData, expansionBData, expansi
   assert.deepEqual(tally(expansionL, 'rarity'), { Uncommon: 1, Rare: 1 }, 'Unexpected expansion L rarity counts');
   const kindCounts = tally(Object.values(playable.deckCardsById), 'kind');
   const rarityCounts = tally(Object.values(playable.deckCardsById), 'rarity');
-  assert.deepEqual(kindCounts, { creature: 225, item: 72, spell: 141 });
-  assert.deepEqual(rarityCounts, { Common: 163, Uncommon: 144, Rare: 131 });
+  assert.deepEqual(kindCounts, { creature: 228, item: 74, spell: 142 });
+  assert.deepEqual(rarityCounts, { Common: 163, Uncommon: 147, Rare: 134 });
   assert.deepEqual(coverage.summary.playableByKind, kindCounts, 'Coverage has stale live kind totals');
   assert.deepEqual(coverage.summary.playableByRarity, rarityCounts, 'Coverage has stale live rarity totals');
+
+  const priceState = createInitialState();
+  priceState.territories[1].owner = 'rival';
+  priceState.territories[1].creature = { instance: { cardId: 'card_26' }, health: playable.cardsById.card_26.health };
+  for (const id of approvedExpansionOIds) {
+    const definition = playable.cardsById[id];
+    const price = quoteCardCost(priceState, 'player', definition, playable.cardsById, handCardUse(definition.kind));
+    assert.equal(price.cost, cards.get(id).titheCostCrystals, `${id} does not match its Tithe reference cost`);
+    const endpoints = [hitTransformationTargetId(id), survivingEquipmentTransformationTargetId(id), spellEffect(id)?.resultCardId].filter(Boolean);
+    assert.deepEqual([...new Set(endpoints)], coverageById.get(id).targetDependencies, `${id} has stale C4 fixed transformation endpoints`);
+  }
 
   for (const id of ids) {
     const master = cards.get(id);
@@ -512,7 +528,11 @@ function checkPlayableCatalog(fixedData, expansionAData, expansionBData, expansi
     if (activation?.operation === 'transform') {
       const endpoints = [activation.resultCardId, activation.targetCardId].filter(endpoint => endpoint && endpoint !== id);
       assert.deepEqual(new Set(endpoints), new Set(coverageById.get(id).targetDependencies), `${id} transformation dependencies differ from its registration`);
-      assert.equal(playable.cardsById[activation.resultCardId]?.kind, 'creature', `${id} needs a supported creature result`);
+      if (id === 'card_136') {
+        assert(activation.highestPermanentMaxHealth, 'Elder Mimic needs the deployed highest permanent Max Health selection');
+      } else {
+        assert.equal(playable.cardsById[activation.resultCardId]?.kind, 'creature', `${id} needs a supported creature result`);
+      }
     }
   }
   for (const id of fixedIds) assert.equal(playable.cardsById[id], fixed.cardsById[id], `${id} foundation definition was replaced`);
@@ -551,7 +571,7 @@ function checkPlayableCatalog(fixedData, expansionAData, expansionBData, expansi
   const profile = { selectedDeckId: savedDeck.id, decks: { [savedDeck.id]: savedDeck }, collection: { ...starter } };
   savedDeck.cards.card_16 = 1;
   const legacyDeckCandidates = [expansionF, expansionG, expansionH, expansionI, expansionJ, expansionK].map(([card]) => card);
-  for (const newOrdinary of [...legacyDeckCandidates, ...expansionL, ...expansionM, ...expansionN]) {
+  for (const newOrdinary of [...legacyDeckCandidates, ...expansionL, ...expansionM, ...expansionN, ...expansionO]) {
     savedDeck.cards[newOrdinary.id] = 1;
     profile.collection[newOrdinary.id] = 1;
     assert(resolveSelectedDeck(profile, playable.deckCardsById).ok, `${newOrdinary.id} was rejected from a legal saved deck`);
@@ -568,7 +588,7 @@ function checkPlayableCatalog(fixedData, expansionAData, expansionBData, expansi
 }
 
 const [catalog, references, fixed, expansionA, expansionB, expansionC, expansionD, expansionE, expansionF, expansionG, expansionH, expansionI, expansionJ,
-  expansionK, expansionL, expansionM, expansionN, rivalOnly, generated, coverage, markdown] = await Promise.all([
+  expansionK, expansionL, expansionM, expansionN, expansionO, rivalOnly, generated, coverage, markdown] = await Promise.all([
   readJson('docs/catalog/cards.json'),
   readJson('docs/catalog/card-references.json'),
   readJson('Power_Crystals_Fixed_Decks.json'),
@@ -586,6 +606,7 @@ const [catalog, references, fixed, expansionA, expansionB, expansionC, expansion
   readJson('assets/power-crystals-expansion-l.json'),
   readJson('assets/power-crystals-expansion-m.json'),
   readJson('assets/power-crystals-expansion-n.json'),
+  readJson('assets/power-crystals-expansion-o.json'),
   readJson('assets/power-crystals-rival-only.json'),
   readJson('assets/power-crystals-generated.json'),
   readJson('docs/catalog/implementation-coverage.json'),
@@ -595,7 +616,7 @@ const [catalog, references, fixed, expansionA, expansionB, expansionC, expansion
 const cardsById = compareDefinitions(catalog, markdown);
 checkReferences(references, cardsById, markdown);
 checkPlayableCatalog(fixed, expansionA, expansionB, expansionC, expansionD, expansionE, expansionF, expansionG, expansionH, expansionI, expansionJ,
-  expansionK, expansionL, expansionM, expansionN, rivalOnly, generated, coverage, cardsById, markdown);
+  expansionK, expansionL, expansionM, expansionN, expansionO, rivalOnly, generated, coverage, cardsById, markdown);
 
 console.log('487 definitions match GDD v1.2 (253 creatures, 78 items, 156 spells).');
 console.log('170 Common, 155 Uncommon, 146 Rare, 16 Special (including five generated forms).');

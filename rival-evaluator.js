@@ -10,6 +10,7 @@ import { combatAttackBlockReason, combatEffectSuppressed, combatSuppressionSourc
 import { playerCombatFormId } from './combat-forms.js';
 import { poisonDamage } from './combat-hostile-status.js';
 import { combatChanceOutcomes, combatDrawCount } from './combat-events.js';
+import { hitTransformationTargetId } from './combat-followups.js';
 import { applyCombatShareChange, applyCombatShareGrants, combatShareChangeForOption } from './combat-victory-shares.js';
 import { HAND_LIMIT, PHASES, checkSummon, commandSpacesFor, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors,
   creatureMovementTargets, planMovementRoute, previewTerritoryCommand, processArrival } from './rules.js';
@@ -25,6 +26,7 @@ import { activeGlobalEffects, combatModifierSources } from './deployed-effects.j
 import { handCardUse, quoteCardCost } from './card-costs.js';
 import { entryStatusFor, hasQuickAction, resolveNormalEntry } from './entry-actions.js';
 import { projectObligations } from './obligations.js';
+import { creatureMovementOptions } from './creature-movement.js';
 
 // Crystal-equivalent tuning, not legal restrictions or additional rules.
 export const RIVAL_WEIGHTS = Object.freeze({
@@ -102,9 +104,11 @@ function guard(t, id, cards, s, globals) {
   const { health } = stats;
   const attack = combatAttackBlockReason(effectContext) ? 0 : stats.attack;
   const aid = creatureNeighbors(id).filter(i => territoryOwner(s, i) === owner).length;
+  const defensiveAbility = [ABILITY.FIRST_STRIKE, ABILITY.PHYSICAL_IMMUNITY, ABILITY.PHYSICAL_REDUCTION,
+    ABILITY.PHYSICAL_HALF_REFLECTION, ABILITY.CREATURE_ASSIST, ABILITY.REGENERATES].some(a => hasAbility(c.instance.cardId, a));
+  const hitThreat = attack > 0 && hitTransformationTargetId(c.instance.cardId);
   const ability = !effectFree && (globals.has('defending-first-strike') ||
-    (!combatEffectSuppressed(effectContext, 'creature') && [ABILITY.FIRST_STRIKE, ABILITY.PHYSICAL_IMMUNITY, ABILITY.PHYSICAL_REDUCTION,
-      ABILITY.PHYSICAL_HALF_REFLECTION, ABILITY.CREATURE_ASSIST, ABILITY.REGENERATES].some(a => hasAbility(c.instance.cardId, a))));
+    (!combatEffectSuppressed(effectContext, 'creature') && (defensiveAbility || hitThreat)));
   const target = { state: s, target: id, kind: 'creature', channel: 'spell' };
   const protectedTarget = !checkStatusTarget(target).ok;
   const protectedHealth = Boolean(territoryProtectionReason(s, id, 'damage'));
@@ -614,6 +618,27 @@ function transformedRetreatValue(state, battle, fight, committedEquipment, hands
   return directionFor(controller) * (value(invader.instance) - value(battle.invader.instance));
 }
 
+function transformedPositionValue(after, spaceId, fight, cards) {
+  const tile = after.territories[spaceId];
+  if (!tile.creature) return 0;
+  const { instance, maxHealth } = tile.creature;
+  const change = fight.events.find(event => event.type === 'permanent_transformation' && event.instanceId === instance.instanceId &&
+    (event.phase === 'hit' || event.source?.kind === 'equipment'));
+  if (!change) return 0;
+
+  const { fromCardId, previousStats } = change;
+  const lapRecovery = (cardId, maximum) => hasAbility(cardId, ABILITY.NO_LAP_RECOVERY) ? 0 : Math.floor(maximum / 5);
+  let value = W.defenderHealth * (lapRecovery(instance.cardId, maxHealth) - lapRecovery(fromCardId, previousStats.maxHealth));
+  if (hasAbility(fromCardId, ABILITY.DEFENSIVE) !== hasAbility(instance.cardId, ABILITY.DEFENSIVE)) {
+    const previousCreature = { ...previousStats, instance: { ...instance, cardId: fromCardId } };
+    const previousTile = { ...tile, creature: previousCreature };
+    const previous = { ...after, territories: { ...after.territories, [spaceId]: previousTile } };
+    const canMove = board => creatureMovementOptions(board, tile.owner, spaceId, cards).some(option => option.ok);
+    value += W.commandAccess * (Number(canMove(after)) - Number(canMove(previous)));
+  }
+  return directionFor(tile.owner) * value;
+}
+
 // Build a matrix using only public legal replies. Redundant opposing copies are
 // equivalent; our own exact instances are all checked. Cache shape by outcome
 // and persistent Health, before charging the contemplated equipment.
@@ -691,6 +716,7 @@ export function equipmentPlan(s, battle, role, cards) {
         const returnedItem = recoveredEquipment > 0 && destination === 'hand';
         const recovery = retreat && hands.size(R) + Number(returnedItem) < HAND_LIMIT ? W.cardUse : 0;
         const transformedRecovery = transformedRetreatValue(shape.after, battle, fight, committedEquipment, hands, cards, shape.economy);
+        const transformedPosition = transformedPositionValue(shape.after, battle.spaceId, fight, cards);
         const itemRecovery = recoveredEquipment - W.rivalDenial * equipmentRecovery(equipmentReturnDestination(fight[enemyRole]), hands.size(P));
         const rivalFunded = rivalCash - cost;
         const equipmentCost = cost * (1 + W.cashUse) - liquidity(rivalFunded) + liquidity(rivalCash) + equipmentValue;
@@ -719,7 +745,7 @@ export function equipmentPlan(s, battle, role, cards) {
           const funded = { ...s, participants: { ...gains, [P]: { ...gains[P], crystals: playerCash - (reply?.cost ?? 0) } } };
           settlementEffect = cashAfterToll(funded, shape.toll, shape.economy, R, P) - cashAfterToll(funded, previous, economy(), R, P);
         }
-        return shape.value - loss + recovery + transformedRecovery + itemRecovery + hands.score + settlementEffect - equipmentCost;
+        return shape.value - loss + recovery + transformedRecovery + transformedPosition + itemRecovery + hands.score + settlementEffect - equipmentCost;
       }
       let expected = 0;
       const controllerChoiceReached = Symbol('forecast requires a controller choice');
@@ -915,7 +941,11 @@ export function* evaluateRival(s, kind, cards = {}, filter = () => true) {
   for (const a of candidates(s, kind, cards, ctx)) {
     if (filter(a)) {
       const value = score(s, a, ctx);
-      if (!best || value > best.score + 1e-8) best = { ...a, score: value };
+      const copyReference = a.quote?.target?.reference;
+      const firstEqualReference = copyReference && best?.quote?.target?.reference &&
+        a.command.spaceId === best.command.spaceId && Math.abs(value - best.score) <= 1e-8 &&
+        copyReference.spaceId < best.quote.target.reference.spaceId;
+      if (!best || value > best.score + 1e-8 || firstEqualReference) best = { ...a, score: value };
     }
     yield;
   }

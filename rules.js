@@ -531,6 +531,12 @@ export function completeInvasion(state, encounter, drawOptions) {
   return advanceCombat(state, combat);
 }
 
+function controllerChoiceOption(decision, actor, optionId) {
+  if (decision.controller !== actor) return undefined;
+  const matches = decision.options.filter(option => option.id === optionId);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 export function commitCombatChoice(state, actor, decisionId, optionId) {
   const choice = state.combatChoice;
   const combat = combatBeforeSettlement.get(state);
@@ -538,7 +544,7 @@ export function commitCombatChoice(state, actor, decisionId, optionId) {
     choice !== combat?.pendingChoice || combat.encounter !== state.combatEncounter) {
     return reject('This combat choice is no longer available for this participant.');
   }
-  if (!choice.options.some(option => option.id === optionId)) return reject('Choose a current legal combat option.');
+  if (!controllerChoiceOption(choice, actor, optionId)) return reject('Choose a current legal combat option.');
   return advanceCombat(state, combat, optionId);
 }
 
@@ -972,7 +978,10 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
     } else if (!target.protectionReason) tile.creature.health = target.after;
   }
   const discardCost = discards.length ? ` and ${discards.length} discard(s)` : '';
-  log(state, `${caster.name} cast ${definition.name} for ${cost} C${discardCost} → ${target.label}. ${effectResult?.summary ?? effectResult?.reason ?? summary}${extraCast ? ' Extra cast available.' : ''}`, 'spell');
+  const transformations = effectResult?.transformations;
+  const spellDetails = transformations && { action: 'cast', actor, sourceCardId: definition.id, sourceInstanceId: instanceId,
+    cost, discardedInstanceIds: discards.map(copy => copy.instanceId), transformations };
+  log(state, `${caster.name} cast ${definition.name} for ${cost} C${discardCost} → ${target.label}. ${effectResult?.summary ?? effectResult?.reason ?? summary}${extraCast ? ' Extra cast available.' : ''}`, 'spell', spellDetails);
   for (const { spaceId, controller } of defeated) {
     log(state, `${name(state, controller)} lost a creature to ${definition.name} at space ${spaceId}.`, 'destroy');
   }
@@ -1225,7 +1234,8 @@ export function checkActivatedAbility(state, actor, spaceId, cardsById) {
       commitKey: details?.commitKey ?? target.commitKey ?? target.signature };
   });
   if (!targets.length) return { ...reject(blockedTargets[0]?.reason ?? 'This ability has no legal target.'), definition, cost, blockedTargets };
-  return { ok: true, ability, cost, definition, instance, targets, blockedTargets };
+  const decision = ability.highestPermanentMaxHealth && { kind: 'creature-reference', controller: actor, options: targets };
+  return { ok: true, ability, cost, definition, instance, targets, blockedTargets, ...(decision && { decision }) };
 }
 
 export function activatedAbilityOptions(state, actor, spaceId, cardsById) {
@@ -1235,18 +1245,23 @@ export function activatedAbilityOptions(state, actor, spaceId, cardsById) {
 function planActivation(state, actor, spaceId, targetId, cardsById) {
   const selection = checkActivatedAbility(state, actor, spaceId, cardsById);
   if (!selection.ok) return selection;
-  const { ability, cost, definition, instance } = selection;
-  const target = selection.targets.find(option => option.id === targetId);
+  const { ability, cost, definition, instance, decision } = selection;
+  const selectedId = targetId === undefined && decision?.options.length === 1 ? decision.options[0].id : targetId;
+  const target = decision ? controllerChoiceOption(decision, actor, selectedId) : selection.targets.find(option => option.id === selectedId);
   if (ability.family === 'movement') {
     const movement = planCreatureMovementActivation(state, actor, spaceId, targetId, cardsById);
     return movement.ok ? { ...movement, sourceCardId: definition.id, target,
       commitKey: JSON.stringify([instance.instanceId, movement.commitKey]) } : movement;
   }
-  if (!target) return reject(selection.blockedTargets.find(option => option.id === targetId)?.reason ?? 'Choose a legal target for this ability.');
+  if (!target) return reject(decision ? 'Choose a deployed creature with the highest permanent Max Health.' :
+    selection.blockedTargets.find(option => option.id === targetId)?.reason ?? 'Choose a legal target for this ability.');
   const description = `activated ${definition.name} at space ${spaceId}`;
-  const commitKey = JSON.stringify([instance.instanceId, targetId, target.instance?.instanceId, target.previousStatus, target.commitKey]);
+  const activationChoice = decision && Object.freeze({ kind: decision.kind, controller: decision.controller, optionId: target.id,
+    options: Object.freeze(decision.options.map(option => option.reference)) });
+  const commitKey = JSON.stringify([instance.instanceId, selectedId, target.instance?.instanceId, target.previousStatus, target.commitKey,
+    ...(activationChoice ? [state.round, state.turnIndex, state.phase, state.quickAction?.instanceId, actor, activationChoice.options] : [])]);
   return { ok: true, cost, activation: { ability, definition, instance, spaceId }, description,
-    sourceCardId: definition.id, target, commitKey };
+    sourceCardId: definition.id, target, commitKey, ...(activationChoice && { activationChoice }) };
 }
 
 // Build a validated change plan. Preview and commitment both use this plan; only
@@ -1326,7 +1341,8 @@ function applyCommandActivation(state, actor, plan, cardsById, options, actionDe
   }
   const transformation = effectResult.transformation;
   const summary = transformation ? effectResult.summary : guard?.summary ?? target.summary;
-  const details = transformation ? { ...actionDetails, transformation } : actionDetails;
+  const { activationChoice } = plan;
+  const details = transformation ? { ...actionDetails, transformation, ...(activationChoice && { activationChoice }) } : actionDetails;
   log(state, `${name(state, actor)} ${plan.description} for ${plan.cost} C → ${target.label}. ${summary}`, 'command', details);
   suspendForCardEffectDiscards(state, discards, state.phase);
   const obligations = effectObligations(shortages,
@@ -1336,7 +1352,7 @@ function applyCommandActivation(state, actor, plan, cardsById, options, actionDe
     enqueueObligations(state, obligations, { kind: 'activated-ability', phase: state.phase });
   }
   const payment = obligations.length ? (options.project ? projectObligations(state, obligations) : settleObligations(state, options)) : undefined;
-  return { ok: true, sourceCardId: definition.id, target, effectResult, ...payment };
+  return { ok: true, sourceCardId: definition.id, target, effectResult, ...(activationChoice && { activationChoice }), ...payment };
 }
 
 export function previewTerritoryCommand(state, actor, command, cardsById) {
@@ -1349,6 +1365,7 @@ export function previewTerritoryCommand(state, actor, command, cardsById) {
     const result = applyCommandActivation(projected, actor, plan, cardsById, { project: true });
     return { ok: true, cost: plan.cost, description: plan.description, target: plan.target,
       summary: plan.target.summary, negated: plan.target.negated, commitKey: plan.commitKey,
+      ...(plan.activationChoice && { activationChoice: plan.activationChoice }),
       ...(plan.target.automaticProtection && { automaticProtection: plan.target.automaticProtection }),
       before: deriveEconomy(state), after: deriveEconomy(projected), effectResult: result.effectResult,
       ...(result.unpaid && { unpaid: result.unpaid, obligationOutcomes: result.outcomes }) };

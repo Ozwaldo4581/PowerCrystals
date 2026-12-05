@@ -37,6 +37,7 @@ const abilities = Object.freeze({
   card_127: board(40, 'creature', 'attack', { delta: -20 }),
   card_133: evolution(30, 'card_107'),
   card_134: cleanse(50, 'area'),
+  card_136: board(60, 'caster', 'transform', { highestPermanentMaxHealth: true }),
   card_143: status(50, 'player', 'roll-zero'),
   card_151: board(60, 'creature', 'transform', { targetCardId: 'card_50', resultCardId: 'card_151' }),
   card_152: evolution(50, 'card_170'),
