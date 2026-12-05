@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_175",
+      "name": "Rakshasa",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "On victory: Opponent player loses 30% of their most numerous elemental share.",
+      "element": "Earth",
+      "attack": 50,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_281",
+      "name": "Tithe Pike",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Attack+20 / On victory: Lowers value of elemental shares of the same element as opponent by 50%.",
+      "itemType": "Weapon"
+    }
+  ]
+}

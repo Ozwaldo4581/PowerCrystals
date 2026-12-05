@@ -495,3 +495,103 @@ Gravestone (`card_319`) shipped early from Increment 12 in B1. Increment 8 had a
 | Twin Golem (`card_23_1`), Titan Golem (`card_6_1`), Reed Stalker (`card_293_1`), Flame Dragon (`card_76_1`), Sword Queen (`card_229_1`) | Verified named generation and transformation paths. |
 
 Use a focused follow-up for Rakshasa and Tithe Pike's shared controller-choice continuation. Increment 11 can then establish entering, temporary and permanent forms, implement named endpoints and one replacement per defeated participant with item precedence, and finish exact named lookups and cleanup on every combat exit. [Pending source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [Increment 11 plan](CARD_EXPANSION_PLAN.md#11-implement-typed-forms-and-replacement)
+
+## B5 resumable combat-time controller choices
+
+B5 starts from `374d4420725297d1880ef37cf6070e8f3661a65d`, the actual merged revision of PR #14 on `main`. [Merged B4](https://github.com/Ozwaldo4581/PowerCrystals/commit/374d4420725297d1880ef37cf6070e8f3661a65d)
+
+### B5 activation
+
+| Card | ID | Printed definition |
+| --- | --- | --- |
+| Rakshasa | `card_175` | Rare Earth creature. 50 Attack, 30 Health and 30 Max Health, 70 C, 140 C Tithe reference. Requires owning one Earth territory for from-hand deployment. |
+| Tithe Pike | `card_281` | Uncommon Weapon. 40 C, 60 C Tithe reference, +20 Attack. |
+
+| Catalog | Creatures | Items | Spells | Common | Uncommon | Rare | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Merged B4 | 209 | 70 | 140 | 156 | 139 | 124 | 419 |
+| B5 | 210 | 71 | 140 | 156 | 140 | 125 | 421 |
+
+The original 50-card recipes, version 1 profile, 5,000 Total Power threshold and landing-only Exchange carry forward. Player victory grants nine uniform draws with replacement from the ordinary pool. Fire Lily (`card_240`) remains available for explicit Rival recipes. [Runtime definitions](../assets/power-crystals-expansion-l.json) · [Coverage](catalog/implementation-coverage.json) · [Fixed recipes](../Power_Crystals_Fixed_Decks.json)
+
+### B5 mechanics
+
+- The ordered combat resolver suspends at the applicable victory effect. The decision carries the battle and event position, typed share effect, source copy, controller, confirmed defeated identity and affinity snapshot, legal elements and current quantities or prices. The continuation retains the fighters, committed equipment, battle territory, recorded damage and effects, destruction records, queued obligations and the remaining event order. The session checks the decision ID and entitled controller before the resolver revalidates the option against the suspended event. Earlier strikes, RNG samples, payments and effect records stay committed. [Combat resolver](../combat.js) · [Checkpoints](../combat-events.js) · [Session](../session.js)
+- Rakshasa counts the opponent's units at its victory event. Every positive leading element is eligible, including a tie whose resulting destruction rounds to zero. One eligible type resolves directly, and no opposing shares produces no mutation. The selected type loses `floor(0.30 × units)` shares without compensation. Current prices carry forward. [Victory share effects](../combat-victory-shares.js) · [GDD B6 rulings](Power_Crystals_GDD_v1_2.md#b6-one-map-and-duel-interpretations)
+- Tithe Pike checks its surviving current slot, so the eligible wearer after theft or forced gifting controls the effect. The confirmed defeated creature supplies the affinity snapshot. Neutral supplies no option, one eligible affinity resolves immediately, and two eligible affinities require one selection. The market stores the selected price at `max(1, floor(current price / 2))` through the existing structural adjustment, revaluing both holders. Effect-free combat suppresses both effects. Paralysis suppresses an affected Rakshasa's ordinary creature effect and preserves the eligible effects of already committed equipment. [Victory share effects](../combat-victory-shares.js) · [Market](../shares.js) · [Specific combat rulings](Power_Crystals_GDD_v1_2.md#card-specific-combat-rulings)
+- Each decision follows the effect controller, including Player decisions on Rival's turn. The Player sees the source, source controller and the legal elements with the resulting unit loss or price. Creature victory resolves before item victory. When both require choices, the first resolution commits before the second prompt appears. Committed share effects enter the combat log and playback resumes from the next frame. Escape leaves a mandatory selection open. Final, manual Continue acknowledges the settled result. [Session](../session.js) · [Combat presentation](../combat-view.js)
+- Rival decisions use the public legal options to score share valuations, dividends and projected obligations. Equal strategic scores use Fire, Water, Earth, Air order. Equipment forecasts enumerate reachable chance and choice branches on isolated hypothetical fights. Rival branches use the highest Rival score and Player branches use the lowest. The forecasts consume no live RNG and use public loadouts and pile counts. Exploration uses a separate simulation policy. [Rival evaluator](../rival-evaluator.js) · [Public projection](../rival-public.js) · [Simulation](../match-simulation.js)
+- Combat finishes later checkpoints, Health cleanup, equipment settlement, territory ownership and the landing toll after the last choice. Later liquidation uses the current quantities and prices. Already recorded obligation amounts stay fixed. The choice and its share mutation do not create creature deaths or Timed Bounty payouts. [Settlement](../rules.js) · [Obligations](../obligations.js) · [Shares](../shares.js)
+
+### B5 verification
+
+Catalog validation passed for 487 master definitions, 367 indexed references, 421 ordinary registrations, reserved Fire Lily and both fixed recipes. The full expansion suite passed **1,630 deterministic tests**, including all 1,586 carried tests and 44 additions. All tests ran. The new cases comprise 36 combat and session tests, five Rival strategy tests and three catalog and profile tests. All 404 catalog and profile tests passed. [Catalog validator](../scripts/validate-catalog.mjs) · [Catalog fixtures](../scripts/expansion-catalog.test.mjs)
+
+Focused fixtures cover both controller roles, base and Tithe prices, owned Earth deployment, legal options, rounding and current share valuation. They exercise consecutive mandatory choices, stale and duplicate submissions, sampled setup and Hit effects, opening death checkpoints and later reflection, Confusion recoil, Poison and armed destruction. Timing fixtures check a committed Crystal Guard grant before a Pike choice, a later Victory Coin grant after a Rakshasa choice and Harvest Plow's effect on price quotes for reserved territory. Other fixtures verify off-turn Oracle overflow, theft and gifting, equipment return and consumption, status gates, Timed Bounty, frozen debt, live liquidation and one toll. Rival fixtures check strategic evaluation, public loadouts and the order of choice and chance branches. [Combat continuation fixtures](../scripts/expansion-increment-10-b5-combat-choices.test.mjs) · [Rival fixtures](../scripts/expansion-increment-10-b5-rival.test.mjs)
+
+#### B5 production Chromium
+
+Vite 7.3.8 built 175 modules. Chromium 156.0.8078.79 reported zero uncaught page errors. Launch, pass, roll, cancel and confirm concession, rematch and byte-for-byte retention of the stored profile passed at 1280×720, 393×852 and 852×393. An initial concurrent run timed out waiting for seven fixture reports. The isolated rerun completed all 32 regression suites. [Production build](../README.md#production-build) · [Verification runner](../verification.html)
+
+| Check | Merged B4 | B5 |
+| --- | --- | --- |
+| Regression, all 32 suites | 524 passed, 18 known failures | 524 passed, same 18 failures |
+| Layout | 23 passed, three known failures | 23 passed, same three failures |
+| Inspection, two desktop sizes | 68 passed | 68 passed |
+| Deployment | 4 passed | 4 passed |
+| Layered combat, desktop and mobile portrait | 56 passed | 62 passed, including all 56 carried checks |
+| Carried targeted production smoke, desktop and mobile portrait | 80 passed | 80 passed |
+| New targeted production smoke, desktop and mobile portrait | — | 8 passed |
+
+The failing regression cases were `decks` 6, `summon` 10/11/12/14, `commands` K, `debt` I, `battle-presentation` L/N/P, `creature-assist` M, `movement-status` O, `token-movement` 7, `card-collection` 5/8, `deck-select` 8 and `audio` 1/20. The three layout failures were seventh-slot discard controls at 1280×720 and 1920×1080, and the long turn prompt at 1920×1080. Failure messages matched after canonicalizing generated card-copy identities in two cases. [Known baseline failures](#known-baseline-failures) · [Layout](../layout-checks.html)
+
+The three new layered scenarios run at both desktop and mobile portrait sizes. They exercise four tied Rakshasa options, the subsequent Pike choice, Escape, viewport fit, playback from the first new frame, one strike cue and separate result acknowledgment. They also check Player defender choices on Rival's turn and fast Rival decisions that advance playback without exposing selection controls to the Player. [Layered combat](../layered-combat-view-checks.html)
+
+Separate Playwright smoke ran the shipped controls with isolated fixtures at 1280×720 and 393×852. All 19 reconstructed B1 and earlier scenarios and all 21 B2–B4 scenarios passed at each size on both revisions. The four new scenarios also passed at each size. They exercise Player and autonomous Rival selection on each participant's turn, two consecutive decisions, the committed quantity and price changes and final Continue. The standalone manual Play checklists were outside the automated runs. [Carried B4 smoke](#b4-production-chromium) · [Combat presentation](../combat-view.js)
+
+#### B5 fixed-recipe and obligation replays
+
+All 200 Node fixed-recipe replays matched merged B4 in winners, ending reasons, action metrics, committed logs and terminal state. The 48 carried obligation and protection matches also matched per match and in the settlement totals below. The established capture runner canonicalized generated match and card-copy identifiers. The B5 comparison omitted the additive, null terminal `combatChoice` field. All runs used the established seeds and policies and ended at Base. Production Chromium separately matched all 200 rendered per-match results, metrics and aggregate summaries byte for byte. [Replay capture runner](../scripts/compare-increment-10-b4-replays.mjs) · [Obligation fixtures](../scripts/simulation-obligations.mjs) · [Browser simulation runner](../verification.html)
+
+| Starting seed | Fixed matches | Player / Rival wins | Obligation matches | Player / Rival wins | Bank payments P / R | Guard cancellations P / R | Liquidations P / R | Bankruptcies P / R |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `20270701` | 100 | 2 / 98 | 24 | 0 / 24 | 36 / 82 | 18 / 0 | 127 / 31 | 14 / 0 |
+| `4294967246` | 100 | 4 / 96 | 24 | 1 / 23 | 43 / 78 | 26 / 0 | 131 / 46 | 16 / 0 |
+
+#### B5 seeded expansion matches
+
+The two 240-match batches rotate nine directed pairings from three test-only 50-card recipes. Each recipe includes both B5 cards, share sources and dual-affinity creatures. The exploratory Player Exchange policy builds equal holdings and the Rival uses production strategy. Both participants fought with Rakshasa and committed Tithe Pike in each batch. All 480 matches passed the gameplay and committed-event audits. The audit follows the eligibility, committed unit and price changes, defeated creature and current equipment identities, applicable Bounty and final settlement. [B5 expansion runner and audit](../scripts/simulate-increment-10-b5.mjs)
+
+| Committed result | Seed `20270701` Player / Rival | Seed `4294967246` Player / Rival |
+| --- | ---: | ---: |
+| Matches won, all ending at Base | 2 / 238 | 4 / 236 |
+| Rakshasa tied-element selections | 2 / 3 | 4 / 9 |
+| Rakshasa unique maximum resolutions | 47 / 80 | 50 / 73 |
+| Share units destroyed | 204 / 193 | 206 / 182 |
+| Zero-unit share losses | 2 / 6 | 5 / 6 |
+| Tithe Pike dual-affinity selections | 27 / 83 | 39 / 75 |
+| Tithe Pike single-affinity reductions | 45 / 51 | 62 / 37 |
+| Price effects with holdings on both sides | 3 / 3 | 4 / 7 |
+| Sequential mandatory choices in one battle | 1 / 0 | 0 / 1 |
+| Creature-before-item share mutations in one battle | 8 / 2 | 6 / 4 |
+| Pike effects after equipment transfer | 1 / 17 | 7 / 9 |
+| Timed Bounty awards in audited battles | 11 / 26 | 23 / 31 |
+| Victory share effects after terminal reflection | 4 / 6 | 5 / 4 |
+| Frozen combat obligations in audited battles | 1 / 0 | 0 / 0 |
+| Share liquidations after audited battles | 4 / 1 | 8 / 0 |
+
+The autonomous runs observed a three-way Rakshasa tie, a Pike selection at the price floor and 21 off-turn Rival decisions, including two Rakshasa and 19 Pike choices. Four-way ties, off-turn Player choices, share effects triggered by a recoil death and off-turn hand overflow in a battle with a choice were absent from the simulations and passed in focused fixtures. The seeded results measure exercised interactions and card use. [B5 expansion runner and audit](../scripts/simulate-increment-10-b5.mjs) · [Combat continuation fixtures](../scripts/expansion-increment-10-b5-combat-choices.test.mjs)
+
+### B5 increment 10 reconciliation
+
+| Original candidate group | Original count | Active through B5 | Remaining dependency |
+| --- | ---: | ---: | --- |
+| Ordered combat events, including Bounty | 29 | 26 | Ancient Bones (`card_22`), Rat Bones (`card_30`) and Ashbird (`card_95`) require Increment 11 replacements. |
+| Defensive responses | 9 | 9 | Complete. |
+| Cross-phase statuses | 10 | 10 | Complete. |
+| Equipment conflicts | 11 | 11 | Complete. |
+| **Original total** | **59** | **56** | **Three require replacements.** |
+
+Gravestone remains a separate early Increment 12 activation. Coal Golem's Fire territory payout, Pyre Hound's scroll halving, Solitude Stone's placement and exchange, and Substitute's selection and payment remain source decisions. Scatter Scroll retains its Increment 12 displacement dependency. Unsupported Special entries and named generated forms remain held. [Coverage](catalog/implementation-coverage.json) · [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation)
+
+Increment 11 can reuse the typed event continuation for documented form and affinity selections. Preserve the entering, current and permanent identities separately and give each effect the snapshot specified by its ruling. Retain the ordered checkpoint, current-controller validation and one settlement path when adding replacement handling. [Increment 11 plan](CARD_EXPANSION_PLAN.md#11-implement-typed-forms-and-replacement) · [GDD transformations](Power_Crystals_GDD_v1_2.md#b3-transformations-copies-and-generated-cards)

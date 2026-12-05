@@ -7,7 +7,7 @@ import { matchDecks, resolveSelectedDeck } from '../match-deck.js';
 import { buildDrawPile, dealOpeningHands, startingDecks } from '../opening-deal.js';
 import {
   createProfile, grantVictoryReward, initializeProfile, isRewardEligible, loadProfile,
-  PROFILE_KEY, REWARD_CARD_COUNT, rollRewardCards, saveDeck, saveProfile, selectDeck,
+  PROFILE_KEY, REWARD_CARD_COUNT, rollRewardCards, saveDeck, saveProfile, selectDeck, setAudioSettings,
 } from '../profile.js';
 import { createInitialState } from '../state.js';
 
@@ -24,6 +24,7 @@ const orderedCombatAdditions = validateExpansionCards(await readJson('../assets/
 const defensiveCombatAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-i.json'));
 const crossPhaseAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-j.json'));
 const equipmentConflictAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-k.json'));
+const combatChoiceAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-l.json'));
 const rivalOnly = validateRivalOnlyCards(await readJson('../assets/power-crystals-rival-only.json'));
 const priorAdditions = [...earlierAdditions, ...layeredAdditions];
 const beforeEntry = [...priorAdditions, ...directAdditions, ...statusAdditions, ...movementAdditions];
@@ -32,7 +33,8 @@ const beforeOrderedCombat = [...beforeCombat, ...combatAdditions];
 const beforeDefensiveCombat = [...beforeOrderedCombat, ...orderedCombatAdditions];
 const beforeCrossPhase = [...beforeDefensiveCombat, ...defensiveCombatAdditions];
 const beforeEquipmentConflicts = [...beforeCrossPhase, ...crossPhaseAdditions];
-const additions = [...beforeEquipmentConflicts, ...equipmentConflictAdditions];
+const beforeCombatChoices = [...beforeEquipmentConflicts, ...equipmentConflictAdditions];
+const additions = [...beforeCombatChoices, ...combatChoiceAdditions];
 const catalog = createPlayableCatalog(fixed, { ordinary: additions, rivalOnly });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
@@ -49,6 +51,7 @@ test('The runtime keeps foundation definitions, fixed recipes, and prior reward 
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeDefensiveCombat.length), beforeDefensiveCombat.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeCrossPhase.length), beforeCrossPhase.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeEquipmentConflicts.length), beforeEquipmentConflicts.map(({ id }) => id));
+  assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeCombatChoices.length), beforeCombatChoices.map(({ id }) => id));
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));
@@ -102,7 +105,7 @@ test('Dual-affinity runtime definitions keep both printed affinities and deploym
 
 test('Source holds, deferred cards, and match-only definitions stay outside play and rewards', () => {
   const starter = original.decks[original.selectedDeckId];
-  for (const id of ['card_22', 'card_30', 'card_38', 'card_70', 'card_83', 'card_95', 'card_175', 'card_281',
+  for (const id of ['card_22', 'card_30', 'card_38', 'card_70', 'card_83', 'card_95',
     'card_257', 'card_438', 'card_29', 'card_41', 'card_23_1']) {
     assert(!Object.hasOwn(catalog.cardsById, id));
     assert(!Object.hasOwn(deckCardsById, id));
@@ -380,4 +383,32 @@ test('An Increment 9 profile with an Increment 8 card retains its selected deck,
   assert.deepEqual(next.decks, selected.decks);
   assert.deepEqual(next.matchRewards['increment-9-win'], selected.matchRewards['increment-9-win']);
   assert.equal(next.selectedDeckId, selected.selectedDeckId);
+});
+
+test('A B4 profile retains its selected deck, audio settings, collection and rewards when B5 loads', () => {
+  const priorCatalog = createPlayableCatalog(fixed, { ordinary: beforeCombatChoices, rivalOnly });
+  const earned = 'card_318';
+  const withReward = grantVictoryReward(original, 'b4-win', Array(REWARD_CARD_COUNT).fill(earned), 100).profile;
+  const starter = withReward.decks[withReward.selectedDeckId];
+  const deck = {
+    id: 'b4-deck', name: 'Equipment conflicts',
+    cards: { ...starter.cards, card_16: starter.cards.card_16 - 1, [earned]: 1 },
+  };
+  const selected = selectDeck(saveDeck(withReward, deck), deck.id, priorCatalog.deckCardsById);
+  const stored = setAudioSettings(selected, { master: 0.4, music: 0.3, sfx: 0.5, muted: true });
+  const bytes = JSON.stringify(stored);
+  const storage = { getItem: key => key === PROFILE_KEY ? bytes : null, setItem: () => assert.fail('Startup rewrote stored profile') };
+  const startup = initializeProfile(decksById, storage);
+  assert.deepEqual(startup.profile, stored);
+  assert.deepEqual(resolveSelectedDeck(startup.profile, deckCardsById), resolveSelectedDeck(stored, priorCatalog.deckCardsById));
+
+  const pack = Array.from({ length: REWARD_CARD_COUNT }, (_, index) => combatChoiceAdditions[index % 2].id);
+  const next = grantVictoryReward(startup.profile, 'b5-win', pack, 200).profile;
+  assert.equal(next.collection.card_175, 5);
+  assert.equal(next.collection.card_281, 4);
+  assert.equal(next.collection[earned], REWARD_CARD_COUNT);
+  assert.deepEqual(next.decks, stored.decks);
+  assert.equal(next.selectedDeckId, stored.selectedDeckId);
+  assert.deepEqual(next.matchRewards['b4-win'], stored.matchRewards['b4-win']);
+  assert.deepEqual(next.audioSettings, stored.audioSettings);
 });

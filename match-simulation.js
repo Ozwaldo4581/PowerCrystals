@@ -28,7 +28,7 @@ function deploymentDiscards(quote) {
   return quote.discardOptions.slice(0, quote.discardCount).map(copy => copy.instanceId);
 }
 
-function playerAction(s, game, cards, rng) {
+function playerAction(s, game, cards, rng, exchangePolicy) {
   const pick = values => values[Math.floor(rng() * values.length)];
   const { hand, crystals, shares, position } = s.participants.player;
   const run = (label, fn) => ({ label, fn });
@@ -49,6 +49,10 @@ function playerAction(s, game, cards, rng) {
       game.inspectCard(copy.instanceId);
       return game.confirmDiscard(copy.instanceId, drawId);
     });
+  }
+  if (s.combatChoice?.controller === PLAYER) {
+    const { id, options } = s.combatChoice;
+    return run('resolve Player combat choice', () => game.chooseCombatOption(id, pick(options).id));
   }
   if (s.phase === PHASES.PENDING_DEBT && s.tollObligation?.debtor === PLAYER) {
     const market = deriveShareMarket(s);
@@ -73,6 +77,7 @@ function playerAction(s, game, cards, rng) {
   }
   if (s.exchangeVisit?.actor === PLAYER) {
     const visit = s.exchangeVisit;
+    if (exchangePolicy) return run('resolve Player Exchange', () => game.tradeAtExchange(visit, exchangePolicy(s, rng)));
     const market = deriveShareMarket(s);
     const trades = SHARE_ELEMENTS.flatMap(element => {
       const quantity = Math.min(50, Math.floor((crystals - 100) / market[element].price));
@@ -138,7 +143,7 @@ function playerAction(s, game, cards, rng) {
 }
 
 // Yield to the browser regularly without changing the order of engine callbacks.
-export function* simulateMatch(seed, { cardsById, decksById }, observe) {
+export function* simulateMatch(seed, { cardsById, decksById }, observe, { exchangePolicy } = {}) {
   const audit = createMatchAudit(cardsById), queue = [], recent = [];
   const policyRng = randomStream(seed ^ 0x3c6ef372);
   let state, operations = 0, action = 'start match';
@@ -159,7 +164,7 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe) {
         action = 'queued engine callback';
         queue.shift()();
       } else {
-        const next = playerAction(state, game, cardsById, policyRng);
+        const next = playerAction(state, game, cardsById, policyRng, exchangePolicy);
         requireState(next, 'Stall: no queued engine work and no eligible Player decision');
         action = next.label;
         requireState(next.fn(), `Stall: engine rejected ${action}`);

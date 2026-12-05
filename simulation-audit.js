@@ -77,7 +77,24 @@ export function createMatchAudit(cards) {
     }
     occupiedTerritories = occupied;
     check(Object.keys(s.territories).length === 20, 'Expected exactly 20 ordinary territories');
-    for (const { instance } of s.creatureDeaths) add(instance, 'confirmed dead');
+    // A suspended battle keeps its defender on the reserved tile until settlement.
+    // An already confirmed death in this encounter is ledger data, even while its
+    // reserved occupant or fighter snapshot is still needed to resume combat.
+    const encounter = s.combatEncounter;
+    const confirmedDeaths = new Set();
+    let invaderConfirmed = false;
+    for (const death of s.creatureDeaths) {
+      const { instance } = death;
+      check(!confirmedDeaths.has(instance.instanceId), 'One copy appeared twice in the confirmed death ledger');
+      confirmedDeaths.add(instance.instanceId);
+      const role = encounter && ['invader', 'defender'].find(role => encounter[role].instanceId === instance.instanceId);
+      if (role) {
+        check(death.kind === encounter.kind && death.spaceId === encounter.spaceId && death.controller === encounter[role].controller,
+          'Confirmed death does not belong to the reserved combatant');
+      }
+      if (role === 'invader') invaderConfirmed = true;
+      if (role !== 'defender') add(instance, 'confirmed dead');
+    }
     if (s.destructionCount !== undefined) {
       check(natural(s.destructionCount) && s.destructionCount <= s.creatureDeaths.length, 'Invalid shared creature-destruction count');
       check(s.destructionHistory.length === s.creatureDeaths.length, 'Destruction history lost or duplicated a death');
@@ -93,12 +110,18 @@ export function createMatchAudit(cards) {
     // sealed loadouts are still in hand, and result/history snapshots are not live zones.
     const battle = s.equipmentDecision?.battle ?? s.combatEncounter;
     if (battle) {
-      add(battle.invader.instance, 'invading');
+      if (!invaderConfirmed) add(battle.invader.instance, 'invading');
       check(zones.get(battle.defender.instance.instanceId) === `territory ${battle.spaceId}`, 'Reserved defender is not on its land');
       for (const f of [battle.invader, battle.defender]) if (f.equipment) add(f.equipment.instance, 'revealed equipment');
       for (const { controller, instance } of battle.equipmentConsumedBeforeCombat ?? []) {
         check(zones.get(instance.instanceId) === `${controller}.spent`, 'Consumed equipment copy was not placed in its recorded spent zone');
       }
+    }
+    if (s.combatChoice) {
+      const { controller, options, spaceId } = s.combatChoice;
+      check(s.phase === PHASES.COMBAT_CHOICE && encounter?.spaceId === spaceId && sides.includes(controller) &&
+        options.length >= 2 && new Set(options.map(option => option.id)).size === options.length,
+      'Invalid suspended combat choice');
     }
     const waiting = s.pendingObligations ?? [];
     const obligations = s.tollObligation ? [s.tollObligation, ...waiting] : waiting;

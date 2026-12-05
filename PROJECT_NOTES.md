@@ -3,6 +3,16 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34B5 — Increment 10 resumable combat-time controller choices
+
+B5 starts from merged PR #14 at `374d4420725297d1880ef37cf6070e8f3661a65d`. Rakshasa (`card_175`) and Tithe Pike (`card_281`) bring the ordinary catalog to **421 cards**, with 210 creatures, 71 items and 140 spells, and 156 Common, 140 Uncommon and 125 Rare cards. Both original 50-card recipes and reserved Fire Lily carry forward. [B5 activation](docs/INCREMENT_10_COMPLETION.md#b5-activation) · [Coverage](docs/catalog/implementation-coverage.json)
+
+The session pauses at a mandatory victory choice and resumes that event after validation, including a Player choice during Rival's turn. Rakshasa destroys opposing units of one most-numerous share type. Tithe Pike halves one eligible market price for a defeated creature's affinity. Creature effects precede item effects, and later liquidation sees the changed quantities and prices. [B5 mechanics](docs/INCREMENT_10_COMPLETION.md#b5-mechanics) · [Rules](docs/RULES_OVERRIDES.md#combat-time-controller-choices)
+
+B5 passed catalog validation, the Vite build and all **1,630 deterministic tests**. Chromium reproduced the 18 known regression failures and three layout failures and passed all 62 layered checks, all 80 carried smoke checks and eight new production smoke checks. All 200 fixed-recipe and 48 obligation replays matched merged B4. Both participants used both additions across the 480 audited expansion matches. [B5 verification](docs/INCREMENT_10_COMPLETION.md#b5-verification)
+
+B5 brings the original Increment 10 candidate total to **56 of 59**. Ancient Bones, Rat Bones and Ashbird need Increment 11 replacement handling. Gravestone shipped early from Increment 12. [Verification and remaining dependencies](docs/INCREMENT_10_COMPLETION.md#b5-verification)
+
 ## Prompt 34B4 — Increment 10 ordered equipment conflicts
 
 B4 starts from merged PR #13 at `b9ce8e3b69cccbb5c8f0a9f0d4debb0279257ab9`. The 11 ordinary additions bring the pool to **419 cards**, with 209 creatures, 70 items and 140 spells, and 156 Common, 139 Uncommon and 124 Rare cards. Both fixed 50-card recipes and the reserved Fire Lily registration carry forward. [B4 roster](docs/INCREMENT_10_COMPLETION.md#b4-activation) · [Coverage](docs/catalog/implementation-coverage.json)

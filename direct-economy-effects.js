@@ -2,7 +2,7 @@ import { resetDestructionCount } from './destruction.js';
 import { hasAffinity } from './affinities.js';
 import { deployedCreatureSources } from './deployed-effects.js';
 import { ownedTerritoryCount } from './economy.js';
-import { applySharePriceChange, deriveShareMarket, quoteSharePriceChange, SHARE_ELEMENTS, shareQuantity } from './shares.js';
+import { applySharePriceChange, applyShareReduction, deriveShareMarket, quoteSharePriceChange, SHARE_ELEMENTS, shareQuantity } from './shares.js';
 
 const economy = (scope, operation, parameters) => Object.freeze({ effect: 'economy', scope, operation, ...parameters });
 
@@ -146,10 +146,7 @@ export function applyEconomySpell(state, actor, spell, target, { mandatoryLosses
     state.participants[playerId].shares[element] = 0;
     grantCrystals(state, playerId, amount);
   }
-  if (effect.shareReduction) {
-    const { playerId, element, after } = effect.shareReduction;
-    state.participants[playerId].shares[element] = after;
-  }
+  if (effect.shareReduction) applyShareReduction(state, effect.shareReduction);
   if (effect.theft) {
     const { playerId, amount } = effect.theft;
     state.participants[playerId].crystals -= amount;

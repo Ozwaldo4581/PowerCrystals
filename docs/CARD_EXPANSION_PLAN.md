@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–9 and releases B1–B4 of Increment 10 are implemented. B1 extends ordered combat events. B2 adds ordered defensive responses and Timed Bounty. B3 adds cross-phase statuses and effect-free combat. B4 adds ordered equipment conflicts and brings the ordinary catalog to 419 cards. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 report](INCREMENT_10_COMPLETION.md#b4-ordered-equipment-conflicts) · [Machine-readable card coverage](catalog/implementation-coverage.json)
+Increments 1–9 and releases B1–B5 of Increment 10 are implemented. B1 extends ordered combat events. B2 adds ordered defensive responses and Timed Bounty. B3 adds cross-phase statuses and effect-free combat. B4 adds ordered equipment conflicts. B5 adds resumable combat-time controller choices and brings the ordinary catalog to 421 cards. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 report](INCREMENT_10_COMPLETION.md#b5-resumable-combat-time-controller-choices) · [Machine-readable card coverage](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–9 and releases B1–B4 of Increment 10 are implemented. B1 extend
 
 ## Recommended increments
 
-Counts through B4 record actual ordinary card activations. Pending counts carry the original projections, which depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
+Counts through B5 record actual ordinary card activations. Pending counts carry the original projections, which depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -24,7 +24,7 @@ Counts through B4 record actual ordinary card activations. Pending counts carry 
 | 7 | Wire entry actions, global gates and price rules ✓ | 24 | — |
 | 8 | Complete bounded combat follow-ups ✓ | 25 | — |
 | 9 | Generalize economy obligations and the card-cost lifecycle ✓ | 0 | — |
-| 10 | Extend the ordered combat event pipeline | 26 active in B1, ten in B2, eight in B3, 11 in B4. Five original candidates pending. | Fire Lily supported, Doomsayer pending |
+| 10 | Extend the ordered combat event pipeline | 26 active in B1, ten in B2, eight in B3, 11 in B4 and two in B5. Three original candidates pending. | Fire Lily supported, Doomsayer pending |
 | 11 | Implement typed forms and replacement | 26 | 5 named forms |
 | 12 | Extend hand, deck and conditional action systems | 11 pending (1 source hold) | 2 Rival-only |
 | 13 | Finish shared global rules and cross-system cards | 4 (1 source hold) | — |
@@ -296,20 +296,21 @@ The 42 remaining projected cards plus Cutthroat, Storm Lord and Rune Mage are ac
 
 Implement in focused, dependency-ordered slices. First define strike, death and reserved-territory checkpoints and source attribution. Add the ordered attack responses through those checkpoints and route paid immunity to the shared obligation queue. Wire cross-phase status hooks at their documented checkpoints, then add the original-source equipment conflict stage before stat preparation. Verify combinations and enable cards only after their complete behavior passes. [Increment 10 implementation sequence](INCREMENT_9_COMPLETION.md#increment-10-implementation-sequence)
 
-B1 activates 23 candidates from the ordered-event group, Headsman and Banshee from the status group, and Gravestone ahead of Increment 12. B2 activates the nine defensive response candidates and Timed Bounty. B3 activates the eight remaining status candidates. B4 activates all 11 equipment candidates. This completes 54 of the 59 original candidates. Ancient Bones, Rat Bones and Ashbird require Increment 11 replacement handling. Rakshasa and Tithe Pike need a focused continuation task for resumable combat-time controller choices. [Increment 10 reconciliation](INCREMENT_10_COMPLETION.md#b4-increment-10-reconciliation) · [Coverage](catalog/implementation-coverage.json)
+B1 activates 23 candidates from the ordered-event group, Headsman and Banshee from the status group, and Gravestone ahead of Increment 12. B2 activates the nine defensive response candidates and Timed Bounty. B3 activates the eight remaining status candidates. B4 activates all 11 equipment candidates. B5 activates Rakshasa and Tithe Pike with resumable controller choices, completing 56 of the 59 original candidates. Ancient Bones, Rat Bones and Ashbird require Increment 11 replacement handling. [Increment 10 reconciliation](INCREMENT_10_COMPLETION.md#b5-increment-10-reconciliation) · [Coverage](catalog/implementation-coverage.json)
 
-| Shared mechanic | Needed by | Original candidates | Active through B4 | Complexity / interaction risk | Depends on |
+| Shared mechanic | Needed by | Original candidates | Active through B5 | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | ---: | --- | --- |
-| Ordered hit, death, victory and after-combat events | 55 | 29 | 24 | High / High | Bounded combat follow-ups, Shared destruction count and simple provenance |
+| Ordered hit, death, victory and after-combat events | 55 | 29 | 26 | High / High | Bounded combat follow-ups, Shared destruction count and simple provenance |
 | Reflection, absorption and status-only scrolls | 11 | 9 | 9 | High / High | Ordered hit, death, victory and after-combat events, General debt, creditor and settlement events |
 | Cross-phase status triggers and suppression | 12 | 10 | 10 | High / High | Ordered hit, death, victory and after-combat events, Extended card-cost and automatic protection ordering, Scoped status slots and clocks |
 | Ordered equipment conflicts and permission checks | 14 | 11 | 11 | High / High | Ordered hit, death, victory and after-combat events, Bounded attack and defensive payloads |
 | Reserved territory changes during combat | 1 | 0 | 0 | Medium / High | Ordered hit, death, victory and after-combat events, Permanent board stats and ordinary land effects, Target, Health, toll, level and invasion gates |
 
-**Ordered hit, death, victory and after-combat events.** B1 records physical and numerical scroll damage totals, reserves qualifying Hit effects and confirms deaths in ordered batches before defeat and victory effects. B2 records terminal reflection and recoil attribution and pays Timed Bounty at each qualifying death checkpoint. The remaining owner-choice victory effects need a resumable combat decision. [Combat rules](../combat.js) · [Destruction records](../destruction.js) · [Settlement](../rules.js)
+**Ordered hit, death, victory and after-combat events.** B1 records physical and numerical scroll damage totals, reserves qualifying Hit effects and confirms deaths in ordered batches before defeat and victory effects. B2 records terminal reflection and recoil attribution and pays Timed Bounty at each qualifying death checkpoint. B5 validates and applies each controller choice at its suspended victory event before resuming the rest of combat. [Combat rules](../combat.js) · [Destruction records](../destruction.js) · [Settlement](../rules.js)
 
 - Cover valid hits, terminal packets, healing rescue and double strikes.
 - Exercise simultaneous defeats, revenge, self-destruction, suppression, surviving events, origin reservation and toll.
+- Verify sequential controller decisions, current-slot sources, event-time affinities and the use of mutated share values in settlement.
 
 **Reflection, absorption and status-only scrolls.** The per-strike resolver applies the first matching tier in the GDD response order. The confirmed paid-tier ruling selects Ferryman at 2 C per prevented point when Paid Shield also qualifies. Terminal reflected damage consumes T then B at the same strike checkpoint and shares the established destruction ledger. Sleep Scroll connects independently of numerical damage. Scatter Scroll waits for Increment 12's movement continuation. [Defensive response rules](RULES_OVERRIDES.md#defensive-responses) · [Shared obligations](../obligations.js)
 
@@ -345,6 +346,7 @@ B1 activates 23 candidates from the ordered-event group, Headsman and Banshee fr
 - Test nested form ordering and nonrecursive Copycat snapshots.
 - Check suppressed injury, permanent death, every exit and no accidental entry trigger.
 - Verify permanent transformations ignore deployment-only requirements where specified.
+- Reuse the B5 event continuation for documented form or affinity choices. Give each decision the authoritative entering, current and permanent identities its ruling needs. Verify the retained defeated-affinity snapshot before processing any replacement. [B5 continuation](INCREMENT_10_COMPLETION.md#b5-mechanics)
 
 **Named form generation and defeat replacements.** Register explicitly supported generated forms by their named path. Add Golem fusion and ordered revival/return, preserving permanent generated identity and temporary reversion. Resolve one replacement with Bone Brooch priority and prevent recursion. [playable-catalog.js](../playable-catalog.js) · [opening-deal.js](../opening-deal.js) `expandRecipe` · [combat.js](../combat.js) `settleCombat`
 

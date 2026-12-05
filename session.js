@@ -3,10 +3,10 @@ import { dealOpeningHands } from './opening-deal.js';
 import { matchDecks } from './match-deck.js';
 import { chooseTurnOrder, commitRoll, chooseMovementDirection, stepMovement, endTurn, discardCard, summonCreature,
   previewTerritoryCommand, executeTerritoryCommand, previewLiquidation, liquidateTerritory,
-  payLandingToll, checkInvasion, commitInvasion, commitEquipment, completeInvasion, acknowledgeCombat,
+  payLandingToll, checkInvasion, commitInvasion, commitEquipment, completeInvasion, commitCombatChoice, acknowledgeCombat,
   canUseSpellPhase, passSpell, previewSpell, commitSpell, committableSpellTarget, previewExchange, commitExchange,
   previewDebtShareSale, liquidateShares, concedeMatch, devSkipToVictory, declineQuickAction, PHASES } from './rules.js';
-import { evaluateRival, pickRival } from './rival-evaluator.js';
+import { evaluateRival, pickRival, pickRivalCombatChoice } from './rival-evaluator.js';
 import { rivalPublicState } from './rival-public.js';
 
 export function chooseRivalRelease(state, cards) {
@@ -122,15 +122,30 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   }
 
   function finishCombat(encounter) {
-    const settled = completeInvasion(state, encounter, { ...drawOptions, cardsById });
-    if (!settled.ok) return;
+    presentCombatProgress(completeInvasion(state, encounter, { ...drawOptions, cardsById }), encounter);
+  }
+
+  function presentCombatProgress(settled, encounter) {
+    if (!settled.ok) return false;
     if (settled.awaitingDiscard) {
       continueAfterDiscards(() => finishCombat(encounter));
-      return;
+      return true;
+    }
+    if (settled.awaitingChoice) {
+      const pending = state.combatChoice;
+      render(state);
+      if (pending.controller === 'rival') later(() => {
+        if (state.combatChoice !== pending) return;
+        const { record, ...decision } = pending;
+        const option = pickRivalCombatChoice(rivalPublicState(state), decision, cardsById);
+        presentCombatProgress(commitCombatChoice(state, 'rival', pending.id, option), encounter);
+      }, RIVAL_THINK_MS);
+      return true;
     }
     resumeAfterCombat = { settled, onDone: onBattleDone };
     onBattleDone = undefined;
     render(state);
+    return true;
   }
 
   function startCombat(committed, onDone) {
@@ -604,6 +619,11 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       const committed = commitEquipment(state, 'player', decision, instanceId, cardsById, rng, expected);
       if (committed.ok || (wasCurrent && state.equipmentDecision !== decision)) advanceEquipment(committed.encounter);
       return committed.ok;
+    },
+    chooseCombatOption(decisionId, optionId) {
+      if (!state || concession || menuPaused) return false;
+      const encounter = state.combatEncounter;
+      return presentCombatProgress(commitCombatChoice(state, 'player', decisionId, optionId), encounter);
     },
     continueCombat(result) {
       if (!resumeAfterCombat || !acknowledgeCombat(state, result)) return false;

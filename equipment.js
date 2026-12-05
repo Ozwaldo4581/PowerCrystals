@@ -35,6 +35,7 @@ const EQUIPMENT_BONUSES = {
   card_278: { physicalImmunityAll: true },
   card_279: {},
   card_280: { attack: 20, health: 20 },
+  card_281: { attack: 20 },
   card_282: { beforeCombatEquipment: beforeCombatEquipment('destroy', { categories: Object.freeze(['Weapon', 'Scroll', 'Tool']) }) },
   card_283: { beforeCombatEquipment: beforeCombatEquipment('destroy', { categories: Object.freeze(['Armor', 'Tool', 'Supporting creature']) }) },
   card_284: { physicalImmunity: Object.freeze([opponentStat('permanentAttack', 'atLeast', 40)]) },
