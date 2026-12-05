@@ -4,7 +4,7 @@ import { deriveShareMarket, qualifyingShareDividend, SHARE_ELEMENTS } from './sh
 import { activatedAbility } from './activated-abilities.js';
 import { movementDirectionOptions, movementRollRule } from './movement-status.js';
 import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
-import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatSetupOutcomes,
+import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatRelocationTerritories, combatSetupOutcomes,
   equipmentReturnDestination, landingCaptureEntryDefinition, prepareCombat, resolveBeforeCombat, resolveCombat } from './combat.js';
 import { combatAttackBlockReason, combatEffectSuppressed, combatSuppressionSource } from './combat-abilities.js';
 import { playerCombatFormId } from './combat-forms.js';
@@ -514,8 +514,16 @@ function directSpellScore(state, action, ctx, projectSpaceId) {
     rng: () => { throw new Error('Rival projections cannot sample match randomness.'); } });
   if (!resolution.ok) return -Infinity;
   const nextEconomy = deriveEconomy(after);
-  let value = boardValue(after, nextEconomy, cards) - baseline - W.cardUse + handChangeScore(state, after, cards, economy, nextEconomy, instanceId);
   const result = resolution.effectResult;
+  const battle = result?.battle;
+  const positionValue = battle ? equipmentPlan(after, battle, battle.invader.controller === R ? 'invader' : 'defender', cards).score :
+    boardValue(after, nextEconomy, cards);
+  let value = positionValue - baseline - W.cardUse + handChangeScore(state, after, cards, economy, nextEconomy, instanceId);
+  if (quote.spell.family === 'structural' && quote.spell.returnsToDeck && !quote.negated) {
+    // The returned card is known, but we can only estimate when it will be drawn.
+    value += equipmentRecovery('deck') + cardValue(state, R, quote.instance, cards, economy) /
+      (1 + (state.participants[R].drawCount ?? 0));
+  }
   if (quote.spell.operation === 'checkpoint-pass' && !quote.negated) {
     const projected = forkPublic(state);
     projected.participants[R].checkpoints = after.participants[R].checkpoints;
@@ -639,7 +647,8 @@ export function forecastCombatChoiceValue(run, value) {
     }
     try {
       return value(run({ checkChance: percent => answer({ percent }),
-        chooseCombatOption: decision => answer({ decision }) }));
+        chooseCombatOption: decision => answer({ decision }),
+        chooseRelocationSpace: destinations => answer({ destinations }) }));
     } catch (error) {
       if (error !== branchReached) throw error;
     }
@@ -648,6 +657,7 @@ export function forecastCombatChoiceValue(run, value) {
       const values = options.map(option => visit([...answers, option.id]));
       return controller === R ? Math.max(...values) : Math.min(...values);
     }
+    if (branch.destinations) return mean(branch.destinations.map(spaceId => visit([...answers, spaceId])));
     const chance = branch.percent / 100;
     return (1 - chance) * visit([...answers, false]) + chance * visit([...answers, true]);
   }
@@ -680,8 +690,8 @@ function transformedRetreatValue(state, battle, fight, committedEquipment, hands
   return directionFor(controller) * (value(invader.instance) - value(battle.invader.instance));
 }
 
-function revivedRetreatValue({ after, economy }, { invader, defender }, hands) {
-  if (!invader.revived || !invader.alive || !defender.alive) return 0;
+function freshRetreatValue({ after, economy }, { invader, defender }, hands, spellCombat) {
+  if (!invader.alive || !defender.alive || !(spellCombat || invader.revived)) return 0;
   const { controller, instance } = invader;
   const returnedEquipment = equipmentReturnDestination(invader) === 'hand' ? invader.equipment.instance : null;
   return hands.size(controller) + Number(Boolean(returnedEquipment)) >= HAND_LIMIT ? 0 :
@@ -748,12 +758,16 @@ export function equipmentPlan(s, battle, role, cards) {
         const { crystals: rivalCash } = gains[R], { crystals: playerCash } = gains[P];
         const entry = !fight.defender.alive && landingCaptureEntryDefinition(battle, tile);
         const hasEntry = entry && (entryStatusFor(entry.id) || hasQuickAction(entry.id));
+        const relocationShape = fight.relocations?.map(({ destinationId, controller, creature }) =>
+          [destinationId, controller, creature.instance.cardId, creature.attack, creature.health, creature.maxHealth]);
         const key = `${tile.owner}/${tile.level}/${tile.creature?.instance.cardId}/${tile.creature?.health}/${tile.creature?.maxHealth}/${tile.creature?.attack}/` +
           `${tile.status?.id}/${tile.status?.appliedBy}/${rivalCash}/${playerCash}` +
           (fight.shareGrants || fight.shareChanges ? `/${JSON.stringify([gains[R].shares, gains[P].shares, marketAdjustments])}` : '') +
+          (relocationShape ? `/${JSON.stringify(relocationShape)}` : '') +
           (hasEntry ? `/${equipment?.instance.instanceId}/${reply?.instance.instanceId}` : '');
         if (!shapes.has(key)) {
           const after = { ...s, marketAdjustments, territories: { ...s.territories, [battle.spaceId]: tile }, participants: gains };
+          after.territories = combatRelocationTerritories(after, fight);
           if (hasEntry) {
             const controller = fight.invader.controller;
             Object.assign(after, { log: [], phase: PHASES.LANDING, activeParticipant: controller, movement: null,
@@ -787,20 +801,22 @@ export function equipmentPlan(s, battle, role, cards) {
         const destination = equipmentReturnDestination(fight[role]);
         const recoveredEquipment = equipmentRecovery(destination, hands.size(R));
         const returnedItem = recoveredEquipment > 0 && destination === 'hand';
-        const recovery = retreat && hands.size(R) + Number(returnedItem) < HAND_LIMIT ? W.cardUse : 0;
-        const transformedRecovery = transformedRetreatValue(shape.after, battle, fight, committedEquipment, hands, cards, shape.economy);
-        const revivalRecovery = revivedRetreatValue(shape, fight, hands);
+        const recovery = !battle.spellCombat && retreat && hands.size(R) + Number(returnedItem) < HAND_LIMIT ? W.cardUse : 0;
+        const transformedRecovery = battle.spellCombat ? 0 :
+          transformedRetreatValue(shape.after, battle, fight, committedEquipment, hands, cards, shape.economy);
+        const freshRecovery = freshRetreatValue(shape, fight, hands, battle.spellCombat);
         const transformedPosition = transformedPositionValue(shape.after, battle.spaceId, fight, cards);
         const itemRecovery = recoveredEquipment - W.rivalDenial * equipmentRecovery(equipmentReturnDestination(fight[enemyRole]), hands.size(P));
         const rivalFunded = rivalCash - cost;
         const equipmentCost = cost * (1 + W.cashUse) - liquidity(rivalFunded) + liquidity(rivalCash) + equipmentValue;
         const originalRule = creatureRuleGates(originalTile.creature?.instance.cardId);
         const finalRule = creatureRuleGates(tile.creature?.instance.cardId);
-        const replacementToll = battle.kind === INVASION.LANDING && (fight.defender.revived ||
+        const changedLandingToll = battle.kind === INVASION.LANDING && (fight.defender.revived ||
+          fight.relocations?.some(({ role }) => role === 'defender') ||
           Boolean(originalRule?.doesNotClaimTolls) !== Boolean(finalRule?.doesNotClaimTolls));
         let settlementEffect = 0;
         if (fight.obligations?.length) {
-          const afterPayments = forkPublic({ ...s, marketAdjustments, participants: gains, territories: { ...s.territories, [battle.spaceId]: tile } });
+          const afterPayments = forkPublic({ ...s, marketAdjustments, participants: gains, territories: shape.after.territories });
           afterPayments.participants[R].crystals = rivalFunded;
           afterPayments.participants[P].crystals = playerCash - (reply?.cost ?? 0);
           const toll = shape.toll ? [{ kind: 'toll', debtor: battle.invader.controller, creditor: battle.defender.controller, amount: shape.toll }] : [];
@@ -808,7 +824,7 @@ export function equipmentPlan(s, battle, role, cards) {
           settlementEffect = projectedDebtScore(outcomes, shape.economy, true);
           const afterWallet = afterPayments.participants[R].crystals;
           settlementEffect += liquidity(afterWallet) - liquidity(rivalFunded) + W.cashUse * (afterWallet - rivalFunded);
-          if (role === 'defender' && (toll.length || replacementToll)) {
+          if (role === 'defender' && (toll.length || changedLandingToll)) {
             const previous = landingToll(s, P, battle.spaceId, economy());
             const funded = { ...s, participants: { ...gains, [P]: { ...gains[P], crystals: playerCash - (reply?.cost ?? 0) } } };
             settlementEffect -= cashAfterToll(funded, previous, economy(), R, P);
@@ -816,14 +832,14 @@ export function equipmentPlan(s, battle, role, cards) {
         } else if (role === 'invader' && shape.toll) {
           const funded = cost || rivalCash !== wallet ? { ...s, participants: { ...gains, [R]: { ...gains[R], crystals: rivalFunded } } } : s;
           settlementEffect = cashAfterToll(funded, shape.toll, shape.economy, battle.defender.controller);
-        } else if (role === 'defender' && (replacementToll || (battle.kind === INVASION.LANDING && fight.defender.alive &&
+        } else if (role === 'defender' && (changedLandingToll || (battle.kind === INVASION.LANDING && fight.defender.alive &&
           (tile.level !== originalTile.level || tile.status?.id !== originalTile.status?.id)))) {
           // Board value already prices the territory's ordinary income. Add the change to this landing payment.
           const previous = landingToll(s, P, battle.spaceId, economy());
           const funded = { ...s, participants: { ...gains, [P]: { ...gains[P], crystals: playerCash - (reply?.cost ?? 0) } } };
           settlementEffect = cashAfterToll(funded, shape.toll, shape.economy, R, P) - cashAfterToll(funded, previous, economy(), R, P);
         }
-        return shape.value - loss + recovery + transformedRecovery + revivalRecovery + transformedPosition + itemRecovery + hands.score +
+        return shape.value - loss + recovery + transformedRecovery + freshRecovery + transformedPosition + itemRecovery + hands.score +
           settlementEffect - equipmentCost;
       }
       let expected = 0;
@@ -832,16 +848,18 @@ export function equipmentPlan(s, battle, role, cards) {
       // The existing cautious reply weighting applies to the equipment choices.
       for (const { setupRolls, probability: setupProbability } of combatSetupOutcomes(battle, loadout, beforeCombat)) {
         const encounter = prepareCombat(battle, loadout, { setupRolls, beforeCombat });
-        const run = ({ checkChance, chooseCombatOption }) => {
+        const run = ({ checkChance, chooseCombatOption, chooseRelocationSpace }) => {
           const hands = projectCombatHandEffects(s, committedEquipment, cards, economy);
           const fight = resolveCombat(encounter, { shareState: s, applyHandEffect: hands.apply, checkChance, chooseCombatOption,
+            chooseRelocationSpace,
             rng: () => { throw new Error('Rival combat forecasts cannot sample match randomness.'); } });
           return { hands, fight };
         };
         let forecasts;
         try {
           forecasts = Array.from(combatChanceOutcomes(checkChance => run({ checkChance,
-            chooseCombatOption: () => { throw controllerChoiceReached; } })));
+            chooseCombatOption: () => { throw controllerChoiceReached; },
+            chooseRelocationSpace: () => { throw controllerChoiceReached; } })));
         } catch (error) {
           if (error !== controllerChoiceReached) throw error;
           expected += setupProbability * forecastCombatChoiceValue(run, scoreFight);

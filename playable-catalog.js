@@ -109,6 +109,7 @@ export function loadPlayableCatalog() {
     loadExpansionCards(new URL('./assets/power-crystals-expansion-p.json', import.meta.url)),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-q.json', import.meta.url)),
     loadExpansionCards(new URL('./assets/power-crystals-expansion-r.json', import.meta.url)),
+    loadExpansionCards(new URL('./assets/power-crystals-expansion-s.json', import.meta.url)),
   ]).then(([fixedDecks, rivalOnly, generated, ...expansions]) => createPlayableCatalog(fixedDecks, { ordinary: expansions.flat(), rivalOnly, generated })).catch((error) => {
     pending = undefined;
     throw error;

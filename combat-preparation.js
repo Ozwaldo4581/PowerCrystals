@@ -5,6 +5,7 @@ import { resolveBeforeCombat as resolveOriginalSources } from './combat-equipmen
 import { playerCombatFormId, resolveTemporaryCombatForms } from './combat-forms.js';
 import { combatStatusModifiers, creatureStatModifiers, deployedCombatModifier, equipmentStatModifiers } from './combat-stat-abilities.js';
 import { withCreatureIdentity } from './creature-transformations.js';
+import { MAP, SPACE_TYPES } from './config.js';
 import { activeGlobalSources, combatModifierSources, deployedCreatureSources } from './deployed-effects.js';
 import { deriveEconomy } from './economy.js';
 import { statusDefinition } from './shared-status.js';
@@ -44,12 +45,19 @@ export function captureCombatSetup(state, cardsById) {
       affinities: Object.freeze(affinitiesOf(definition).slice()),
     });
   });
-  return Object.freeze({
+  const snapshot = {
     round: state.round,
     destructionCount: state.destructionCount ?? state.creatureDeaths?.length ?? 0,
     participants: Object.freeze(participants),
     deployed: Object.freeze(deployed),
+  };
+  const vacant = MAP.spaces.flatMap(({ id, type }) => {
+    const tile = state.territories[id];
+    return !SPACE_TYPES[type].special && tile && !tile.owner && !tile.creature ?
+      [Object.freeze({ id, element: tile.element, owner: null })] : [];
   });
+  // Public board data used by combat resolution, kept out of unrelated replay records.
+  return Object.freeze(Object.defineProperty(snapshot, 'availableVacantTerritories', { value: Object.freeze(vacant) }));
 }
 
 export function combatDeployedSources(snapshot, defender, originalInstanceId = defender.instanceId) {

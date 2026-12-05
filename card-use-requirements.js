@@ -1,3 +1,8 @@
+export function hasSummoningConditions(definition) {
+  const requirements = definition?.summonRequirements ?? definition?.requirements;
+  return Boolean(requirements?.ownedTerrains?.length || requirements?.discardCount);
+}
+
 /** Quote required ownership and exact additional hand copies without changing any zones. */
 export function quoteCardUseRequirements(requirements, hand, played, ownedTerrainCount, discardInstanceIds) {
   const { ownedTerrains = [], discardCount = 0 } = requirements ?? {};

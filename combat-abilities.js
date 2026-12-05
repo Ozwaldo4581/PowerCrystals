@@ -221,6 +221,8 @@ export function combatScroll(fighter) {
   if (equipment) {
     const status = equipment.scrollStatus;
     if (status) return { status, source: 'equipment' };
+    const relocation = equipment.scrollRelocation;
+    if (relocation != null) return { relocation, source: 'equipment' };
     const attack = equipment.scrollAttack;
     return attack != null ? { attack, source: 'equipment' } : null;
   }

@@ -304,7 +304,8 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
         return;
       }
       const continueSpell = () => continueAfterDiscards(() => onDone(result, presented));
-      if (result.turnEnded || result.blocked) finishLanding(result, continueSpell);
+      if (result.battle) startCombat(result, continueSpell);
+      else if (result.turnEnded || result.blocked) finishLanding(result, continueSpell);
       else continueSpell();
     }
     if (state.matchResult || !summonView?.playSpell) { complete(result, false); return true; }
@@ -316,7 +317,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       target: destination }), guardWork(() => {
       cardPresentationPending = false;
       complete(result, true);
-    }), guardWork(() => render(state)));
+    }), guardWork(() => { if (!result.battle) render(state); }));
     return true;
   }
 
@@ -651,7 +652,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       return startCombat(committed, onDone);
     },
     chooseEquipment(decision, instanceId, expected) {
-      if (!state) return false;
+      if (!state || cardPresentationPending || concession || menuPaused) return false;
       const wasCurrent = state.equipmentDecision === decision;
       const committed = commitEquipment(state, 'player', decision, instanceId, cardsById, rng, expected);
       if (committed.ok || (wasCurrent && state.equipmentDecision !== decision)) advanceEquipment(committed.encounter);
@@ -663,10 +664,13 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       return presentCombatProgress(commitCombatChoice(state, 'player', decisionId, optionId), encounter);
     },
     continueCombat(result) {
-      if (!resumeAfterCombat || !acknowledgeCombat(state, result)) return false;
+      if (!state || concession || menuPaused || !resumeAfterCombat) return false;
       const { settled, onDone } = resumeAfterCombat;
+      const turnOwner = state.activeParticipant;
+      if (!acknowledgeCombat(state, result)) return false;
       resumeAfterCombat = null;
-      finishLanding(settled, () => continueAfterDiscards(() => finishEntry(onDone, true)));
+      if (state.activeParticipant !== turnOwner && result.encounter.spellCombat) afterTurnChange();
+      else finishLanding(settled, () => continueAfterDiscards(() => finishEntry(onDone, true)));
       return true;
     },
     previewRelease(spaceId) {

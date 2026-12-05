@@ -15,6 +15,7 @@ import { forkPublic } from './rival-public.js';
 import { checkEquipment } from './equipment.js';
 import { quoteCardUseRequirements } from './card-use-requirements.js';
 import { CARD_USE, quoteCardCost } from './card-costs.js';
+import { checkDeployment, payDeployment } from './creature-deployment.js';
 import { movementDirectionOptions, movementRollRule, movementRule, makeMovementStatus, statusDeadline } from './movement-status.js';
 import { planMovementRoute } from './participant-movement.js';
 import { transportationTargets } from './transportation-spells.js';
@@ -22,12 +23,13 @@ import { applyStatus, clearStatus, consumeStatus, expirePhaseStatuses, finishSta
 import { DIRECT_SPELL_FAMILIES, spellCanTargetAffinity, spellEffect, spellTargetLabel } from './spell-effects.js';
 import { AFTER_PAYMENT, checkStatusTarget, quoteAutomaticProtection, resolveAutomaticProtection, territoryProtectionReason } from './status-protections.js';
 import { DEFAULT_HAND_LIMIT, PRIVATE_PILE_LIMIT, addFreshHandCard, applyCardEffectDraw, discardHandCard, removeMatchingCardCopies,
-  returnToHand, takeDrawPileCard } from './direct-hand-effects.js';
+  returnSpentToDrawPile, returnToHand, takeDrawPileCard } from './direct-hand-effects.js';
 import { destroyBoardCreature, lastDestroyedCreature } from './destruction.js';
-import { creatureMovementActivationOptions, creatureMovementOptions, planCreatureMovementActivation, planCreatureRelocation } from './creature-movement.js';
+import { applyCreatureRelocation, creatureMovementActivationOptions, creatureMovementOptions, planCreatureMovementActivation,
+  planCreatureRelocation } from './creature-movement.js';
 import { hasGlobalEffect } from './deployed-effects.js';
 import { activatedAbilityBlockReason, applyBankCredit, applyBonusShare, applyTurnStatusPayment, boardEffectDamage,
-  creatureCardUseReason, creatureRuleGates, deploymentRequirements, enteringCombatStatus, hasRemoteCommand, invasionBlockReason,
+  creatureRuleGates, enteringCombatStatus, hasRemoteCommand, invasionBlockReason,
   territoryCommandBlockReason, territoryLevelChangeReason, tollShareCredit } from './status-rule-gates.js';
 
 export { ownedTerritoryCount, creatureNeighbors };
@@ -41,6 +43,7 @@ const sealedEquipment = new WeakMap();
 const combatBeforeSettlement = new WeakMap();
 const obligationAfterDiscard = new WeakMap();
 const privatePileChoices = new WeakMap();
+const spellCombats = new WeakMap();
 
 function vacateTerritory(state, spaceId) {
   const tile = state.territories[spaceId];
@@ -233,6 +236,12 @@ export function settleObligations(state, drawOptions, { deferRoundLimit = false 
   state.obligationSettlement = null;
   state.phase = continuation.phase;
   const kind = activeBankrupt ? 'end-turn' : continuation.kind;
+  const spellCombat = spellCombats.get(state);
+  if (spellCombat && kind === 'end-turn' && !spellCombat.acknowledged) {
+    spellCombat.endTurn = true;
+    return result;
+  }
+  if (spellCombat?.acknowledged) finishSpellCombat(state, spellCombat, !activeBankrupt);
   if (kind !== 'end-turn' && kind !== 'base-victory') return result;
   if (activeBankrupt && state.quickAction) cancelQuickAction(state, 'through bankruptcy');
   if (state.pendingDiscard) {
@@ -434,6 +443,40 @@ function beginEquipment(state, battle) {
   sealedEquipment.set(state, {});
   state.equipmentDecision = Object.freeze({ battle, role: 'invader', actor: battle.invader.controller });
   return { ok: true, battle };
+}
+
+function beginSpellCombat(state, quote, battle, resumePhase, options) {
+  const { caster, instanceId } = battle.spellCombat;
+  spellCombats.set(state, {
+    id: `spell-combat:${state.matchId}:${state.round}:${state.turnIndex}:${instanceId}`,
+    matchId: state.matchId, round: state.round, turnIndex: state.turnIndex, turnOwner: state.activeParticipant,
+    caster, source: quote.instance, cost: quote.cost, resumePhase,
+    disposition: quote.spell.returnsToDeck ? 'draw-pile' : 'spent', battle, options, acknowledged: false, endTurn: false,
+  });
+  return beginEquipment(state, battle);
+}
+
+function returnCastSpell(state, caster, instance, { rng = Math.random, project = false } = {}) {
+  const participant = state.participants[caster];
+  returnSpentToDrawPile(participant, instance, { rng, project });
+  log(state, `${participant.name} returned Cart Ride to their draw pile.`, 'spell', {
+    action: 'spell-returned', actor: caster, sourceCardId: instance.cardId, sourceInstanceId: instance.instanceId,
+    zone: 'draw-pile', drawCount: project ? participant.drawCount : participant.drawPile.length,
+  });
+}
+
+function finishSpellCombat(state, continuation, resumeTurn = true) {
+  if (spellCombats.get(state) !== continuation || hasPendingObligations(state) || state.pendingDiscard || state.combatResult ||
+      state.matchId !== continuation.matchId || state.round !== continuation.round || state.turnIndex !== continuation.turnIndex ||
+      state.activeParticipant !== continuation.turnOwner) return;
+  spellCombats.delete(state);
+  if (continuation.disposition === 'draw-pile') returnCastSpell(state, continuation.caster, continuation.source, continuation.options);
+  if (resumeTurn) enterPhase(state, continuation.resumePhase);
+  log(state, `${name(state, continuation.caster)} completed the spell invasion${resumeTurn ? ' and resumed the turn' : ''}.`, 'spell', {
+    action: 'spell-combat-resolved', continuationId: continuation.id, actor: continuation.caster,
+    sourceInstanceId: continuation.source.instanceId, sourceCardId: continuation.source.cardId,
+    phase: resumeTurn ? continuation.resumePhase : PHASES.END,
+  });
 }
 
 export function commitEquipment(state, actor, decision, instanceId, cardsById, rng = Math.random, expected) {
@@ -675,7 +718,12 @@ function showCombatChoice(state, combat) {
 export function acknowledgeCombat(state, result) {
   if (!result || state.combatResult !== result) return false;
   state.combatResult = null;
-  if (result.finishFinalTurn) advanceTurn(state, state.activeParticipant);
+  const continuation = spellCombats.get(state);
+  if (continuation && result.encounter.spellCombat === continuation.battle.spellCombat) {
+    continuation.acknowledged = true;
+    finishSpellCombat(state, continuation, !continuation.endTurn);
+    if (continuation.endTurn) advanceTurn(state, continuation.turnOwner, continuation.options);
+  } else if (result.finishFinalTurn) advanceTurn(state, state.activeParticipant);
   return true;
 }
 
@@ -701,6 +749,7 @@ function commitMatchResult(state, reason, winner = null, economy = deriveEconomy
   sealedEquipment.delete(state);
   combatBeforeSettlement.delete(state);
   privatePileChoices.delete(state);
+  spellCombats.delete(state);
   log(state, `${winner ? `${name(state, winner)} wins` : 'Match drawn'} · ${reason}.`, 'system');
   return result;
 }
@@ -1104,14 +1153,26 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
   const transformations = effectResult?.transformations;
   const privatePileSpell = spell.action === 'inspect-take' || spell.action === 'inspect-destroy';
   const awaitsPrivatePileChoice = !options.project && effectResult?.inspected > 0;
-  const spellDetails = (transformations || privatePileSpell) && { action: 'cast', actor, sourceCardId: definition.id, sourceInstanceId: instanceId,
+  const structuralSpell = spell.family === 'structural';
+  const spellDetails = (transformations || privatePileSpell || structuralSpell) && { action: 'cast', actor, sourceCardId: definition.id, sourceInstanceId: instanceId,
     cost, discardedInstanceIds: discards.map(copy => copy.instanceId), ...(transformations && { transformations }),
-    ...(quote.spellChoice && { spellChoice: quote.spellChoice }) };
+    ...(quote.spellChoice && { spellChoice: quote.spellChoice }),
+    ...(effectResult?.battle?.spellCombat && { spellCombat: {
+      ...effectResult.battle.spellCombat, controller: effectResult.battle.invader.controller,
+      creature: effectResult.battle.invader.instance, spaceId: effectResult.battle.spaceId,
+      originId: effectResult.battle.originId ?? null,
+    } }),
+    ...(effectResult?.creaturePayment && { creaturePayment: effectResult.creaturePayment }) };
   log(state, `${caster.name} cast ${definition.name} for ${cost} C${discardCost} → ${target.label}. ${effectResult?.summary ?? effectResult?.reason ?? summary}${extraCast && !awaitsPrivatePileChoice ? ' Extra cast available.' : ''}`, 'spell', spellDetails);
   for (const { spaceId, controller } of defeated) {
     log(state, `${name(state, controller)} lost a creature to ${definition.name} at space ${spaceId}.`, 'destroy');
   }
   const resumePhase = extraCast ? PHASES.SPELL : PHASES.MOVE;
+  const battle = effectResult?.battle;
+  if (!options.project && battle?.spellCombat) {
+    return { ...quote, effectResult, ...beginSpellCombat(state, quote, battle, resumePhase, options) };
+  }
+  if (structuralSpell && spell.returnsToDeck && !battle && !effectResult?.negated) returnCastSpell(state, actor, instance, options);
   if (awaitsPrivatePileChoice) {
     suspendForPrivatePileChoice(state, actor, quote, resumePhase);
     return { ...quote, awaitingPrivatePileChoice: true };
@@ -1224,28 +1285,6 @@ export function checkSummon(state, actor, instanceId, cardsById, discardInstance
   return deployment.ok ? { ...deployment, ...entryEffects(deployment.definition.id) } : deployment;
 }
 
-function checkDeployment(state, actor, site, instanceId, cardsById, discardInstanceIds, invading = false) {
-  const participant = state.participants[actor];
-  const instance = participant.hand.find(card => card.instanceId === instanceId);
-  if (!instance) return { ok: false, reason: 'Select a creature from your own hand.' };
-  const definition = cardsById?.[instance.cardId];
-  if (definition?.kind !== 'creature') return reject(invading ? 'Only creatures can invade.' : 'Only creatures can be deployed.');
-  const creatureUseReason = creatureCardUseReason(participant);
-  if (creatureUseReason) return reject(creatureUseReason);
-  if (invading && hasAbility(instance.cardId, ABILITY.DEFENSIVE)) return reject(`${definition.name} is Defensive and cannot invade.`);
-  if (definition.forbiddenTerrains.includes(site.territory.element)) {
-    return { ok: false, reason: `${definition.name} cannot occupy ${site.territory.element} terrain.` };
-  }
-  const price = quoteCardCost(state, actor, definition, cardsById, CARD_USE.DEPLOYMENT);
-  const { cost } = price;
-  if (participant.crystals < cost) {
-    return { ...reject(`Requires ${cost} crystals; you have ${participant.crystals}.`), cost, price };
-  }
-  const quote = quoteCardUseRequirements(deploymentRequirements(state, definition), participant.hand, instance,
-    element => ownedTerrainCount(state, actor, element), discardInstanceIds);
-  return quote.ok ? { ...site, ...quote, instance, definition, cost, price } : quote;
-}
-
 function sameCardQuote(expected, current) {
   return expected?.instanceId === current?.instanceId && expected?.cardId === current?.cardId;
 }
@@ -1258,17 +1297,6 @@ function sameDeploymentQuote(expected, current) {
   return expected.ok && expected.spaceId === current.spaceId && sameCardQuote(expected.instance, current.instance) &&
     expected.cost === current.cost && !expected.awaitingDiscards && expected.discards?.length === current.discards.length &&
     expected.discards.every((copy, index) => sameCardQuote(copy, current.discards[index]));
-}
-
-function payDeployment(state, actor, { instance, cost, discards }) {
-  const participant = state.participants[actor];
-  const removed = new Set([instance, ...discards]);
-  participant.crystals -= cost;
-  participant.hand = participant.hand.filter(card => !removed.has(card));
-  participant.spent.push(...discards);
-  if (instance.instanceId === state.selectedInstanceId || discards.some(copy => copy.instanceId === state.selectedInstanceId)) {
-    state.selectedInstanceId = null;
-  }
 }
 
 const discardSummary = ({ discards }) => discards.length ? ` and discarded ${discards.length} card(s)` : '';
@@ -1531,7 +1559,8 @@ export function previewTerritoryCommand(state, actor, command, cardsById) {
   }
   if (plan.invasion) {
     const { originId, spaceId, creature } = plan.invasion;
-    quote.battle = describeMovementCombat(projected, originId, spaceId, actor, creature, cardsById, plan.cost);
+    const context = plan.movement.retainsOrigin ? { movement: { ...plan.movement, movingInstance: creature.instance } } : undefined;
+    quote.battle = describeMovementCombat(projected, originId, spaceId, actor, creature, cardsById, plan.cost, context);
     const captured = { ...territories[spaceId], owner: actor, creature };
     delete captured.status;
     quote.ifCaptured = deriveEconomy({ ...projected, territories: { ...territories,
@@ -1564,24 +1593,30 @@ export function executeTerritoryCommand(state, actor, command, cardsById, option
   state.quickAction = null;
   state.boardActionUsed = true;
   if (plan.activation) return applyCommandActivation(state, actor, plan, cardsById, options, actionDetails);
-  for (const [id, change] of Object.entries(plan.changes)) {
-    const tile = state.territories[id];
-    if (plan.clearsStatus) clearStatus(state, 'territory', id, 'when the creature left');
-    Object.assign(tile, change);
+  const relocation = plan.movement && applyCreatureRelocation(state, plan, { project: options.project,
+    source: { kind: command.kind === 'activate' ? 'activated-ability' : 'command', actor, spaceId: command.spaceId,
+      ...(plan.sourceCardId && { cardId: plan.sourceCardId }) } });
+  if (relocation && !relocation.ok) return relocation;
+  if (!relocation) {
+    for (const [id, change] of Object.entries(plan.changes)) {
+      const tile = state.territories[id];
+      if (plan.clearsStatus) clearStatus(state, 'territory', id, 'when the creature left');
+      Object.assign(tile, change);
+    }
   }
-  if (plan.movement) {
-    state.commandSpaces = state.commandSpaces.filter(id => id !== plan.movement.originId);
-  }
+  const movement = relocation?.movement.retainsOrigin ? relocation.movement : undefined;
   if (plan.invasion) {
-    const { originId, spaceId, creature } = plan.invasion;
-    const battle = describeMovementCombat(state, originId, spaceId, actor, creature, cardsById, plan.cost);
+    const { originId, spaceId } = plan.invasion;
+    const battle = describeMovementCombat(state, originId, spaceId, actor, relocation.creature, cardsById, plan.cost,
+      movement ? { movement } : undefined);
     const payment = plan.cost ? ` for ${plan.cost} crystals` : '';
-    log(state, `${participant.name} ${plan.description}${payment}. The origin is vacant; no summon cost.`, 'combat', actionDetails);
+    const origin = movement ? 'The original Pollen Swarm remains' : 'The origin is vacant';
+    log(state, `${participant.name} ${plan.description}${payment}. ${origin}; no summon cost.`, 'combat', actionDetails);
     return { ...beginEquipment(state, battle), ...(plan.sourceCardId && { sourceCardId: plan.sourceCardId }) };
   }
   log(state, `${participant.name} ${plan.description} for ${plan.cost} crystals${plan.exchange ? discardSummary(plan.exchange) : ''}.`, 'command', actionDetails);
   if (plan.exchange) resolveNormalEntry(state, actor, command.spaceId, plan.exchange.definition);
-  return { ok: true, ...(plan.sourceCardId && { sourceCardId: plan.sourceCardId }) };
+  return { ok: true, ...(plan.sourceCardId && { sourceCardId: plan.sourceCardId }), ...(movement && { creatureMovement: movement }) };
 }
 
 function resolveMovementArrival(state, actor, spaceId, deferVictory = false) {

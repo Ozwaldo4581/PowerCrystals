@@ -16,6 +16,7 @@ const EQUIPMENT_BONUSES = {
   card_254: { attack: 40 },
   card_255: { attack: 20, terrainBypass: opponentAffinities('Air', 'Earth') },
   card_256: { attack: 40, health: 40 },
+  card_257: { scrollRelocation: 50 },
   card_258: { attack: 20, health: 10, returnToHand: true },
   card_259: { physicalImmunity: Object.freeze([opponentStat('permanentAttack', 'atMost', 30)]) },
   card_260: { attack: 30, health: 30 },

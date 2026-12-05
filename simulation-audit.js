@@ -178,6 +178,12 @@ export function createMatchAudit(cards) {
       const invasion = kind === 'combat' && (/^(?:Player|Rival) invaded space /.test(text) ? 'landingInvasions' :
         /^(?:Player|Rival) (?:sent|activated) .+ to invade space /.test(text) ? 'movementInvasions' : null);
       if (invasion) { profile[invasion]++; pendingBattles.push({ side, invasion }); }
+      if (entry.spellCombat) {
+        const { controller, instanceId } = entry.spellCombat;
+        const invader = stats[controller];
+        invader.spellInvasions = (invader.spellInvasions ?? 0) + 1;
+        pendingBattles.push({ side: controller, invasion: 'spellInvasions', spellInstanceId: instanceId });
+      }
       if (entry.quickActionEvent === 'granted') {
         check(!quickGrant && ++turnQuickActions === 1 && turnActions === 1 && sides.includes(entry.actor),
           'Quick action was granted without a normal board action or granted more than once');
@@ -207,7 +213,8 @@ export function createMatchAudit(cards) {
       const committed = pendingBattles.shift();
       const encounter = s.combatResult?.encounter;
       check(committed && !encounters.has(encounter) && encounter && s.combatResult.record === record &&
-        committed.side === record.fighters.invader.controller && (committed.invasion === 'landingInvasions') === (record.kind === 'landing_invasion'),
+        committed.side === record.fighters.invader.controller && (committed.invasion === 'landingInvasions') === (record.kind === 'landing_invasion') &&
+        committed.spellInstanceId === record.spellCombat?.instanceId,
         'Battle settled twice or without a matching committed invasion');
       encounters.add(encounter);
       check([record.activationCost, record.deploymentCost].every(natural), 'Invalid invasion cost');

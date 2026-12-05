@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_221",
+      "name": "Pollen Swarm",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 0,
+      "printedText": "Multiplies when moving, leaving copies in both former and new locations.",
+      "element": "Air",
+      "attack": 1,
+      "health": 1,
+      "maxHealth": 1,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_257",
+      "name": "Scatter Scroll",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Scroll Attack: 50% chance of moving opponent to a random vacant land.",
+      "itemType": "Scroll"
+    },
+    {
+      "id": "card_341",
+      "name": "Cart Ride",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Moves target creature belonging to user 2 spaces. / Returns to deck.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_402",
+      "name": "Ambush",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 180,
+      "printedText": "User invades target enemy territory with creature from hand that has no summoning conditions.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_462",
+      "name": "Nudge",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "Moves target creature 1 space.",
+      "spellType": "Single-target instant"
+    }
+  ]
+}

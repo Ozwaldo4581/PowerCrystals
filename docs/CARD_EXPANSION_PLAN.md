@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–11 and Increment 12 D1–D2 are implemented. Increment 10 completes ordered combat events, defensive responses, cross-phase statuses, equipment conflicts and resumable controller choices. Increment 11 adds typed combat identities, temporary forms, permanent transformations, Golem fusion, ordered replacements and the two finite C6 lookups. D1–D2 adds private pile choices and cross-zone effects, bringing the ordinary catalog to 455 cards. All 59 original Increment 10 candidates and all 26 original Increment 11 candidates are active. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [D1–D2 completion](INCREMENT_12_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
+Increments 1–11 and Increment 12 D1–D3 are implemented. Increment 10 completes ordered combat events, defensive responses, cross-phase statuses, equipment conflicts and resumable controller choices. Increment 11 adds typed combat identities, temporary forms, permanent transformations, Golem fusion, ordered replacements and the two finite C6 lookups. D1–D2 adds private pile choices and cross-zone effects. D3 adds structural movement, combat displacement and the spell-phase combat continuation, bringing the ordinary catalog to 460 cards. All 59 original Increment 10 candidates and all 26 original Increment 11 candidates are active. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [D3 completion](INCREMENT_12_COMPLETION.md#d3-structural-movement-and-spell-phase-combat) · [Machine-readable card coverage](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–11 and Increment 12 D1–D2 are implemented. Increment 10 complet
 
 ## Recommended increments
 
-Counts through D1–D2 record actual ordinary card activations. Pending counts depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
+Counts through D3 record actual ordinary card activations. Pending counts depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -26,11 +26,11 @@ Counts through D1–D2 record actual ordinary card activations. Pending counts d
 | 9 | Generalize economy obligations and the card-cost lifecycle ✓ | 0 | — |
 | 10 | Extend the ordered combat event pipeline | 25 original candidates active in B1, ten in B2, eight in B3, 11 in B4, two in B5 and three in C5. Gravestone shipped early from Increment 12. | Fire Lily supported, Doomsayer pending |
 | 11 | Implement typed forms and replacement | Complete. 26 original candidates and three carried Increment 10 candidates active. | All five named forms active. |
-| 12 | Extend hand, deck and conditional action systems | Five active in D1–D2, five pending for D3, one source hold | Chaos Blade supported, Seven Wishes pending |
+| 12 | Extend hand, deck and conditional action systems | Five active in D1–D2, five active in D3, Substitute on source hold | Chaos Blade supported, Seven Wishes pending for D4 |
 | 13 | Finish shared global rules and cross-system cards | 4 (1 source hold) | — |
 | 14 | Release complete general creature pools | 4 | — |
 
-Ordered combat supplies the death, status and equipment events that transformations rely on. D3 covers structural moves, displacement and the spell-phase combat continuation. Cross-system global restrictions and general random pools follow after their target cohorts and event consumers are verified.
+Ordered combat supplies the death, status and equipment events that transformations rely on. D3's spell-phase combat continuation and shared choices also support D4's composed effects. Cross-system global restrictions and general random pools follow after their target cohorts and event consumers are verified.
 
 The general random effects stay behind the full 244-card ordinary creature pool. Fixed named pools can ship earlier once their exact endpoints work. When ordinary creature cards depend on each other’s forms, ship the verified connected set together. Require every documented outcome to be supported before enabling a general random effect. [GDD transformation rules](Power_Crystals_GDD_v1_2.md#b3-transformations-copies-and-generated-cards)
 
@@ -312,7 +312,7 @@ B1 activates 23 candidates from the ordered-event group, Headsman and Banshee fr
 - Exercise simultaneous defeats, revenge, self-destruction, suppression, surviving events, origin reservation and toll.
 - Verify sequential controller decisions, current-slot sources, event-time affinities and the use of mutated share values in settlement.
 
-**Reflection, absorption and status-only scrolls.** The per-strike resolver applies the first matching tier in the GDD response order. The confirmed paid-tier ruling selects Ferryman at 2 C per prevented point when Paid Shield also qualifies. Terminal reflected damage consumes T then B at the same strike checkpoint and shares the established destruction ledger. Sleep Scroll connects independently of numerical damage. Scatter Scroll waits for Increment 12's movement continuation. [Defensive response rules](RULES_OVERRIDES.md#defensive-responses) · [Shared obligations](../obligations.js)
+**Reflection, absorption and status-only scrolls.** The per-strike resolver applies the first matching tier in the GDD response order. The confirmed paid-tier ruling selects Ferryman at 2 C per prevented point when Paid Shield also qualifies. Terminal reflected damage consumes T then B at the same strike checkpoint and shares the established destruction ledger. Sleep Scroll and D3's Scatter Scroll connect independently of numerical damage. [Defensive response rules](RULES_OVERRIDES.md#defensive-responses) · [D3 relocation](RULES_OVERRIDES.md#structural-movement-displacement-and-spell-phase-combat) · [Shared obligations](../obligations.js)
 
 - Test odd splits, reflected numeric/status payloads, two mirrors, scroll immunity and paid versus free immunity.
 - Verify no recursive hit, reflection or recoil events and correct settlement on simultaneous death.
@@ -362,13 +362,13 @@ C1–C2 implements temporary creature, player and equipment transformations on t
 
 ### 12. Extend hand, deck and conditional action systems
 
-D1 activates Foretell and Fate Cut. D2 activates Bone Mage, Void Horror and Seraph, and registers Chaos Blade (`card_256`) for explicit Rival recipes. Cutthroat (`card_194`), False Summons (`card_340`) and Gravestone (`card_319`) were activated earlier. D3 retains five ordinary candidates. Substitute remains on source hold. Seven Wishes (`card_482`) depends on composed effects. [D1–D2 completion](INCREMENT_12_COMPLETION.md)
+D1 activates Foretell and Fate Cut. D2 activates Bone Mage, Void Horror and Seraph, and registers Chaos Blade (`card_256`) for explicit Rival recipes. Cutthroat (`card_194`), False Summons (`card_340`) and Gravestone (`card_319`) were activated earlier. D3 activates Pollen Swarm, Scatter Scroll, Cart Ride, Ambush and Nudge. Substitute remains on source hold. Seven Wishes (`card_482`) depends on D4's composed effects and menu. [D1–D2 completion](INCREMENT_12_COMPLETION.md) · [D3 completion](INCREMENT_12_COMPLETION.md#d3-structural-movement-and-spell-phase-combat)
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
 | Private inspection and ordered hidden-pile effects | 2 | 2 active | High / High | Card-effect draws and renewal, Public hand operations and ordinary card return |
 | Cross-zone returns and removals | 6 | Three ordinary and one reserved Special active in D2, two ordinary active earlier | Medium / High | Private inspection and ordered hidden-pile effects, Ordered hit, death, victory and after-combat events |
-| Spell-caused combat, displacement and structural board moves | 7 | 5 pending, one source hold | High / High | Bounded creature movement ranges, Zero results and bounded transport, Permanent and temporary transformations |
+| Spell-caused combat, displacement and structural board moves | 7 | Five ordinary active in D3, one source hold | High / High | Bounded creature movement ranges, Zero results and bounded transport, Permanent and temporary transformations |
 | Multi-step spell choices and composed effects | 1 | 0 | High / High | Spell-caused combat, displacement and structural board moves, Extended card-cost and automatic protection ordering, General debt, creditor and settlement events, Deterministic one-map batches |
 
 **Private inspection and ordered hidden-pile effects.** Foretell and Fate Cut expose up to six committed options to the caster. The validated operation transfers or destroys one stable instance and preserves the remaining order. Earlier Seek Card and False Summons retain their own grants. [Private choice rules](../rules.js) · [Public Rival state](../rival-public.js) · [Spell view](../spell-view.js)
@@ -381,15 +381,16 @@ D1 activates Foretell and Fate Cut. D2 activates Bone Mage, Void Horror and Sera
 - Test simultaneous hand sweeps, known versus hidden information, duplicate IDs and exact returned form.
 - Exercise pending overflow, copy provenance and empty zones.
 
-**Spell-caused combat, displacement and structural board moves.** Support spell-time selection and invasion continuations, forced movement during combat, preserved source restrictions, board copies, and card-specific displacement rules. Distinguish turn owner, mover, effect controller and toll eligibility. [rules.js](../rules.js) `planCommand` · [rules.js](../rules.js) `beginEquipment` · [rules.js](../rules.js) `completeInvasion` · [session.js](../session.js)
+**Spell-caused combat, displacement and structural board moves.** The shared movement operations validate endpoints and retain a Pollen Swarm original for the combat census. Cart Ride, Ambush and Nudge keep the active spell turn while their combatants use the common equipment, combat, overflow and settlement path. Scatter Scroll resolves its actual destination at the status-only strike and settles it with the reserved land. Ordinary toll still requires a token landing. [Creature movement](../creature-movement.js) · [Structural spells](../structural-spells.js) · [Combat](../combat.js) · [Session](../session.js)
 
-- Test continuation of Spell phase and replay, ordinary board action counters and no unrelated toll.
-- Check temporary form reversion, legal endpoints, no extra battle and no unsupported choice.
+- Preserve the original spell continuation and later board commands in new consumers.
+- Exercise temporary form reversion, reserved land and the actual legal destination distribution.
 
 **Multi-step spell choices and composed effects.** Combine the documented menus, nested target choices and outcome combinations through shared effects. Resolve one selected option, add typed cancellation and stale-target handling, and keep option-specific permissions explicit. [rules.js](../rules.js) `previewSpell` · [spell-view.js](../spell-view.js) · [rival-candidates.js](../rival-candidates.js)
 
+- Begin D4 with the exact Seven Wishes menu and its per-option targets, eligibility and status scope. Reuse the spell choice, pricing and compulsory settlement paths for composed resolutions. [GDD Seven Wishes](Power_Crystals_GDD_v1_2.md#b5-seven-wishes)
 - Exercise all seven choices and exact mixed targeting, costs and automatic protections.
-- Test Rival option valuation, pending decisions, empty targets and one-time cost.
+- Test Rival option valuation, pending decisions, empty targets and one-time cost. Register the Special after the explicitly authorized Rival recipe and ordinary availability checks pass.
 
 ### 13. Finish shared global rules and cross-system cards
 

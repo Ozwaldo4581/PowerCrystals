@@ -9,8 +9,10 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   const cardInput = dialog.querySelector('#spell-card');
   const targetInput = dialog.querySelector('#spell-target');
   const targetField = dialog.querySelector('#spell-target-field');
-  const affinityField = dialog.querySelector('#spell-affinity-field');
-  const affinityInput = dialog.querySelector('#spell-affinity');
+  const targetLabel = dialog.querySelector('#spell-target-label');
+  const choiceField = dialog.querySelector('#spell-affinity-field');
+  const choiceInput = dialog.querySelector('#spell-affinity');
+  const choiceLabel = dialog.querySelector('#spell-choice-label');
   const note = dialog.querySelector('#spell-note');
   const printed = dialog.querySelector('#spell-printed');
   const discardPicker = document.createElement('div');
@@ -38,10 +40,33 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   const selectedCard = () => spells[cardInput.selectedIndex - 1];
   const destinations = target => target?.destinations ?? (target?.destination ? [target.destination] : []);
 
-  function resetAffinity() {
+  function resetChoice() {
     decision = undefined;
-    affinityField.hidden = true;
-    affinityInput.replaceChildren(option('Choose an affinity…', ''));
+    choiceField.hidden = true;
+    choiceInput.replaceChildren();
+  }
+
+  function showPreviewTargets(target, preview) {
+    if (!preview?.decision) {
+      showTargets(targets.flatMap(destinations), destinations(target));
+      return;
+    }
+    const options = preview.decision.options.flatMap(({ plan }) => destinations(plan));
+    const selected = preview.awaitingChoice ? destinations(target) : destinations(preview.target);
+    showTargets([...targets.flatMap(destinations), ...options], selected);
+  }
+
+  function showChoice(nextDecision) {
+    if (decision?.id === nextDecision.id) return;
+    decision = nextDecision;
+    choiceField.hidden = false;
+    const [label, prompt] = {
+      'creature-affinity': ['Affinity', 'Choose an affinity…'],
+      'movement-destination': ['Destination', 'Choose a destination…'],
+      'ambush-creature': ['Creature from your hand', 'Choose a creature…'],
+    }[decision.kind] ?? ['Option', 'Choose an option…'];
+    if (choiceLabel) choiceLabel.textContent = label;
+    choiceInput.replaceChildren(option(prompt, ''), ...decision.options.map(({ id, label }) => option(label, id)));
   }
 
   function refreshQuote(choiceSelection) {
@@ -51,22 +76,21 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     confirm.textContent = 'Confirm cast';
     const spell = selectedCard();
     const target = targets[targetInput.selectedIndex - 1];
-    showTargets(targets.flatMap(destinations), destinations(target));
-    if (!spell || !target) return;
+    if (!spell || !target) {
+      showPreviewTargets(target);
+      return;
+    }
     const preview = session.previewSpell(spell.instanceId, target.id, discardInstanceIds, choiceSelection);
+    showPreviewTargets(target, preview);
     if (!preview.ok) { note.textContent = preview.reason; return; }
     const cost = preview.discards.length ? ` Cost includes ${preview.discards.length} discard(s).` : '';
     const payment = preview.automaticProtection ? ' Confirming still plays the card and pays the listed cost.' : '';
     const next = preview.extraCast ? 'Extra cast: cast again or pass.' : preview.spell.skipRoll && !preview.negated ? '' : 'This ends your Spell phase.';
     note.textContent = `Target: ${preview.target.label}. ${preview.summary}${cost}${payment}${next ? ` ${next}` : ''}${blockedNotes}`;
-    confirm.textContent = `Confirm cast · ${preview.cost} C`;
+    const total = preview.cost + (preview.negated ? 0 : preview.target.deployment?.cost ?? 0);
+    confirm.textContent = `Confirm cast · ${total} C`;
     if (preview.awaitingChoice) {
-      if (decision?.id !== preview.decision.id) {
-        decision = preview.decision;
-        affinityField.hidden = false;
-        affinityInput.replaceChildren(option('Choose an affinity…', ''),
-          ...decision.options.map(({ id, label }) => option(label, id)));
-      }
+      showChoice(preview.decision);
       return;
     }
     quote = preview;
@@ -79,8 +103,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     confirm.disabled = true;
     confirm.textContent = 'Confirm cast';
     targetField.hidden = true;
-    resetAffinity();
-    targetInput.replaceChildren(option('Choose a target…', ''));
+    resetChoice();
     showTargets();
     targets = [];
     blockedNotes = '';
@@ -94,6 +117,12 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
       return;
     }
     targets = choice.targets;
+    const [label, prompt] = choice.spell.family === 'structural' ? {
+      move: ['Creature on the board', 'Choose a creature…'],
+      invade: ['Enemy territory', 'Choose a territory…'],
+    }[choice.spell.action] : ['Target', 'Choose a target…'];
+    if (targetLabel) targetLabel.textContent = label;
+    targetInput.replaceChildren(option(prompt, ''));
     const restricted = [...new Set((choice.blockedTargets ?? []).map(target => target.reason))];
     if (restricted.length) blockedNotes = ` Some targets are unavailable. ${restricted.join(' ')}`;
     targetField.hidden = false;
@@ -207,10 +236,13 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   cardInput.onchange = refreshCard;
   targetInput.onchange = () => {
     note.textContent = `Choose the target to preview the effect.${blockedNotes}`;
-    resetAffinity();
+    resetChoice();
     refreshQuote();
   };
-  affinityInput.onchange = () => refreshQuote(affinityInput.value ? { decisionId: decision.id, optionId: affinityInput.value } : undefined);
+  choiceInput.onchange = () => {
+    const selected = decision?.options.find(({ id }) => String(id) === choiceInput.value);
+    refreshQuote(selected && { decisionId: decision.id, optionId: selected.id });
+  };
   confirm.onclick = () => {
     const current = quote;
     if (!current) return;

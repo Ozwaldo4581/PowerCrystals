@@ -1,6 +1,7 @@
 import { affinitiesOf, hasAffinity, hasTerrainAffinity, matchesAnyAffinity, MULTI_TERRAIN } from './affinities.js';
 import { ABILITY, hasAbility } from './combat-abilities.js';
 import { activatedAbility } from './activated-abilities.js';
+import { hasSummoningConditions } from './card-use-requirements.js';
 import { MAP, SPACE_TYPES } from './config.js';
 import { CHAIN_ELEMENTS, deriveEconomy, ownedTerrainCount } from './economy.js';
 import { expandRecipe } from './opening-deal.js';
@@ -130,10 +131,9 @@ function matchesSpell(context, land) {
   if (spell.scope === 'owned-territory' && !owner) return false;
   if (spell.ownedByActor && owner !== playerId) return false;
   if (['level', 'terrain', 'take-ownership'].includes(spell.operation)) return true;
-  const requirements = definition?.summonRequirements ?? definition?.requirements;
   return Boolean(creature &&
     (!spell.requiresStatus || land.status) &&
-    (!spell.requiresNoSummonConditions || (definition && !requirements?.ownedTerrains?.length && !requirements?.discardCount)) &&
+    (!spell.requiresNoSummonConditions || (definition && !hasSummoningConditions(definition))) &&
     (!spell.affinities || matchesAnyAffinity(definition, spell.affinities)) &&
     (!spell.ability || hasAbility(instance.cardId, spell.ability)) &&
     (!spell.requiresActivation || activatedAbility(instance.cardId)) &&
