@@ -39,6 +39,12 @@ export const MAP = {
   spaces: RAW_MAP.map(([id, row, col, type]) => ({ id, row, col, type })),
 };
 
-export function nextSpaceId(id) {
-  return (id + 1) % MAP.spaces.length;
+export function nextSpaceId(id, direction = 'clockwise') {
+  const length = MAP.spaces.length;
+  return (id + (direction === 'counterclockwise' ? -1 : 1) + length) % length;
+}
+
+export function circuitDistance(startId, endId) {
+  const difference = Math.abs(startId - endId);
+  return Math.min(difference, MAP.spaces.length - difference);
 }

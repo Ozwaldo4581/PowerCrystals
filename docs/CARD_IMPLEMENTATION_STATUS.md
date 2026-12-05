@@ -1,6 +1,6 @@
 # Card implementation status
 
-This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules and the playable catalog through Prompt 33D. The repository establishes current behavior. GDD v1.2 supplies the expansion rules and specific rulings, including rules that govern combinations of cards. The tier measures the work needed before a card can be enabled. Availability separately determines how a supported card can enter play. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
+This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules and the playable catalog through Prompt 33E. The repository establishes current behavior. GDD v1.2 supplies the expansion rules and specific rulings, including rules that govern combinations of cards. The tier measures the work needed before a card can be enabled. Availability separately determines how a supported card can enter play. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
 
 | Tier | Release criterion |
 | --- | --- |
@@ -17,21 +17,81 @@ Simple numerical effects with explicit new timing are classified by that timing.
 
 | Tier | Creatures | Items | Spells | Ordinary | Rival-only Special | Generated | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Existing | 103 | 50 | 117 | 270 | 0 | 0 | 270 |
+| Existing | 136 | 50 | 129 | 315 | 0 | 0 | 315 |
 | Tier A | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Tier B | 0 | 0 | 2 | 0 | 2 | 0 | 2 |
 | Tier C | 0 | 0 | 1 | 0 | 1 | 0 | 1 |
-| Tier D | 73 | 3 | 21 | 90 | 4 | 3 | 97 |
-| Tier E | 77 | 25 | 15 | 111 | 4 | 2 | 117 |
+| Tier D | 43 | 3 | 9 | 48 | 4 | 3 | 55 |
+| Tier E | 74 | 25 | 15 | 108 | 4 | 2 | 114 |
 | **Total** | **253** | **78** | **156** | **471** | **11** | **5** | **487** |
 
-**Prompt 33D enabled 48 ordinary cards**, bringing the live catalog to **270 cards** across 103 creatures, 50 items and 117 spells. The live rarity totals are 115 Common, 88 Uncommon and 67 Rare. Both original 50-copy recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [Expansion plan](CARD_EXPANSION_PLAN.md)
+**Prompt 33E enabled 45 ordinary cards**, bringing the active catalog to **315 cards** across 136 creatures, 50 items and 129 spells. The live rarity totals are 127 Common, 102 Uncommon and 86 Rare. Both original 50-copy recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [Expansion plan](CARD_EXPANSION_PLAN.md)
 
-The original Increment 5 list projected 43 new cards. Curse Tax (`card_443`) shipped during Increment 4. This release enables the 42 remaining planned cards and six more. The additions comprise 12 creatures and 36 spells, with 20 Common, 18 Uncommon and 10 Rare. [Increment 5 roster](#prompt-33d-activation)
+Coal Golem and Pyre Hound remain on source hold. Timed Bounty needs combat-source attribution for confirmed pre-strike defeats, including Health suppression from hostile statuses. Brass Owl and Snare Beetle still require normal-entry Quick action and Status respectively. Cart Ride and Nudge require spell-driven combat and spell-phase continuation. Poison, Paralysis, Death Sentence, transformations, private deck inspection and ordered equipment and combat triggers retain their scheduled work. Rain Nymph and the other Special entries and generated forms retain separate availability. [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
 
-Coal Golem and Pyre Hound remain on source hold. Timed Bounty needs combat-source attribution for confirmed pre-strike defeats, including Health suppression from hostile statuses. Roll 0 needs complete zero-movement arrival and forecasting. Bedrock Stone needs the deployed global-source rules. Poison, Death Sentence and similar statuses need ordered combat events. Normal-entry Status, Quick action, transformations, private deck inspection and advanced combat triggers remain scheduled. Special entries and generated forms retain separate availability. [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
+## Prompt 33E activation
+
+The original Increment 6 projection covered 46 ordinary cards. All Roll 1 (`card_382`), Checkpoint Pass (`card_420`), Far Command (`card_439`), and Quick Command (`card_461`) shipped in Increment 5. This release enables all 42 remaining projected cards and Cutthroat (`card_194`), Storm Lord (`card_212`), and Rune Mage (`card_248`). The additions include 33 creatures and 12 spells, with 12 Common, 14 Uncommon and 19 Rare.
+
+| Shared mechanics group | New ordinary cards |
+| --- | ---: |
+| Zero results and bounded transport | 8 |
+| Direction changes and bounded stops | 3 |
+| Targeted activations and remote commands | 26 |
+| Bounded creature movement ranges | 8 |
+| **Total** | **45** |
+
+| ID | Card | Kind | Rarity | Shared mechanics group | Route |
+| --- | --- | --- | --- | --- | --- |
+| `card_2` | Iron Dragon | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_12` | Market Doll | Creature | Uncommon | Targeted activations and remote commands | Planned |
+| `card_44` | Land Wraith | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_66` | Ember Shell | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_74` | Door Spirit | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_75` | Hearth Spirit | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_82` | Ash Imp | Creature | Uncommon | Targeted activations and remote commands | Planned |
+| `card_84` | Pyre King | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_85` | Ember Fiend | Creature | Uncommon | Targeted activations and remote commands | Planned |
+| `card_86` | Queen Bee | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_92` | Cinder Drake | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_98` | Storyteller | Creature | Uncommon | Targeted activations and remote commands | Planned |
+| `card_104` | River Beast | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_113` | Page Moth | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_126` | Water Horse | Creature | Rare | Direction changes and bounded stops | Planned |
+| `card_134` | Shaman | Creature | Uncommon | Targeted activations and remote commands | Planned |
+| `card_143` | Swamp Hexer | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_150` | Lynx | Creature | Common | Bounded creature movement ranges | Planned |
+| `card_157` | Grove Nymph | Creature | Common | Bounded creature movement ranges | Planned |
+| `card_163` | Stone Dragon | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_164` | Herbalist | Creature | Uncommon | Targeted activations and remote commands | Planned |
+| `card_194` | Cutthroat | Creature | Uncommon | Targeted activations and remote commands | Additional |
+| `card_198` | Cloud Tinker | Creature | Common | Targeted activations and remote commands | Planned |
+| `card_202` | Bolt Tower | Creature | Uncommon | Targeted activations and remote commands | Planned |
+| `card_207` | Sky Llama | Creature | Common | Bounded creature movement ranges | Planned |
+| `card_211` | Storm Dragon | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_212` | Storm Lord | Creature | Rare | Targeted activations and remote commands | Additional |
+| `card_223` | Wind Steed | Creature | Uncommon | Bounded creature movement ranges | Planned |
+| `card_231` | Raven Monk | Creature | Uncommon | Bounded creature movement ranges | Planned |
+| `card_236` | Hexer | Creature | Uncommon | Targeted activations and remote commands | Planned |
+| `card_237` | Sky Wyvern | Creature | Uncommon | Bounded creature movement ranges | Planned |
+| `card_243` | Forge Giant | Creature | Rare | Targeted activations and remote commands | Planned |
+| `card_248` | Rune Mage | Creature | Rare | Targeted activations and remote commands | Additional |
+| `card_332` | Reverse Step | Spell | Common | Direction changes and bounded stops | Planned |
+| `card_363` | Vacant Jump | Spell | Common | Zero results and bounded transport | Planned |
+| `card_375` | Earth Jump | Spell | Common | Zero results and bounded transport | Planned |
+| `card_388` | Roll 0 | Spell | Uncommon | Zero results and bounded transport | Planned |
+| `card_403` | Water Jump | Spell | Common | Zero results and bounded transport | Planned |
+| `card_415` | Fire Jump | Spell | Common | Zero results and bounded transport | Planned |
+| `card_423` | Air Jump | Spell | Common | Zero results and bounded transport | Planned |
+| `card_429` | Snare | Spell | Rare | Direction changes and bounded stops | Planned |
+| `card_437` | Swap Allies | Spell | Common | Bounded creature movement ranges | Planned |
+| `card_457` | Long March | Spell | Uncommon | Bounded creature movement ranges | Planned |
+| `card_463` | Waypoint Jump | Spell | Common | Zero results and bounded transport | Planned |
+| `card_480` | Base Recall | Spell | Rare | Zero results and bounded transport | Planned |
 
 ## Prompt 33D activation
+
+Prompt 33D enabled 48 ordinary cards, bringing the catalog at that release to 270. The 42 remaining projected cards and six additions joined the pool. Curse Tax (`card_443`) shipped in Increment 4.
 
 | Shared mechanics group | New ordinary cards |
 | --- | ---: |
@@ -257,7 +317,7 @@ Prompt 33C enabled 66 ordinary cards, including 4 creatures, 2 items and 60 spel
 
 | Area | Implemented support | Changes needed for wider coverage |
 | --- | --- | --- |
-| Definition and loading | The validated fixed source supplies 32 definitions and two 50-card recipes. Four verified runtime assets add 238 ordinary definitions. The playable registry supplies the merged match, deck and reward data. | Validate an explicit master-to-runtime projection, including affinity sets, typed costs, restrictions, and any required handler registrations. Keep Addendum C text as presentation, with stable IDs joining to executable bindings. [Fixed source](../fixed-decks.js) · [Playable registry](../playable-catalog.js) |
+| Definition and loading | The validated fixed source supplies 32 definitions and two 50-card recipes. Five verified runtime assets add the ordinary expansions. The playable registry supplies the merged match, deck and reward data. | Validate an explicit master-to-runtime projection, including affinity sets, typed costs, restrictions, and any required handler registrations. Keep Addendum C text as presentation, with stable IDs joining to executable bindings. [Fixed source](../fixed-decks.js) · [Playable registry](../playable-catalog.js) |
 | Deployment and invasion | Summon, landing invasion and hand exchange share crystal, owned-terrain, destination and chosen-discard validation. Landing invasion separately checks Defensive. Movement invasion and Creature assist use their own existing permissions. | Later card cost modifiers and deployment waivers can reuse the shared quote and commit paths. Keep movement and assist costs distinct from hand deployment. [Pay and deploy](../rules.js) · [Rival candidates](../rival-candidates.js) |
 | Combat preparation | Preparation applies layered stat assignments and bonuses to permanent values. Snapshots cover setup counts, equipment commitments, reserved terrain and deployed auras. Reusable predicates distinguish exact sets, any affinity, role and permanent stats. | Later status, equipment conflict and transformation work must preserve the recorded entry terrain and documented preparation order. [Combat](../combat.js) |
 | Health pools | Combat distinguishes exposed base Health B, suppressed S, temporary T and terrain L. Persistent survivors retain B+S up to permanent Max Health. Physical attacks normally consume L, T then B. Numerical scrolls and terrain bypass skip L. | Later permanent Health changes and temporary forms must preserve the same pool accounting and written cleanup order. [Combat](../combat.js) · [GDD Health rules](Power_Crystals_GDD_v1_2.md#health-during-combat-and-afterward) |
@@ -265,10 +325,10 @@ Prompt 33C enabled 66 ordinary cards, including 4 creatures, 2 items and 60 spel
 | Damage and responses | Physical critical and immunity can use configured affinity or permanent Attack/Max Health thresholds. Equipment and creatures share one critical multiplier and one applicable damage response. Numeric scroll attacks and scroll critical use their own path. Free typed immunity, terrain bypass and Flame Newt absorption share the per-strike resolver. | Later responses add reflection, paid immunity and terminal packets. Preserve the order and provenance of the established damage types. [Combat](../combat.js) · [GDD defensive responses](Power_Crystals_GDD_v1_2.md#immunity-reflection-absorption-and-reduction) |
 | Equipment and Creature assist | Equipment bonuses are registered by card ID. There is one concealed slot per combatant and a joint reveal/payment. Creature assist uses printed Attack and Max Health with base cost, ignoring summon requirements. Equipment creatures transfer only their authorized properties. | Equipment destruction, stealing, giving and absorption need the ordered original-source conflict phase. Preserve the frozen public hand and wallet and the concealed-choice boundary. [Equipment](../equipment.js) · [Reveal and commit](../rules.js) |
 | Spells | Shared descriptors cover single targets and one-map batches, permanent board edits, economy and shares, hand and pile effects, named ordinary creation and explicit renewal. Quotes plan extra discards and effect choices. Overflow resumes the appropriate phase and Extra cast follows the registered effect. | Add remaining status applications, private observation and complex choice sequences at their scheduled increments. Keep preview and Rival inputs public. [Rules](../rules.js) · [Spell view](../spell-view.js) · [Card detail](../card-detail.js) |
-| Movement | Sprint, Drag and Rolls 1, 2, 3, 5, 6 and 8 share a result-distribution table. Route traversal consumes a positive result and moves clockwise. Movement settlement has a partial zero-path case. Rival forecasting also calls positive-only `traverse`. | Complete Roll 0 as one current-space resolution, including checkpoint or Base logic and applicable ordinary landing. Handle the documented foundation Exchange access and retain pass-through behavior. Reverse direction, a direction choice, early forced stops and teleports require separate route/arrival planning. [Movement status](../movement-status.js) · [Route rules](../rules.js) · [Rival forecast](../rival-evaluator.js) |
-| Territory commands and activations | The one board action supports inspection, preview and commitment for improvement, terrain change, exchange, adjacent movement and Living Flame's 30 C adjacent movement. Both UI and Rival enumerate those literal choices. | Register activated costs, targets and effects through the existing command window. Obtain options from the legal command quote. Reuse the board effect for straightforward damage, healing and owned-land mutations. Leave extra action grants, remote choices and complex transform/relocation sequencing to their documented dependencies. [Rules](../rules.js) · [Territory view](../territory-view.js) |
+| Movement | Rolled routes, zero results and direct transportation share arrival rules. The route planner resolves reversal, direction options and forced stops. Arrivals account for checkpoint clearance, qualified laps, ordinary landings and Exchange access at the final stop. | Future direction-choice sources can use the existing planner once their other abilities are complete. Spell-caused creature combat and structural relocation need their own continuation rules. [Participant movement](../participant-movement.js) · [Route rules](../rules.js) · [Rival forecast](../rival-evaluator.js) |
+| Territory commands and activations | The shared command quotes cover improvements, terrain changes, exchanges, expanded creature moves and card-specific activation costs and targets. Remote command expands the reach of the one board action. Registered effects reuse targeting, status, Health, hand, shares and combat operations. | Normal-entry Quick action needs its own immediate decision and continuation. Transformations, advanced combat events and private choices retain their scheduled dependencies. [Activated abilities](../activated-abilities.js) · [Creature movement](../creature-movement.js) · [Territory view](../territory-view.js) |
 | Economy, lap and death accounting | Landing tolls and direct compulsory spell losses use payable obligations. Direct market effects maintain per-element price adjustments across land changes. Lap recovery and growth use scoped creature hooks. Destruction records preserve permanent identity and provenance separately from the resettable counter. | Add combat debts, price and revenue statuses, global gates and ordered death triggers when their consumers are ready. [Economy](../economy.js) · [Shares](../shares.js) · [Rules](../rules.js) |
-| Player, territory and area status | There is a player movement slot with round/phase or next-roll expiry. Territory state and rendering lack a full shared status system. | Generalize status labels, source identity and the narrow expiry modes needed by each increment. Add the occupied-territory slot, slot replacement and cleanup paths before persistent territory statuses. Expand to protection, until-Base, armed end effects and area locks with their required consumers and phase tests. [State](../state.js) · [Status clock](../movement-status.js) · [GDD Addendum B4](Power_Crystals_GDD_v1_2.md#b4-status-definitions-and-all-status-spells) |
+| Player, territory and area status | Participants and territories each have a replaceable status slot. Area locks occupy a separate slot. Shared clocks support round and phase expiry, a participant's next complete turn, actual die rolls, Base arrival and one-shot events such as Snare. | Add armed combat and end-turn triggers and their source attribution when the ordered event pipeline is ready. [State](../state.js) · [Shared status clock](../shared-status.js) · [GDD Addendum B4](Power_Crystals_GDD_v1_2.md#b4-status-definitions-and-all-status-spells) |
 | Global effects and transformations | Bounded deployed sources grant combat stats or rank from the setup snapshot. Match instances can be created for named, enabled ordinary cards. Current battle settlement uses two permanent creatures and their temporary combat adjustments. | Start narrow shared board-source checks and snapshot-only modifiers by explicit source. Add event-time global suppression and cost modifiers when their consumers exist. Give transformations explicit legal states and separate permanent/current forms before any generic pool, copy, generation or replacement path enters play. [Combat](../combat.js) · [GDD Addendum B3](Power_Crystals_GDD_v1_2.md#b3-transformations-copies-and-generated-cards) |
 | Rival decisions | The Rival reads an explicit public projection and uses the same legal spell, movement, command and equipment checks. It scores public direct effects, choices and shared combat outcomes. Deck effects use authorized options and counts without revealing hidden order. | Extend public projection only with public fields needed by each feature. Score new actions with shared quotes and outcome simulation. Evaluate small known random distributions independently of live RNG. Keep sealed commitments and hidden piles private, including when a spell authorizes a private choice. [Public projection](../rival-public.js) · [Rival evaluator](../rival-evaluator.js) |
 | Collection, decks and rewards | The version 1 profile stores quantities and rewards by stable ID. Ordinary deck eligibility checks 50 owned copies and remaining availability. Nine uniform draws use the active ordinary IDs. | Register new ordinary IDs after full verification. Keep all 16 Special entries out of Player decks and rewards. Preserve stored progress and both original fixed recipes. The GDD's four-copy limit and 5/3/1 pack rule are separate reviewed changes. [Profile](../profile.js) · [Existing overrides](RULES_OVERRIDES.md) |

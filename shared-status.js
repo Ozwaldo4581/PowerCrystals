@@ -17,12 +17,15 @@ function territory(name, classification, effect, duration = 'persistent') {
 const definitions = {
   sprint: { ...player('Sprint', 'movement', 'Each roll is 6–8, equally likely.', 2), results: Object.freeze([6, 7, 8]) },
   drag: { ...player('Drag', 'movement', 'Each roll is 1–3, equally likely.', 2), results: Object.freeze([1, 2, 3]) },
+  'roll-zero': fixedRoll(0),
   'roll-one': fixedRoll(1),
   'roll-two': fixedRoll(2),
   'roll-three': fixedRoll(3),
   'roll-five': fixedRoll(5, 2),
   'roll-six': fixedRoll(6),
   'roll-eight': fixedRoll(8),
+  'reverse-step': { ...player('Reverse Step', 'movement', 'Reverse the direction of the next rolled movement.', undefined, 'next-roll'), routeDirection: 'reverse' },
+  'direction-choice': { ...player('Direction choice', 'movement', 'Choose clockwise or counterclockwise for the next rolled movement.', undefined, 'next-roll'), routeDirection: 'choice' },
   'spell-guard': player('Spell Guard', 'protection', 'Negates the next single-target spell or activated ability except status cleansing.', undefined, 'negated-target-effect'),
   'toll-lock': player('Toll Lock', 'economy', 'Cannot collect tolls.', 2),
   'war-chant': player('War Chant', 'combat', 'Your creatures gain 20 Attack in combat.', 4),
@@ -49,6 +52,9 @@ const definitions = {
   'terrain-bond': territory('Terrain Bond', 'combat', 'The creature receives terrain Health on every terrain.'),
   'safe-haven': territory('Safe Haven', 'restriction', 'This territory cannot be invaded and collects no toll.'),
   'life-ward': territory('Life Ward', 'protection', 'Spells and activated abilities cannot change Health or Max Health.'),
+  'long-march': territory('Long March', 'movement', 'A normal Move command may reach any legal vacant territory.'),
+  snare: { ...territory('Snare', 'movement', 'The first moving participant to enter must stop here.', 'phase'),
+    rounds: 2, consumeOn: 'route-entry' },
   'death-bounty': territory('Death Bounty', 'economy', 'If a spell or activated ability destroys this creature, the caster of Death Bounty gains 5 C per point of its permanent Max Health.', 'spell-destruction'),
   'land-lock': { name: 'Land Lock', classification: 'restriction', scope: 'area', duration: 'phase', rounds: 2,
     effect: 'Territories in Crystal Circuit cannot increase or decrease in level.' },
@@ -129,7 +135,8 @@ function logStatus(state, kind, text) {
 }
 
 function alreadyLoggedByMovement(status) {
-  return statusDefinition(status.id)?.classification === 'movement' && status.sourceCardId !== 'card_382';
+  const definition = statusDefinition(status.id);
+  return definition?.scope === 'player' && definition.classification === 'movement' && status.sourceCardId !== 'card_382';
 }
 
 export function applyStatus(state, status) {
@@ -163,7 +170,8 @@ export function clearStatus(state, scope, target, reason = '') {
 
 export function consumeStatus(state, scope, target, event, reason = '') {
   const [slot, key] = statusSlot(state, scope, target);
-  if (slot?.[key]?.expiry?.kind !== event) return false;
+  const active = slot?.[key];
+  if (!active || (active.expiry?.kind !== event && statusDefinition(active.id)?.consumeOn !== event)) return false;
   const status = clearStatus(state, scope, target);
   const { name } = statusDefinition(status.id);
   if (!alreadyLoggedByMovement(status)) {

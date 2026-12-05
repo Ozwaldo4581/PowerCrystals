@@ -1,22 +1,28 @@
 // Authoritative rules layer. Every action validates legality and returns { ok, reason?, ... }.
-import { MAP, SPACE_TYPES, CONFIG, nextSpaceId } from './config.js';
+import { MAP, SPACE_TYPES, CONFIG } from './config.js';
 import { buildDrawPile, startingDecks } from './opening-deal.js';
 import { CHAIN_ELEMENTS, deriveEconomy, landingToll, ownedTerrainCount, ownedTerritoryCount, territoryOwner } from './economy.js';
 import { deriveShareMarket, qualifyingShareDividend, quoteShareTrade, shareValue } from './shares.js';
 import { ABILITY, INVASION, getCreatureAbility, hasAbility, creatureNeighbors, describeLandingCombat, describeMovementCombat,
-  prepareCombat, resolveCombat, settleCombat, recordBattle, combatEffectText, sampleCombatSetup, LIVING_FLAME_ACTIVATION_COST } from './combat.js';
+  prepareCombat, resolveCombat, settleCombat, recordBattle, combatEffectText, sampleCombatSetup } from './combat.js';
+import { activatedAbility } from './activated-abilities.js';
+import { forkPublic } from './rival-public.js';
 import { checkEquipment } from './equipment.js';
 import { quoteCardUseRequirements } from './card-use-requirements.js';
-import { movementRule, makeMovementStatus, statusDeadline } from './movement-status.js';
+import { movementDirectionOptions, movementRule, makeMovementStatus, statusDeadline } from './movement-status.js';
+import { planMovementRoute } from './participant-movement.js';
+import { transportationTargets } from './transportation-spells.js';
 import { applyStatus, clearStatus, consumeStatus, expirePhaseStatuses, finishStatusTurn, statusDefinition } from './shared-status.js';
 import { DIRECT_SPELL_FAMILIES, spellCanTargetAffinity, spellEffect, spellTargetLabel } from './spell-effects.js';
 import { checkStatusTarget, negateGuardedEffect, spellGuardReason, territoryProtectionReason } from './status-protections.js';
 import { addFreshHandCard, discardHandCard, returnToHand } from './direct-hand-effects.js';
 import { destroyBoardCreature } from './destruction.js';
+import { creatureMovementActivationOptions, creatureMovementOptions, planCreatureMovementActivation, planCreatureRelocation } from './creature-movement.js';
 import { applyBankCredit, applyBonusShare, applyTurnStatusPayment, creatureCardUseReason, hasRemoteCommand, invasionBlockReason,
   territoryLevelChangeReason, tollShareCredit } from './status-rule-gates.js';
 
 export { ownedTerritoryCount, creatureNeighbors };
+export { planMovementRoute, traverse } from './participant-movement.js';
 export const HAND_LIMIT = 6;
 let nextLandingId = 0;
 // Only the rules coordinator can read sealed choices. Public state carries the matchup and current role, not their commitments.
@@ -301,7 +307,7 @@ function resolveLanding(state, event) {
   if (['base', 'checkpointA', 'checkpointB'].includes(MAP.spaces[spaceId].type)) {
     state.commandSpaces = Object.keys(state.territories).map(Number).filter(id => territoryOwner(state, id) === visitor);
   } else if (territoryOwner(state, spaceId) === visitor && !state.commandSpaces.includes(spaceId)) {
-    state.commandSpaces.push(spaceId); // Also covers a future zero-step landing on owned land.
+    state.commandSpaces.push(spaceId);
   }
   log(state, `${name(state, visitor)} landed on space ${spaceId} (${SPACE_TYPES[MAP.spaces[spaceId].type].label}).`, 'land');
   const owner = territoryOwner(state, spaceId);
@@ -593,6 +599,7 @@ function spellTargets(state, actor, spell, cardsById, options) {
   const { cost } = options;
   const { effect, scope } = spell;
   const caster = state.participants[actor];
+  if (effect === 'transport') return transportationTargets(state, actor, spell);
   if (effect === 'movement-status') return Object.values(state.participants).map(p => ({ id: p.id, label: p.name, previousStatus: p.status }));
   if (effect === 'lap') return [{ id: actor, label: caster.name, gain: caster.lapsCompleted * spell.amount }];
   if (effect === 'wallet') {
@@ -648,7 +655,7 @@ export function checkSpell(state, actor, instanceId, cardsById, discardInstanceI
     onTargetBlocked: (id, reason, label) => blockedTargets.push({ id, reason, label }),
   });
   if (!targets.length) {
-    const target = spell.family && spellTargetLabel(spell);
+    const target = (spell.family || spell.targetLabel) && spellTargetLabel(spell);
     if (blockedTargets.length) return { ok: false, reason: blockedTargets[0].reason, blockedTargets };
     return reject(target ? `No legal target. This spell requires ${target[0].toLowerCase()}${target.slice(1)}.` : 'No legal target.');
   }
@@ -733,6 +740,9 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
   const negation = negateGuardedEffect(state, spell, target);
   if (negation) {
     effectResult = { ok: true, summary: negation, negated: true };
+  } else if (effect === 'transport') {
+    effectResult = { ok: true, summary, transport: { participant: target.participant,
+      from: state.participants[target.participant].position, to: target.spaceId } };
   } else if (spell.family) {
     const domain = DIRECT_SPELL_FAMILIES[spell.family];
     effectResult = domain.apply(state, actor, spell, target, {
@@ -781,6 +791,10 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
   for (const { spaceId, controller } of defeated) {
     log(state, `${name(state, controller)} lost a creature to ${definition.name} at space ${spaceId}.`, 'destroy');
   }
+  if (effectResult?.transport) {
+    const matchResult = settleTransportation(state, actor, effectResult.transport, spell.skipRoll);
+    if (matchResult) return { ...quote, effectResult, matchResult, movement: null };
+  }
   // A spell draw may need a decision even on the other participant's turn.
   const resumePhase = extraCast ? PHASES.SPELL : PHASES.MOVE;
   if (discardDecisions.length) {
@@ -789,7 +803,7 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
     state.phase = PHASES.DRAW;
   } else if (!extraCast) enterPhase(state, PHASES.MOVE);
   const payment = settleDirectSpellLosses(state, definition, shortages, options);
-  return { ...quote, ...payment, effectResult };
+  return { ...quote, ...payment, effectResult, ...(effectResult?.transport && spell.skipRoll && { movement: state.movement }) };
 }
 
 export function canDiscard(state, actor, instanceId, drawId) {
@@ -817,19 +831,6 @@ export function discardCard(state, actor, instanceId, drawId) {
     } else finishDraw(state);
   }
   return { ok: true };
-}
-
-/** Clockwise path of entered space IDs (departure excluded). Accepts any positive integer total. */
-export function traverse(startId, total) {
-  if (!Number.isInteger(total) || total < 1) throw new Error(`Invalid movement total: ${total}`);
-  if (!MAP.spaces[startId]) throw new Error(`Invalid start space: ${startId}`);
-  const path = [];
-  let cur = startId;
-  for (let i = 0; i < total; i++) {
-    cur = nextSpaceId(cur);
-    path.push(cur);
-  }
-  return path;
 }
 
 export function canRoll(state, actor) {
@@ -931,6 +932,76 @@ export function checkCommandSite(state, actor, spaceId) {
   return { ok: true, spaceId, territory: state.territories[spaceId] };
 }
 
+export function creatureMovementTargets(state, actor, spaceId, cardsById) {
+  const site = checkCommandSite(state, actor, spaceId);
+  if (!site.ok) return [];
+  return creatureMovementOptions(state, actor, spaceId, cardsById);
+}
+
+function activationGuardTarget(ability, target) {
+  return ability.guardScope ? { ...target, playerId: target.controller } : target;
+}
+
+function activationGuardEffect(ability) {
+  return ability.guardScope ? { ...ability, scope: ability.guardScope } : ability;
+}
+
+export function checkActivatedAbility(state, actor, spaceId, cardsById) {
+  const site = checkCommandSite(state, actor, spaceId);
+  if (!site.ok) return site;
+  const { instance } = site.territory.creature;
+  const definition = cardsById?.[instance.cardId];
+  const ability = activatedAbility(instance.cardId);
+  if (definition?.kind !== 'creature' || !ability) return reject('This creature has no available activated ability.');
+  const { cost } = ability;
+  if (site.territory.status?.id === 'paralysis') return { ...reject('Paralysis prevents activated abilities.'), definition, cost };
+  const wallet = state.participants[actor].crystals;
+  if (wallet < cost) return { ...reject(`Requires ${cost} crystals; you have ${wallet}.`), definition, cost };
+  if (ability.family === 'movement') {
+    const targets = creatureMovementActivationOptions(state, actor, spaceId, cardsById);
+    return { ok: true, ability, cost, definition, instance, targets, blockedTargets: [] };
+  }
+  if (ability.createdCardId && !cardsById[ability.createdCardId]) return reject('The created card definition is unavailable.');
+  const domain = DIRECT_SPELL_FAMILIES[ability.family];
+  const blockedTargets = [];
+  const options = {
+    instance, cardsById, cost, channel: 'activated',
+    onTargetBlocked: (id, reason, label) => blockedTargets.push({ id, reason, label }),
+  };
+  const targets = domain.targets(state, actor, ability, cardsById, options).map(target => {
+    const details = domain.preview?.(state, actor, ability, target, options);
+    const guard = spellGuardReason(state, activationGuardEffect(ability), activationGuardTarget(ability, target));
+    const source = ability.sourceFate === 'destroy' ? ` ${definition.name} is then destroyed.` :
+      ability.sourceFate === 'return' && target.id !== spaceId ?
+        ` ${definition.name} then returns to hand, or goes to spent if the hand is full.` : '';
+    const summary = guard ?? `${details?.summary ?? target.summary}${source}`;
+    return { ...target, ok: true, summary, ...(guard && { negated: true }), commitKey: details?.commitKey ?? target.commitKey ?? target.signature };
+  });
+  if (!targets.length) return { ...reject(blockedTargets[0]?.reason ?? 'This ability has no legal target.'), definition, cost, blockedTargets };
+  return { ok: true, ability, cost, definition, instance, targets, blockedTargets };
+}
+
+export function activatedAbilityOptions(state, actor, spaceId, cardsById) {
+  return checkActivatedAbility(state, actor, spaceId, cardsById).targets ?? [];
+}
+
+function planActivation(state, actor, spaceId, targetId, cardsById) {
+  const selection = checkActivatedAbility(state, actor, spaceId, cardsById);
+  if (!selection.ok) return selection;
+  const { ability, cost, definition, instance } = selection;
+  const target = selection.targets.find(option => option.id === targetId);
+  if (ability.family === 'movement') {
+    const movement = planCreatureMovementActivation(state, actor, spaceId, targetId, cardsById);
+    return movement.ok ? { ...movement, sourceCardId: definition.id, target,
+      commitKey: JSON.stringify([instance.instanceId, movement.commitKey]) } : movement;
+  }
+  if (!target) return reject(selection.blockedTargets.find(option => option.id === targetId)?.reason ?? 'Choose a legal target for this ability.');
+  const description = `activated ${definition.name} at space ${spaceId}`;
+  const commitKey = JSON.stringify([instance.instanceId, targetId, target.instance?.instanceId, target.previousStatus, target.commitKey]);
+  return { ok: true, cost, activation: { ability, definition, instance, spaceId }, description,
+    sourceCardId: definition.id, target, commitKey };
+}
+
 // Build a validated change plan. Preview and commitment both use this plan; only
 // commitment writes to the live wallet, board and card zones.
 function planCommand(state, actor, command, cardsById) {
@@ -942,7 +1013,6 @@ function planCommand(state, actor, command, cardsById) {
   let cost = 0;
   let changes;
   let exchange;
-  let invasion;
   let description;
   switch (kind) {
     case 'improve': {
@@ -971,49 +1041,65 @@ function planCommand(state, actor, command, cardsById) {
       break;
     }
     case 'move':
-    case 'activate': {
-      const { cardId } = creature.instance;
-      const definition = cardsById?.[cardId];
-      if (definition?.kind !== 'creature') return reject('Creature definition not found.');
-      const activated = kind === 'activate';
-      if (activated) {
-        if (!hasAbility(cardId, ABILITY.ACTIVATED_MOVE)) return reject('Only Living Flame has this activated ability.');
-        cost = LIVING_FLAME_ACTIVATION_COST;
-      } else if (hasAbility(cardId, ABILITY.DEFENSIVE)) {
-        return reject(`${definition.name} is Defensive and cannot use normal movement.`);
-      }
-      if (!creatureNeighbors(spaceId).includes(target)) return reject('Choose an immediately adjacent space.');
-      const destination = state.territories[target];
-      if (!destination || SPACE_TYPES[MAP.spaces[target].type].special) return reject('Creatures cannot move onto or over special spaces.');
-      if (destination.creature && destination.owner === actor) return reject('That land is occupied by your creature.');
-      if (definition.forbiddenTerrains.includes(destination.element)) return reject(`${definition.name} cannot occupy ${destination.element} terrain.`);
-      const moved = { ...creature };
-      delete moved.status;
-      changes = { [spaceId]: { owner: null, creature: null, level: CONFIG.territoryStartLevel } };
-      if (destination.creature) {
-        const reason = invasionBlockReason(state, actor, target);
-        if (reason) return reject(reason);
-        invasion = { originId: spaceId, spaceId: target, creature: moved };
-        description = activated ? `activated ${definition.name} at space ${spaceId} to invade space ${target}` :
-          `sent ${definition.name} from space ${spaceId} to invade space ${target}`;
-      } else {
-        changes[target] = { owner: actor, creature: moved };
-        description = activated ? `activated ${definition.name} to move from space ${spaceId} to space ${target}` :
-          `moved ${definition.name} from space ${spaceId} to space ${target}`;
-      }
-      break;
-    }
+      return planCreatureRelocation(state, actor, spaceId, target, cardsById);
+    case 'activate':
+      return planActivation(state, actor, spaceId, target, cardsById);
     default: return reject('Choose a territory command.');
   }
   const wallet = state.participants[actor].crystals;
   if (wallet < cost) return { ...reject(`Requires ${cost} crystals; you have ${wallet}.`), cost };
-  return { ok: true, cost, changes, exchange, invasion, description,
-    clearsStatus: kind === 'move' || kind === 'activate' || kind === 'exchange' };
+  const commitKey = JSON.stringify([kind, spaceId, target, creature.instance.instanceId, level, element,
+    exchange?.instance.instanceId, exchange?.discards.map(copy => copy.instanceId)]);
+  return { ok: true, cost, changes, exchange, description, commitKey, clearsStatus: kind === 'exchange' };
+}
+
+function applyCommandActivation(state, actor, plan, cardsById, options) {
+  const { target, activation: { ability, definition, instance, spaceId } } = plan;
+  const guard = negateGuardedEffect(state, activationGuardEffect(ability), activationGuardTarget(ability, target));
+  const shortages = [];
+  const discards = [];
+  const destroyCreature = id => destroyBoardCreature(state, id, {
+    kind: 'activated-ability', actor, cardId: definition.id, project: options.project,
+  });
+  const domain = DIRECT_SPELL_FAMILIES[ability.family];
+  const effectResult = guard ? { ok: true, summary: guard, negated: true } : domain.apply(state, actor, ability, target, {
+    ...options, cardsById, instance, channel: 'activated',
+    mandatoryLosses: losses => shortages.push(...losses),
+    requestDiscard: (owner, drawId) => discards.push({ actor: owner, drawId }),
+    destroyCreature,
+  });
+  if (!guard && ability.sourceFate === 'destroy') destroyCreature(spaceId);
+  if (!guard && ability.sourceFate === 'return' && state.territories[spaceId]?.creature?.instance === instance) {
+    vacateTerritory(state, spaceId);
+    const owner = state.participants[actor];
+    effectResult.sourceZone = options.project ?
+      returnToHand(owner, { cardId: definition.id, instanceId: `projected:return:${instance.instanceId}` }, HAND_LIMIT) :
+      addFreshHandCard(owner, definition.id, HAND_LIMIT).zone;
+  }
+  const summary = guard ?? target.summary;
+  log(state, `${name(state, actor)} ${plan.description} for ${plan.cost} C → ${target.label}. ${summary}`, 'command');
+  if (discards.length) {
+    state.pendingDiscard = { ...discards[0], remaining: discards.slice(1), resumePhase: state.phase };
+    state.selectedInstanceId = null;
+    state.phase = PHASES.DRAW;
+  }
+  const payment = settleDirectSpellLosses(state, definition, shortages, options);
+  return { ok: true, sourceCardId: definition.id, target, effectResult, ...payment };
 }
 
 export function previewTerritoryCommand(state, actor, command, cardsById) {
   const plan = planCommand(state, actor, command, cardsById);
   if (!plan.ok) return plan;
+  if (plan.activation) {
+    const projected = forkPublic(state);
+    for (const participant of Object.values(projected.participants)) participant.drawCount ??= participant.drawPile?.length ?? 0;
+    projected.participants[actor].crystals -= plan.cost;
+    const result = applyCommandActivation(projected, actor, plan, cardsById, { project: true });
+    return { ok: true, cost: plan.cost, description: plan.description, target: plan.target,
+      summary: plan.target.summary, negated: plan.target.negated, commitKey: plan.commitKey,
+      before: deriveEconomy(state), after: deriveEconomy(projected), effectResult: result.effectResult,
+      ...(result.unpaid && { unpaid: result.unpaid }) };
+  }
   const territories = { ...state.territories };
   for (const [id, change] of Object.entries(plan.changes)) {
     territories[id] = { ...territories[id], ...change };
@@ -1022,7 +1108,10 @@ export function previewTerritoryCommand(state, actor, command, cardsById) {
   const projected = { ...state, territories, participants: { ...state.participants,
     [actor]: { ...state.participants[actor], crystals: state.participants[actor].crystals - plan.cost },
   } };
-  const quote = { ok: true, cost: plan.cost, description: plan.description, before: deriveEconomy(state), after: deriveEconomy(projected) };
+  const quote = { ok: true, cost: plan.cost, description: plan.description, before: deriveEconomy(state), after: deriveEconomy(projected),
+    ...(plan.commitKey !== undefined && { commitKey: plan.commitKey }) };
+  if (plan.movement) quote.movement = plan.movement;
+  if (plan.target) Object.assign(quote, { target: plan.target, summary: plan.target.summary });
   if (plan.exchange) {
     const { discardCount, discardOptions, discards, awaitingDiscards } = plan.exchange;
     Object.assign(quote, { discardCount, discardOptions, discards, awaitingDiscards });
@@ -1039,9 +1128,12 @@ export function previewTerritoryCommand(state, actor, command, cardsById) {
   return quote;
 }
 
-export function executeTerritoryCommand(state, actor, command, cardsById) {
+export function executeTerritoryCommand(state, actor, command, cardsById, options = {}) {
   const plan = planCommand(state, actor, command, cardsById);
   if (!plan.ok) return plan;
+  const { expected } = options;
+  if (expected?.commitKey !== undefined && (expected.commitKey !== plan.commitKey || expected.cost !== plan.cost ||
+    expected.summary !== plan.target?.summary)) return reject('The command or target changed. Preview it again.');
   if (plan.exchange?.awaitingDiscards) return reject('Choose the required cards to discard before exchanging creatures.');
   const participant = state.participants[actor];
   if (plan.exchange) {
@@ -1051,48 +1143,92 @@ export function executeTerritoryCommand(state, actor, command, cardsById) {
     // injuries, permanent stat changes and any creature status.
     participant.hand.push(outgoing);
   } else participant.crystals -= plan.cost;
+  state.boardActionUsed = true;
+  if (plan.activation) return applyCommandActivation(state, actor, plan, cardsById, options);
   for (const [id, change] of Object.entries(plan.changes)) {
     const tile = state.territories[id];
     if (plan.clearsStatus) clearStatus(state, 'territory', id, 'when the creature left');
     Object.assign(tile, change);
   }
-  state.boardActionUsed = true;
-  if (command.kind === 'activate' || plan.invasion) {
-    state.commandSpaces = state.commandSpaces.filter(id => id !== command.spaceId);
+  if (plan.movement) {
+    state.commandSpaces = state.commandSpaces.filter(id => id !== plan.movement.originId);
   }
   if (plan.invasion) {
     const { originId, spaceId, creature } = plan.invasion;
     const battle = describeMovementCombat(state, originId, spaceId, actor, creature, cardsById, plan.cost);
     const payment = plan.cost ? ` for ${plan.cost} crystals` : '';
     log(state, `${participant.name} ${plan.description}${payment}. The origin is vacant; no summon cost.`, 'combat');
-    return beginEquipment(state, battle);
+    return { ...beginEquipment(state, battle), ...(plan.sourceCardId && { sourceCardId: plan.sourceCardId }) };
   }
   log(state, `${participant.name} ${plan.description} for ${plan.cost} crystals${plan.exchange ? discardSummary(plan.exchange) : ''}.`, 'command');
-  return { ok: true };
+  return { ok: true, ...(plan.sourceCardId && { sourceCardId: plan.sourceCardId }) };
 }
 
-/** Commit one movement result and store the full path. Fixed spells need no sample. */
+function resolveMovementArrival(state, actor, spaceId) {
+  if (territoryOwner(state, spaceId) === actor && !state.commandSpaces.includes(spaceId)) state.commandSpaces.push(spaceId);
+  processArrival(state, actor, spaceId);
+  return spaceId === 0 ? checkBaseVictory(state, actor) : null;
+}
+
+function settleTransportation(state, actor, transport, skipRoll) {
+  const ownArrival = transport?.participant === actor;
+  if (transport) {
+    const { participant, to } = transport;
+    state.participants[participant].position = to;
+    if (ownArrival) {
+      const matchResult = resolveMovementArrival(state, actor, to);
+      if (matchResult) return matchResult;
+    } else processArrival(state, participant, to, { forcedRelocation: true });
+  }
+  if (skipRoll) {
+    state.movement = { kind: ownArrival ? 'transport' : 'skipped', participant: actor, path: [], index: 0,
+      destination: state.participants[actor].position, arrived: ownArrival };
+    log(state, `${name(state, actor)} skips the die roll.`, 'route');
+  }
+  return null;
+}
+
+function commitMovementRoute(state, actor, value, direction) {
+  const route = planMovementRoute(state, actor, value, { direction });
+  Object.freeze(route.path);
+  state.movement = { ...route, kind: 'route', participant: actor, index: 0 };
+  const origin = state.participants[actor].position;
+  log(state, route.path.length ? `Route: ${origin} → ${route.path.join(' → ')}` : `Route: stay on space ${origin}.`, 'route');
+  return { ok: true, value, source: state.lastRoll.source, ...route };
+}
+
+/** Commit the die once. A direction decision can defer committing its route. */
 export function commitRoll(state, actor, rng = Math.random) {
   if (!canRoll(state, actor)) return { ok: false, reason: 'Roll not legal now' };
   const participant = state.participants[actor];
   const status = participant.status;
   const { id: source, name: sourceName, results } = movementRule(status?.id);
   const value = results.length === 1 ? results[0] : results[Math.floor(rng() * results.length)];
-  const path = traverse(participant.position, value);
+  const directions = movementDirectionOptions(participant.direction, status?.id);
   state.hasRolled = true;
   state.lastRoll = { participant: actor, value, source };
-  state.movement = { participant: actor, path, index: 0 };
   log(state, `${participant.name} rolled ${value} (${sourceName}).`, 'roll');
   consumeStatus(state, 'player', actor, 'next-roll', 'by the committed roll');
-  log(state, `Route: ${participant.position} → ${path.join(' → ')}`, 'route');
-  return { ok: true, value, path, source };
+  if (value > 0 && directions.length > 1) {
+    Object.freeze(directions);
+    state.movement = { kind: 'choosing-direction', participant: actor, path: [], index: 0, value, directions };
+    return { ok: true, value, source, path: [], directionChoice: true, directions };
+  }
+  return commitMovementRoute(state, actor, value, directions[0]);
+}
+
+export function chooseMovementDirection(state, actor, direction) {
+  const movement = state.movement;
+  if (state.matchResult || state.phase !== PHASES.MOVE || state.activeParticipant !== actor || movement?.participant !== actor ||
+      movement.kind !== 'choosing-direction' || !movement.directions.includes(direction)) return reject('Choose a legal direction for the committed die roll.');
+  return commitMovementRoute(state, actor, movement.value, direction);
 }
 
 export function canTradeAtExchange(state, actor, visit) {
   const m = state.movement;
   return visit && state.exchangeVisit === visit && visit.actor === actor && state.activeParticipant === actor &&
     state.phase === PHASES.MOVE && m?.participant === actor && m.index === m.path.length &&
-    m.path.at(-1) === visit.spaceId && state.participants[actor].position === visit.spaceId;
+    (m.destination ?? m.path.at(-1)) === visit.spaceId && state.participants[actor].position === visit.spaceId;
 }
 
 export function previewExchange(state, actor, visit, trade) {
@@ -1128,32 +1264,39 @@ export function stepMovement(state) {
   if (state.matchResult || !m || state.tollObligation?.status === 'pending' || state.phase === PHASES.PENDING_DEBT) {
     return reject('No movement in progress');
   }
+  if (m.participant !== state.activeParticipant) {
+    // Earlier movement fixtures supply inactive relocations using only a path.
+    const destination = m.path.at(-1);
+    if (m.kind || !state.participants[m.participant] || !MAP.spaces[destination]) return reject('No movement in progress');
+    state.movement = null;
+    settleTransportation(state, state.activeParticipant, { participant: m.participant, to: destination }, false);
+    return { ok: true, done: true };
+  }
+  if (m.kind === 'choosing-direction') return reject('Choose a direction before continuing movement.');
   const participant = state.participants[m.participant];
   const entered = m.path[m.index] ?? participant.position;
   const tookStep = m.index < m.path.length;
-  if (tookStep) {
+  const zeroArrival = m.path.length === 0 && !m.arrived && m.kind !== 'skipped';
+  if (tookStep || zeroArrival) {
     participant.position = entered;
-    m.index++; // advance first so this arrival can never be processed twice
-    if (territoryOwner(state, entered) === m.participant && !state.commandSpaces.includes(entered)) state.commandSpaces.push(entered);
-    processArrival(state, m.participant, entered);
-  }
-  // An exhausted non-empty route (e.g. after a final Exchange visit) did not enter again.
-  if (entered === 0 && (tookStep || (m.path.length === 0 && m.participant === state.activeParticipant))) {
-    if (!tookStep) processArrival(state, m.participant, entered);
-    const matchResult = checkBaseVictory(state, m.participant);
+    m.index += Number(tookStep);
+    m.arrived = true;
+    if (tookStep && entered === m.stopSpaceId) {
+      if (m.stopReason.kind === 'snare') consumeStatus(state, 'territory', entered, 'route-entry', 'to stop movement');
+      log(state, `${m.stopReason.label} stopped ${participant.name} on space ${entered}.`, 'route');
+    }
+    const matchResult = resolveMovementArrival(state, m.participant, entered);
     if (matchResult) return { ok: true, done: true, matchResult };
   }
-  if (tookStep && m.index === m.path.length && MAP.spaces[entered].type === 'exchange' &&
-      state.phase === PHASES.MOVE && state.activeParticipant === m.participant) {
+  if (m.index < m.path.length) return { ok: true, done: false };
+  if (!m.exchangeOpened && m.kind !== 'skipped' && MAP.spaces[entered].type === 'exchange' && state.phase === PHASES.MOVE) {
+    m.exchangeOpened = true;
     state.exchangeVisit = Object.freeze({ actor: m.participant, spaceId: entered });
     return { ok: true, done: false, exchangeVisit: state.exchangeVisit };
   }
-  if (m.index >= m.path.length) {
-    state.movement = null;
-    const result = resolveLanding(state, { id: ++nextLandingId, visitor: m.participant, spaceId: entered });
-    return { ok: true, done: true, ...result };
-  }
-  return { ok: true, done: false };
+  state.movement = null;
+  const result = resolveLanding(state, { id: ++nextLandingId, visitor: m.participant, spaceId: entered });
+  return { ok: true, done: true, ...result };
 }
 
 /** End -> hand over to the next participant; the round advances after both have played. */

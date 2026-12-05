@@ -1,5 +1,6 @@
 import { canDiscard, canEndTurn, canUseSpellPhase, checkSpell, previewSpell, checkSummon, checkInvasion,
-  getLandingDecision, checkCommandSite, commandSpacesFor, previewTerritoryCommand, creatureNeighbors, previewLiquidation,
+  getLandingDecision, checkCommandSite, commandSpacesFor, previewTerritoryCommand, creatureMovementTargets,
+  activatedAbilityOptions, previewLiquidation,
   canTradeAtExchange, previewExchange, previewDebtShareSale } from './rules.js';
 import { checkEquipment } from './equipment.js';
 import { SHARE_ELEMENTS, MAX_SHARE_PURCHASE } from './shares.js';
@@ -26,6 +27,8 @@ export function* candidates(s, kind, cards, { economy, reserve, discardValue = (
   if (kind === 'discard') {
     const drawId = s.pendingDiscard?.drawId;
     for (const copy of r.hand) if (canDiscard(s, R, copy.instanceId, drawId)) yield { type: kind, ...copy };
+  } else if (kind === 'direction' && s.movement?.kind === 'choosing-direction' && s.movement.participant === R) {
+    for (const direction of s.movement.directions) yield { type: kind, direction, value: s.movement.value };
   } else if (kind === 'spell' && canUseSpellPhase(s, R)) {
     yield { type: 'pass' };
     for (const { instanceId } of r.hand) {
@@ -64,7 +67,12 @@ export function* candidates(s, kind, cards, { economy, reserve, discardValue = (
       for (let target = site.territory.level + 1; target <= 5; target++) commands.push({ kind: 'improve', spaceId, target });
       for (const target of SHARE_ELEMENTS) commands.push({ kind: 'terrain', spaceId, target });
       for (const copy of r.hand) if (cards[copy.cardId]?.kind === 'creature') commands.push({ kind: 'exchange', spaceId, target: copy.instanceId });
-      for (const target of creatureNeighbors(spaceId)) for (const kind of ['move', 'activate']) commands.push({ kind, spaceId, target });
+      for (const { id: target, ok } of creatureMovementTargets(s, R, spaceId, cards)) {
+        if (ok) commands.push({ kind: 'move', spaceId, target });
+      }
+      for (const { id: target, ok } of activatedAbilityOptions(s, R, spaceId, cards)) {
+        if (ok !== false) commands.push({ kind: 'activate', spaceId, target });
+      }
       for (const command of commands) {
         let quote = previewTerritoryCommand(s, R, command, cards);
         if (quote.ok && quote.awaitingDiscards) {

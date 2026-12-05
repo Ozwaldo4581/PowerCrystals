@@ -1,16 +1,17 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through Prompt 33D. Active ID lists record implementation separately from planned increments and source holds.",
+  "scope": "Live card coverage through Prompt 33E. Active ID lists record implementation separately from planned increments and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "ffc1668 with Prompt 33D shared statuses and rule gates",
+    "implementationBase": "fbba47a with Prompt 33E movement, arrival and command options",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
     "expansionCDefinitions": "../../assets/power-crystals-expansion-c.json",
-    "expansionDDefinitions": "../../assets/power-crystals-expansion-d.json"
+    "expansionDDefinitions": "../../assets/power-crystals-expansion-d.json",
+    "expansionEDefinitions": "../../assets/power-crystals-expansion-e.json"
   },
   "tierLabels": {
     "Existing": "Existing",
@@ -22,14 +23,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 270,
+    "currentlyPlayable": 315,
     "byTier": {
-      "Existing": 270,
+      "Existing": 315,
       "A": 0,
       "B": 2,
       "C": 1,
-      "D": 97,
-      "E": 117
+      "D": 55,
+      "E": 114
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -50,19 +51,19 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 238,
-      "ordinaryRemaining": 88,
-      "remainingTechnicalCandidates": 98
+      "ordinaryActivated": 283,
+      "ordinaryRemaining": 46,
+      "remainingTechnicalCandidates": 56
     },
     "playableByKind": {
-      "creature": 103,
+      "creature": 136,
       "item": 50,
-      "spell": 117
+      "spell": 129
     },
     "playableByRarity": {
-      "Common": 115,
-      "Uncommon": 88,
-      "Rare": 67
+      "Common": 127,
+      "Uncommon": 102,
+      "Rare": 86
     }
   },
   "increments": [
@@ -733,6 +734,59 @@
         "card_420",
         "card_439",
         "card_461"
+      ],
+      "activationStatus": "implemented",
+      "additionalOrdinaryCardIds": [
+        "card_194",
+        "card_212",
+        "card_248"
+      ],
+      "activatedOrdinaryCardIds": [
+        "card_2",
+        "card_12",
+        "card_44",
+        "card_66",
+        "card_74",
+        "card_75",
+        "card_82",
+        "card_84",
+        "card_85",
+        "card_86",
+        "card_92",
+        "card_98",
+        "card_104",
+        "card_113",
+        "card_126",
+        "card_134",
+        "card_143",
+        "card_150",
+        "card_157",
+        "card_163",
+        "card_164",
+        "card_198",
+        "card_202",
+        "card_207",
+        "card_211",
+        "card_223",
+        "card_231",
+        "card_236",
+        "card_237",
+        "card_243",
+        "card_332",
+        "card_363",
+        "card_375",
+        "card_388",
+        "card_403",
+        "card_415",
+        "card_423",
+        "card_429",
+        "card_437",
+        "card_457",
+        "card_463",
+        "card_480",
+        "card_194",
+        "card_212",
+        "card_248"
       ]
     },
     {
@@ -835,11 +889,13 @@
       "technicallySupportedRivalOnlyCardIds": [],
       "candidateNamedGeneratedCardIds": [],
       "earlierActivationCardIds": [
+        "card_212",
+        "card_248",
+        "card_329",
         "card_345",
         "card_354",
-        "card_417",
-        "card_329",
-        "card_357"
+        "card_357",
+        "card_417"
       ]
     },
     {
@@ -1005,6 +1061,7 @@
       ],
       "candidateNamedGeneratedCardIds": [],
       "earlierActivationCardIds": [
+        "card_194",
         "card_340"
       ]
     },
@@ -3828,9 +3885,10 @@
       "complexity": "Medium",
       "interactionRisk": "High",
       "currentSupport": [
+        "participant-movement.js",
+        "transportation-spells.js",
         "rules.js#commitRoll",
         "rules.js#stepMovement",
-        "rules.js#processArrival",
         "session.js"
       ],
       "requiredChanges": "Unify current-space, route, and simple transport arrival plans. Resolve each destination once, keep forced other-turn relocation separate, and use circle distance with explicit nearest ties. Skip a roll only when the card says so and keep the established Exchange access override.",
@@ -3890,16 +3948,25 @@
         "card_463",
         "card_480"
       ],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_363",
+        "card_375",
+        "card_388",
+        "card_403",
+        "card_415",
+        "card_423",
+        "card_463",
+        "card_480"
+      ]
     },
     "route-options": {
       "title": "Direction changes and bounded stops",
       "complexity": "Medium",
       "interactionRisk": "Medium",
       "currentSupport": [
-        "rules.js#traverse",
-        "rules.js#stepMovement",
+        "participant-movement.js",
         "movement-status.js",
+        "shared-status.js",
         "rival-evaluator.js"
       ],
       "requiredChanges": "Use authoritative route options for next-move reversal or direction choice and a documented in-route stop. Separate chosen direction, final roll total and persisted movement direction. Carry stop consumption and relevant status into the public state.",
@@ -3916,7 +3983,9 @@
       "affectedCardIds": [
         "card_10",
         "card_126",
-        "card_200"
+        "card_200",
+        "card_332",
+        "card_429"
       ],
       "incrementalOrdinaryCardIds": [
         "card_126"
@@ -3926,15 +3995,20 @@
         "card_126",
         "card_200"
       ],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_126",
+        "card_332",
+        "card_429"
+      ]
     },
     "command-targets": {
       "title": "Reusable targeted activations and remote commands",
       "complexity": "Medium",
       "interactionRisk": "Medium",
       "currentSupport": [
+        "activated-abilities.js",
         "rules.js#planCommand",
-        "territory-view.js#territoryCommandOptions",
+        "territory-view.js",
         "rival-candidates.js"
       ],
       "requiredChanges": "Register card-specific command costs and target kinds, reusing the bounded board, hand, movement status and economy effects. Drive options and effective command reach from a shared quote. Retain ownership, once-per-command timing and exact cash payment.",
@@ -4081,13 +4155,41 @@
         "card_439",
         "card_461"
       ],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_2",
+        "card_12",
+        "card_44",
+        "card_66",
+        "card_74",
+        "card_75",
+        "card_82",
+        "card_84",
+        "card_85",
+        "card_86",
+        "card_92",
+        "card_98",
+        "card_104",
+        "card_113",
+        "card_134",
+        "card_143",
+        "card_163",
+        "card_164",
+        "card_198",
+        "card_202",
+        "card_211",
+        "card_236",
+        "card_243",
+        "card_194",
+        "card_212",
+        "card_248"
+      ]
     },
     "territory-movement": {
       "title": "Bounded creature movement ranges",
       "complexity": "Medium",
       "interactionRisk": "High",
       "currentSupport": [
+        "creature-movement.js",
         "rules.js#planCommand",
         "combat.js#describeMovementCombat",
         "territory-view.js"
@@ -4136,7 +4238,16 @@
         "card_437",
         "card_457"
       ],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_150",
+        "card_157",
+        "card_207",
+        "card_223",
+        "card_231",
+        "card_237",
+        "card_437",
+        "card_457"
+      ]
     },
     "entry-actions": {
       "title": "Normal entry status and Quick action",
@@ -5136,7 +5247,9 @@
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
+      "supportedAbilities": [
+        "Territory status removal and shared activation targeting can supply the bounded cleansing effect."
+      ],
       "missingRequirements": [
         "Add a 50 C targeted activation to clear the target territory status slot, including cleansing exceptions.",
         "Add explicit Destroy Item and Steal Item protection at the pre-combat conflict step, including self-protecting current equipment and downstream displaced effects."
@@ -5158,25 +5271,20 @@
       "name": "Iron Dragon",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike and existing physical immunity response.",
-        "Force Bolt supplies the single-creature damage and vacancy-reset pattern.",
-        "Existing item category restrictions for Weapon, Armor."
+        "First strike / Damage immunity: Neutral / Activated ability (70 C): Deals 30 damage to target Neutral creature.",
+        "Deployment discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Parameterize physical immunity to Neutral attackers.",
-        "Add 70 C activation for 30 persistent damage to one eligible Neutral creature, with legal target, health protection, death, and vacancy checks shared with spell damage.",
-        "Choose and commit 1 other hand card(s) with the crystal cost on summon, landing invasion, and hand exchange. Preview the actual sacrifice; Creature assist ignores the deployment discard."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
@@ -5184,11 +5292,18 @@
         "board-effects",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_3",
@@ -5440,11 +5555,12 @@
       },
       "supportedAbilities": [
         "Living Flame proves the channel for a paid one-per-turn creature activation.",
-        "Existing item category restrictions for Weapon, Armor."
+        "Existing item category restrictions for Weapon, Armor.",
+        "Shared direction choices, committed route tracing, continuing direction restoration and public forecasts."
       ],
       "missingRequirements": [
         "Grant the documented one immediate Quick action after a qualifying hand placement, exchange or hand-invasion capture.",
-        "For 30 C target a player to choose clockwise or counterclockwise on their next move; integrate selection, reversible route tracing, direction restoration, arrival order, and public Rival forecasts."
+        "Register the 30 C activation to apply the existing next-roll direction choice to a legal target player."
       ],
       "implementationGroups": [
         "register",
@@ -5455,7 +5571,7 @@
       ],
       "recommendedGroup": "entry-actions",
       "targetDependencies": [],
-      "notes": "Quick action, the next-movement direction selector and targeted activation are all first-wave dependencies.",
+      "notes": "Quick action and the card-specific activation binding remain in Increment 7.",
       "technicalIncrement": 7,
       "initialExpansionCandidate": true,
       "proposedOrdinaryIncrement": 7
@@ -5501,32 +5617,37 @@
       "name": "Market Doll",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Current four-element share market and structural price calculations."
+        "Activated ability (70 C): Lowers the value of all elemental shares by 20%."
       ],
-      "missingRequirements": [
-        "Add a 70 C activation lowering each current elemental share price by 20%, round down and clamp to 1 C. Persist each adjustment against the structural component and immediately revalue both holdings, dividend and liquidation previews."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Reuse the first-wave share adjustment path across the four ordinary elements, with the documented price floor.",
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_13",
@@ -6567,33 +6688,38 @@
       "name": "Land Wraith",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Ownership is derived from the currently occupying creature."
+        "Activated ability (80 C): Steals target level 1 enemy territory, then is destroyed."
       ],
-      "missingRequirements": [
-        "For 80 C take a legal level-1 enemy territory through the ownership-transfer mechanic, preserving any existing territory status as specified for ownership transfer, then independently destroy the source. Settle board, chain, occupancy and death consequences in order."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "destruction-record",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Use the same ownership-only transfer and source destruction required by the other first-wave board effects.",
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_45",
@@ -7439,23 +7565,20 @@
       "name": "Ember Shell",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive: no normal Move or invasion from hand.",
-        "Forbidden equipment categories: Scroll."
+        "Defensive / Activated ability (50 C): Casts Half Toll on target land.",
+        "Owned territory requirements: 1 Fire."
       ],
-      "missingRequirements": [
-        "For 50 C, apply persistent Half Toll to a legal target territory. Use the normal status replacement and protection rules and multiply that territory’s toll by 0.5 before rounding.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Fire territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -7463,11 +7586,18 @@
         "state-guards",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_67",
@@ -7720,60 +7850,74 @@
       "name": "Door Spirit",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "For 70 C, apply persistent Land Ward to a legal territory. This blocks single-target selection of the land/creature by spells and activations, except explicit status cleansing; area application still works."
+      "supportedAbilities": [
+        "Activated ability (70 C): Adds Land Ward to target territory."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "state-guards",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_75",
       "name": "Hearth Spirit",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "For 30 C, apply persistent Life Ward to a legal target territory. Block direct Health or Max Health changes by spells/activations, including healing. Do not block temporary combat modifiers or combat damage."
+      "supportedAbilities": [
+        "Activated ability (30 C): Adds Life Ward to target territory."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "state-guards",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_76",
@@ -7971,20 +8115,20 @@
       "name": "Ash Imp",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "For 50 C, choose target player and a tied most-numerous share type where applicable. Destroy floor(40% × units) in that one type without compensation; then destroy Ash Imp. Select ties by the effect controller and record the source’s noncombat self-destruction.",
-        "Deployment prerequisite: discard 1 other hand card. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
+      "supportedAbilities": [
+        "Activated ability (50 C): Reduces target player's most numerous elemental share by 40%, then is destroyed.",
+        "Deployment discards: 1 other hand card(s), chosen by the controller."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -7992,11 +8136,18 @@
         "destruction-record",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_83",
@@ -8033,23 +8184,21 @@
       "name": "Pyre King",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden deployment and movement terrain: Air."
+        "Activated ability (30 C): User gains (number of creatures destroyed thus far x50) crystals, then number is reset. / Combat modifier: Attack+10 to Fire+Earth creatures.",
+        "Owned territory requirements: 2 Fire.",
+        "Deployment discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "For 30 C, grant 50 C × the shared current destruction count, then atomically reset that count. Include spell, activation and combat deaths including committed invaders; exclude card-zone discards, transformation, retreat and voluntary release.",
-        "While deployed, grant other qualifying Fire-or-Earth battle creatures +10 Attack from this source, once for a dual match. Use the preparation snapshot.",
-        "Deployment prerequisite: own at least 2 distinct ordinary Fire territories and discard 1 other hand card. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -8057,78 +8206,97 @@
         "destruction-record",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_85",
       "name": "Ember Fiend",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
-        "ordinaryRewardsWhenEnabled": true,
-        "playerDeckWhenEnabled": true,
-        "rivalStartingDeckWhenEnabled": true,
-        "requiresExplicitRivalRecipe": false
-      },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "For 60 C, deal 20 persistent Health damage to a legal target creature. Reuse map damage and defeat cleanup, with general creature targeting rather than Force Bolt’s enemy-only target filter.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Fire territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
-      "implementationGroups": [
-        "register",
-        "play-costs",
-        "state-guards",
-        "command-targets"
-      ],
-      "recommendedGroup": "command-targets",
-      "targetDependencies": [],
-      "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
-    },
-    {
-      "id": "card_86",
-      "name": "Queen Bee",
-      "kind": "creature",
-      "rarity": "Rare",
-      "tier": "D",
-      "availability": {
-        "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Scroll."
+        "Activated ability (60 C): Deals 20 damage to target creature.",
+        "Owned territory requirements: 1 Fire."
       ],
-      "missingRequirements": [
-        "For 20 C, generate Killer Bee (card_87) in controller’s hand without collection ownership or a deck-copy limit. Handle full-hand placement/discard according to GDD creation rules; require card_87’s counted stat effect to be playable.",
-        "Deployment prerequisite: discard 1 other hand card. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
+      "missingRequirements": [],
+      "implementationGroups": [
+        "register",
+        "play-costs",
+        "state-guards",
+        "command-targets"
       ],
+      "recommendedGroup": null,
+      "targetDependencies": [],
+      "technicalIncrement": 6,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
+    },
+    {
+      "id": "card_86",
+      "name": "Queen Bee",
+      "kind": "creature",
+      "rarity": "Rare",
+      "tier": "Existing",
+      "availability": {
+        "classification": "ordinary",
+        "enabledNow": true,
+        "ordinaryRewardsWhenEnabled": true,
+        "playerDeckWhenEnabled": true,
+        "rivalStartingDeckWhenEnabled": true,
+        "requiresExplicitRivalRecipe": false
+      },
+      "supportedAbilities": [
+        "Activated ability (20 C): Adds Killer Bee to user's hand.",
+        "Deployment discards: 1 other hand card(s), chosen by the controller."
+      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "simple-creation",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_87"
       ],
       "notes": "Killer Bee card_87 is enabled by first-wave snapshot formulas. This creates an ordinary card copy, not a new form.",
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_87",
@@ -8303,22 +8471,20 @@
       "name": "Cinder Drake",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Scroll."
+        "Activated ability (100 C): Deals 10 damage to all Neutral+Water+Earth+Air creatures.",
+        "Owned territory requirements: 2 Fire."
       ],
-      "missingRequirements": [
-        "For 100 C, deal 10 persistent damage simultaneously to all deployed creatures with Neutral, Water, Earth or Air affinity. A dual match is affected once, including Fire dual-affinities with an eligible second affinity. Follow standard mass targeting protections and ascending-space death order.",
-        "Deployment prerequisite: own at least 2 distinct ordinary Fire territories. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -8326,11 +8492,18 @@
         "state-guards",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_93",
@@ -8495,31 +8668,36 @@
       "name": "Storyteller",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Creature assist: one eligible creature contributes its printed Attack and Max Health for its crystal cost."
+        "Creature assist / Activated ability (30 C): Clears all players of status effects."
       ],
-      "missingRequirements": [
-        "For 30 C, clear both participants’ player statuses. Do not clear territory or area statuses. Apply as explicit status cleansing, without granting Extra cast."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_99",
@@ -8746,34 +8924,38 @@
       "name": "River Beast",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden deployment and movement terrain: Fire.",
-        "Forbidden equipment categories: Scroll."
+        "Activated ability (80 C): Transforms target territory belonging to user into a Water land.",
+        "Owned territory requirements: 1 Water."
       ],
-      "missingRequirements": [
-        "For 80 C, convert a legal target territory owned by the controller to Water. The target need not be River Beast’s territory. Recompute chains and share structural pricing without paying the ordinary change-terrain command cost or evicting the existing occupant.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Water territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "board-effects",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_105",
@@ -9042,33 +9224,38 @@
       "name": "Page Moth",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Scroll."
+        "Activated ability (40 C): User chooses a card from target enemy player's hand and destroys it.",
+        "Owned territory requirements: 1 Water."
       ],
-      "missingRequirements": [
-        "For 40 C, select and destroy any card in the enemy player’s hand, including creatures. Reuse the Shatter-style visible hand choice but use Page Moth’s own cost, target filter and territory-action timing with no Extra cast.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Water territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "hand-effects",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_114",
@@ -9261,7 +9448,9 @@
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
+      "supportedAbilities": [
+        "The shared draw operation uses only the current pile."
+      ],
       "missingRequirements": [
         "For 40 C, optionally draw one card from current pile via a territory activation. The choice is unavailable with a full hand, and an effect draw does not refill an empty pile.",
         "On confirmed combat defeat, draw one from current pile for Oracle’s owner. Reuse the hand-limit flow for an overflow discard even if the recipient is defending out of turn."
@@ -9425,7 +9614,8 @@
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden deployment and movement terrain: Fire."
+        "Forbidden deployment and movement terrain: Fire.",
+        "Activation quotes already support territory status applications and shared protections."
       ],
       "missingRequirements": [
         "For 50 C, apply persistent Paralysis to a legal target creature. Prevent attack, equipment selection, activation and ordinary creature combat abilities; retain the specified structural targeting, entry Status and Quick action exceptions, and external auras.",
@@ -9485,32 +9675,37 @@
       "name": "Water Horse",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Scroll."
+        "Stops all passing players other than user when placed on a Water land.",
+        "Owned territory requirements: 1 Water."
       ],
-      "missingRequirements": [
-        "While occupying Water land, stop opposing player token movement on first entry at this territory, consuming the remaining path and resolving the ordinary landing decision once. Do not stop the controller’s own movement. Keep the actual stopped route authoritative for animation and Rival projections.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Water territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "route-options"
       ],
-      "recommendedGroup": "route-options",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "route-options",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_127",
@@ -9526,10 +9721,12 @@
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
+      "supportedAbilities": [
+        "Long March already extends normal movement to any legal vacant territory and clears when the creature moves."
+      ],
       "missingRequirements": [
-        "On qualifying normal hand summon, exchange or successful hand invasion, apply Long March to Snake Witch’s occupied territory. Permit a normal paid/eligible command to move to any legal vacant board space with no extra action; status clears under normal movement rules.",
-        "For 40 C, reduce a legally targeted creature’s permanent Attack by 20, floored at zero."
+        "Apply Long March on qualifying normal placement, exchange and hand-invasion capture.",
+        "Register the 40 C activation using the protected permanent Attack reduction operation."
       ],
       "implementationGroups": [
         "register",
@@ -9755,31 +9952,37 @@
       "name": "Shaman",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "For 50 C, clear all creature/territory statuses on Crystal Circuit without clearing player or area slots. Treat removal as explicit cleansing, not a targeted status application.",
-        "Apply unconditional 1.5× Scroll Critical Hit to numerical scroll attacks at most once."
+      "supportedAbilities": [
+        "Scroll Critical Hit / Activated ability (50 C): Removes status effects from all creatures (territories)."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads",
         "status-slots",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_135",
@@ -10055,33 +10258,36 @@
       "name": "Swamp Hexer",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive: no normal Move or invasion from hand.",
-        "Forbidden deployment and movement terrain: Fire.",
-        "Forbidden equipment categories: Weapon, Scroll."
+        "Defensive / Activated ability (50 C): Adds Roll 0 to target player."
       ],
-      "missingRequirements": [
-        "For 50 C, give a legal target player Roll 0, replacing their next actual die result with zero. A skipped roll does not consume it. Resolve the current space exactly once with appropriate arrival and landing consequences; preserve the existing landing-only Exchange override."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "movement-arrival",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_144",
@@ -10290,30 +10496,36 @@
       "name": "Lynx",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Enumerate any legal vacant land on the one circuit alongside normal movement; preserve actual movement restrictions and origin cleanup.",
-        "Deny single-target spells or activated ability selection of Lynx; area effects and legal creature movement remain possible."
+      "supportedAbilities": [
+        "Can move to any vacant land within the area. / Cannot be targeted by spells or activated abilities."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "state-guards",
         "territory-movement"
       ],
-      "recommendedGroup": "territory-movement",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "territory-movement",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_151",
@@ -10531,30 +10743,35 @@
       "name": "Grove Nymph",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Creature assist"
+        "Creature assist / Can move to any vacant Earth land within the area."
       ],
-      "missingRequirements": [
-        "As a normal command, add any legal vacant Earth land on the one circuit to its destinations; retain printed Air ban, reservation and movement costs."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "territory-movement"
       ],
-      "recommendedGroup": "territory-movement",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "territory-movement",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_158",
@@ -10721,23 +10938,20 @@
       "name": "Stone Dragon",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike"
+        "First strike / Damage immunity: Earth / Activated ability (80 C): Deals 30 damage to target Fire or Air creature.",
+        "Owned territory requirements: 2 Earth."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 2 Earth territories. Preserve the separate Creature assist rules.",
-        "Negate physical attacks from Earth creatures.",
-        "Activated ability for 80 C: deal 30 persistent Health damage to one selectable Fire or Air creature; apply target/protection rules and ordinary outside-combat death."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
@@ -10745,42 +10959,54 @@
         "board-effects",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_164",
       "name": "Herbalist",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Regenerates"
+        "Regenerates / Activated ability (20 C): Recovers target creature's Health by 30."
       ],
-      "missingRequirements": [
-        "Activated ability for 20 C: restore up to 30 persistent Health to a selectable creature, capped at its Max Health and subject to Health-change protection."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_165",
@@ -10796,7 +11022,9 @@
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
+      "supportedAbilities": [
+        "The Remote command status and next-complete-turn clock are shared."
+      ],
       "missingRequirements": [
         "Grant one eligible same-land quick command after hand deployment, exchange or qualifying capture.",
         "Activated ability for 50 C: apply Remote command to its controller through their next complete turn; enables remote eligible sites for their ordinary command and adds no command."
@@ -10922,7 +11150,9 @@
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
+      "supportedAbilities": [
+        "The shared direct board effect can increase permanent Max Health and current Health with the documented cap and protections."
+      ],
       "missingRequirements": [
         "Grant one eligible same-land quick command on normal placement.",
         "Activated ability for 40 C: raise one selectable creature's Max Health by 10 up to 100, and raise current Health by the actual capped increase; respect Health-change protections."
@@ -11250,7 +11480,8 @@
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Ordinary terrain-change mutation and derived chain/economy"
+        "Ordinary terrain-change mutation and derived chain/economy",
+        "River Beast uses the owned-territory activation pattern for an elemental conversion."
       ],
       "missingRequirements": [
         "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory. Preserve the separate Creature assist rules.",
@@ -11722,20 +11953,21 @@
       "name": "Cutthroat",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory and discard 1 additional hand card. Preserve the separate Creature assist rules.",
-        "Activated ability for 80 C: destroy a selectable target with permanent Max Health minus current permanent Health ≥20, then return the user as a fresh card to its controller's hand; handle vacated territory, explicit destruction and overflow."
+      "supportedAbilities": [
+        "Activated ability (80 C): Destroys target creature if it has taken damage of 20 or more, then returns to user's hand.",
+        "Owned territory requirements: 1 Air.",
+        "Deployment discards: 1 other hand card(s), chosen by the controller."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -11743,11 +11975,18 @@
         "combat-events",
         "advanced-zones"
       ],
-      "recommendedGroup": "advanced-zones",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 12,
+      "technicalIncrement": 6,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 12
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "E",
+        "auditIncrement": 12
+      }
     },
     {
       "id": "card_195",
@@ -11846,32 +12085,36 @@
       "name": "Cloud Tinker",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Shatter's public hand-card enumeration and single-card destruction",
-        "Existing draw and card-zone primitives"
+        "Activated ability (20 C): User chooses a card from target player's hand and destroys it. Target player draws a new card."
       ],
-      "missingRequirements": [
-        "Activated ability for 20 C: choose any card from either targeted player's hand, destroy it, and have that player attempt one draw from the current pile. No mid-effect refill; avoid revealing unseen draw order to Rival previews."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_199",
@@ -11920,11 +12163,11 @@
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive"
+        "Defensive",
+        "Shared extra deployment discard and the Snare stop, consumption and expiry rules."
       ],
       "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: discard 1 additional hand card. Preserve the separate Creature assist rules.",
-        "Apply Snare upon normal hand summon, exchange or qualifying capture. The first moving player entering the land stops and consumes the status; otherwise expire after two rounds on the central clock. Verify path income, final landing and AI previews use the truncated route."
+        "Apply the registered Snare status upon normal hand summon, exchange or qualifying capture."
       ],
       "implementationGroups": [
         "register",
@@ -11974,32 +12217,36 @@
       "name": "Bolt Tower",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive",
-        "Force Bolt's persistent Health damage and vacancy cleanup"
+        "Defensive / Activated ability (30 C): Deals 10 damage to target creature."
       ],
-      "missingRequirements": [
-        "Activated ability for 30 C: deal 10 persistent damage to a selectable creature. Respect target protections and shared death handling, with no printed enemy-only restriction."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_203",
@@ -12138,32 +12385,36 @@
       "name": "Sky Llama",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Roll 6 effect, replacement and next-roll expiry"
+        "Activated ability (30 C): Adds Roll 6 to target player. / Able to move to any vacant Air land in the area."
       ],
-      "missingRequirements": [
-        "Activated ability for 30 C: choose a player and apply existing one-roll Roll 6 status.",
-        "Its normal movement command can reach any legal vacant Air territory."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "command-targets",
         "territory-movement"
       ],
-      "recommendedGroup": "territory-movement",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "territory-movement",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_208",
@@ -12264,23 +12515,20 @@
       "name": "Storm Dragon",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike"
+        "First strike / Damage immunity: Air / Activated ability (80 C): Deals 30 damage to target Water or Earth creature.",
+        "Owned territory requirements: 2 Air."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 2 Air territories. Preserve the separate Creature assist rules.",
-        "Negate physical Air attacks.",
-        "Activated ability for 80 C: deal 30 persistent Health damage to one selectable Water or Earth creature."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
@@ -12288,32 +12536,39 @@
         "board-effects",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_212",
       "name": "Storm Lord",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 2 Air territories and discard 1 additional hand card. Preserve the separate Creature assist rules.",
-        "Activated ability for 60 C: enemy owes 5 C per elemental share unit owned, independent of share price; route shortfall through ordinary compulsory debt with no creditor.",
-        "While deployed, grant another deployed Water or Air combatant temporary Attack +10 at setup."
+      "supportedAbilities": [
+        "Activated ability (60 C): Target enemy player loses (number of elemental shares owned x5) crystals. / Combat modifier: Attack+10 to Water+Air creatures.",
+        "Owned territory requirements: 2 Air.",
+        "Deployment discards: 1 other hand card(s), chosen by the controller."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -12321,11 +12576,18 @@
         "command-targets",
         "advanced-economy"
       ],
-      "recommendedGroup": "advanced-economy",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 9,
+      "technicalIncrement": 6,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 9
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "E",
+        "auditIncrement": 9
+      }
     },
     {
       "id": "card_213",
@@ -12671,33 +12933,38 @@
       "name": "Wind Steed",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing movement invasion and territory reservation"
+        "Activated ability (60 C): Moves target creature belonging to user 2 spaces.",
+        "Owned territory requirements: 1 Air."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory. Preserve the separate Creature assist rules.",
-        "Activated ability for 60 C: choose an owned creature and move it two circuit edges. Special spaces count toward distance but cannot be endpoints. Apply normal destination, terrain and invasion restrictions, source cost, origin clearing and remote-combat settlement."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "command-targets",
         "territory-movement"
       ],
-      "recommendedGroup": "territory-movement",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "territory-movement",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_224",
@@ -12941,33 +13208,36 @@
       "name": "Raven Monk",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike",
-        "Existing remote movement invasion settlement"
+        "First strike / Scroll Critical Hit / Can move to any opponent-owned Air land in the area."
       ],
-      "missingRequirements": [
-        "Grant one 1.5× numerical scroll Critical Hit multiplier.",
-        "Normal movement can invade legal opponent-owned Air territory anywhere in the area, retaining movement/invasion restrictions and no landing toll when the token is elsewhere."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads",
         "territory-movement"
       ],
-      "recommendedGroup": "territory-movement",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "territory-movement",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_232",
@@ -13114,61 +13384,72 @@
       "name": "Hexer",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
-        "ordinaryRewardsWhenEnabled": true,
-        "playerDeckWhenEnabled": true,
-        "rivalStartingDeckWhenEnabled": true,
-        "requiresExplicitRivalRecipe": false
-      },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Grant one 1.5× numerical scroll Critical Hit multiplier.",
-        "Activated ability for 30 C: steal 20 C per spell/item in enemy hand, capped at its spendable wallet with no liquidation. Pay the activation first."
-      ],
-      "implementationGroups": [
-        "register",
-        "attack-payloads",
-        "economy-effects",
-        "command-targets"
-      ],
-      "recommendedGroup": "command-targets",
-      "targetDependencies": [],
-      "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
-    },
-    {
-      "id": "card_237",
-      "name": "Sky Wyvern",
-      "kind": "creature",
-      "rarity": "Uncommon",
-      "tier": "D",
-      "availability": {
-        "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike"
+        "Activated ability (30 C): Steals (number of spell and item cards in target enemy player's hand x20) crystals. / Scroll Critical Hit"
       ],
-      "missingRequirements": [
-        "As a normal command, add any legal vacant Air land on the circuit to existing adjacent destinations; retain normal movement restrictions and printed Earth terrain ban."
+      "missingRequirements": [],
+      "implementationGroups": [
+        "register",
+        "attack-payloads",
+        "economy-effects",
+        "command-targets"
       ],
+      "recommendedGroup": null,
+      "targetDependencies": [],
+      "technicalIncrement": 6,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
+    },
+    {
+      "id": "card_237",
+      "name": "Sky Wyvern",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "tier": "Existing",
+      "availability": {
+        "classification": "ordinary",
+        "enabledNow": true,
+        "ordinaryRewardsWhenEnabled": true,
+        "playerDeckWhenEnabled": true,
+        "rivalStartingDeckWhenEnabled": true,
+        "requiresExplicitRivalRecipe": false
+      },
+      "supportedAbilities": [
+        "First strike / Can move to any vacant Air land in the area."
+      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "territory-movement"
       ],
-      "recommendedGroup": "territory-movement",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "territory-movement",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_238",
@@ -13389,24 +13670,20 @@
       "name": "Forge Giant",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike, existing territory upgrade preview and command cost commitment.",
-        "Existing item category restrictions for Scroll."
+        "First strike / Activated ability (200 C): Raises target level 1 territory to level 3.",
+        "Owned territory requirements: 1 Earth, 1 Air."
       ],
-      "missingRequirements": [
-        "For 200 C choose one applicable level-1 territory and raise it to level 3. Apply the documented level protection and include chain, toll, share-value, and legal-target previews with Rival support.",
-        "Count 1 Earth, 1 Air distinct owned ordinary territories at summon, landing invasion, and hand exchange. Preview and commit through the same eligibility check; a Creature assist ignores this deployment condition.",
-        "Use dual affinities in shared predicates and defender terrain qualification (Earth or Air). Count once in a combined OR test and compare complete sets for exact same-element rules."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -13414,11 +13691,18 @@
         "board-effects",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_244",
@@ -13572,25 +13856,20 @@
       "name": "Rune Mage",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Current movement statuses establish the one player-status slot and numeric scroll critical has a separate response."
+        "Cannot be targeted by spells or activated abilities. / Activated ability (60 C): Adds Spell Guard to target player. / Scroll Critical Hit",
+        "Owned territory requirements: 1 Fire, 1 Water."
       ],
-      "missingRequirements": [
-        "Reject single-target spells and activations against this creature.",
-        "For 60 C apply Spell Guard to a target player, replacing their status and intercepting the next eligible single-target spell or activation, even if beneficial. Exempt explicit cleansing and area effects.",
-        "Grant unqualified Scroll Critical Hit without multiplying two identical critical sources.",
-        "Count 1 Fire, 1 Water distinct owned ordinary territories at summon, landing invasion, and hand exchange. Preview and commit through the same eligibility check; a Creature assist ignores this deployment condition.",
-        "Use dual affinities in shared predicates and defender terrain qualification (Fire or Water). Count once in a combined OR test and compare complete sets for exact same-element rules."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -13600,11 +13879,18 @@
         "command-targets",
         "cost-modifiers"
       ],
-      "recommendedGroup": "cost-modifiers",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 9,
+      "technicalIncrement": 6,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 9
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "command-targets",
+        "auditTier": "E",
+        "auditIncrement": 9
+      }
     },
     {
       "id": "card_249",
@@ -16293,31 +16579,37 @@
       "name": "Reverse Step",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Movement status replacement and next-roll consumption, stepwise entry, lap income and landing rules already exist."
+        "Target player moves backward instead of forward upon rolling the die."
       ],
-      "missingRequirements": [
-        "Parameterize route direction for a single actual roll; traverse the circuit in reverse relative to the token's continuing direction, keep checkpoints and payable arrivals, and restore continuing direction without consuming on a roll-skipping teleport. Update Rival route projections."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
-        "movement-arrival"
+        "movement-arrival",
+        "route-options"
       ],
-      "recommendedGroup": "movement-arrival",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "route-options",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_333",
@@ -16612,10 +16904,11 @@
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Normal creature movement handles legal destinations, vacating origin, and movement combat; seeded shuffle and fresh instances already exist."
+        "Normal creature movement handles legal destinations, vacating origin, and movement combat; seeded shuffle and fresh instances already exist.",
+        "Wind Steed verifies exactly two circuit edges, including an intermediate special space, with normal movement combat settlement."
       ],
       "missingRequirements": [
-        "Choose the caster's legal mover and a legal land exactly two circuit edges away, even across a special space. Support any resulting invasion as movement combat with no token toll and a spell-phase continuation. Return the actual spell instance uniformly among N+1 current draw-pile positions instead of spending it."
+        "Use spell-phase selection to choose the caster’s mover and legal destination. Resume the spell continuation after movement combat and return the committed spell instance to a uniform draw-pile position."
       ],
       "implementationGroups": [
         "register",
@@ -17359,30 +17652,35 @@
       "name": "Vacant Jump",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Circuit indexing, ordinary landing, Exchange visits and board-action resolution already exist."
+        "Transports user to nearest vacant land within the area. User cannot roll the die this turn."
       ],
-      "missingRequirements": [
-        "Select the nearest legal vacant normal land by circuit distance, excluding current space; let the caster choose among ties. Teleport during resolution, skip the roll and crossed-space effects, keep any unconsumed roll status, and proceed to one normal landing/board action."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "movement-arrival"
       ],
-      "recommendedGroup": "movement-arrival",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "movement-arrival",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_364",
@@ -17767,30 +18065,35 @@
       "name": "Earth Jump",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Terrain is public and circuit landing already handles owned, vacant and opposing land."
+        "Transports user to nearest Earth land within the area. User cannot roll the die this turn."
       ],
-      "missingRequirements": [
-        "Choose a nearest Earth land by circuit-edge distance excluding the current space, with caster choice among ties; resolve the teleport during casting, visit only its destination and skip the roll without skipping the normal landing action."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "movement-arrival"
       ],
-      "recommendedGroup": "movement-arrival",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "movement-arrival",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_376",
@@ -18221,30 +18524,35 @@
       "name": "Roll 0",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing next-roll statuses support a fixed final value; stepMovement already has a Base zero-path special case."
+        "Target player's next die roll yields a 0."
       ],
-      "missingRequirements": [
-        "Accept zero in traverse and process the standing space exactly once for arrival, including checkpoints, Exchange, eligible owned-land commands, enemy landing and Base/victory. Consume the actual roll status and make zero-path scoring and presentation work for both participants."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "movement-arrival"
       ],
-      "recommendedGroup": "movement-arrival",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "movement-arrival",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_389",
@@ -18711,30 +19019,35 @@
       "name": "Water Jump",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Circuit-edge distance and ordinary landings are already established; territory Water is public."
+        "Transports user to nearest Water land within the area. User cannot roll the die this turn."
       ],
-      "missingRequirements": [
-        "Find the nearest Water land other than current space and let the caster pick tied candidates; teleport with no intermediate entry, skip the roll and retain the ordinary landing/board action."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "movement-arrival"
       ],
-      "recommendedGroup": "movement-arrival",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "movement-arrival",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_404",
@@ -19113,30 +19426,35 @@
       "name": "Fire Jump",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing arrival, Exchange, Base and normal landing actions can be called for a destination."
+        "Transports user to nearest Fire land within the area. User cannot roll the die this turn."
       ],
-      "missingRequirements": [
-        "Find nearest legal Fire land by circuit-edge distance, exclude the current space where a different destination is required, and offer tied destinations. Teleport at commitment, skip normal roll, process the destination once and hand off to normal landing."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "movement-arrival"
       ],
-      "recommendedGroup": "movement-arrival",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "movement-arrival",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_416",
@@ -19381,30 +19699,35 @@
       "name": "Air Jump",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Movement and arrival already separate route, landing and ordinary board choices."
+        "Transports user to nearest Air land within the area. User cannot roll the die this turn."
       ],
-      "missingRequirements": [
-        "Select nearest legal Air land by circuit-edge distance with controller choice of ties. Resolve only its destination, skip the roll, and reuse normal landing once."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "movement-arrival"
       ],
-      "recommendedGroup": "movement-arrival",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "movement-arrival",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_424",
@@ -19581,31 +19904,37 @@
       "name": "Snare",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "A committed movement already advances one edge at a time and resolves landing at exhaustion. The player status clock supports timed expiry."
+        "Forces any player that steps onto target territory to stop. Effect ends when triggered or after 2 rounds."
       ],
-      "missingRequirements": [
-        "Apply Snare to the territory for two rounds or first traversal trigger. On the first actual entry by either token, consume the status, truncate remaining steps and resolve ordinary landing exactly once. Handle replacement and whether the stop is at the last edge."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
-        "movement-arrival"
+        "movement-arrival",
+        "route-options"
       ],
-      "recommendedGroup": "movement-arrival",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "route-options",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_430",
@@ -19861,31 +20190,36 @@
       "name": "Swap Allies",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing creature commands enforce forbidden destination terrain, keep permanent stats on moves and clear moved statuses."
+        "Exchanges creatures in 2 of user's territories. / Returns to deck"
       ],
-      "missingRequirements": [
-        "Quote an atomic pair of caster-owned occupied spaces and swap residents without changing either land level, terrain or ownership. Apply applicable movement terrain restrictions and clear moved statuses. Return the actual spell instance uniformly among the draw pile’s N+1 insertion positions without revealing the position."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects",
         "territory-movement"
       ],
-      "recommendedGroup": "territory-movement",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "territory-movement",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_438",
@@ -20553,31 +20887,36 @@
       "name": "Long March",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing creature movement checks terrain and occupancy and clears status at departure."
+        "Target creature can travel to any vacant land within the area when moving."
       ],
-      "missingRequirements": [
-        "Apply persistent Long March to extend a legal normal movement command to any legal vacant land in Crystal Circuit. Do not extend enemy invasion range or waive normal action, permissions, or Defensive."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "territory-movement"
       ],
-      "recommendedGroup": "territory-movement",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "territory-movement",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_458",
@@ -20737,10 +21076,11 @@
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Normal creature movement and movement invasion already quote adjacency, vacate origin and settle combat."
+        "Normal creature movement and movement invasion already quote adjacency, vacate origin and settle combat.",
+        "Shared movement range quotes, combat settlement and status cleanup cover ordinary adjacency."
       ],
       "missingRequirements": [
-        "Move a targeted creature one board edge to a legal endpoint, allowing spell-driven actor/controller separation. Route enemy-occupied destinations through the same invasion legality and combat without an unrelated landing toll. Preserve turn continuation, movement restrictions, statuses and settlement."
+        "Support selecting and moving another controller’s creature through a spell and resume the caster’s continuation after any movement combat."
       ],
       "implementationGroups": [
         "register",
@@ -20759,30 +21099,35 @@
       "name": "Waypoint Jump",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Base, checkpoint and Exchange special-space arrival code already exists."
+        "Transports user to nearest special land (checkpoint, temple, etc.). User cannot roll the die this turn."
       ],
-      "missingRequirements": [
-        "Choose among tied nearest legal special destinations 0, 6, 12 or 18 using circuit edges. Resolve only that destination, including a possible authorized Exchange or Base win, and skip the caster’s roll and duplicate arrival."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "movement-arrival"
       ],
-      "recommendedGroup": "movement-arrival",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "movement-arrival",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_464",
@@ -21350,32 +21695,38 @@
       "name": "Base Recall",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing Base processing, landing and inactive bankruptcy relocation provide separable primitives."
+        "Transports target player straight to base. User cannot roll the die this turn.",
+        "Spell discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Quote one additional discard and a legal target player. Caster teleport to Base can qualify for own-turn lap and victory. If targeting the opponent, move that token without either benefit and clear its until-Base status. Skip caster roll in both cases and resume the appropriate single landing."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "status-slots",
         "movement-arrival"
       ],
-      "recommendedGroup": "movement-arrival",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 6,
+      "activation": {
+        "release": "Prompt 33E",
+        "increment": 6,
+        "mechanicGroup": "movement-arrival",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_481",

@@ -1,5 +1,5 @@
 import { MAP } from './config.js';
-import { returnToDrawPile } from './direct-hand-effects.js';
+import { returnSpentToDrawPile } from './direct-hand-effects.js';
 import { applyStatus, clearStatus, makeStatus, statusDeadline, statusDefinition } from './shared-status.js';
 import { checkStatusTarget } from './status-protections.js';
 
@@ -36,10 +36,12 @@ export const STATUS_SPELLS = Object.freeze({
   card_414: apply('terrain-bond', 'creature', { extraCast: true }),
   card_419: apply('safe-haven', 'territory'),
   card_421: apply('life-ward', 'creature'),
+  card_429: apply('snare', 'territory'),
   card_439: apply('far-command', 'caster'),
   card_449: apply('summon-ban', 'opposing-player'),
   card_452: apply('gentle-chant', 'player'),
   card_455: apply('death-bounty', 'creature'),
+  card_457: apply('long-march', 'creature'),
   card_461: apply('quick-command', 'caster', { returnsToDeck: true }),
   card_469: apply('guard-chant', 'player'),
   card_471: apply('bonus-share', 'caster'),
@@ -58,6 +60,7 @@ function changeSummary(changes, state, spell, batch) {
   const definition = status && statusDefinition(status.id);
   const replaces = changes.filter(change => change.previousStatus).length;
   if (spell.cleansing) {
+    if (batch) return replaces ? `Remove ${replaces} existing ${replaces === 1 ? 'status' : 'statuses'}.` : 'No statuses to remove.';
     const previousName = statusDefinition(previousStatus?.id)?.name ?? previousStatus?.name ?? 'the status';
     return `Remove ${previousName}.${spell.returnsToDeck ? ' Return this copy to a random position in the caster’s draw pile.' : ''}`;
   }
@@ -79,7 +82,7 @@ function statusTarget(state, spell, id, label, destination, changes, details = {
     summary: changeSummary(changes, state, spell, batch) };
 }
 
-function territoryOptions(state, actor, spell, cardsById, sourceCardId, onTargetBlocked) {
+function territoryOptions(state, actor, spell, cardsById, sourceCardId, { onTargetBlocked, channel }) {
   return Object.entries(state.territories).flatMap(([key, tile]) => {
     if (!tile.owner || !tile.creature || (spell.cleansing && !tile.status)) return [];
     const id = Number(key);
@@ -88,7 +91,7 @@ function territoryOptions(state, actor, spell, cardsById, sourceCardId, onTarget
     const area = spell.scope === 'area';
     const label = `Space ${id} · ${state.participants[tile.owner].name} · ${creature?.name ?? instance.cardId}`;
     const gate = checkStatusTarget({ state, target: id, kind: spell.scope === 'territory' ? 'territory' : 'creature',
-      appliesStatus: !spell.cleansing, cleansing: spell.cleansing, area });
+      appliesStatus: !spell.cleansing, cleansing: spell.cleansing, area, channel });
     if (!gate.ok) {
       if (!area) onTargetBlocked?.(id, gate.reason, label);
       return [];
@@ -98,13 +101,14 @@ function territoryOptions(state, actor, spell, cardsById, sourceCardId, onTarget
   });
 }
 
-export function statusSpellTargets(state, actor, spell, cardsById, { instance, onTargetBlocked } = {}) {
+export function statusSpellTargets(state, actor, spell, cardsById, options = {}) {
+  const { instance } = options;
   const sourceCardId = instance.cardId;
   switch (spell.scope) {
     case 'area': {
       const changes = statusDefinition(spell.applyStatusId)?.scope === 'area'
         ? [statusChange(state, actor, spell, sourceCardId, 'area', spell.applyStatusId)]
-        : territoryOptions(state, actor, spell, cardsById, sourceCardId).flatMap(target => target.statusChanges);
+        : territoryOptions(state, actor, spell, cardsById, sourceCardId, options).flatMap(target => target.statusChanges);
       return [statusTarget(state, spell, 'area', MAP.name, { kind: 'participant', id: actor }, changes)];
     }
     case 'all-players': {
@@ -113,7 +117,7 @@ export function statusSpellTargets(state, actor, spell, cardsById, { instance, o
     }
     case 'territory':
     case 'creature':
-      return territoryOptions(state, actor, spell, cardsById, sourceCardId, onTargetBlocked);
+      return territoryOptions(state, actor, spell, cardsById, sourceCardId, options);
     default: {
       const targets = spell.scope === 'caster' ? [state.participants[actor]] : Object.values(state.participants);
       return targets.filter(({ id, status }) => (spell.scope !== 'opposing-player' || id !== actor) && (!spell.cleansing || status))
@@ -128,14 +132,6 @@ export function applyStatusSpell(state, actor, spell, target, { instance, rng, p
     if (status) applyStatus(state, status);
     else clearStatus(state, scope, id, 'by status cleansing');
   }
-  if (spell.returnsToDeck) {
-    const caster = state.participants[actor];
-    const index = caster.spent.indexOf(instance);
-    if (index >= 0) {
-      caster.spent.splice(index, 1);
-      if (project) caster.drawCount = (caster.drawCount ?? 0) + 1;
-      else returnToDrawPile(caster, instance, rng);
-    }
-  }
+  if (spell.returnsToDeck) returnSpentToDrawPile(state.participants[actor], instance, { rng, project });
   return { ok: true, summary: target.summary, statusChanges: target.statusChanges };
 }

@@ -3,6 +3,61 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 33E — Movement, arrival and command options
+
+Increment 6 enabled 45 ordinary cards. All Roll 1, Checkpoint Pass, Far Command and Quick Command shipped in Increment 5. The release includes all 42 remaining projected cards plus Cutthroat, Storm Lord and Rune Mage. Cutthroat reuses destruction and hand return. Storm Lord reuses compulsory debt and combat preparation. Rune Mage reuses Spell Guard, spell-target immunity and Scroll Critical Hit. The 315-card pool contains 136 creatures, 50 items and 129 spells, with 127 Common, 102 Uncommon and 86 Rare. [Exact roster by card ID and mechanics group](docs/CARD_IMPLEMENTATION_STATUS.md#prompt-33e-activation) · [Coverage JSON](docs/catalog/implementation-coverage.json)
+
+- Rolled routes share arrival processing with zero and direct transportation. A committed zero resolves the standing space once. A jump chooses among nearest destinations by circuit edges and skips intermediate arrivals. Casting Base Recall on the other participant relocates that token and expires applicable until-Base effects. The route records the continuing direction, temporary direction, die result and actual stopping point separately. Final landings determine Exchange access.
+- Territory commands use the same quotes for legal destinations, player previews, Rival options and commitment. Activations use the printed cost and the existing territory action. Remote command widens eligible owned territories through the same command gate. Expanded creature movement applies terrain, vacancy, ownership and invasion rules before using the existing combat path. [Movement and command rules](docs/RULES_OVERRIDES.md#movement-arrival-and-commands)
+- The original fixed recipes and profile records carry forward. Each Player victory still grants nine uniform draws with replacement from the full ordinary pool.
+
+Coal Golem and Pyre Hound retain their source holds. Timed Bounty still needs pre-strike combat source attribution. Brass Owl and Snare Beetle wait for normal-entry Quick action and Status. Cart Ride and Nudge need spell-phase movement combat. Increment 7 covers entry actions, narrow deployed-source rules and price rules. [Deferred requirements](docs/CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Next increment](docs/CARD_EXPANSION_PLAN.md#7-wire-entry-actions-global-gates-and-price-rules) · [Increment 6 completion report](docs/INCREMENT_6_COMPLETION.md)
+
+### Executed verification
+
+| Check | Passed | Failed |
+| --- | ---: | ---: |
+| Deterministic expansion tests | 965 | 0 |
+| Chromium production regression runner, 32 suites | 524 | 18 |
+| Separate layout | 23 | 3 |
+| Separate inspection | 68 | 0 |
+| Separate deployment costs | 4 | 0 |
+| Layered combat at desktop and portrait sizes | 12 | 0 |
+| Fixed-deck seeded matches, compared in Node and production Chromium | 200 | 0 |
+| Seeded matches with temporary expansion decks | 480 | 0 |
+
+Catalog validation verified the 487 master definitions, 367 indexed references, all 315 playable definitions, printed activation costs and both original recipes. The Vite 7.3.8 production build compiled 163 modules. Chromium reproduced each of the 18 known Prompt 33D regression failures and three layout failures. No uncaught page errors occurred. The existing manual checklists were outside the automated run.
+
+Production browser smoke exercised Play, pass, roll, canceling and confirming concession, and Rematch at desktop and both mobile orientations. Twelve production smoke cases exercised Roll 0, a tied Waypoint Jump with checkpoint credit, Reverse Step, remote Bolt Tower activation, expanded Lynx movement and Long March at desktop and portrait sizes. Four isolated development fixture runs exercised direction selection and a Base victory that granted nine duplicate Roll 0 cards, preserving a pre-existing saved deck and reward history through reload.
+
+The two fixed-deck batches finished at Base with 2 Player wins and 98 Rival wins at seed `20270701`, and 4 Player wins and 96 Rival wins at seed `4294967246`. Node and production Chromium agreed on every match record. Against clean Prompt 33D, 194 detailed match records matched and all 200 winners and termination reasons matched. The six differing trajectories first diverged when the Rival chose whether or which Sprint or Drag to cast.
+
+The Increment 6 expansion simulations used six temporary 50-card recipes with 24 creatures, 8 items and 18 spells each. Every recipe carried five or six new creatures and two new spells. Each batch covered all 30 directed pairings with eight matches per pairing. The seeded Player coverage policy and the production Rival evaluator used the same legal action checks.
+
+| Expansion seed | Matches | Player wins | Rival wins | Draws | New cards played by Player / Rival |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `20270701` | 240 | 3 | 237 | 0 | 45 / 45 |
+| `4294967246` | 240 | 0 | 240 | 0 | 45 / 45 |
+
+Both participants drew and played all 45 additions and fought with all 33 new creatures in both batches. Across both batches, the Player activated 26 of the 28 distinct new activation sources and the Rival activated 19. Each moved 29 distinct additions through ordinary creature commands. [Expansion simulation](scripts/simulate-expansion-e.mjs)
+
+Focused deterministic scenarios exercise all 45 additions for both participants, including the activation and movement effects autonomous play skipped. The catalog suite also verifies earning every newly playable ID, including duplicates, selecting a saved deck that contains it and dealing it without changing the production Rival recipe. [Movement scenarios](scripts/expansion-movement-arrival.test.mjs) · [Activation scenarios](scripts/expansion-activated-abilities.test.mjs) · [Creature movement scenarios](scripts/expansion-creature-movement.test.mjs) · [Catalog eligibility](scripts/expansion-catalog.test.mjs)
+
+### Increment 5 simulation investigation
+
+The clean Prompt 33D reruns reproduced 4 Player wins and 236 Rival wins at seed `20270701`, and 1 Player win and 239 Rival wins at seed `4294967246`. Six temporary 50-card recipes each carried 24 creatures, 8 items and 18 spells, including two Increment 5 creatures and six Increment 5 spells. Earlier cards filled the remaining slots. Each batch ran eight matches for each directed pair of different recipes, alternating which participant received each recipe.
+
+The seeded Player coverage policy casts a random legal spell 75% of the time, attempts a random legal invasion 72% of the time when available, prioritizes a random legal summon and samples eligible commands. The shipped Rival scores public outcomes for economy, territory and combat. In the clean fixed-deck run, the Player cast 1,629 spells, invaded 1,418 times and improved 626 territories. The Rival cast 709 spells, invaded 865 times and improved 1,345 territories. The Player entered liquidation 613 times and the Rival 116 times.
+
+| Clean Prompt 33D recipe control | Player wins | Rival wins | Draws |
+| --- | ---: | ---: | ---: |
+| Production recipes | 6 | 194 | 0 |
+| Production recipes swapped | 1 | 199 | 0 |
+| Starter recipe on both sides | 1 | 199 | 0 |
+| Rival recipe on both sides | 3 | 197 | 0 |
+
+Each control ran 200 matches. All ended at Base and passed the simulation audits. The skew persisted with identical recipes, so the two expansion batches mainly measure a coverage-oriented policy facing a competitive evaluator. These checks found no gameplay defect accounting for the result. [Simulation policy](match-simulation.js) · [Increment 5 recipe generator](scripts/simulate-expansion-d.mjs)
+
 ## Prompt 33D — Shared statuses and rule gates
 
 Increment 5 enabled 48 ordinary cards. Of the original 43 projected additions, Curse Tax shipped in Increment 4. All 42 remaining candidates are active. Six moved forward from later increments: Spell Guard, Toll Share, All Roll 1, Checkpoint Pass, Far Command and Quick Command. Scoped status slots and clocks unlocked 19 cards. Target, Health, toll, level, invasion and action gates unlocked 29. The 270-card pool contains 103 creatures, 50 items and 117 spells, with 115 Common, 88 Uncommon and 67 Rare. [Exact roster by card ID and mechanics group](docs/CARD_IMPLEMENTATION_STATUS.md#prompt-33d-activation) · [Coverage JSON](docs/catalog/implementation-coverage.json)

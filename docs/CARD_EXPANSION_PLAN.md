@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–5 are implemented. The live catalog contains 270 ordinary cards. Increment 5 enabled 42 remaining planned cards and six additional cards. Curse Tax, the 43rd original candidate, shipped in Increment 4. Continue with Increment 6 for movement, arrival and command options. [Engine audit](CARD_IMPLEMENTATION_STATUS.md) · [Machine-readable card coverage and affected IDs](catalog/implementation-coverage.json)
+Increments 1–6 are implemented. The 315-card ordinary catalog includes 45 Increment 6 additions. Four of the original 46 candidates shipped in Increment 5. Cutthroat, Storm Lord and Rune Mage moved forward from later increments. Increment 7 covers normal-entry Status, Quick action, narrow deployed-source gates and card price rules. [Actual activation roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33e-activation) · [Machine-readable card coverage and affected IDs](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–5 are implemented. The live catalog contains 270 ordinary cards. 
 
 ## Recommended increments
 
-The first five counts are ordinary card activations. Later counts are estimates that assume preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
+The first six counts record actual ordinary card activations. Later counts estimate additions after earlier releases, assuming preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -20,13 +20,13 @@ The first five counts are ordinary card activations. Later counts are estimates 
 | 3 | Expand deterministic combat preparation and attacks ✓ | 70 | 1 Rival-only, reserved |
 | 4 | Expand direct board, economy and hand effects ✓ | 66 | 2 Rival-only, reserved |
 | 5 | Add shared statuses and rule gates ✓ | 48 | — |
-| 6 | Expand move, arrival and command options | 42 | 1 Rival-only |
+| 6 | Expand move, arrival and command options ✓ | 45 | 1 Rival-only, reserved |
 | 7 | Wire entry actions, global gates and price rules | 24 | — |
 | 8 | Complete bounded combat follow-ups | 22 | — |
-| 9 | Generalize economy obligations and the card-cost lifecycle | 2 | — |
+| 9 | Generalize economy obligations and the card-cost lifecycle | 0 | — |
 | 10 | Extend the ordered combat event pipeline | 62 | 2 Rival-only |
 | 11 | Implement typed forms and replacement | 26 | 5 named forms |
-| 12 | Extend hand, deck and conditional action systems | 13 (1 source hold) | 2 Rival-only |
+| 12 | Extend hand, deck and conditional action systems | 12 (1 source hold) | 2 Rival-only |
 | 13 | Finish shared global rules and cross-system cards | 4 (1 source hold) | — |
 | 14 | Release complete general creature pools | 4 | — |
 
@@ -207,10 +207,12 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
-| Zero results and bounded transport | 15 | 10 | Medium / High | Fixed positive dice and roll duration, Single-target spell parameters |
-| Direction changes and bounded stops | 3 | 1 | Medium / Medium | Zero results and bounded transport, Scoped status slots and clocks |
-| Reusable targeted activations and remote commands | 62 | 23 | Medium / Medium | Permanent board stats and ordinary land effects, Scoped status slots and clocks, Target, Health, toll, level and invasion gates |
+| Zero results and bounded transport | 15 | 8 | Medium / High | Fixed positive dice and roll duration, Single-target spell parameters |
+| Direction changes and bounded stops | 5 | 3 | Medium / Medium | Zero results and bounded transport, Scoped status slots and clocks |
+| Reusable targeted activations and remote commands | 62 | 26 | Medium / Medium | Permanent board stats and ordinary land effects, Scoped status slots and clocks, Target, Health, toll, level and invasion gates |
 | Bounded creature movement ranges | 11 | 8 | Medium / High | Reusable targeted activations and remote commands, Zero results and bounded transport |
+
+The 42 remaining projected cards plus Cutthroat, Storm Lord and Rune Mage are active. All Roll 1, Checkpoint Pass, Far Command and Quick Command shipped in Increment 5. The route primitives also support Brass Owl's choice and Snare Beetle's status once their normal-entry dependencies are ready. [Actual activation roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33e-activation)
 
 **Zero results and bounded transport.** Unify current-space, route, and simple transport arrival plans. Resolve each destination once, keep forced other-turn relocation separate, and use circle distance with explicit nearest ties. Skip a roll only when the card says so and keep the established Exchange access override. [rules.js](../rules.js) `commitRoll` · [rules.js](../rules.js) `stepMovement` · [rules.js](../rules.js) `processArrival` · [session.js](../session.js)
 
@@ -277,8 +279,8 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
-| General debt, creditor and settlement events | 8 | 1 | High / High | Bank income, bounded theft and existing share operations, Shared destruction count and simple provenance |
-| Extended card-cost and automatic protection ordering | 5 | 1 | Medium / High | Base-expiring price and narrow global cost modifiers, Target, Health, toll, level and invasion gates |
+| General debt, creditor and settlement events | 8 | 0 | High / High | Bank income, bounded theft and existing share operations, Shared destruction count and simple provenance |
+| Extended card-cost and automatic protection ordering | 5 | 0 | Medium / High | Base-expiring price and narrow global cost modifiers, Target, Health, toll, level and invasion gates |
 
 **General debt, creditor and settlement events.** Generalize pending debt from a landing toll to explicit creditors or the bank, including area losses, combat immunity debt and post-combat compulsory effects. Queue simultaneous obligations, retain continuations and expose both to matched Rival and Player liquidations. [rules.js](../rules.js) `settleDebtCash` · [rules.js](../rules.js) `previewLiquidation` · [rules.js](../rules.js) `previewDebtShareSale` · [shares.js](../shares.js)
 
@@ -355,7 +357,7 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
 | Private inspection and ordered hidden-pile effects | 2 | 2 | High / High | Card-effect draws and renewal, Public hand operations and ordinary card return |
-| Cross-zone returns and removals | 6 | 5 | Medium / High | Private inspection and ordered hidden-pile effects, Ordered hit, death, victory and after-combat events |
+| Cross-zone returns and removals | 6 | 4 | Medium / High | Private inspection and ordered hidden-pile effects, Ordered hit, death, victory and after-combat events |
 | Spell-caused combat, displacement and structural board moves | 7 | 6 | High / High | Bounded creature movement ranges, Zero results and bounded transport, Permanent and temporary transformations |
 | Multi-step spell choices and composed effects | 1 | 0 | High / High | Spell-caused combat, displacement and structural board moves, Extended card-cost and automatic protection ordering, General debt, creditor and settlement events, Deterministic one-map batches |
 
@@ -421,7 +423,7 @@ Established landing-only Exchange access, the 5,000-point victory threshold, cur
 
 ## Complete Tier A–D list
 
-This is the original 322-card ordinary plan and all 10 entries with separate availability. Increments 1–5 are active apart from the marked holds. Early releases retain their original row below when they were part of the original Tier A–D audit. A dagger marks a source hold. [Actual activation history](CARD_IMPLEMENTATION_STATUS.md)
+This is the original 322-card ordinary plan and all 10 entries with separate availability. Increments 1–6 are active apart from the marked holds. Early releases retain their original row below when they were part of the original Tier A–D audit. A dagger marks a source hold. [Actual activation history](CARD_IMPLEMENTATION_STATUS.md)
 
 ### Increment 1 — Register direct additions
 
@@ -679,6 +681,8 @@ The original list includes Curse Tax, which shipped in Increment 4. Spell Guard,
 | `card_472` | Lap Boost | D | Spell |
 
 ### Increment 6 — Expand move, arrival and command options
+
+The table retains the original 46-card projection. All Roll 1, Checkpoint Pass, Far Command and Quick Command shipped in Increment 5. Cutthroat, Storm Lord and Rune Mage join the 42 remaining cards in the actual release. [Actual activation roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33e-activation)
 
 | ID | Card | Tier | Kind |
 | --- | --- | --- | --- |

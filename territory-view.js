@@ -1,7 +1,7 @@
-import { MAP, SPACE_TYPES } from './config.js';
+import { MAP } from './config.js';
 import { CHAIN_ELEMENTS } from './economy.js';
-import { checkCommandSite, creatureNeighbors, previewTerritoryCommand } from './rules.js';
-import { ABILITY, hasAbility, LIVING_FLAME_ACTIVATION_COST } from './combat.js';
+import { checkActivatedAbility, checkCommandSite, creatureMovementTargets, activatedAbilityOptions, previewTerritoryCommand } from './rules.js';
+import { activatedAbility } from './activated-abilities.js';
 import { cardNode as node } from './card-detail.js';
 import { checkEquipment } from './equipment.js';
 import { createDeploymentDiscardPicker } from './deployment-cost-view.js';
@@ -10,11 +10,8 @@ import { statusDefinition } from './shared-status.js';
 export function territoryCommandOptions(state, id, cardsById) {
   const tile = state.territories[id];
   const make = (value, text) => ({ value, text });
-  const destinations = creatureNeighbors(id).map((spaceId, i) => {
-    const land = state.territories[spaceId];
-    const invasion = land?.creature && land.owner === 'rival' ? ' · Invade' : '';
-    return make(spaceId, `${i ? 'Counterclockwise' : 'Clockwise'} · ${spaceId} · ${land?.element ?? SPACE_TYPES[MAP.spaces[spaceId].type].label}${invasion}`);
-  });
+  const targetOption = ({ id, label, ok, ...details }) => ({ value: id,
+    text: label + (ok === false ? ' · Unavailable' : ''), ok, ...details });
   return {
     improve: Array.from({ length: 5 - tile.level }, (_, i) => make(tile.level + i + 1, `Level ${tile.level + i + 1}`)),
     terrain: CHAIN_ELEMENTS.filter(element => element !== tile.element).map(element => make(element, element)),
@@ -22,12 +19,12 @@ export function territoryCommandOptions(state, id, cardsById) {
       const card = cardsById[cardId];
       return card?.kind === 'creature' ? [make(instanceId, `${card.name} · ${card.costCrystals} C · Hand slot ${slot + 1}`)] : [];
     }),
-    move: destinations,
-    activate: hasAbility(tile.creature.instance.cardId, ABILITY.ACTIVATED_MOVE) ? destinations : [],
+    move: creatureMovementTargets(state, 'player', id, cardsById).map(targetOption),
+    activate: activatedAbilityOptions(state, 'player', id, cardsById).map(targetOption),
   };
 }
 
-export function createTerritoryView(dialog, session, cardsById, inspector) {
+export function createTerritoryView(dialog, session, cardsById, inspector, showTargets = () => {}) {
   const heading = dialog.querySelector('#territory-title');
   const kind = dialog.querySelector('#command-kind');
   const target = dialog.querySelector('#command-target');
@@ -43,6 +40,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector) {
     selection = quote = null;
     discardPicker?.remove();
     discardPicker = null;
+    showTargets();
     if (dialog.open) dialog.close();
   }
 
@@ -71,30 +69,38 @@ export function createTerritoryView(dialog, session, cardsById, inspector) {
   }
 
   function renderQuote(option) {
-    const { id } = selection;
+    const { id, state, options } = selection;
+    const activated = kind.value === 'activate';
+    const boardTargets = option => option?.destinations ?? (option?.destination ? [option.destination] : []);
+    showTargets(options.filter(option => option.ok !== false).flatMap(boardTargets), quote?.ok ? boardTargets(option) : []);
     confirm.disabled = !quote?.ok || quote.awaitingDiscards;
-    confirm.textContent = quote?.battle ? 'Confirm movement invasion' : 'Confirm command';
+    confirm.textContent = quote?.battle ? 'Confirm movement invasion' : activated && quote?.ok ? `Activate · ${quote.cost} C` : 'Confirm command';
     details.replaceChildren();
+    if (activated) {
+      const printed = cardsById[state.territories[id].creature.instance.cardId]?.printedText;
+      if (printed) details.append(node('p', printed, 'printed-text'));
+      if (selection.blocked) details.append(node('p', selection.blocked, 'command-reason'));
+    }
     if (!quote?.ok) {
       details.append(node('p', quote?.reason ?? selection.empty, 'command-reason'));
       return;
     }
-    const { before, after, cost, description, battle } = quote;
-    const activated = kind.value === 'activate';
-    if (activated || kind.value === 'move' || kind.value === 'exchange') {
-      const status = statusDefinition(selection.state.territories[id].status?.id);
+    const { before, after, cost, description, battle, movement, summary } = quote;
+    if (movement || kind.value === 'exchange') {
+      const status = statusDefinition(state.territories[movement?.originId ?? id].status?.id);
       if (status) details.append(node('p', `${status.name} will clear when the creature ${kind.value === 'exchange' ? 'returns to your hand' : 'moves'}.`, 'command-reason'));
     }
-    if (activated && !battle) {
-      const origin = selection.state.territories[id];
-      const destination = selection.state.territories[option.value];
-      details.append(node('p', `Origin: Space ${id} · ${origin.element} · Level ${origin.level} → vacant Level 1. ` +
-        `Destination: vacant Space ${option.value} · ${destination.element} · Level ${destination.level}. ` +
-        'Living Flame keeps its current Health. Your token stays in place.', 'command-reason'));
+    if (movement && !battle) {
+      const { originId, destinationId } = movement;
+      const origin = state.territories[originId];
+      const destination = state.territories[destinationId];
+      details.append(node('p', `Origin: Space ${originId} · ${origin.element} · Level ${origin.level} → vacant Level 1. ` +
+        `Destination: vacant Space ${destinationId} · ${destination.element} · Level ${destination.level}. ` +
+        'The creature keeps its current Health. Your token stays in place.', 'command-reason'));
     }
     if (battle) {
-      const { state } = selection;
-      const origin = state.territories[id];
+      const originId = battle.originId ?? id;
+      const origin = state.territories[originId];
       const { invader, defender } = battle;
       const name = fighter => cardsById[fighter.cardId].name;
       const options = fighter => {
@@ -107,8 +113,8 @@ export function createTerritoryView(dialog, session, cardsById, inspector) {
       };
       const facts = node('dl', undefined, 'command-economy');
       for (const [label, value] of [
-        ['Origin', `Space ${id} · ${origin.element} · Level ${origin.level}`],
-        ['Value lost at origin', `${before.territories[id].value} C → 0 C`],
+        ['Origin', `Space ${originId} · ${origin.element} · Level ${origin.level}`],
+        ['Value lost at origin', `${before.territories[originId].value} C → 0 C`],
         ['Moving creature', `${name(invader)} · ATK ${invader.permanentAttack} · HP ${invader.permanentCurrentHealth}/${invader.permanentMaxHealth}`],
         ['Destination', `Space ${battle.spaceId} · ${battle.terrain} · Level ${battle.level}`],
         ['Defender', `${name(defender)} · HP ${defender.permanentCurrentHealth}/${defender.permanentMaxHealth}`],
@@ -130,10 +136,11 @@ export function createTerritoryView(dialog, session, cardsById, inspector) {
       ['Share value', change(previous.shareValue, projected.shareValue)],
       [battle ? 'Total Power after vacating' : 'Total Power', change(previous.totalPower, projected.totalPower)],
     ]) economy.append(node('dt', name), node('dd', value));
-    details.append(node('p', description[0].toUpperCase() + description.slice(1), 'command-result'), economy);
+    const result = summary ?? description;
+    details.append(node('p', result[0].toUpperCase() + result.slice(1), 'command-result'), economy);
     const prices = CHAIN_ELEMENTS.filter(element => before.market[element].price !== after.market[element].price);
     if (prices.length) details.append(node('p', `Share prices · ${prices.map(element => `${element} ${change(before.market[element].price, after.market[element].price)} C`).join(' / ')}`, 'command-chain'));
-    if (kind.value === 'terrain' || kind.value === 'move' || activated) {
+    if (kind.value === 'terrain' || movement || activated) {
       const chains = CHAIN_ELEMENTS.map(element => `${element} ${change(previous.chains[element], projected.chains[element])}`);
       details.append(node('p', `${battle ? 'Chains after vacating' : 'Chains'} · ${chains.join('  /  ')}`, 'command-chain'));
       if (battle) {
@@ -167,9 +174,16 @@ export function createTerritoryView(dialog, session, cardsById, inspector) {
     if (!selection) return;
     const { state, id } = selection;
     const options = territoryCommandOptions(state, id, cardsById)[kind.value];
-    label.textContent = { improve: 'Target level', terrain: 'New element', exchange: 'Incoming creature', move: 'Destination', activate: 'Destination' }[kind.value];
+    label.textContent = { improve: 'Target level', terrain: 'New element', exchange: 'Incoming creature', move: 'Destination', activate: 'Ability target' }[kind.value];
     selection.options = options;
-    selection.empty = kind.value === 'improve' ? 'This territory is already at level 5.' : 'You have no creatures in hand.';
+    selection.empty = { improve: 'This territory is already at level 5.', exchange: 'You have no creatures in hand.',
+      activate: 'There are no eligible targets for this ability.', move: 'There are no destinations within this creature’s range.' }[kind.value];
+    selection.blocked = '';
+    if (kind.value === 'activate') {
+      const choice = checkActivatedAbility(state, 'player', id, cardsById);
+      if (!choice.ok) selection.empty = choice.reason;
+      else selection.blocked = [...new Set(choice.blockedTargets.map(target => target.reason))].join(' ');
+    }
     target.replaceChildren(...options.map(({ text }, i) => new Option(text, String(i))));
     if (!options.length) target.add(new Option('No choices available', ''));
     target.disabled = !options.length;
@@ -203,8 +217,9 @@ export function createTerritoryView(dialog, session, cardsById, inspector) {
       const { level, element, creature } = state.territories[id];
       const activation = kind.querySelector('option[value="activate"]');
       if (activation) {
-        activation.hidden = activation.disabled = !hasAbility(creature.instance.cardId, ABILITY.ACTIVATED_MOVE);
-        activation.textContent = `Activated Ability · ${LIVING_FLAME_ACTIVATION_COST} C`;
+        const ability = activatedAbility(creature.instance.cardId);
+        activation.hidden = activation.disabled = !ability;
+        activation.textContent = ability ? `Activated Ability · ${ability.cost} C` : 'Activated Ability';
       }
       heading.textContent = `Space ${id} · ${element} · Level ${level}`;
       kind.value = 'improve';

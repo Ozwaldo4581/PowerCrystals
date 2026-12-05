@@ -14,12 +14,14 @@ const metrics = () => ({ summons: 0, improvements: 0, landingInvasions: 0, movem
 
 export function createMatchAudit(cards) {
   const stats = { player: metrics(), rival: metrics() };
-  const debts = new Map(), tolls = new Set(), encounters = new Set();
+  const debts = new Map(), tolls = new Set(), encounters = new Set(), exchanges = new WeakSet();
   const pendingBattles = [];
-  // Raise Land can increase vacant land from level one to level two.
-  const maxVacantLevel = CONFIG.territoryStartLevel + Number(Object.hasOwn(cards, 'card_361'));
+  // Raise Land and Forge Giant can improve an already-vacant territory.
+  const maxVacantLevel = Object.hasOwn(cards, 'card_243') ? 3 :
+    CONFIG.territoryStartLevel + Number(Object.hasOwn(cards, 'card_361'));
   let occupiedTerritories = new Set();
-  let logIndex = 0, battleIndex = 0, landingSerial = 0, turnActions = 0, turnsEnded = 0, endings = 0, result;
+  let logIndex = 0, battleIndex = 0, landingSerial = 0, turnActions = 0, turnLandings = 0, turnRolls = 0;
+  let turnsEnded = 0, endings = 0, result, previousExchange;
 
   function observe(s) {
     const check = requireState;
@@ -38,7 +40,8 @@ export function createMatchAudit(cards) {
         const { drawId, resumePhase } = s.pendingDiscard;
         check(s.phase === PHASES.DRAW && typeof drawId === 'string' && drawId.length > 0, `Invalid discard choice for ${side}`);
         if (resumePhase) {
-          check(p.hand.length > HAND_LIMIT && [PHASES.SPELL, PHASES.MOVE].includes(resumePhase), `Invalid card-effect overflow for ${side}`);
+          check(p.hand.length > HAND_LIMIT && [PHASES.SPELL, PHASES.MOVE, PHASES.LANDING].includes(resumePhase),
+            `Invalid card-effect overflow for ${side}`);
         } else {
           check(p.hand.length === HAND_LIMIT + 1 && s.activeParticipant === side && p.hand.some(c => c.instanceId === drawId),
             `Invalid turn-start overflow for ${side}`);
@@ -99,6 +102,14 @@ export function createMatchAudit(cards) {
       check(debt.status === (debt.remaining ? 'pending' : 'paid'), 'Toll status disagrees with balance');
       debts.set(debt.id, debt);
     }
+    if (s.exchangeVisit) {
+      const { actor, spaceId } = s.exchangeVisit;
+      check(actor === s.activeParticipant && s.phase === PHASES.MOVE && MAP.spaces[spaceId]?.type === 'exchange' &&
+        s.participants[actor].position === spaceId, 'Exchange visit is detached from the active landing');
+      check(s.exchangeVisit === previousExchange || !exchanges.has(s.exchangeVisit), 'A resolved Exchange visit reopened');
+      exchanges.add(s.exchangeVisit);
+    }
+    previousExchange = s.exchangeVisit;
     const economy = deriveEconomy(s);
     for (const p of Object.values(economy.participants)) check([p.wallet, p.ownedValue, p.shareValue, p.totalPower].every(natural), 'Invalid derived Total Power');
     for (const t of Object.values(economy.territories)) check([t.value, t.toll].every(natural), 'Invalid derived land value or toll');
@@ -108,9 +119,13 @@ export function createMatchAudit(cards) {
       const { kind, text } = s.log[logIndex];
       const side = /^(Player|Rival)\b/.exec(text)?.[1].toLowerCase();
       const profile = stats[side];
-      if (kind === 'turn') turnActions = 0;
+      if (kind === 'turn') turnActions = turnLandings = turnRolls = 0;
       if (kind === 'end') turnsEnded++;
-      if (kind === 'land') landingSerial++;
+      if (kind === 'roll') check(++turnRolls === 1, 'More than one roll committed in a turn');
+      if (kind === 'land') {
+        check(++turnLandings === 1, 'More than one landing settled in a turn');
+        landingSerial++;
+      }
       const bankruptcy = kind === 'bankruptcy' && /went bankrupt/.test(text);
       if (kind === 'toll' || (bankruptcy && /went bankrupt at space \d+/.test(text))) {
         check(landingSerial > 0 && !tolls.has(landingSerial), `Landing ${landingSerial} charged more than once`);

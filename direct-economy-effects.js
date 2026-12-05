@@ -27,9 +27,13 @@ function participantTarget(player) {
 export function economySpellTargets(state, actor, spell) {
   const participants = orderedParticipants(state);
   if (spell.scope === 'player-share') {
-    return participants.flatMap(player => SHARE_ELEMENTS.filter(element => player.shares[element] > 0).map(element => ({
-      ...participantTarget(player), id: `${player.id}/${element}`, label: `${player.name} · ${element} shares`, element,
-    })));
+    return participants.flatMap(player => {
+      const minimum = spell.operation === 'reduce-leading-shares' ?
+        Math.max(1, ...SHARE_ELEMENTS.map(element => player.shares[element])) : 1;
+      return SHARE_ELEMENTS.filter(element => player.shares[element] >= minimum).map(element => ({
+        ...participantTarget(player), id: `${player.id}/${element}`, label: `${player.name} · ${element} shares`, element,
+      }));
+    });
   }
   if (spell.scope === 'caster') return [participantTarget(state.participants[actor])];
   if (spell.scope === 'opposing-player') return participants.filter(player => player.id !== actor).map(participantTarget);
@@ -46,7 +50,7 @@ const loss = (debtor, amount) => ({ debtor, amount, creditor: null });
 const plan = (summary, changes) => ({ ok: true, summary, ...changes, commitKey: JSON.stringify(changes) });
 
 /** Pure preview and plan. A preview can include the caster's still-unpaid card cost. */
-export function previewEconomySpell(state, actor, spell, target, { cost = 0 } = {}) {
+export function previewEconomySpell(state, actor, spell, target, { cost = 0, cardsById } = {}) {
   const selected = economySpellTargets(state, actor, spell).find(option => option.id === target?.id);
   if (!selected) return reject('Choose a current legal target.');
   const affected = spell.scope === 'area' ? orderedParticipants(state) : [state.participants[selected.playerId]];
@@ -64,6 +68,21 @@ export function previewEconomySpell(state, actor, spell, target, { cost = 0 } = 
       const amount = count * price;
       return plan(`${player.name} sells all ${count} ${element} shares at ${price} C and receives ${amount} C.`,
         { sale: { playerId, element, count, price, amount } });
+    }
+    case 'reduce-leading-shares': {
+      const { playerId, element } = selected;
+      const player = state.participants[playerId];
+      const before = player.shares[element];
+      const amount = Math.floor(before * spell.numerator / spell.denominator);
+      return plan(`Destroy ${amount} of ${player.name}’s ${element} shares without compensation (${before} → ${before - amount}).`,
+        { shareReduction: { playerId, element, before, after: before - amount } });
+    }
+    case 'crystal-theft': {
+      const target = state.participants[selected.playerId];
+      const count = target.hand.filter(copy => ['item', 'spell'].includes(cardsById[copy.cardId]?.kind)).length;
+      const amount = Math.min(target.crystals, count * spell.amount);
+      return plan(`Steal ${amount} C from ${target.name} (${count} spell and item cards at ${spell.amount} C each, limited by their wallet).`,
+        { theft: { playerId: target.id, count, amount } });
     }
     case 'territory-income': {
       const gains = affected.map(player => ({ playerId: player.id, amount: ownedTerritoryCount(state, player.id) * spell.amount }));
@@ -104,8 +123,8 @@ function compulsoryPlan(state, losses) {
 }
 
 /** Called after the spell card and its price are committed by the shared spell resolver. */
-export function applyEconomySpell(state, actor, spell, target, { mandatoryLosses } = {}) {
-  const effect = previewEconomySpell(state, actor, spell, target);
+export function applyEconomySpell(state, actor, spell, target, { mandatoryLosses, cardsById } = {}) {
+  const effect = previewEconomySpell(state, actor, spell, target, { cardsById });
   if (!effect.ok) return effect;
   if (effect.losses?.length) {
     if (!mandatoryLosses) return reject('Compulsory payments are unavailable.');
@@ -118,6 +137,15 @@ export function applyEconomySpell(state, actor, spell, target, { mandatoryLosses
     const { playerId, element, amount } = effect.sale;
     state.participants[playerId].shares[element] = 0;
     grantCrystals(state, playerId, amount);
+  }
+  if (effect.shareReduction) {
+    const { playerId, element, after } = effect.shareReduction;
+    state.participants[playerId].shares[element] = after;
+  }
+  if (effect.theft) {
+    const { playerId, amount } = effect.theft;
+    state.participants[playerId].crystals -= amount;
+    grantCrystals(state, actor, amount);
   }
   if (effect.checkpointPass) {
     const { playerId, after } = effect.checkpointPass;

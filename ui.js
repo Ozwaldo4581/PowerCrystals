@@ -170,6 +170,10 @@ export function renderTurn(el, state) {
     needs = decision.ok && !decision.toll ? 'Enemy territory · No toll due' : 'Enemy territory: Invade or Pay Toll';
   }
   else if (state.exchangeVisit) needs = state.exchangeVisit.actor === 'player' ? 'Exchange: trade or pass' : 'Rival is considering a trade';
+  else if (state.movement?.kind === 'choosing-direction') needs = active.id === 'player' ? 'Choose your movement direction' : 'Rival is choosing a route';
+  else if (state.movement?.kind === 'transport') needs = 'Resolving transportation landing…';
+  else if (state.movement?.kind === 'skipped') needs = 'Die roll skipped';
+  else if (state.movement?.kind === 'route' && state.movement.path.length === 0) needs = 'Resolving current space…';
   else if (state.movement) needs = 'Moving…';
   else if (state.pendingDiscard?.actor === 'player') needs = `Click a creature or use Select below another card, then confirm discard (${state.participants.player.hand.length}/6).`;
   else if (state.pendingDiscard?.actor === 'rival') needs = 'Rival is choosing a discard';
@@ -344,7 +348,7 @@ export function renderInspector(el, state, cardsById, onCommands) {
     if (space.type === 'exchange') {
       const { market } = deriveEconomy(state);
       group('Share prices', CHAIN_ELEMENTS.map(element => [element, `${market[element].price} C`]));
-      el.append(node('p', 'Buy or sell once when you pass or land here on your turn. Trading uses no board action; landing grants no global commands.', 'hint'));
+      el.append(node('p', 'Land here on your turn to buy or sell once. Trading uses no board action.', 'hint'));
     }
     el.append(node('p', 'Special space: not claimable.', 'notclaim'));
   } else {
