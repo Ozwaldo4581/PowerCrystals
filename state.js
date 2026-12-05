@@ -67,6 +67,7 @@ export function createInitialState() {
     obligationSettlement: null,
     equipmentDecision: null,
     combatEncounter: null,
+    combatChoice: null,
     combatResult: null,
     battleHistory: [],
     creatureDeaths: [],

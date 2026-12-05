@@ -1,6 +1,6 @@
 import { CONFIG, MAP } from './config.js';
 import { deriveEconomy, landingToll, territoryOwner } from './economy.js';
-import { qualifyingShareDividend } from './shares.js';
+import { deriveShareMarket, qualifyingShareDividend, SHARE_ELEMENTS } from './shares.js';
 import { activatedAbility } from './activated-abilities.js';
 import { movementDirectionOptions, movementRollRule } from './movement-status.js';
 import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
@@ -9,7 +9,7 @@ import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, 
 import { combatAttackBlockReason, combatEffectSuppressed, combatSuppressionSource } from './combat-abilities.js';
 import { poisonDamage } from './combat-hostile-status.js';
 import { combatChanceOutcomes, combatDrawCount } from './combat-events.js';
-import { applyCombatShareGrants } from './combat-victory-shares.js';
+import { applyCombatShareChange, applyCombatShareGrants, combatShareChangeForOption } from './combat-victory-shares.js';
 import { HAND_LIMIT, PHASES, checkSummon, commandSpacesFor, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors,
   creatureMovementTargets, planMovementRoute, previewTerritoryCommand, processArrival } from './rules.js';
 import { forkPublic } from './rival-public.js';
@@ -553,6 +553,34 @@ function projectCombatHandEffects(state, committedEquipment, cards, economy) {
   return { apply, size, get score() { return score; } };
 }
 
+/** Roll up chance and legal controller branches in event order on fresh scratch fights. */
+export function forecastCombatChoiceValue(run, value) {
+  const branchReached = Symbol('forecast branch');
+  function visit(answers) {
+    let branch;
+    let index = 0;
+    function answer(point) {
+      if (index < answers.length) return answers[index++];
+      branch = point;
+      throw branchReached;
+    }
+    try {
+      return value(run({ checkChance: percent => answer({ percent }),
+        chooseCombatOption: decision => answer({ decision }) }));
+    } catch (error) {
+      if (error !== branchReached) throw error;
+    }
+    if (branch.decision) {
+      const { controller, options } = branch.decision;
+      const values = options.map(option => visit([...answers, option.id]));
+      return controller === R ? Math.max(...values) : Math.min(...values);
+    }
+    const chance = branch.percent / 100;
+    return (1 - chance) * visit([...answers, false]) + chance * visit([...answers, true]);
+  }
+  return visit([]);
+}
+
 function equipmentRecovery(destination, handSize) {
   if (destination === 'deck') return W.cardUse / 2;
   return destination === 'hand' && handSize < HAND_LIMIT ? W.cardUse : 0;
@@ -577,20 +605,17 @@ export function equipmentPlan(s, battle, role, cards) {
       const loadout = { [role]: equipment, [enemyRole]: reply };
       const committedEquipment = { [R]: equipment, [P]: reply };
       const beforeCombat = resolveBeforeCombat(battle, loadout);
-      let expected = 0;
-      // Treat setup rolls as chance outcomes within each opponent choice.
-      // The existing cautious reply weighting applies to the choices, not the draws.
-      const forecasts = combatSetupOutcomes(battle, loadout, beforeCombat).flatMap(({ setupRolls, probability: setupProbability }) => {
-        const encounter = prepareCombat(battle, loadout, { setupRolls, beforeCombat });
-        return Array.from(combatChanceOutcomes(checkChance => {
-          const hands = projectCombatHandEffects(s, committedEquipment, cards, economy);
-          const fight = resolveCombat(encounter, { applyHandEffect: hands.apply, checkChance });
-          return { hands, fight };
-        }), ({ result, probability }) => ({ ...result, probability: setupProbability * probability }));
-      });
-      for (const { hands, fight, probability } of forecasts) {
+      function scoreFight({ hands, fight }) {
         const tile = combatTerritory(originalTile, fight);
-        let gains = applyCombatShareGrants(s.participants, fight.shareGrants);
+        const granted = applyCombatShareGrants(s.participants, fight.shareGrants);
+        let gains = granted;
+        let marketAdjustments = s.marketAdjustments;
+        if (fight.shareChanges) {
+          const sharePosition = forkPublic({ ...s, participants: gains });
+          for (const change of fight.shareChanges) applyCombatShareChange(sharePosition, change);
+          gains = sharePosition.participants;
+          marketAdjustments = sharePosition.marketAdjustments;
+        }
         for (const { controller, amount } of fight.cashGains ?? []) {
           const recipient = gains[controller];
           gains = { ...gains, [controller]: { ...recipient, crystals: recipient.crystals + amount } };
@@ -600,10 +625,10 @@ export function equipmentPlan(s, battle, role, cards) {
         const hasEntry = capture && (entryStatusFor(fight.invader.cardId) || hasQuickAction(fight.invader.cardId));
         const key = `${tile.owner}/${tile.level}/${tile.creature?.health}/${tile.creature?.maxHealth}/${tile.creature?.attack}/` +
           `${tile.status?.id}/${tile.status?.appliedBy}/${rivalCash}/${playerCash}` +
-          (fight.shareGrants ? `/${JSON.stringify([gains[R].shares, gains[P].shares])}` : '') +
+          (fight.shareGrants || fight.shareChanges ? `/${JSON.stringify([gains[R].shares, gains[P].shares, marketAdjustments])}` : '') +
           (hasEntry ? `/${equipment?.instance.instanceId}/${reply?.instance.instanceId}` : '');
         if (!shapes.has(key)) {
-          const after = { ...s, territories: { ...s.territories, [battle.spaceId]: tile }, participants: gains };
+          const after = { ...s, marketAdjustments, territories: { ...s.territories, [battle.spaceId]: tile }, participants: gains };
           if (hasEntry) {
             const controller = fight.invader.controller;
             Object.assign(after, { log: [], phase: PHASES.LANDING, activeParticipant: controller, movement: null,
@@ -620,7 +645,12 @@ export function equipmentPlan(s, battle, role, cards) {
           // Equipment is charged separately from the final position and combat gains.
           const priced = hasEntry ? { ...after, participants: gains } : after;
           const pricedEconomy = hasEntry ? deriveEconomy(priced) : econ;
-          shapes.set(key, { value: boardValue(priced, pricedEconomy, cards) + quickFollowUpValue(after, econ, cards), economy: econ,
+          let dividendChange = 0;
+          if (fight.shareChanges) {
+            const withoutChange = { ...priced, marketAdjustments: s.marketAdjustments, participants: granted };
+            dividendChange = combatDividendValue(priced, pricedEconomy.market) - combatDividendValue(withoutChange, deriveShareMarket(withoutChange));
+          }
+          shapes.set(key, { value: boardValue(priced, pricedEconomy, cards) + quickFollowUpValue(after, econ, cards) + dividendChange, economy: econ,
             toll: battle.kind === INVASION.LANDING && fight.defender.alive ? landingToll(after, fight.invader.controller, battle.spaceId, econ) : 0 });
         }
         const shape = shapes.get(key);
@@ -635,7 +665,7 @@ export function equipmentPlan(s, battle, role, cards) {
         const equipmentCost = cost * (1 + W.cashUse) - liquidity(rivalFunded) + liquidity(rivalCash) + equipmentValue;
         let settlementEffect = 0;
         if (fight.obligations?.length) {
-          const afterPayments = forkPublic({ ...s, participants: gains, territories: { ...s.territories, [battle.spaceId]: tile } });
+          const afterPayments = forkPublic({ ...s, marketAdjustments, participants: gains, territories: { ...s.territories, [battle.spaceId]: tile } });
           afterPayments.participants[R].crystals = rivalFunded;
           afterPayments.participants[P].crystals = playerCash - (reply?.cost ?? 0);
           const toll = shape.toll ? [{ kind: 'toll', debtor: battle.invader.controller, creditor: battle.defender.controller, amount: shape.toll }] : [];
@@ -658,7 +688,32 @@ export function equipmentPlan(s, battle, role, cards) {
           const funded = { ...s, participants: { ...gains, [P]: { ...gains[P], crystals: playerCash - (reply?.cost ?? 0) } } };
           settlementEffect = cashAfterToll(funded, shape.toll, shape.economy, R, P) - cashAfterToll(funded, previous, economy(), R, P);
         }
-        expected += probability * (shape.value - loss + recovery + itemRecovery + hands.score + settlementEffect - equipmentCost);
+        return shape.value - loss + recovery + itemRecovery + hands.score + settlementEffect - equipmentCost;
+      }
+      let expected = 0;
+      const controllerChoiceReached = Symbol('forecast requires a controller choice');
+      // Treat setup rolls as chance outcomes within each opponent equipment choice.
+      // The existing cautious reply weighting applies to the equipment choices.
+      for (const { setupRolls, probability: setupProbability } of combatSetupOutcomes(battle, loadout, beforeCombat)) {
+        const encounter = prepareCombat(battle, loadout, { setupRolls, beforeCombat });
+        const run = ({ checkChance, chooseCombatOption }) => {
+          const hands = projectCombatHandEffects(s, committedEquipment, cards, economy);
+          const fight = resolveCombat(encounter, { shareState: s, applyHandEffect: hands.apply, checkChance, chooseCombatOption,
+            rng: () => { throw new Error('Rival combat forecasts cannot sample match randomness.'); } });
+          return { hands, fight };
+        };
+        let forecasts;
+        try {
+          forecasts = Array.from(combatChanceOutcomes(checkChance => run({ checkChance,
+            chooseCombatOption: () => { throw controllerChoiceReached; } })));
+        } catch (error) {
+          if (error !== controllerChoiceReached) throw error;
+          expected += setupProbability * forecastCombatChoiceValue(run, scoreFight);
+          continue;
+        }
+        for (const { result, probability } of forecasts) {
+          expected += (setupProbability * probability) * scoreFight(result);
+        }
       }
       return expected;
     });
@@ -671,6 +726,35 @@ export function equipmentPlan(s, battle, role, cards) {
 function dividendEdge(s, market) {
   return qualifyingShareDividend(s, R, market) - W.rivalDenial * qualifyingShareDividend(s, P, market);
 }
+function combatDividendValue(state, market) {
+  const { A, B } = state.participants[R].checkpoints;
+  const weight = W.dividend * (A || B ? 1 : W.earlyDividend);
+  return dividendEdge(state, market) * weight;
+}
+
+/** The revealed position and legal event quote are sufficient to score a live choice. */
+export function pickRivalCombatChoice(state, decision, cards) {
+  if (decision?.controller !== R) return undefined;
+  const obligations = [...(state.pendingObligations ?? []), ...(decision.obligations ?? [])];
+  const options = new Map(decision.options.map(option => [option.element, option]));
+  let best;
+  // Equal strategic values retain the canonical Fire, Water, Earth, Air order.
+  for (const element of SHARE_ELEMENTS) {
+    const option = options.get(element);
+    if (!option) continue;
+    const after = forkPublic(state);
+    const tile = after.territories[decision.spaceId];
+    if (tile && decision.level !== undefined) tile.level = decision.level;
+    applyCombatShareChange(after, combatShareChangeForOption(decision, option));
+    const economy = deriveEconomy(after);
+    const positionValue = boardValue(after, economy, cards) + combatDividendValue(after, economy.market);
+    const { outcomes } = projectObligations(after, obligations);
+    const value = positionValue + projectedDebtScore(outcomes, economy, true);
+    if (!best || value > best.value + 1e-8) best = { id: option.id, value };
+  }
+  return best?.id;
+}
+
 function exchangeScore(s, q, ctx) {
   const r = s.participants[R];
   const after = { ...s, participants: { ...s.participants, [R]: { ...r, shares: { ...r.shares, [q.element]: q.quantityAfter } } } };

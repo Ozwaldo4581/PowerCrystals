@@ -148,7 +148,7 @@ function renderParticipantStatus(container, state, participant, cardsById) {
 export function renderTurn(el, state) {
   const obligation = state.tollObligation;
   const die = state.lastRoll ? `${state.lastRoll.value} · ${movementRule(state.lastRoll.source).name} (${state.participants[state.lastRoll.participant].name})` : '—';
-  if (!state.combatResult && obligation?.status === 'pending') {
+  if (!state.combatChoice && !state.combatResult && obligation?.status === 'pending') {
     const { debtor, creditor, spaceId, amount, paid, remaining } = obligation;
     const labels = { toll: 'Original toll', spell: 'Spell obligation' };
     const recipient = state.participants[creditor]?.name ?? 'the bank';
@@ -172,6 +172,7 @@ export function renderTurn(el, state) {
   let needs = 'Waiting…';
   if (state.matchResult) needs = 'Match complete';
   else if (state.combatResult) needs = 'Continue from the combat result';
+  else if (state.combatChoice) needs = state.combatChoice.controller === 'player' ? 'Your input is required in combat' : 'Rival is choosing a combat effect';
   else if (state.phase === PHASES.EQUIPMENT) {
     const { actor, battle, role } = state.equipmentDecision;
     const blocked = equipmentSelectionBlockReason(enteringCombatStatus(battle, role));

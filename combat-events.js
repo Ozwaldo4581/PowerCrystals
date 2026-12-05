@@ -1,3 +1,5 @@
+import { affinitiesOf } from './affinities.js';
+
 export const combatRoles = Object.freeze(['invader', 'defender']);
 export const opposingRole = role => role === 'invader' ? 'defender' : 'invader';
 
@@ -18,10 +20,12 @@ export function combatDeathCheckpoints(fighters, persistentStats, { onDefeat, on
     if (destroyed.has(identity(role))) return;
     fighter.alive = false;
     if (pending.has(role) && (!explicit || pending.get(role).explicit)) return;
-    pending.set(role, { role, source, previousStats, explicit });
+    const defeated = Object.freeze({ cardId: fighter.cardId ?? fighter.instance?.cardId, instanceId: identity(role),
+      permanentCardId: fighter.instance?.cardId ?? fighter.cardId, affinities: Object.freeze([...affinitiesOf(fighter)]) });
+    pending.set(role, { role, source, previousStats, explicit, defeated });
   }
 
-  function confirm() {
+  function* confirm() {
     while (pending.size) {
       const batch = combatRoles.flatMap(role => pending.has(role) ? [pending.get(role)] : []);
       pending.clear();
@@ -34,9 +38,9 @@ export function combatDeathCheckpoints(fighters, persistentStats, { onDefeat, on
         onDeath(record);
       }
       for (const { role } of batch) onDefeat(role);
-      for (const { role } of batch) {
+      for (const { role, defeated } of batch) {
         const victor = opposingRole(role);
-        if (fighters[victor].alive) onVictory(victor);
+        if (fighters[victor].alive) yield* onVictory(victor, defeated);
       }
     }
   }

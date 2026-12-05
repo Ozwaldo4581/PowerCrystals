@@ -5,7 +5,8 @@ import { CHAIN_ELEMENTS, deriveEconomy, landingToll, ownedTerrainCount, ownedTer
 import { deriveShareMarket, qualifyingShareDividend, quoteShareTrade, shareValue } from './shares.js';
 import { applyObligationCash, enqueueObligations, hasPendingObligations, projectObligations } from './obligations.js';
 import { ABILITY, INVASION, getCreatureAbility, hasAbility, creatureNeighbors, describeLandingCombat, describeMovementCombat,
-  prepareCombat, resolveBeforeCombat, resolveCombat, settleCombat, recordBattle, combatEffectText, sampleCombatSetup } from './combat.js';
+  prepareCombat, resolveBeforeCombat, startCombatResolution, settleCombat, commitCombatProgress,
+  recordCombatProgress, recordBattle, combatEffectText, sampleCombatSetup } from './combat.js';
 import { combatDrawCount } from './combat-events.js';
 import { activatedAbility } from './activated-abilities.js';
 import { entryEffects, makeEntryStatus, resolveNormalEntry } from './entry-actions.js';
@@ -127,6 +128,7 @@ export const PHASES = {
   LANDING_DECISION: 'Enemy landing',
   EQUIPMENT: 'Equipment selection',
   COMBAT: 'Combat',
+  COMBAT_CHOICE: 'Combat choice',
   PENDING_DEBT: 'Liquidation',
   END: 'End',
 };
@@ -506,31 +508,71 @@ function battlePaymentSnapshot(obligation, outcomes) {
 
 export function completeInvasion(state, encounter, drawOptions) {
   if (!encounter || state.phase !== PHASES.COMBAT || state.combatEncounter !== encounter) return reject('This encounter is no longer pending.');
-  let fight = combatBeforeSettlement.get(state);
-  if (!fight) {
+  let combat = combatBeforeSettlement.get(state);
+  if (!combat) {
     const discardDecisions = [];
     const rng = drawOptions?.rng ?? Math.random;
-    fight = resolveCombat(encounter, {
-      rng,
+    const battleId = `${state.matchId}:combat:${state.battleHistory.length + 1}`;
+    const resolution = startCombatResolution(encounter, {
+      rng, shareState: state, battleId,
       applyHandEffect: effect => resolveCombatHandEffect(state, effect, discardDecisions, rng),
     });
+    combat = { encounter, resolution, discardDecisions, drawOptions, loggedEvents: 0 };
+    combatBeforeSettlement.set(state, combat);
     const cardName = id => drawOptions?.cardsById?.[id]?.name;
     for (const event of encounter.equipmentEvents ?? []) {
       log(state, combatEffectText(event, encounter, false, cardName), 'combat-effect');
     }
-    for (const event of fight.events) {
+  }
+  return advanceCombat(state, combat);
+}
+
+export function commitCombatChoice(state, actor, decisionId, optionId) {
+  const choice = state.combatChoice;
+  const combat = combatBeforeSettlement.get(state);
+  if (state.phase !== PHASES.COMBAT_CHOICE || !choice || choice.id !== decisionId || choice.controller !== actor ||
+    choice !== combat?.pendingChoice || combat.encounter !== state.combatEncounter) {
+    return reject('This combat choice is no longer available for this participant.');
+  }
+  if (!choice.options.some(option => option.id === optionId)) return reject('Choose a current legal combat option.');
+  return advanceCombat(state, combat, optionId);
+}
+
+function advanceCombat(state, combat, optionId) {
+  const { encounter, discardDecisions, drawOptions } = combat;
+  if (combat.pendingChoice && optionId === undefined) return showCombatChoice(state, combat);
+  if (!combat.fight) {
+    const step = combat.resolution.advance(optionId);
+    if (!step) return reject('Choose a current legal combat option.');
+    combat.pendingChoice = null;
+    const resolved = step.fight ?? step.progress;
+    const cardName = id => drawOptions?.cardsById?.[id]?.name;
+    for (const event of resolved.events.slice(combat.loggedEvents)) {
       // The standard loss record is written during settlement. The playback owns the checkpoint frame.
       if (event.type === 'death_checkpoint') continue;
       const text = combatEffectText(event, encounter, false, cardName);
       if (text) log(state, text, 'combat-effect');
     }
+    combat.loggedEvents = resolved.events.length;
+    if (step.choice) {
+      combat.committed = commitCombatProgress(state, encounter, resolved, combat.committed);
+      combat.pendingChoice = Object.freeze({ ...step.choice, record: recordCombatProgress(encounter, resolved) });
+      state.combatChoice = null;
+      if (suspendForCardEffectDiscards(state, discardDecisions.splice(0), PHASES.COMBAT)) {
+        return { ok: true, awaitingDiscard: true };
+      }
+      return showCombatChoice(state, combat);
+    }
+    combat.fight = step.fight;
+    state.combatChoice = null;
+    state.phase = PHASES.COMBAT;
     if (suspendForCardEffectDiscards(state, discardDecisions, PHASES.COMBAT)) {
-      combatBeforeSettlement.set(state, fight);
       return { ok: true, awaitingDiscard: true };
     }
   }
   combatBeforeSettlement.delete(state);
-  const settlement = settleCombat(state, encounter, fight, HAND_LIMIT, drawOptions?.rng);
+  const { fight } = combat;
+  const settlement = settleCombat(state, encounter, fight, HAND_LIMIT, drawOptions?.rng, combat.committed);
   const equipmentReturns = new Set(settlement.equipmentReturns.map(item => item.instanceId));
   const consumed = [...(encounter.equipmentConsumedBeforeCombat ?? [])];
   for (const role of ['invader', 'defender']) {
@@ -573,6 +615,12 @@ export function completeInvasion(state, encounter, drawOptions) {
   return { ok: true, ...payment };
 }
 
+function showCombatChoice(state, combat) {
+  state.combatChoice = combat.pendingChoice;
+  state.phase = PHASES.COMBAT_CHOICE;
+  return { ok: true, awaitingChoice: true };
+}
+
 export function acknowledgeCombat(state, result) {
   if (!result || state.combatResult !== result) return false;
   state.combatResult = null;
@@ -598,7 +646,7 @@ function commitMatchResult(state, reason, winner = null, economy = deriveEconomy
   state.pendingObligations = [];
   state.obligationSettlement = null;
   obligationAfterDiscard.delete(state);
-  state.equipmentDecision = state.combatEncounter = state.combatResult = null;
+  state.equipmentDecision = state.combatEncounter = state.combatChoice = state.combatResult = null;
   sealedEquipment.delete(state);
   combatBeforeSettlement.delete(state);
   log(state, `${winner ? `${name(state, winner)} wins` : 'Match drawn'} · ${reason}.`, 'system');
@@ -613,6 +661,7 @@ export function concedeMatch(state) {
 /** Development shortcut: immediately award the Player a victory. */
 export function devSkipToVictory(state) {
   if (state.matchResult || state.activeParticipant === null) return reject('No active match.');
+  if (combatBeforeSettlement.get(state)?.pendingChoice) return reject('Resolve the combat choice first.');
   return { ok: true, matchResult: commitMatchResult(state, 'dev-victory', 'player') };
 }
 
@@ -1463,7 +1512,7 @@ export function commitExchange(state, actor, visit, trade) {
 export function stepMovement(state) {
   const m = state.movement;
   if (state.exchangeVisit) return reject('Resolve the Exchange visit before continuing movement.');
-  if (state.matchResult || !m || hasPendingObligations(state) || state.phase === PHASES.PENDING_DEBT) {
+  if (state.matchResult || !m || state.combatEncounter || hasPendingObligations(state) || state.phase === PHASES.PENDING_DEBT) {
     return reject('No movement in progress');
   }
   if (m.participant !== state.activeParticipant) {

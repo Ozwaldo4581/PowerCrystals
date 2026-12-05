@@ -39,6 +39,10 @@ export function applySharePriceChange(state, changes) {
   state.marketAdjustments = Object.freeze(adjustments);
 }
 
+export function applyShareReduction(state, { playerId, element, after }) {
+  state.participants[playerId].shares[element] = after;
+}
+
 export function shareQuantity(holdings) {
   return SHARE_ELEMENTS.reduce((sum, element) => sum + holdings[element], 0);
 }

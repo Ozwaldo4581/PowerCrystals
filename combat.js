@@ -13,7 +13,8 @@ import { combatFollowupText, reserveSuccessfulHit, resolveCreatureAfterCombat, r
   resolveDefeatEffects, resolveVictoryEffects, resolveAntiRegeneration, resolveArmedCreatureDestruction } from './combat-followups.js';
 import { applyCombatStatus, resolveHostileCombatStatuses, resolveArmedDeathSentences } from './combat-hostile-status.js';
 import { combatRoles as roles, opposingRole, combatDeathCheckpoints, createAttackAccounting } from './combat-events.js';
-import { applyCombatShareGrants, combatShareRewardText, resolveVictoryShareRewards } from './combat-victory-shares.js';
+import { applyCombatShareChange, applyCombatShareGrants, combatShareChangeForOption, combatShareRewardText,
+  quoteVictoryShareOptions, resolveVictoryShareRewards, victoryShareChoiceSource } from './combat-victory-shares.js';
 import { applyStatus, clearStatus, statusDefinition } from './shared-status.js';
 import { enteringCombatStatus, hasBareKnuckles, isParalyzed, territoryLevelRestriction } from './status-rule-gates.js';
 
@@ -247,7 +248,41 @@ function collectAfterCombatPayments(encounter, fighters, role, stage, obligation
   }
 }
 
-export function resolveCombat(encounter, { applyHandEffect, rng = Math.random, checkChance = percent => rng() * 100 < percent } = {}) {
+/** A live battle owns one iterator. An invalid option cannot advance its event cursor. */
+export function startCombatResolution(encounter, options) {
+  const events = combatSteps(encounter, options);
+  let pending;
+  let finished = false;
+  return {
+    advance(optionId) {
+      if (finished || (pending && !pending.isCurrentOption(optionId))) return null;
+      const step = events.next(optionId);
+      finished = step.done;
+      pending = step.done ? undefined : step.value;
+      return step.done ? { fight: step.value } : { choice: pending.choice, progress: pending.progress };
+    },
+  };
+}
+
+/** Resolve an isolated forecast or fixture using its caller's decision policy. */
+export function resolveCombat(encounter, { shareState, chooseCombatOption = choice => choice.options[0].id, ...options } = {}) {
+  const participants = shareState?.participants ?? encounter.setupSnapshot?.participants ?? {};
+  const scratch = { territories: shareState?.territories ?? {}, marketAdjustments: shareState?.marketAdjustments,
+    participants: Object.fromEntries(roles.map(role => {
+      const id = encounter[role].controller;
+      return [id, { shares: { ...participants[id]?.shares } }];
+    })) };
+  const resolution = startCombatResolution(encounter, { ...options, shareState: scratch, liveShareState: false });
+  let step = resolution.advance();
+  while (step.choice) {
+    step = resolution.advance(chooseCombatOption(step.choice));
+    if (!step) throw new RangeError('The combat decision policy must select a current option.');
+  }
+  return step.fight;
+}
+
+function* combatSteps(encounter, { shareState, liveShareState = true, battleId = 'forecast', applyHandEffect, rng = Math.random,
+  checkChance = percent => rng() * 100 < percent }) {
   const initialStatuses = Object.fromEntries(roles.map(role => [role, enteringCombatStatus(encounter, role)]));
   const fighters = Object.fromEntries(roles.map(role => {
     const fighter = encounter[role];
@@ -259,6 +294,7 @@ export function resolveCombat(encounter, { applyHandEffect, rng = Math.random, c
   const events = [];
   const cashGains = [];
   const shareGrants = [];
+  const shareChanges = [];
   const obligations = [];
   const regenerated = new Set();
   const attack = createAttackAccounting();
@@ -266,6 +302,7 @@ export function resolveCombat(encounter, { applyHandEffect, rng = Math.random, c
   const wallets = Object.fromEntries(roles.map(role => [role,
     (participants?.[fighters[role].controller]?.crystals ?? 0) - (fighters[role].equipmentAtReveal?.cost ?? 0)]));
   let level = encounter.level;
+  let committedShareGrants = 0;
   let effectFree = encounter.effectFree;
   let reportStatuses = roles.some(role => tracksStatus(initialStatuses[role]));
   const emit = event => {
@@ -287,10 +324,12 @@ export function resolveCombat(encounter, { applyHandEffect, rng = Math.random, c
   }
   const checkpoints = combatDeathCheckpoints(fighters, persistentStats, {
     onDefeat: role => resolveDefeatEffects(fighters, role, context),
-    onVictory: role => {
+    *onVictory(role, defeated) {
       resolveVictoryEffects(fighters, role, context);
-      resolveVictoryShareRewards(fighters, role, context, 'creature');
-      resolveVictoryShareRewards(fighters, role, context, 'equipment');
+      for (const stage of ['creature', 'equipment']) {
+        resolveVictoryShareRewards(fighters, role, context, stage);
+        yield* resolveVictoryShareChoice(role, stage, defeated);
+      }
     },
     onDeath: record => {
       const { role, source, instance } = record;
@@ -348,12 +387,51 @@ export function resolveCombat(encounter, { applyHandEffect, rng = Math.random, c
       return { from, to: level, reason };
     },
   };
+  function* resolveVictoryShareChoice(role, stage, defeated) {
+    const fighter = fighters[role];
+    const source = victoryShareChoiceSource(fighter, role, context, stage);
+    if (!source) return;
+    const { spaceId } = encounter;
+    const targetController = fighters[opposingRole(role)].controller;
+    const quote = () => {
+      const tile = shareState.territories[spaceId];
+      const marketState = tile && tile.level !== level ? { ...shareState,
+        territories: { ...shareState.territories, [spaceId]: { ...tile, level } } } : shareState;
+      return quoteVictoryShareOptions(marketState, source.kind, targetController, defeated);
+    };
+    // Earlier grants belong to the economy observed by a subsequent decision.
+    const uncommitted = shareGrants.slice(committedShareGrants);
+    const rewarded = applyCombatShareGrants(shareState.participants, uncommitted);
+    for (const { controller } of uncommitted) shareState.participants[controller].shares = rewarded[controller].shares;
+    committedShareGrants = shareGrants.length;
+    const options = Object.freeze(quote().map(Object.freeze));
+    if (!options.length) return;
+    const eventIndex = events.length;
+    const choice = Object.freeze({ id: `${battleId}:${eventIndex}`, battleId, eventIndex, spaceId, level, role,
+      controller: fighter.controller, targetController, ...source, defeated, options, obligations: Object.freeze(obligations.slice()) });
+    let option = options[0];
+    if (options.length > 1) {
+      const isCurrentOption = id => {
+        const requested = options.find(candidate => candidate.id === id);
+        const currentSource = victoryShareChoiceSource(fighter, role, context, stage);
+        if (!requested || !currentSource || currentSource.sourceInstanceId !== source.sourceInstanceId) return false;
+        const current = quote().find(candidate => candidate.id === id);
+        return current && Object.keys(requested).every(key => requested[key] === current[key]);
+      };
+      const id = yield { choice, isCurrentOption, progress: { attackOrder, events, defeats: checkpoints.confirmed, cashGains } };
+      option = options.find(candidate => candidate.id === id);
+    }
+    const change = combatShareChangeForOption(choice, option);
+    applyCombatShareChange(shareState, change);
+    shareChanges.push(change);
+    emit(change);
+  }
   if (effectFree) emit({ type: 'combat_suppression', ...effectFree });
   else updateSuppression();
   for (const role of roles) {
     if (!fighters[role].alive) checkpoints.stage(role, fighters[role].preparationDeathSource ?? { kind: 'combat-preparation' });
   }
-  checkpoints.confirm();
+  yield* checkpoints.confirm();
   for (const role of attackOrder) {
     const attacker = fighters[role];
     const target = fighters[opposingRole(role)];
@@ -380,12 +458,12 @@ export function resolveCombat(encounter, { applyHandEffect, rng = Math.random, c
       if (!target.alive && lethalStrikeSource) checkpoints.stage(strike.target, lethalStrikeSource, strike.previousStats);
       const lethalTerminal = strike.reflected?.defeated ? strike.reflected : strike.recoil;
       if (!attacker.alive && lethalTerminal?.defeated) checkpoints.stage(role, lethalTerminal.source, lethalTerminal.previousStats);
-      checkpoints.confirm();
+      yield* checkpoints.confirm();
     }
   }
   attack.lock();
   resolveHostileCombatStatuses(context);
-  checkpoints.confirm();
+  yield* checkpoints.confirm();
   const regeneration = [];
   for (const role of roles) {
     const fighter = fighters[role];
@@ -400,32 +478,34 @@ export function resolveCombat(encounter, { applyHandEffect, rng = Math.random, c
   }
   for (const role of roles) {
     resolveAntiRegeneration(fighters, role, context);
-    checkpoints.confirm();
+    yield* checkpoints.confirm();
   }
   for (const role of roles) {
     resolveCreatureAfterCombat(fighters, role, context);
-    checkpoints.confirm();
+    yield* checkpoints.confirm();
     collectAfterCombatPayments(encounter, fighters, role, 'creature', obligations, effectSuppressed);
   }
   for (const role of roles) {
     resolveEquipmentAfterCombat(fighters, role, context);
-    checkpoints.confirm();
+    yield* checkpoints.confirm();
     collectAfterCombatPayments(encounter, fighters, role, 'equipment', obligations, effectSuppressed);
   }
   resolveArmedDeathSentences(context);
-  checkpoints.confirm();
+  yield* checkpoints.confirm();
   for (const role of roles) {
     resolveArmedCreatureDestruction(fighters, role, context);
-    checkpoints.confirm();
+    yield* checkpoints.confirm();
     const { alive, controller, instanceId, equipment } = fighters[role];
     if (!alive || !equipment?.selfDestructAfterCombat || effectSuppressed(role, 'equipment_self_destruction', 'equipment')) continue;
     const { cardId, instanceId: equipmentInstanceId } = equipment.instance;
     context.defeat(role, { kind: 'combat-equipment', actor: controller, cardId, instanceId, equipmentInstanceId });
     emit({ type: 'equipment_self_destruction', role, sourceCardId: cardId });
-    checkpoints.confirm();
+    yield* checkpoints.confirm();
   }
   return { ...fighters, attackOrder, strikes, regeneration, events, defeats: checkpoints.confirmed, cashGains, level,
     attackTotals: attack.totals, ...(shareGrants.length && { shareGrants }),
+    ...(liveShareState && committedShareGrants > 0 && { committedShareGrants }),
+    ...(shareChanges.length && { shareChanges, shareChangesCommitted: liveShareState }),
     ...(obligations.length && { obligations: Object.freeze(obligations) }), ...(effectFree && { effectFree }) };
 }
 
@@ -572,8 +652,7 @@ function beforeCombatFrames(encounter, health, initial) {
   return { revealHealth, frames };
 }
 
-// Each committed frame is an immutable snapshot of the resolved equipment and combat events.
-export function recordBattle(encounter, fight, settlement, tile, payment) {
+function combatOpeningRecord(encounter, fight, tracked) {
   const fighters = battleFighterSnapshots(encounter);
   const choices = encounter.originalEquipment;
   const revealedFighters = encounter.equipmentEvents?.length ? battleFighterSnapshots(encounter, choices, true) : fighters;
@@ -582,33 +661,46 @@ export function recordBattle(encounter, fight, settlement, tile, payment) {
     return choice ? [Object.freeze({ role, controller: encounter[role].controller, ...choice.instance, cost: choice.cost })] : [];
   });
   const health = healthFrame(encounter);
+  const initial = tracked ? { statuses: statusFrame(encounter) } : {};
+  const { revealHealth, frames } = beforeCombatFrames(encounter, health, initial);
+  const event = (type, data) => Object.freeze({ type, ...data });
+  const events = [event('equipment_reveal', { health: revealHealth, fighters: revealedFighters, ...initial,
+    ...(equipmentCommitments.length && { equipmentCommitments: Object.freeze(equipmentCommitments) }) }),
+    ...frames,
+    event('prepare', { health, fighters, attackOrder: fight.attackOrder, ...initial }),
+    ...fight.events];
+  return { kind: encounter.kind, landingId: encounter.landing?.id ?? null, originId: encounter.originId ?? null,
+    spaceId: encounter.spaceId, deploymentCost: encounter.cost, activationCost: encounter.activationCost ?? 0,
+    setupRandomness: encounter.setupRandomness, setupRolls: encounter.setupRolls, setupResolved: encounter.setupResolved,
+    fighters, events };
+}
+
+export function recordCombatProgress(encounter, progress) {
+  const record = combatOpeningRecord(encounter, progress, progress.events.some(frame => frame.statuses));
+  return Object.freeze({ ...record, events: Object.freeze(record.events) });
+}
+
+// Each committed frame is an immutable snapshot of the resolved equipment and combat events.
+export function recordBattle(encounter, fight, settlement, tile, payment) {
   const cleanup = Object.freeze(Object.fromEntries(roles.map(role => [role, Object.freeze({ alive: fight[role].alive,
     exposedBaseHealth: fight[role].alive ? survivingHealth(fight[role]) : 0, suppressedBaseHealth: 0, temporaryBonusHealth: 0, terrainBonusHealth: 0 })])));
   const occupant = tile.creature && Object.freeze({ cardId: tile.creature.instance.cardId, instanceId: tile.creature.instance.instanceId,
     health: tile.creature.health, maxHealth: tile.creature.maxHealth });
   const event = (type, data) => Object.freeze({ type, ...data });
   const tracked = tracksStatus(tile.status) || tile.status?.sourceCardId === 'card_54' || fight.events.some(frame => frame.statuses);
-  const initial = tracked ? { statuses: statusFrame(encounter) } : {};
-  const { revealHealth, frames } = beforeCombatFrames(encounter, health, initial);
-  const final = initial.statuses ? { statuses: statusFrame(fight) } : {};
-  const settledStatuses = initial.statuses ? { statuses: Object.freeze(Object.fromEntries(roles.map(role => [role,
+  const { events, ...record } = combatOpeningRecord(encounter, fight, tracked);
+  const final = tracked ? { statuses: statusFrame(fight) } : {};
+  const settledStatuses = tracked ? { statuses: Object.freeze(Object.fromEntries(roles.map(role => [role,
     fight[role].instanceId === occupant?.instanceId ? tile.status ?? null : null]))) } : {};
-  const events = [event('equipment_reveal', { health: revealHealth, fighters: revealedFighters, ...initial,
-    ...(equipmentCommitments.length && { equipmentCommitments: Object.freeze(equipmentCommitments) }) }),
-    ...frames,
-    event('prepare', { health, fighters, attackOrder: fight.attackOrder, ...initial }),
-    ...fight.events,
+  events.push(
     event('survival', { health: healthFrame(fight), ...changedStatFrame(encounter, fight), outcome: settlement.outcome, ...final }),
     event('settlement', { health: cleanup, ...changedStatFrame(encounter, fight), outcome: settlement.outcome, returned: settlement.returned,
       owner: tile.owner, level: tile.level, terrain: tile.element, occupant, returnedCopy: settlement.returnedCopy,
       ...(settlement.equipmentReturns?.length && { equipmentReturns: settlement.equipmentReturns }),
-      ...(settlement.equipmentConsumptions?.length && { equipmentConsumptions: settlement.equipmentConsumptions }), ...settledStatuses })];
+      ...(settlement.equipmentConsumptions?.length && { equipmentConsumptions: settlement.equipmentConsumptions }), ...settledStatuses }));
   for (const item of payment.combatObligationOutcomes ?? []) events.push(event('combat_obligation', { health: cleanup, ...item, ...settledStatuses }));
   if (payment.toll !== null) events.push(event('landing_toll', { health: cleanup, amount: payment.toll, ...payment.tollResolution, ...settledStatuses }));
-  return Object.freeze({ kind: encounter.kind, landingId: encounter.landing?.id ?? null, originId: encounter.originId ?? null,
-    spaceId: encounter.spaceId, deploymentCost: encounter.cost, activationCost: encounter.activationCost ?? 0,
-    setupRandomness: encounter.setupRandomness, setupRolls: encounter.setupRolls, setupResolved: encounter.setupResolved,
-    fighters, attackTotals: fight.attackTotals, events: Object.freeze(events) });
+  return Object.freeze({ ...record, attackTotals: fight.attackTotals, events: Object.freeze(events) });
 }
 
 // The board outcome is shared by live settlement and public combat projections.
@@ -645,28 +737,40 @@ function returnCombatEquipment(state, fight, handLimit, rng) {
   }));
 }
 
-function recordCombatDeath(state, encounter, fight, { role, source, previousStats, controller, instance }) {
-  const fighter = fight[role];
+function recordCombatDeath(state, encounter, { role, source, previousStats, controller, instance }) {
+  const fighter = encounter[role];
   const death = { controller: controller ?? fighter.controller, instance: instance ?? fighter.instance, kind: encounter.kind,
     spaceId: encounter.spaceId, ...(encounter.kind === INVASION.LANDING ?
       { landingId: encounter.landing.id } : { originId: encounter.originId }) };
   return recordCreatureDestruction(state, death, { source, previousStats });
 }
 
-// Apply the final survival states, independent of how the attack stage produced them.
-// The rules coordinator owns reservations, one-time commits, logs, and toll settlement.
-export function settleCombat(state, encounter, fight, handLimit, rng = Math.random) {
-  const { invader, defender } = fight;
-  const { spaceId } = encounter;
-  const tile = state.territories[spaceId];
-  const deaths = fight.defeats.map(defeat => recordCombatDeath(state, encounter, fight, defeat)).filter(Boolean);
-  for (const { controller, amount, deathInstanceId } of fight.cashGains) {
-    if (!deathInstanceId || deaths.some(({ instance }) => instance.instanceId === deathInstanceId)) {
+export function commitCombatProgress(state, encounter, fight, progress = { deaths: [], deathCount: 0, cashCount: 0 }) {
+  for (const defeat of fight.defeats.slice(progress.deathCount)) {
+    const death = recordCombatDeath(state, encounter, defeat);
+    if (death) progress.deaths.push(death);
+  }
+  for (const { controller, amount, deathInstanceId } of fight.cashGains.slice(progress.cashCount)) {
+    if (!deathInstanceId || progress.deaths.some(({ instance }) => instance.instanceId === deathInstanceId)) {
       state.participants[controller].crystals += amount;
     }
   }
-  const rewarded = applyCombatShareGrants(state.participants, fight.shareGrants);
-  for (const { controller } of fight.shareGrants ?? []) state.participants[controller].shares = rewarded[controller].shares;
+  progress.deathCount = fight.defeats.length;
+  progress.cashCount = fight.cashGains.length;
+  return progress;
+}
+
+// Apply the final survival states, independent of how the attack stage produced them.
+// The rules coordinator owns reservations, one-time commits, logs, and toll settlement.
+export function settleCombat(state, encounter, fight, handLimit, rng = Math.random, progress) {
+  const { invader, defender } = fight;
+  const { spaceId } = encounter;
+  const tile = state.territories[spaceId];
+  const { deaths } = commitCombatProgress(state, encounter, fight, progress);
+  const newGrants = fight.shareGrants?.slice(fight.committedShareGrants ?? 0) ?? [];
+  const rewarded = applyCombatShareGrants(state.participants, newGrants);
+  for (const { controller } of newGrants) state.participants[controller].shares = rewarded[controller].shares;
+  if (!fight.shareChangesCommitted) for (const change of fight.shareChanges ?? []) applyCombatShareChange(state, change);
   const equipmentReturns = returnCombatEquipment(state, fight, handLimit, rng);
   const { status, creature, ...land } = combatTerritory(tile, fight);
   if (!defender.alive) clearStatus(state, 'territory', spaceId, 'when its creature was defeated');

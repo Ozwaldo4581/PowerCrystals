@@ -134,7 +134,7 @@ export function createCombatView(dialog, session, cardsById, {
   // Combat audio: voiced once per battle, in sync with presentation frames. Replays,
   // result review and manual dismissal stay silent.
   const voiced = new WeakSet();
-  const revealed = new WeakSet();
+  const presented = new WeakMap();
   let wasCombat = false;
   const hasEquipment = fighters => roles.some(role =>
     fighters.originalEquipment ? fighters.originalEquipment[role] : fighters[role]?.equipment);
@@ -143,7 +143,7 @@ export function createCombatView(dialog, session, cardsById, {
     if (event.defeated) return;
     const follow = event.immunity || event.paidImmunity || event.reduction || event.absorbed || event.reflected || event.scrollPayload?.reflected ? 'combat_block' :
       event.dealt > 0 ? 'combat_damage' : null;
-    if (follow) schedule(() => { if (playback === run) sfx(follow); }, 200);
+    if (follow) schedule(() => { if (playback === run || run.continued) sfx(follow); }, 200);
   }
   function settlementCue(outcome) {
     sfx(outcome === 'captured' ? 'territory_claim' : outcome === 'vacant' ? 'territory_loss' : 'combat_defend');
@@ -164,10 +164,10 @@ export function createCombatView(dialog, session, cardsById, {
     }
   }
   // Reduced-motion / fast Rival: no frames, so voice only the decisive moments.
-  function summaryCues(record) {
-    const settlement = record.events.find(event => event.type === 'settlement');
-    const destroyed = record.events.some(event => event.type === 'death_checkpoint');
-    const cues = new Set(record.events.map(followupCue).filter(Boolean));
+  function summaryCues(events) {
+    const settlement = events.find(event => event.type === 'settlement');
+    const destroyed = events.some(event => event.type === 'death_checkpoint');
+    const cues = new Set(events.map(followupCue).filter(Boolean));
     if (destroyed) {
       sfx('card_destroy');
       cues.delete('card_destroy');
@@ -183,6 +183,7 @@ export function createCombatView(dialog, session, cardsById, {
   const body = dialog.querySelector('.combat-body');
   const controls = dialog.querySelector('.combat-controls');
   let current = null;
+  let activeEncounter = null;
   let cancelPreview = null;
   const cardName = id => cardsById[id]?.name ?? id;
   const actorName = id => id === 'player' ? 'Player' : 'Rival';
@@ -248,6 +249,7 @@ export function createCombatView(dialog, session, cardsById, {
     title.textContent = heading;
     body.replaceChildren();
     controls.replaceChildren();
+    controls.classList.remove('combat-choice-actions');
     cancelPreview = null;
   }
 
@@ -501,9 +503,10 @@ export function createCombatView(dialog, session, cardsById, {
     return button('Pass · 0 C', () => commit(null), true);
   }
 
-  let playback = 0, timer;
-  function stopPlayback() {
-    playback++;
+  let playback = {}, timer;
+  function stopPlayback(continued = false) {
+    playback.continued = continued;
+    playback = {};
     if (timer !== undefined) cancel(timer);
     timer = undefined;
   }
@@ -596,7 +599,7 @@ export function createCombatView(dialog, session, cardsById, {
   }
 
   function showReveal(encounter) {
-    revealed.add(encounter);
+    presented.set(encounter, 1);
     screen('Equipment Reveal');
     body.append(node('p', battleLocation(encounter), 'combat-context'));
     const entering = encounter.originalEquipment && Object.fromEntries(roles.map(role => [role,
@@ -605,6 +608,53 @@ export function createCombatView(dialog, session, cardsById, {
       { revealed: true, prepared: false, effectFree: Boolean(encounter.effectFree) });
     effectFreeNotice(encounter.effectFree);
     body.append(node('p', 'Both choices are locked and revealed together.'));
+  }
+
+  function battleTranscript(record) {
+    const details = node('details', undefined, 'combat-transcript');
+    details.append(node('summary', 'Inspect battle events'));
+    const list = node('ol', undefined, 'combat-strikes');
+    for (const event of record.events) list.append(node('li', `${eventHeading(event)} — ${eventText(event, record)}`));
+    details.append(list);
+    return details;
+  }
+
+  function showShareChanges(panel, record) {
+    for (const event of record.events) {
+      if (event.effect === 'share-loss' || event.effect === 'share-price') {
+        panel.append(node('p', eventText(event, record), 'combat-context'));
+      }
+    }
+  }
+
+  function showCombatChoice({ choice, encounter, record }) {
+    stopPlayback();
+    const loseShares = choice.kind === 'share-loss';
+    const human = choice.controller === 'player';
+    screen(human ? (loseShares ? 'Choose shares to destroy' : 'Choose a share price to halve') : 'Rival is choosing…');
+    body.append(node('p', battleLocation(encounter), 'combat-context'),
+      node('p', `${cardName(choice.sourceCardId)} · On Victory · ${actorName(choice.controller)} chooses`, 'combat-outcome'),
+      node('p', loseShares ? 'Destroy 30% of one of the opponent’s tied share types, rounded down.' :
+        'Halve the price of one share type matching the defeated creature’s affinities.'));
+    showShareChanges(body, record);
+    body.append(battleTranscript(record));
+    body.scrollTop = 0;
+    if (!human) return title;
+
+    const feedback = node('p', '', 'combat-notice');
+    feedback.setAttribute('role', 'status');
+    body.append(feedback);
+    controls.classList.add('combat-choice-actions');
+    for (const { id, element, quantity, amount, price, priceAfter } of choice.options) {
+      const label = loseShares ? `${element} · ${quantity} shares · Destroy ${amount}` :
+        `${element} · ${price} C → ${priceAfter} C`;
+      button(label, () => {
+        if (!session.chooseCombatOption(choice.id, id) && current === choice) {
+          feedback.textContent = 'Choose an available option to continue.';
+        }
+      }, true);
+    }
+    return controls.firstElementChild;
   }
 
   function showResult(result, focus = true) {
@@ -641,25 +691,31 @@ export function createCombatView(dialog, session, cardsById, {
       if (event.type === 'combat_obligation') panel.append(node('p', combatObligationText(event), 'combat-context'));
     }
     if (suppression) panel.append(node('p', eventText(suppression, record), 'combat-notice'));
+    showShareChanges(panel, record);
     panel.append(node('p', tollText(toll), 'combat-context'));
-    const details = node('details', undefined, 'combat-transcript');
-    details.append(node('summary', 'Inspect battle events'));
-    const list = node('ol', undefined, 'combat-strikes');
-    for (const event of record.events) list.append(node('li', `${eventHeading(event)} — ${eventText(event, record)}`));
-    details.append(list);
-    body.append(panel, details);
-    button('Replay presentation', () => playResult(result));
+    body.append(panel, battleTranscript(record));
+    button('Replay presentation', () => playSequence(result));
     const next = button('Continue', () => session.continueCombat(result), true);
     body.scrollTop = 0;
     if (focus) next.focus({ preventScroll: true });
     return next;
   }
 
-  function playResult(result, index = 0, voice = false) {
-    if (current !== result) return;
+  function finishSequence(presentation, track, focus = true) {
+    const { choice, encounter, record } = presentation;
+    if (track) presented.set(encounter, record.events.length);
+    const next = choice ? showCombatChoice(presentation) : showResult(presentation, focus);
+    if (choice && focus) next.focus({ preventScroll: true });
+    return next;
+  }
+
+  function playSequence(presentation, index = 0, { voice = false, track = false } = {}) {
+    const { choice, encounter, record } = presentation;
+    const key = choice ?? presentation;
+    if (current !== key) return;
+    if (index >= record.events.length) return finishSequence(presentation, track);
     stopPlayback();
     const run = playback;
-    const { record } = result;
     const settlement = record.events.find(event => event.type === 'settlement');
     const reveal = record.events.find(event => event.type === 'equipment_reveal');
     const originalEquipment = Object.fromEntries(roles.map(role => [role, reveal.fighters[role].equipment]));
@@ -667,31 +723,21 @@ export function createCombatView(dialog, session, cardsById, {
     const entering = { ...reveal.fighters };
     const suppressionIndex = record.events.findIndex(event => event.type === 'combat_suppression');
     screen('Battle sequence');
-    const skip = button('Skip to result', () => { if (playback === run) showResult(result); }, true);
+    const skip = button(choice ? 'Skip to choice' : 'Skip to result', () => {
+      if (playback === run) finishSequence(presentation, track);
+    }, true);
     const update = node('p', '', 'combat-step');
     update.setAttribute('role', 'status');
     const pendingDeaths = new Set();
-    function frame(i) {
-      if (playback !== run || current !== result) return;
-      const event = record.events[i];
-      if (!event) { showResult(result); return; }
-      const revealing = event.type === 'equipment_reveal';
+    function applyFrame(event) {
       const conflict = event.type === 'equipment_conflict';
       const growth = event.type === 'before_combat_growth';
-      const settled = event.type === 'settlement' || event.type === 'combat_obligation' || event.type === 'landing_toll';
-      body.replaceChildren(node('p', battleLocation(result.encounter, settled ? settlement.level : undefined), 'combat-context'));
-      const target = event.target ?? (event.type === 'poison' || event.type === 'death_sentence' ||
-        event.type === 'equipment_self_destruction' || event.type === 'death_checkpoint' ? event.role : null);
-      const reflectedTarget = event.reflected?.target ?? (event.scrollPayload?.reflected ? event.scrollPayload.target : null);
-      const targets = reflectedTarget ? [reflectedTarget, ...(event.dealt > 0 ? [target] : [])] :
-        event.type === 'attack_suppressed' || conflict ? [] : [target];
       for (const role of pendingDeaths) {
         if (event.health[role].alive || (event.type === 'death_checkpoint' && event.role === role)) pendingDeaths.delete(role);
       }
       if (event.reflected?.defeated) pendingDeaths.add(event.reflected.target);
       if (event.recoil?.defeated) pendingDeaths.add(event.recoil.target);
       if ((event.reflected || event.recoil) && event.defeated) pendingDeaths.add(event.target);
-      if (event.recoil?.dealt > 0) targets.push(event.recoil.target);
       if (conflict) for (const role of roles) {
         entering[role] = { ...entering[role], equipment: equipmentById.get(event.equipmentSlots[role]?.instanceId) ?? null };
       }
@@ -701,6 +747,24 @@ export function createCombatView(dialog, session, cardsById, {
         entering[role] = { ...fighter, permanentCurrentHealth: fighter.permanentCurrentHealth + amount,
           permanentMaxHealth: fighter.permanentMaxHealth + amount };
       }
+    }
+    for (const event of record.events.slice(0, index)) applyFrame(event);
+    function frame(i) {
+      if (playback !== run || current !== key) return;
+      const event = record.events[i];
+      if (!event) { finishSequence(presentation, track); return; }
+      const revealing = event.type === 'equipment_reveal';
+      const conflict = event.type === 'equipment_conflict';
+      const growth = event.type === 'before_combat_growth';
+      const settled = event.type === 'settlement' || event.type === 'combat_obligation' || event.type === 'landing_toll';
+      body.replaceChildren(node('p', battleLocation(encounter, settled ? settlement.level : undefined), 'combat-context'));
+      const target = event.target ?? (event.type === 'poison' || event.type === 'death_sentence' ||
+        event.type === 'equipment_self_destruction' || event.type === 'death_checkpoint' ? event.role : null);
+      const reflectedTarget = event.reflected?.target ?? (event.scrollPayload?.reflected ? event.scrollPayload.target : null);
+      const targets = reflectedTarget ? [reflectedTarget, ...(event.dealt > 0 ? [target] : [])] :
+        event.type === 'attack_suppressed' || conflict ? [] : [target];
+      if (event.recoil?.dealt > 0) targets.push(event.recoil.target);
+      applyFrame(event);
       const fighters = conflict || growth ? entering : event.fighters ?? record.fighters;
       const equipmentChanges = conflict && event.outcome !== 'ineligible' &&
         (event.outcome === 'transferred' ? { invader: 'transferred', defender: 'transferred' } :
@@ -710,6 +774,7 @@ export function createCombatView(dialog, session, cardsById, {
         effectFree: suppressionIndex >= 0 && i >= suppressionIndex ? true : undefined });
       body.append(update);
       update.textContent = `${i + 1}/${record.events.length} · ${eventHeading(event)} — ${eventText(event, record)}`;
+      if (track) presented.set(encounter, i + 1);
       if (voice) eventCue(event, run);
       timer = schedule(() => frame(i + 1), event.type === 'strike' ? 950 : 650);
     }
@@ -720,26 +785,32 @@ export function createCombatView(dialog, session, cardsById, {
 
   dialog.addEventListener('cancel', event => { event.preventDefault(); cancelPreview?.(); });
   return { render(state) {
-    const { combatResult: result, combatEncounter, equipmentDecision } = state;
+    const { combatResult: result, combatChoice: choice, combatEncounter, equipmentDecision } = state;
     const awaitingDiscard = state.pendingDiscard?.resumePhase === PHASES.COMBAT;
     const decision = getLandingDecision(state, 'player');
-    const key = awaitingDiscard ? null : result ?? combatEncounter ?? equipmentDecision ?? (decision.ok ? decision.landing : null);
+    const key = awaitingDiscard ? null : result ?? choice ?? combatEncounter ?? equipmentDecision ?? (decision.ok ? decision.landing : null);
     const isCombat = Boolean(result || combatEncounter || equipmentDecision);
     const opening = isCombat && !wasCombat;
     wasCombat = isCombat;
     if (key === current) return;
-    const alreadyRevealed = result && revealed.has(result.encounter);
-    stopPlayback();
+    const encounter = result?.encounter ?? combatEncounter;
+    stopPlayback(Boolean(key && encounter && activeEncounter === encounter));
+    activeEncounter = encounter;
     current = key;
     if (!key) { if (dialog.open) dialog.close(); return; }
     dialog.dataset.sfx = isCombat ? 'none' : ''; // combat_start replaces the generic modal chime
     if (opening) sfx('combat_start');
-    const voice = Boolean(result) && !voiced.has(result);
-    if (voice) voiced.add(result);
-    const skipPlayback = reducedMotion || (result?.encounter.invader.controller === 'rival' && fastRival());
-    if (voice && skipPlayback) schedule(() => summaryCues(result.record), opening ? 450 : 0);
-    if (combatEncounter && !result && hasEquipment(combatEncounter)) schedule(() => sfx('equipment_reveal'), opening ? 450 : 0);
-    const focus = result ? (skipPlayback ? showResult(result, false) : playResult(result, alreadyRevealed ? 1 : 0, voice)) :
+    const presentation = result ?? (choice && { choice, encounter: combatEncounter, record: choice.record });
+    const voice = Boolean(presentation) && !voiced.has(key);
+    if (voice) voiced.add(key);
+    const firstFrame = presentation ? presented.get(presentation.encounter) ?? 0 : 0;
+    const skipPlayback = reducedMotion || (presentation?.encounter.invader.controller === 'rival' && fastRival());
+    if (voice && skipPlayback) schedule(() => summaryCues(presentation.record.events.slice(firstFrame)), opening ? 450 : 0);
+    if (combatEncounter && !presentation && !presented.has(combatEncounter) && hasEquipment(combatEncounter)) {
+      schedule(() => sfx('equipment_reveal'), opening ? 450 : 0);
+    }
+    const focus = presentation ? (skipPlayback ? finishSequence(presentation, true, false) :
+      playSequence(presentation, firstFrame, { voice, track: true })) :
       combatEncounter ? showReveal(combatEncounter) : equipmentDecision ? showEquipment(state, equipmentDecision) : showDecision(state, decision);
     if (!dialog.open) dialog.showModal();
     (equipmentDecision ? title : (focus ?? title)).focus({ preventScroll: true });

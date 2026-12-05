@@ -2,9 +2,10 @@ import { createCheckReport } from './check-report.js';
 import { createCombatView } from './combat-view.js';
 import { expandRecipe } from './opening-deal.js';
 import { loadPlayableCatalog } from './playable-catalog.js';
-import { acknowledgeCombat, checkInvasion, chooseTurnOrder, commitEquipment, commitInvasion, commitRoll, completeInvasion, passSpell,
+import { acknowledgeCombat, checkInvasion, chooseTurnOrder, commitCombatChoice, commitEquipment, commitInvasion, commitRoll, completeInvasion, passSpell,
   stepMovement } from './rules.js';
 import { makeStatus } from './shared-status.js';
+import { deriveShareMarket } from './shares.js';
 import { createInitialState } from './state.js';
 
 const { check, assert, equal, finish, fail } = createCheckReport();
@@ -12,38 +13,56 @@ const copy = cardId => expandRecipe({ [cardId]: 1 })[0];
 
 function run(cardsById, markup) {
   function battle({ invaderId, defenderId, defenderStats, defenderStatus, defenderPlayerStatus, defenderCrystals = 200,
-    terrain, level, invaderItem, defenderItem, invaderDraw, watch, roll = 0 }, test) {
+    terrain, level, invaderItem, defenderItem, invaderDraw, invaderShares, defenderShares, invaderActor = 'player', watch, roll = 0 }, test) {
     const state = createInitialState();
     const tile = state.territories[1];
     const defender = cardsById[defenderId];
-    const { player, rival } = state.participants;
-    rival.crystals = defenderCrystals;
-    Object.assign(tile, { owner: 'rival', element: terrain ?? tile.element, level: level ?? 1, creature: {
+    const defenderActor = invaderActor === 'player' ? 'rival' : 'player';
+    const { player } = state.participants;
+    const invading = state.participants[invaderActor];
+    const defending = state.participants[defenderActor];
+    defending.crystals = defenderCrystals;
+    Object.assign(invading.shares, invaderShares);
+    Object.assign(defending.shares, defenderShares);
+    Object.assign(tile, { owner: defenderActor, element: terrain ?? tile.element, level: level ?? 1, creature: {
       instance: copy(defenderId), attack: defender.attack, health: defender.health, maxHealth: defender.maxHealth, ...defenderStats,
     } });
-    if (invaderId === 'card_209') Object.assign(state.territories[4], { owner: 'player', element: 'Air', creature: {
+    if (invaderId === 'card_209') Object.assign(state.territories[4], { owner: invaderActor, element: 'Air', creature: {
       instance: copy('card_16'), attack: 40, health: 40, maxHealth: 40,
     } });
-    if (watch) Object.assign(state.territories[3], { owner: 'rival', creature: {
+    if (invaderId === 'card_175') Object.assign(state.territories[3], { owner: invaderActor, creature: {
+      instance: copy('card_16'), attack: 40, health: 40, maxHealth: 40,
+    } });
+    if (invaderId === 'card_248') for (const id of [5, 7]) Object.assign(state.territories[id], { owner: invaderActor, creature: {
+      instance: copy('card_16'), attack: 40, health: 40, maxHealth: 40,
+    } });
+    if (watch) Object.assign(state.territories[3], { owner: defenderActor, creature: {
       instance: copy('card_49'), attack: 0, health: 20, maxHealth: 20,
     } });
     const invader = copy(invaderId);
     const discards = Array.from({ length: cardsById[invaderId].summonRequirements?.discardCount ?? 0 }, () => copy('card_19'));
     const equipment = { invader: invaderItem && copy(invaderItem), defender: defenderItem && copy(defenderItem) };
-    player.hand.push(invader, ...discards);
+    invading.hand.push(invader, ...discards);
     const drawCopy = invaderDraw && copy(invaderDraw);
-    if (drawCopy) player.drawPile.push(drawCopy);
-    if (equipment.invader) player.hand.push(equipment.invader);
-    if (equipment.defender) rival.hand.push(equipment.defender);
-    chooseTurnOrder(state, () => 0);
-    if (defenderStatus) tile.status = makeStatus(...defenderStatus, 1, 'player', state);
-    if (defenderPlayerStatus) rival.status = makeStatus(...defenderPlayerStatus, 'rival', 'player', state);
-    assert(passSpell(state, 'player').ok && commitRoll(state, 'player', () => 0).ok && stepMovement(state).ok, 'land on the defender');
+    if (drawCopy) invading.drawPile.push(drawCopy);
+    if (equipment.invader) invading.hand.push(equipment.invader);
+    if (equipment.defender) defending.hand.push(equipment.defender);
+    chooseTurnOrder(state, () => invaderActor === 'player' ? 0 : 0.75);
+    if (defenderStatus) tile.status = makeStatus(...defenderStatus, 1, invaderActor, state);
+    if (defenderPlayerStatus) defending.status = makeStatus(...defenderPlayerStatus, defenderActor, invaderActor, state);
+    assert(passSpell(state, invaderActor).ok && commitRoll(state, invaderActor, () => 0).ok && stepMovement(state).ok, 'land on the defender');
 
     const dialog = document.importNode(markup.getElementById('combat-dialog'), true);
     const cues = [], frames = [], shown = [];
+    const drawOptions = { cardsById, rng: () => 0 };
+    const choose = (actor, decisionId, optionId) => {
+      assert(commitCombatChoice(state, actor, decisionId, optionId).ok, 'commit the combat choice');
+      view.render(state);
+      return true;
+    };
     const view = createCombatView(dialog, {
       previewInvasion(id) { return checkInvasion(state, 'player', id, cardsById); },
+      chooseCombatOption: (decisionId, optionId) => choose('player', decisionId, optionId),
       continueCombat(result) {
         assert(acknowledgeCombat(state, result), 'acknowledge the committed result');
         view.render(state);
@@ -58,7 +77,7 @@ function run(cardsById, markup) {
     const button = label => [...dialog.querySelectorAll('button')].find(el => el.textContent === label);
     let samples = 0;
     function prepare() {
-      const entry = commitInvasion(state, 'player', state.lastLanding, invader.instanceId, cardsById, discards.map(card => card.instanceId));
+      const entry = commitInvasion(state, invaderActor, state.lastLanding, invader.instanceId, cardsById, discards.map(card => card.instanceId));
       assert(entry.ok, entry.reason ?? 'commit the invasion');
       for (const role of ['invader', 'defender']) {
         const decision = state.equipmentDecision;
@@ -69,9 +88,9 @@ function run(cardsById, markup) {
       return state.combatEncounter;
     }
     function resolve(encounter) {
-      assert(completeInvasion(state, encounter, { cardsById, rng: () => 0 }).ok, 'record the resolved fight');
+      assert(completeInvasion(state, encounter, drawOptions).ok, 'record the resolved fight');
       view.render(state);
-      return state.combatResult.record;
+      return (state.combatResult ?? state.combatChoice).record;
     }
     function drainFrames() {
       while (frames.length) {
@@ -82,7 +101,7 @@ function run(cardsById, markup) {
         if (step && step !== previous) shown.push(step);
       }
     }
-    try { test({ dialog, state, player, tile, cues, shown, equipment, discards, view, text, button, prepare, resolve, drainFrames,
+    try { test({ dialog, state, player, tile, cues, shown, equipment, discards, view, text, button, choose, prepare, resolve, drainFrames,
       invader, drawCopy, get samples() { return samples; } }); }
     finally { dialog.remove(); }
   }
@@ -505,6 +524,79 @@ function run(cardsById, markup) {
       const transcript = h.text('.combat-transcript');
       assert(transcript.includes('Halo Scroll for 80 C') && transcript.includes('Scroll Critical Hit with Air wearer'),
         'reveal and strike explain the price and active critical condition');
+    });
+  });
+
+  check('Sequential combat choices retain prior frames and require a separate result acknowledgment', () => {
+    battle({ invaderId: 'card_175', invaderItem: 'card_281', defenderId: 'card_239',
+      defenderShares: { Fire: 10, Water: 10, Earth: 10, Air: 10 } }, h => {
+      const prices = deriveShareMarket(h.state);
+      const encounter = h.prepare();
+      h.resolve(encounter);
+      h.drainFrames();
+      assert(h.text('#combat-title') === 'Choose shares to destroy' && h.text().includes('Rakshasa · On Victory · Player chooses'),
+        'the creature exposes the first mandatory choice');
+      const controls = h.dialog.querySelector('.combat-controls');
+      equal(controls.children.length, 4, 'all four tied quantities are available');
+      for (const option of controls.children) {
+        const bounds = option.getBoundingClientRect();
+        assert(bounds.left >= 0 && bounds.right <= window.innerWidth && bounds.bottom <= window.innerHeight,
+          'all choice controls fit the current viewport');
+      }
+      const cancel = new Event('cancel', { cancelable: true });
+      assert(!h.dialog.dispatchEvent(cancel) && h.dialog.open && !h.button('Continue'), 'Escape cannot dismiss a mandatory choice');
+      h.button('Fire · 10 shares · Destroy 3').click();
+      assert(h.text('.combat-step').includes('Rakshasa'), 'resume shows the newly committed event first');
+      h.drainFrames();
+      assert(h.text('#combat-title') === 'Choose a share price to halve' && h.text().includes('Tithe Pike · On Victory · Player chooses'),
+        'the current item exposes the second choice');
+      equal(h.state.participants.rival.shares.Fire, 7, 'the first effect is already committed');
+      equal(controls.children.length, 2, 'the defeated dual affinities are the only eligible prices');
+      const { price } = prices.Earth;
+      h.button(`Earth · ${price} C → ${Math.floor(price / 2)} C`).click();
+      assert(h.text('.combat-step').includes('Tithe Pike'), 'resume starts at the price change');
+      h.drainFrames();
+      equal(h.cues.filter(cue => cue === 'combat_attack').length, 1, 'the earlier strike sounds only once through both choices');
+      equal(deriveShareMarket(h.state).Earth.price, Math.floor(price / 2), 'the second choice commits one price change');
+      assert(h.text('.combat-result').includes('Rakshasa') && h.text('.combat-result').includes('Tithe Pike') && h.button('Continue'),
+        'the completed result shows both changes and awaits final acknowledgment');
+      h.button('Continue').click();
+      equal([h.state.combatResult, h.state.battleHistory.length, h.tile.owner], [null, 1, 'player'],
+        'acknowledgment retains a single settled battle');
+    });
+  });
+
+  check('The human defender chooses and keeps priority during Rival’s turn', () => {
+    battle({ invaderActor: 'rival', invaderId: 'card_248', defenderId: 'card_175', defenderItem: 'card_281',
+      terrain: 'Earth', invaderShares: { Water: 10, Air: 10 } }, h => {
+      h.resolve(h.prepare());
+      h.drainFrames();
+      equal(h.state.activeParticipant, 'rival', 'the Rival owns the turn');
+      assert(h.text().includes('Rakshasa · On Victory · Player chooses'), 'the defending Player owns the choice');
+      h.button('Water · 10 shares · Destroy 3').click();
+      h.drainFrames();
+      assert(h.text().includes('Tithe Pike · On Victory · Player chooses'), 'the Player also controls the equipped Pike');
+      h.dialog.querySelector('.combat-controls button').click();
+      h.drainFrames();
+      assert(h.button('Continue') && h.tile.owner === 'player', 'acknowledgment follows the held territory outcome');
+    });
+  });
+
+  check('Rival choices update the combat sequence without exposing selectable controls or replaying frames', () => {
+    battle({ invaderId: 'card_248', defenderId: 'card_175', defenderItem: 'card_281', terrain: 'Earth',
+      invaderShares: { Water: 10, Air: 10 } }, h => {
+      h.resolve(h.prepare());
+      h.drainFrames();
+      assert(h.text('#combat-title') === 'Rival is choosing…' && h.text().includes('Rakshasa · On Victory · Rival chooses'),
+        'the Rival prompt identifies its controller and source');
+      equal(h.dialog.querySelector('.combat-controls').children.length, 0, 'only the entitled human controller receives buttons');
+      h.choose('rival', h.state.combatChoice.id, 'Air');
+      assert(h.text('.combat-step').includes('Rakshasa'), 'the first committed share effect gets its own frame');
+      h.choose('rival', h.state.combatChoice.id, 'Fire');
+      assert(h.text('.combat-step').includes('Tithe Pike'), 'early Rival continuation advances from the current frame');
+      h.drainFrames();
+      equal(h.cues.filter(cue => cue === 'combat_attack').length, 2, 'the two prior physical strikes sound exactly once each');
+      assert(h.button('Continue') && h.tile.owner === 'rival', 'Player can dismiss the completed Rival result');
     });
   });
 }

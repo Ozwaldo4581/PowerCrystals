@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through the ordered equipment conflict portion of Increment 10. Active IDs distinguish current playability from later work and source holds.",
+  "scope": "Live card coverage through the resumable combat-time controller choices of Increment 10. Active IDs distinguish current playability from later work and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "b9ce8e3b69cccbb5c8f0a9f0d4debb0279257ab9 (merged PR #13, Increment 10 B3)",
+    "implementationBase": "374d4420725297d1880ef37cf6070e8f3661a65d (merged PR #14, Increment 10 B4)",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
@@ -18,6 +18,7 @@
     "expansionIDefinitions": "../../assets/power-crystals-expansion-i.json",
     "expansionJDefinitions": "../../assets/power-crystals-expansion-j.json",
     "expansionKDefinitions": "../../assets/power-crystals-expansion-k.json",
+    "expansionLDefinitions": "../../assets/power-crystals-expansion-l.json",
     "rivalOnlyDefinitions": "../../assets/power-crystals-rival-only.json"
   },
   "tierLabels": {
@@ -30,14 +31,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 419,
+    "currentlyPlayable": 421,
     "byTier": {
-      "Existing": 420,
+      "Existing": 422,
       "A": 0,
       "B": 2,
       "C": 1,
       "D": 9,
-      "E": 55
+      "E": 53
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -58,19 +59,19 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 387,
+      "ordinaryActivated": 389,
       "ordinaryRemaining": 0,
       "remainingTechnicalCandidates": 10
     },
     "playableByKind": {
-      "creature": 209,
-      "item": 70,
+      "creature": 210,
+      "item": 71,
       "spell": 140
     },
     "playableByRarity": {
       "Common": 156,
-      "Uncommon": 139,
-      "Rare": 124
+      "Uncommon": 140,
+      "Rare": 125
     },
     "registeredRivalOnlyCardIds": [
       "card_240"
@@ -1118,7 +1119,9 @@
         "card_285",
         "card_317",
         "card_318",
-        "card_323"
+        "card_323",
+        "card_175",
+        "card_281"
       ],
       "activatedRivalOnlyCardIds": [
         "card_240"
@@ -1129,9 +1132,7 @@
       "deferredOrdinaryCardIds": [
         "card_22",
         "card_30",
-        "card_95",
-        "card_175",
-        "card_281"
+        "card_95"
       ]
     },
     {
@@ -4827,10 +4828,11 @@
         "combat-followups.js",
         "combat-victory-shares.js"
       ],
-      "requiredChanges": "Ordered physical Hit reservation, attack damage accounting, defeat and survival checkpoints and survivor effects are implemented for the registered roster. B2 adds Timed Bounty awards with terminal reflection and self-inflicted recoil attribution. Replacement forms and destinations are scheduled for Increment 11. Share effects requiring an in-combat owner decision remain pending.",
+      "requiredChanges": "Ordered physical Hit reservation, attack damage accounting, defeat and survival checkpoints and survivor effects are implemented for the registered roster. B2 adds Timed Bounty awards with terminal reflection and self-inflicted recoil attribution. B5 adds a typed controller choice that resumes a suspended victory event and applies one authoritative share change. Replacement forms and destinations are scheduled for Increment 11.",
       "verification": [
         "Cover valid hits, terminal packets, healing rescue and double strikes",
-        "Exercise simultaneous defeats, revenge, self-destruction, suppression, surviving events, origin reservation and toll"
+        "Exercise simultaneous defeats, revenge, self-destruction, suppression, surviving events, origin reservation and toll",
+        "Exercise event-ordered controller choices, current-slot identity, public forecasts, and share mutations before final settlement and liquidation"
       ],
       "dependsOn": [
         "standalone-combat-events",
@@ -4951,7 +4953,9 @@
         "card_267",
         "card_279",
         "card_319",
-        "card_394"
+        "card_394",
+        "card_175",
+        "card_281"
       ],
       "activatedRivalOnlyCardIds": [
         "card_240"
@@ -11827,31 +11831,38 @@
       "name": "Rakshasa",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory. Preserve the separate Creature assist rules.",
-        "At living On victory against a confirmed combat death, destroy floor(30% of units) of one most-numerous enemy share type; controller chooses ties and bank pays no compensation."
+      "supportedAbilities": [
+        "Hand deployment requires one owned Earth territory. Ordinary Creature assist follows the separate support rules.",
+        "On victory, destroy floor(30% of units) of one most-numerous opposing share type without compensation. The effect controller chooses among tied positive quantities."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "economy-effects",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B5",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_176",
@@ -15551,33 +15562,38 @@
       "name": "Tithe Pike",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment Attack +20",
-        "Structural share price and share valuation"
+        "Equipment Attack +20.",
+        "On victory with the surviving current Weapon, halve the current market price of one eligible affinity of the confirmed defeated creature, rounding down to a minimum of 1. The controller chooses one of two eligible affinities. Neutral supplies none.",
+        "Store the price difference as a persistent match adjustment and revalue both participants’ holdings."
       ],
-      "missingRequirements": [
-        "At On victory for confirmed combat destruction, select the defeated creature's affinity. Neutral yields no target and a dual-affinity creature requires the controller to choose one.",
-        "Halve that one current price, round down with a minimum of 1, and store the difference from structural price as persistent match market adjustment. Revalue both sides' holdings."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B5",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_282",

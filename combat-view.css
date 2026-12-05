@@ -67,6 +67,9 @@
 #combat-dialog .combat-step { min-height: 3em; }
 .combat-transcript { margin-top: 8px; color: #c7dbef; font-size: 13px; }
 .combat-controls { padding-top: 9px; border-top: 1px solid #354b65; }
+.combat-choice-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); }
+.combat-choice-actions button { min-height: 44px; }
+.combat-choice-actions button:first-child { margin-right: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .combat-hit { animation: combat-hit .48s ease-out; }
   @keyframes combat-hit { from { box-shadow: inset 0 0 0 2px #ffb3a1, inset 0 0 26px #e3785855; } to { box-shadow: inset 0 0 0 0 transparent; } }
