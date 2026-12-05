@@ -7,6 +7,7 @@ import { createTerritoryView } from './territory-view.js';
 import { createLiquidationView } from './liquidation-view.js';
 import { createCombatView } from './combat-view.js';
 import { createDiceRollView } from './dice-roll-view.js';
+import { createMovementDirectionView } from './movement-direction-view.js';
 import { createSummonView } from './summon-view.js';
 import { createSummonCostView } from './deployment-cost-view.js';
 import { createSpellView } from './spell-view.js';
@@ -378,7 +379,7 @@ playBtn.addEventListener('click', async () => {
 
 // Build the views once so restarting never stacks listeners on shared dialogs.
 function setupSession({ cardsById, decksById }) {
-  let commandsView, liquidationView, combatView, spellView, exchangeView;
+  let commandsView, liquidationView, combatView, spellView, exchangeView, directionView;
   let matchId, lastHandPrompt = null, selectedHand = 'player';
   // The highlighted creature is the UI selection; browsing the viewer never changes it.
   let inspectedCopy = null;
@@ -440,6 +441,15 @@ function setupSession({ cardsById, decksById }) {
     inspectedCopy = null;
     inspectorScroll.scrollTop = 0;
     session.inspect(id);
+  }
+  function showBoardTargets(targets = [], preview = []) {
+    const spaces = entries => new Set(entries.filter(target => target.kind === 'territory').map(target => String(target.id)));
+    const legal = spaces(targets);
+    const selected = spaces(preview);
+    for (const cell of boardEl.querySelectorAll('button[data-space-id]')) {
+      cell.classList.toggle('target-ready', legal.has(cell.dataset.spaceId));
+      cell.classList.toggle('target-preview', selected.has(cell.dataset.spaceId));
+    }
   }
   session = createSession({ decksById, cardsById, fastRival, reducedMotion, rollView, summonView, animateTokens: true, chunkRival: true,
     render(state, tokenPulse) {
@@ -527,6 +537,7 @@ function setupSession({ cardsById, decksById }) {
     rollBtn.disabled = !canRoll(state, 'player');
     endBtn.disabled = !canEndTurn(state, 'player');
     spellView.render(state);
+    directionView.render(state);
     combatView.render(state);
     exchangeView.render(state);
     if (!state.matchResult && rewardView.isOpen()) rewardView.reset();
@@ -549,7 +560,8 @@ function setupSession({ cardsById, decksById }) {
     }
     if (!state.matchResult) presentedResultFor = null;
   } });
-  commandsView = createTerritoryView(document.getElementById('territory-dialog'), session, cardsById, inspectorScroll);
+  commandsView = createTerritoryView(document.getElementById('territory-dialog'), session, cardsById, inspectorScroll, showBoardTargets);
+  directionView = createMovementDirectionView(document.getElementById('movement-direction-dialog'), session, showBoardTargets);
   liquidationView = createLiquidationView(document.getElementById('liquidation-panel'), session, cardsById, endBtn);
   exchangeView = createExchangeView(document.getElementById('exchange-dialog'), session);
   combatView = createCombatView(document.getElementById('combat-dialog'), session, cardsById, {
@@ -558,7 +570,7 @@ function setupSession({ cardsById, decksById }) {
     sfx: id => audio.playSfx(id),
   });
   spellView = createSpellView(document.getElementById('spell-dialog'), document.getElementById('spells-btn'),
-    document.getElementById('pass-spells-btn'), rollBtn, endBtn, session, cardsById, showPlayerHand);
+    document.getElementById('pass-spells-btn'), rollBtn, endBtn, session, cardsById, showPlayerHand, showBoardTargets);
   const commandKind = document.getElementById('command-kind');
   commandKind.addEventListener('change', () => {
     if (commandKind.value === 'exchange') showPlayerHand();

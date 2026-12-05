@@ -4,6 +4,7 @@ export { statusDeadline } from './shared-status.js';
 
 // Shared public movement distributions; only commitRoll samples one.
 export const MOVEMENT_SPELLS = Object.freeze({
+  card_332: 'reverse-step', card_388: 'roll-zero',
   card_384: 'sprint', card_453: 'drag', card_389: 'roll-one', card_392: 'roll-six',
   card_372: 'roll-five', card_390: 'roll-two', card_391: 'roll-three', card_393: 'roll-eight',
 });
@@ -12,7 +13,19 @@ const normalRoll = Object.freeze({ id: 'normal', name: 'Normal die', results: Ob
 
 export function movementRule(id) {
   const status = statusDefinition(id);
-  return status?.results ? status : normalRoll;
+  if (status?.results) return status;
+  return status?.routeDirection ? { ...status, results: normalRoll.results } : normalRoll;
+}
+
+const directions = Object.freeze(['clockwise', 'counterclockwise']);
+
+export function movementDirectionOptions(direction, statusId) {
+  const continuing = direction === directions[1] ? directions[1] : directions[0];
+  switch (statusDefinition(statusId)?.routeDirection) {
+    case 'reverse': return [directions.find(option => option !== continuing)];
+    case 'choice': return [continuing, directions.find(option => option !== continuing)];
+    default: return [continuing];
+  }
 }
 
 export function makeMovementStatus(id, sourceCardId, target, appliedBy, round, phase) {

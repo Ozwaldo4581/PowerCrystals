@@ -106,12 +106,15 @@ body { touch-action: none; font-family: 'Rajdhani', system-ui, sans-serif; color
 .log-heal { color: #9fe2c5; }
 .space.command-ready { box-shadow: inset 0 0 0 2px #e8c46a; }
 .space.command-ready .space-id-mark::after { content: '▸'; color: #ffe198; }
+.space.target-ready { box-shadow: inset 0 0 0 3px #a0ebf5; }
+.space.target-preview { box-shadow: inset 0 0 0 4px #fff0a4; }
 .owner-legend .command-key { border: 0; color: #ffe198; }
 .territory-open { margin-bottom: 6px; border-color: #b69a5c; color: #ffe198; font-size: 20px; }
 .command-hint { font-size: 19px; line-height: 1.15; }
 .log-command { color: #9fe2c5; font-weight: 700; }
-:is(#territory-dialog, #spell-dialog, #exchange-dialog) { box-sizing: border-box; width: min(570px, calc(100vw - 28px)); max-height: calc(100dvh - 30px); overflow: auto; padding: 22px; background: #161c25; color: #dfe5ee; border: 1px solid #62718a; border-radius: 14px; box-shadow: 0 20px 80px #0009; font-size: 18px; }
-:is(#territory-dialog, #spell-dialog, #exchange-dialog)::backdrop { background: #090d14cc; }
+:is(#territory-dialog, #spell-dialog, #exchange-dialog, #movement-direction-dialog) { box-sizing: border-box; width: min(570px, calc(100vw - 28px)); max-height: calc(100dvh - 30px); overflow: auto; padding: 22px; background: #161c25; color: #dfe5ee; border: 1px solid #62718a; border-radius: 14px; box-shadow: 0 20px 80px #0009; font-size: 18px; }
+:is(#territory-dialog, #spell-dialog, #exchange-dialog, #movement-direction-dialog)::backdrop { background: #090d14cc; }
+#movement-direction-options .deck-control { white-space: normal; text-align: left; }
 .command-kicker { margin: 0 0 4px; color: #5fd3f3; letter-spacing: .12em; font-size: 14px; }
 :is(#territory-title, #spell-title, #exchange-title) { margin: 0 0 16px; color: #e8c46a; font: 700 24px 'Oxanium', system-ui, sans-serif; }
 #spell-dialog .command-fields { grid-template-columns: minmax(0, 1fr); }

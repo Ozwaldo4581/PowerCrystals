@@ -197,6 +197,14 @@
         </div>
       </form>
     </dialog>
+    <dialog id="movement-direction-dialog" aria-labelledby="movement-direction-title">
+      <h2 id="movement-direction-title">Choose movement direction</h2>
+      <p id="movement-direction-result"></p>
+      <div id="movement-direction-options" class="command-fields"></div>
+      <div class="command-buttons">
+        <button class="deck-control decision-menu" type="button" aria-haspopup="dialog" aria-controls="match-menu" data-match-menu>Menu</button>
+      </div>
+    </dialog>
     <dialog id="spell-dialog" aria-labelledby="spell-title">
       <p class="command-kicker">SPELL PHASE · BEFORE MOVEMENT</p>
       <h2 id="spell-title">Cast a spell</h2>
@@ -246,11 +254,12 @@
       </header>
       <div class="rules-grid">
         <section><h3>Win at Base</h3><p>Reach 5,000 Total Power (wallet + owned territory value + share market value), then reach or pass Base on your turn. Lap effects settle first; you do not need both checkpoints to win. Standing at Base is not an arrival. If neither side wins there, compare Total Power after both turns of round 100. A tie is a draw.</p></section>
-        <section><h3>Turn order and phases</h3><p>A coin flip sets the order for the match. Each turn: draw and resolve overflow, cast or pass spells, roll and move clockwise, resolve landing and any debt, then take up to one board action and end the turn.</p></section>
+        <section><h3>Turn order and phases</h3><p>A coin flip sets the order for the match. Draw and resolve overflow, cast or pass spells, resolve movement and landing, then take up to one board action and end the turn.</p></section>
+        <section><h3>Movement and transportation</h3><p>Follow the die result in your current direction. Effects can change the result, reverse your next route or stop you early. A zero resolves your current space. Teleporting goes directly to the destination. Moving the other participant on your turn gives them no income, trade, board action, toll or victory.</p></section>
         <section><h3>Checkpoints and laps</h3><p>Passing or landing on each checkpoint (6 and 18) pays 50 C once until you complete a lap. Reach or pass Base with both markers to clear them, heal each deployed creature by up to 20% of its max Health, and earn 200 C plus 20 C per prior lap and 20 C per owned territory, before any share dividends.</p></section>
         <section><h3>Summon or invade</h3><p>Land on vacant territory to summon a legal creature from hand at its printed cost and claim the land. On enemy land, pay the toll or use your board action to invade with an eligible creature. You still owe the toll if the defender holds.</p></section>
         <section><h3>Elemental chains</h3><p>Your territories of the same element form a chain even when they are not adjacent. A larger chain increases the value and toll of its lands. Territory and shares count toward Total Power but only wallet crystals pay for voluntary actions.</p></section>
-        <section><h3>Territory commands</h3><p>Command an owned territory you entered this turn, or any of your lands if you end movement at Base or a checkpoint. Improve up to level 5, change terrain, exchange the occupant with a creature from hand, move an eligible creature to adjacent land (invading if hostile), or use a legal activated ability. Each uses your board action.</p></section>
+        <section><h3>Territory commands</h3><p>Command an owned territory you entered this turn. Base, checkpoint landings and Remote command extend this to any owned territory. Improve, change terrain, exchange creatures, move a creature to legal land, or pay the printed activation cost to use an ability. Each uses your board action. Creature movement leaves your token in place.</p></section>
         <section><h3>Combat and equipment</h3><p>Both sides privately choose legal equipment or pass, then reveal together. Some creatures can take a creature assist instead. Initiative determines who strikes first; a defeated creature cannot strike back. Matching defenders gain terrain Health; friendly neighboring lands add Attack. Surviving occupants keep persistent injuries.</p></section>
         <section><h3>Spells and cards</h3><p>Before rolling, pay a legal spell’s printed cost and choose its target if required, or pass. Extra cast can let you cast again. Opening hands have four cards; the active side draws once at the start of its turn and discards down to six before spells. Hands are public, draw order is hidden. An empty draw pile is rebuilt from the full fixed recipe when a draw is due.</p></section>
         <section><h3>Tolls and bankruptcy</h3><p>Mandatory tolls use wallet crystals first. Sell shares or release owned territory to cover a shortfall; the debt amount does not reprice. If assets run out, the remainder is forgiven and the debtor returns to Base with 200 C, clear markers and no movement status. Bankruptcy does not end the match.</p></section>

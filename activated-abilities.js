@@ -1,0 +1,44 @@
+const activation = (cost, family, scope, parameters = {}) => Object.freeze({ cost, family, scope, ...parameters });
+const board = (cost, scope, operation, parameters) => activation(cost, 'board', scope, { operation, ...parameters });
+const damage = (cost, amount, affinities, scope = 'creature') =>
+  board(cost, scope, 'damage', { amount, affinities: affinities && Object.freeze(affinities) });
+const status = (cost, scope, applyStatusId) => activation(cost, 'status', scope, { operation: 'apply', applyStatusId });
+const cleanse = (cost, scope) => activation(cost, 'status', scope, { operation: 'clear', cleansing: true });
+const economy = (cost, scope, operation, parameters) => activation(cost, 'economy', scope, { operation, ...parameters });
+const hand = (cost, scope, action, parameters) => activation(cost, 'hand', scope, { action, ...parameters });
+
+const abilities = Object.freeze({
+  card_2: damage(70, 30, ['Neutral']),
+  card_12: economy(70, 'area', 'share-prices', { numerator: 80, denominator: 100 }),
+  card_44: board(80, 'opposing-territory', 'take-ownership', { level: 1, sourceFate: 'destroy' }),
+  card_66: status(50, 'territory', 'half-toll'),
+  card_72: activation(30, 'movement', 'adjacent'),
+  card_74: status(70, 'territory', 'land-ward'),
+  card_75: status(30, 'territory', 'life-ward'),
+  card_82: economy(50, 'player-share', 'reduce-leading-shares', { numerator: 40, denominator: 100, sourceFate: 'destroy' }),
+  card_84: economy(30, 'caster', 'destruction-income', { amount: 50 }),
+  card_85: damage(60, 20),
+  card_86: hand(20, 'caster', 'draw', { count: 0, createdCardId: 'card_87' }),
+  card_92: damage(100, 10, ['Neutral', 'Water', 'Earth', 'Air'], 'area'),
+  card_98: cleanse(30, 'all-players'),
+  card_104: board(80, 'owned-territory', 'terrain', { terrain: 'Water', ownedByActor: true }),
+  card_113: hand(40, 'opposing-hand', 'destroy', { guardScope: 'opposing-player' }),
+  card_134: cleanse(50, 'area'),
+  card_143: status(50, 'player', 'roll-zero'),
+  card_163: damage(80, 30, ['Fire', 'Air']),
+  card_164: board(20, 'creature', 'heal', { amount: 30 }),
+  card_194: board(80, 'creature', 'destroy', { minimumDamage: 20, sourceFate: 'return' }),
+  card_198: hand(20, 'player-hand', 'destroy', { guardScope: 'player', replacementDraw: true }),
+  card_202: damage(30, 10),
+  card_207: status(30, 'player', 'roll-six'),
+  card_211: damage(80, 30, ['Water', 'Earth']),
+  card_212: economy(60, 'opposing-player', 'share-tax', { amount: 5 }),
+  card_223: activation(60, 'movement', 'owned-creature'),
+  card_236: economy(30, 'opposing-player', 'crystal-theft', { amount: 20 }),
+  card_243: board(200, 'territory', 'level', { level: 1, delta: 2 }),
+  card_248: status(60, 'player', 'spell-guard'),
+});
+
+export function activatedAbility(cardId) {
+  return Object.hasOwn(abilities, cardId) ? abilities[cardId] : undefined;
+}

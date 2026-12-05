@@ -83,7 +83,7 @@ export function createDiceRollView(cardsById, {
     function reveal() {
       dialog.dataset.stage = 'result';
       showFace(value, [{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: .36 }, { transform: 'scale(1)' }], hold);
-      caption.textContent = 'Final result';
+      caption.textContent = value === 0 ? 'Final result · Resolve current space' : 'Final result';
       sfx('dice_result'); // also the only cue for forced (single-result) rolls
       spokenNumber.textContent = `: ${value}`;
       wait(() => { reset(); onDone(); }, hold + EXTRA_RESULT_HOLD_MS);

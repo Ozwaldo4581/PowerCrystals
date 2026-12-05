@@ -1,11 +1,13 @@
 import { CONFIG, MAP } from './config.js';
 import { deriveEconomy, landingToll, territoryOwner } from './economy.js';
 import { qualifyingShareDividend } from './shares.js';
-import { movementRule } from './movement-status.js';
+import { activatedAbility } from './activated-abilities.js';
+import { movementDirectionOptions, movementRule } from './movement-status.js';
 import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
 import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatSetupOutcomes,
   equipmentReturnDestination, prepareCombat, resolveCombat } from './combat.js';
-import { PHASES, checkSummon, commandSpacesFor, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors, traverse, processArrival } from './rules.js';
+import { PHASES, checkSummon, commandSpacesFor, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors,
+  creatureMovementTargets, planMovementRoute, previewTerritoryCommand, processArrival } from './rules.js';
 import { forkPublic } from './rival-public.js';
 import { candidates, loadouts, R, P } from './rival-candidates.js';
 import { quoteCardUseRequirements } from './card-use-requirements.js';
@@ -35,13 +37,13 @@ const W = RIVAL_WEIGHTS;
 const other = pid => pid === R ? P : R;
 const mean = xs => xs.reduce((sum, x) => sum + x, 0) / xs.length;
 const clamp01 = value => Math.max(0, Math.min(1, value));
-const baseDistance = position => (MAP.spaces.length - position) % MAP.spaces.length;
+const baseDistance = (position, direction) => direction === 'counterclockwise' ? position : (MAP.spaces.length - position) % MAP.spaces.length;
 const liquidity = wallet => -W.lowCash * Math.max(0, W.reserve - wallet);
 
 // Strategic signal only. Prompt 26 owns victory timing and match termination.
-function objective(power, position) {
+function objective(power, position, direction) {
   return W.objective * clamp01((power - CONFIG.victoryTarget + W.objectiveBand) / W.objectiveBand) /
-    (1 + baseDistance(position) / W.objectiveDistance);
+    (1 + baseDistance(position, direction) / W.objectiveDistance);
 }
 function durationWeight(s, pid, status) {
   if (!status?.expiry || !['phase', 'next-complete-turn'].includes(status.expiry.kind)) return 1;
@@ -93,10 +95,10 @@ function playerStatusValue(s, pid, economy, cards) {
     case 'spell-guard': return 28;
     case 'truce': return weight * (Math.min(70, enemyTerritories.reduce((sum, t) => sum + t.toll, 0) / 9) - 5 * availableCreatures);
     case 'summon-ban': return -weight * Math.min(80, 24 * availableCreatures + 4 * ownTerritories.length);
-    case 'hand-stipend': return (p.position === 0 ? 24 : baseDistance(p.position)) * p.hand.length * 1.9;
+    case 'hand-stipend': return (p.position === 0 ? 24 : baseDistance(p.position, p.direction)) * p.hand.length * 1.9;
     case 'bonus-share': return weight * (enemy.checkpoints.A && enemy.checkpoints.B ? 125 : 25) /
-      (1 + baseDistance(enemy.position) / 8);
-    case 'lap-boost': return (p.checkpoints.A && p.checkpoints.B ? 120 : 25) / (1 + baseDistance(p.position) / 12);
+      (1 + baseDistance(enemy.position, enemy.direction) / 8);
+    case 'lap-boost': return (p.checkpoints.A && p.checkpoints.B ? 120 : 25) / (1 + baseDistance(p.position, p.direction) / 12);
     case 'toll-share': return enemyTerritories.reduce((sum, t) => sum + t.toll, 0) / 7;
     case 'far-command':
     case 'quick-command': return weight * 17 * Math.min(3, commandSpacesFor(s, pid).length);
@@ -104,18 +106,26 @@ function playerStatusValue(s, pid, economy, cards) {
   }
 }
 
+function forecastDestinations(s, pid, startId = s.participants[pid].position) {
+  const status = statusAtRoll(s, pid);
+  const directions = movementDirectionOptions(s.participants[pid].direction, status?.id);
+  return movementRule(status?.id).results.flatMap(value => directions.map(direction =>
+    planMovementRoute(s, pid, value, { startId, status, direction }).destination));
+}
+
 function boardValue(s, econ, cards) {
   const { rival: r, player: p } = econ.participants;
+  const destinations = { [R]: new Set(forecastDestinations(s, R)), [P]: new Set(forecastDestinations(s, P)) };
   let total = r.totalPower - W.rivalDenial * p.totalPower + liquidity(r.wallet) + W.cashUse * r.wallet +
-    objective(r.totalPower, s.participants[R].position) - objective(p.totalPower, s.participants[P].position) +
+    objective(r.totalPower, s.participants[R].position, s.participants[R].direction) -
+    objective(p.totalPower, s.participants[P].position, s.participants[P].direction) +
     playerStatusValue(s, R, econ, cards) - W.rivalDenial * playerStatusValue(s, P, econ, cards);
   for (const [key, land] of Object.entries(econ.territories)) {
     const id = Number(key), { strength, bonus } = guard(s.territories[id], id, cards, s);
     const enemy = s.participants[other(land.owner)];
-    const steps = (id - enemy.position + MAP.spaces.length) % MAP.spaces.length;
     const canInvade = !invasionBlockReason(s, enemy.id, id);
     const canDeploy = !creatureCardUseReason(enemy);
-    const exposed = canInvade && ((canDeploy && movementRule(statusAtRoll(s, enemy.id)?.id).results.includes(steps)) ||
+    const exposed = canInvade && ((canDeploy && destinations[enemy.id].has(id)) ||
       creatureNeighbors(id).some(i => territoryOwner(s, i) === enemy.id));
     // A durability proxy for long-term exposure, not a second combat system.
     const risk = W.territoryRisk * (exposed ? W.exposedRisk : W.quietRisk) * clamp01((W.guardReference - strength) / W.guardBand) * (canInvade ? 1 : .4);
@@ -143,11 +153,9 @@ function cashAfterToll(s, amount, economy, creditor) {
     shortfall * W.debtShortfall - (shortfall > assets ? W.bankruptcy : 0) + (credit?.recipient === R ? credit.amount : 0);
 }
 
-function routeScore(s, pid, steps, cards, economy, rollStatus, offset = 0) {
+function routeScore(s, pid, steps, cards, economy, { status: rollStatus, offset = 0, direction, landingOnly = false } = {}) {
   const simulated = forkPublic(s), p = simulated.participants[pid], before = p.crystals;
   const opponent = simulated.participants[other(pid)], opponentBefore = opponent.crystals;
-  const path = traverse(p.position, steps), end = path.at(-1);
-  const land = simulated.territories[end];
   if (rollStatus !== undefined) p.status = rollStatus;
   const opponentStatus = statusAtRoll(s, pid, opponent.status, offset);
   const tollMayChange = opponent.status?.id === 'toll-lock' && !opponentStatus;
@@ -155,28 +163,50 @@ function routeScore(s, pid, steps, cards, economy, rollStatus, offset = 0) {
   for (const [id, status] of Object.entries(simulated.areaStatuses)) {
     if (!statusAtRoll(s, pid, status, offset)) delete simulated.areaStatuses[id];
   }
-  for (const id of path) processArrival(simulated, pid, id);
+  for (const tile of Object.values(simulated.territories)) {
+    if (tile.status?.id === 'snare' && !statusAtRoll(s, pid, tile.status, offset)) delete tile.status;
+  }
+  const route = landingOnly ? { path: [], destination: p.position } :
+    planMovementRoute(simulated, pid, steps, { status: p.status, direction });
+  const { path, destination: end, stopSpaceId, stopReason } = route;
+  const land = simulated.territories[end];
+  const arrivals = landingOnly ? [] : path.length ? path : [end];
+  if (!landingOnly && p.status?.expiry?.kind === 'next-roll') p.status = null;
+  for (const id of arrivals) {
+    processArrival(simulated, pid, id);
+    if (id === 0 && deriveEconomy(simulated).participants[pid].totalPower >= CONFIG.victoryTarget) {
+      p.position = id;
+      return { score: CONFIG.victoryTarget, won: true, simulated, economy };
+    }
+  }
+  if (stopReason?.kind === 'snare') delete simulated.territories[stopSpaceId].status;
   const routeEconomy = tollMayChange ? deriveEconomy(simulated) : economy;
   const quote = routeEconomy.territories[end];
   const toll = landingToll(simulated, pid, end, routeEconomy);
   const credit = quote?.owner && tollShareCredit(simulated, quote.owner, toll);
   const balance = p.crystals - toll + (credit?.recipient === pid ? credit.amount : 0);
   p.position = end;
-  const landing = { ...simulated, activeParticipant: pid, phase: PHASES.LANDING, boardActionUsed: false, commandSpaces: path,
+  const landing = { ...simulated, activeParticipant: pid, phase: PHASES.LANDING, boardActionUsed: false, commandSpaces: path.length ? path : [end],
     movement: null, combatResult: false, tollObligation: null };
   const claim = land && !land.creature && p.hand.some(copy => checkSummon(landing, pid, copy.instanceId, cards).ok);
   const global = ['base', 'checkpointA', 'checkpointB'].includes(MAP.spaces[end].type);
   const access = (global ? Object.keys(economy.territories).map(Number) : commandSpacesFor(landing, pid)).filter(id => {
     const t = simulated.territories[id];
     return t?.owner === pid && ((t.level < 5 && balance >= 100 * 2 ** (t.level - 1) && !territoryLevelChangeReason(simulated, id, 1)) ||
-      (!hasAbility(t.creature.instance.cardId, ABILITY.DEFENSIVE) && creatureNeighbors(id).some(n => simulated.territories[n] && !simulated.territories[n].creature)));
+      creatureMovementTargets(landing, pid, id, cards).some(target => target.ok && !simulated.territories[target.id].creature));
   }).length;
   const assets = economy.participants[pid].ownedValue + economy.participants[pid].shareValue;
   const score = balance - before - (toll + opponent.crystals - opponentBefore) * W.rivalDenial - W.debtShortfall * Math.max(-balance, 0) -
-    (-balance > assets ? W.bankruptcy : 0) + (Number(p.checkpoints.A) + Number(p.checkpoints.B)) * W.checkpoint + steps * W.progress +
-    Number(Boolean(claim)) * W.vacancy + W.commandAccess * Math.min(3, access) + objective(assets + balance, end);
+    (-balance > assets ? W.bankruptcy : 0) + (Number(p.checkpoints.A) + Number(p.checkpoints.B)) * W.checkpoint + path.length * W.progress +
+    Number(Boolean(claim)) * W.vacancy + W.commandAccess * Math.min(3, access) + objective(assets + balance, end, p.direction);
   p.crystals = Math.max(0, balance);
   return { score, simulated, economy: routeEconomy };
+}
+
+function bestRoute(s, pid, steps, cards, economy, status, offset = 0) {
+  const directions = movementDirectionOptions(s.participants[pid].direction, status?.id);
+  return directions.map(direction => routeScore(s, pid, steps, cards, economy, { status, offset, direction }))
+    .reduce((best, route) => route.score > best.score ? route : best);
 }
 
 function routeExpectation(s, pid, status, cards, econ, duration) {
@@ -185,10 +215,10 @@ function routeExpectation(s, pid, status, cards, econ, duration) {
   const results = movementRule(firstStatus?.id).results;
   const second = movementRule(secondStatus?.id).results;
   return mean(results.map(steps => {
-    const { score, simulated, economy } = routeScore(s, pid, steps, cards, econ, firstStatus);
-    if (duration < 2) return score;
+    const { score, won, simulated, economy } = bestRoute(s, pid, steps, cards, econ, firstStatus);
+    if (won || duration < 2) return score;
     const remains = secondStatus?.expiry?.kind === 'until-base' && !simulated.participants[pid].status ? null : secondStatus;
-    return score + W.secondRoll * mean(second.map(n => routeScore(simulated, pid, n, cards, economy, remains, 1).score));
+    return score + W.secondRoll * mean(second.map(n => bestRoute(simulated, pid, n, cards, economy, remains, 1).score));
   }));
 }
 
@@ -231,7 +261,8 @@ function cardValue(s, pid, copy, cards, econ) {
         break;
       }
       case 'shatter': value = H.shatter + (s.participants[other(pid)].hand.some(c => cards[c.cardId]?.kind !== 'creature') ? H.shatterTarget : 0); break;
-      case 'movement-status': value = H.movement + (p.checkpoints.A || p.checkpoints.B ? H.movementProgress : 0) - H.movementCost * def.costCrystals; break;
+      case 'movement-status':
+      case 'transport': value = H.movement + (p.checkpoints.A || p.checkpoints.B ? H.movementProgress : 0) - H.movementCost * def.costCrystals; break;
       case 'status': value = 17 + (statusDefinition(spell.applyStatusId)?.classification === 'movement' ? 8 : 0); break;
       default: value = H.fallback;
     }
@@ -258,6 +289,40 @@ function movementChangeScore(s, after, ctx) {
   return value;
 }
 
+function changedStopScore(s, after, ctx) {
+  if (!Object.keys(s.territories).some(id => (s.territories[id].status?.id === 'snare') !== (after.territories[id].status?.id === 'snare'))) return 0;
+  const { cards, economy } = ctx;
+  const expectation = (state, pid) => routeExpectation(state, pid, state.participants[pid].status, cards, economy, 1);
+  return expectation(after, R) - expectation(s, R) - W.rivalDenial * (expectation(after, P) - expectation(s, P));
+}
+
+function transportationScore(s, after, resolution, ctx) {
+  if (resolution.spell.skipRoll && after.matchResult?.winner === R) return CONFIG.victoryTarget;
+  if (!resolution.movement) return 0;
+  const { cards, economy } = ctx;
+  const afterEconomy = deriveEconomy(after);
+  const arrived = routeScore(after, R, 0, cards, afterEconomy, { landingOnly: true }).score;
+  const ordinary = routeExpectation(s, R, s.participants[R].status, cards, economy, 1);
+  const { transport } = resolution.effectResult ?? {};
+  const enemy = transport?.participant === P ? W.rivalDenial * (
+    routeExpectation(s, P, s.participants[P].status, cards, economy, 2) -
+    routeExpectation(after, P, after.participants[P].status, cards, afterEconomy, 2)) : 0;
+  const exchange = transport?.participant === R && MAP.spaces[transport.to].type === 'exchange' &&
+    after.participants[R].crystals > W.reserve ? W.commandAccess : 0;
+  return arrived - ordinary + enemy + exchange;
+}
+
+function vacantMovementValue(s, actor, spaceId, cards) {
+  const landing = { ...s, activeParticipant: actor, phase: PHASES.LANDING, boardActionUsed: false, commandSpaces: [spaceId], movement: null };
+  let best = 0;
+  for (const { id: target, ok } of creatureMovementTargets(landing, actor, spaceId, cards)) {
+    if (!ok || landing.territories[target].creature) continue;
+    const quote = previewTerritoryCommand(landing, actor, { kind: 'move', spaceId, target }, cards);
+    if (quote.ok) best = Math.max(best, quote.after.participants[actor].totalPower - quote.before.participants[actor].totalPower);
+  }
+  return best;
+}
+
 function spellScore(s, action, ctx) {
   const { economy, cards, baseline } = ctx, { quote: q } = action;
   if (q.spell.family) {
@@ -265,14 +330,44 @@ function spellScore(s, action, ctx) {
     return mean(outcomes.map(spaceId => directSpellScore(s, action, ctx, spaceId)));
   }
   const after = forkPublic(s);
-  const resolution = commitSpell(after, R, action.instanceId, action.targetId, cards);
+  const resolution = commitSpell(after, R, action.instanceId, action.targetId, cards, undefined,
+    { project: true, discardInstanceIds: action.discardInstanceIds });
   if (!resolution.ok) return -Infinity;
   let benefit = boardValue(after, deriveEconomy(after), cards) - baseline - W.cardUse;
   if (!q.negated && q.effect === 'shatter') benefit += W.shatterDenial * cardValue(s, P, q.target.instance, cards, economy);
   if (!q.negated && (q.effect === 'bolt' || q.effect === 'destroy') && q.target.after === 0) {
     benefit += W.lostCreature * (q.target.controller === R ? -1 : W.rivalDenial);
   }
-  return benefit + movementChangeScore(s, after, ctx);
+  return benefit + movementChangeScore(s, after, ctx) + changedStopScore(s, after, ctx) + transportationScore(s, after, resolution, ctx);
+}
+
+function handChangeScore(before, after, cards, oldEconomy, newEconomy, usedInstanceId) {
+  let value = 0;
+  for (const id of [R, P]) {
+    const previous = before.participants[id].hand;
+    const current = after.participants[id].hand;
+    const direction = id === R ? 1 : -W.rivalDenial;
+    const removed = previous.filter(copy => copy.instanceId !== usedInstanceId && !current.some(card => card.instanceId === copy.instanceId));
+    const added = current.filter(copy => !previous.some(card => card.instanceId === copy.instanceId));
+    value += direction * (added.reduce((sum, copy) => sum + cardValue(after, id, copy, cards, newEconomy), 0) -
+      removed.reduce((sum, copy) => sum + cardValue(before, id, copy, cards, oldEconomy), 0));
+  }
+  return value;
+}
+
+function projectedDebtScore(unpaid, economy) {
+  return (unpaid ?? []).reduce((value, { debtor, amount }) => {
+    const { ownedValue, shareValue } = economy.participants[debtor];
+    return value + (debtor === R ? -1 : W.rivalDenial) * Math.min(amount, ownedValue + shareValue);
+  }, 0);
+}
+
+function unknownDrawScore(after, owner, quantity, kind) {
+  const direction = owner === R ? 1 : -W.rivalDenial;
+  const space = Math.max(0, 6 - after.participants[owner].hand.length);
+  const overflow = Math.max(0, quantity - space);
+  const drawValue = { creature: 41, item: 25, spell: 28 }[kind] ?? 34;
+  return direction * drawValue * (quantity - overflow * .65);
 }
 
 function directSpellScore(state, action, ctx, projectSpaceId) {
@@ -283,16 +378,7 @@ function directSpellScore(state, action, ctx, projectSpaceId) {
     rng: () => { throw new Error('Rival projections cannot sample match randomness.'); } });
   if (!resolution.ok) return -Infinity;
   const nextEconomy = deriveEconomy(after);
-  let value = boardValue(after, nextEconomy, cards) - baseline - W.cardUse;
-  for (const id of [R, P]) {
-    const previous = state.participants[id].hand;
-    const current = after.participants[id].hand;
-    const direction = id === R ? 1 : -W.rivalDenial;
-    const removed = previous.filter(copy => copy.instanceId !== instanceId && !current.some(card => card.instanceId === copy.instanceId));
-    const added = current.filter(copy => !previous.some(card => card.instanceId === copy.instanceId));
-    value += direction * (added.reduce((sum, copy) => sum + cardValue(after, id, copy, cards, nextEconomy), 0) -
-      removed.reduce((sum, copy) => sum + cardValue(state, id, copy, cards, economy), 0));
-  }
+  let value = boardValue(after, nextEconomy, cards) - baseline - W.cardUse + handChangeScore(state, after, cards, economy, nextEconomy, instanceId);
   const result = resolution.effectResult;
   if (quote.spell.operation === 'checkpoint-pass' && !quote.negated) {
     const projected = forkPublic(state);
@@ -300,22 +386,20 @@ function directSpellScore(state, action, ctx, projectSpaceId) {
     const status = state.participants[R].status;
     value += routeExpectation(projected, R, status, cards, economy, 2) - routeExpectation(state, R, status, cards, economy, 2);
   }
+  if (quote.spell.applyStatusId === 'long-march' && !quote.negated) {
+    const { id: spaceId, controller } = quote.target;
+    const access = forecastDestinations(after, controller).some(id => id === spaceId || [0, 6, 18].includes(id));
+    const opportunity = vacantMovementValue(after, controller, spaceId, cards) - vacantMovementValue(state, controller, spaceId, cards);
+    value += (controller === R ? 1 : -W.rivalDenial) * opportunity * (access ? 1 : W.secondRoll);
+  }
   if (quote.spell.family === 'hand' && !quote.negated) {
     const owner = quote.target.controller ?? quote.target.destination.id;
-    const recipient = after.participants[owner];
     const direction = owner === R ? 1 : -W.rivalDenial;
-    const available = Math.max(0, 6 - recipient.hand.length);
-    const drawValue = { creature: 41, item: 25, spell: 28 }[quote.target.kind] ?? 34;
-    const overflow = Math.max(0, result.drawn - available);
-    value += direction * (drawValue * (result.drawn - overflow * .65) + result.created * W.cardUse - result.replaced * 11);
+    value += unknownDrawScore(after, owner, result.drawn, quote.target.kind) + direction * (result.created * W.cardUse - result.replaced * 11);
     if (result.renewed) value += direction * Math.min(3, Math.max(0, 6 - state.participants[owner].drawCount)) * 6;
   }
-  for (const { debtor, amount } of resolution.unpaid ?? []) {
-    const assets = nextEconomy.participants[debtor];
-    const expectedLoss = Math.min(amount, assets.ownedValue + assets.shareValue);
-    value += (debtor === R ? -1 : W.rivalDenial) * expectedLoss;
-  }
-  return value + movementChangeScore(state, after, ctx);
+  return value + projectedDebtScore(resolution.unpaid, nextEconomy) + movementChangeScore(state, after, ctx) +
+    changedStopScore(state, after, ctx) + transportationScore(state, after, resolution, ctx);
 }
 
 // Build a matrix using only public legal replies. Redundant opposing copies are
@@ -401,6 +485,7 @@ function score(s, a, ctx) {
   switch (a.type) {
     case 'pass': return 0;
     case 'discard': return -cardValue(s, R, a, cards, economy);
+    case 'direction': return routeScore(s, R, a.value, cards, economy, { direction: a.direction }).score;
     case 'spell': return spellScore(s, a, ctx);
     case 'toll': return cashAfterToll(s, a.toll, economy, s.territories[s.lastLanding?.spaceId]?.owner);
     case 'invade': {
@@ -415,10 +500,21 @@ function score(s, a, ctx) {
     case 'command': {
       const after = forkPublic(s);
       const applied = a.type === 'summon' ? summonCreature(after, R, a.instanceId, cards, a.discardInstanceIds) :
-        executeTerritoryCommand(after, R, a.command, cards);
+        executeTerritoryCommand(after, R, a.command, cards, { project: true });
       if (!applied.ok) return -Infinity;
       const battle = a.quote?.battle;
-      const value = battle ? equipmentPlan(after, battle, 'invader', cards).score : boardValue(after, a.quote?.after ?? deriveEconomy(after), cards);
+      const updated = a.quote?.after ?? deriveEconomy(after);
+      let value = battle ? equipmentPlan(after, battle, 'invader', cards).score : boardValue(after, updated, cards);
+      if (a.command?.kind === 'activate') {
+        value += handChangeScore(s, after, cards, economy, updated) + movementChangeScore(s, after, ctx) + changedStopScore(s, after, ctx);
+        if (applied.effectResult?.drawn) value += unknownDrawScore(after, applied.target.controller ?? R, applied.effectResult.drawn);
+        if (applied.effectResult?.created) {
+          const card = { cardId: activatedAbility(applied.sourceCardId).createdCardId };
+          after.participants[R].hand.push(card);
+          value += cardValue(after, R, card, cards, updated);
+        }
+        value += projectedDebtScore(applied.unpaid, updated);
+      }
       return value - baseline - (a.type === 'summon' ? W.cardUse : W.commandFriction) -
         discardCost(s.participants[R].hand, a.discardInstanceIds ?? a.command?.discardInstanceIds, discardValue);
     }
@@ -444,7 +540,7 @@ export function* evaluateRival(s, kind, cards = {}, filter = () => true) {
   const r = s.participants[R];
   const end = s.movement?.path.at(-1) ?? r.position;
   const toll = id => landingToll(s, R, id, economy);
-  const future = movementRule(statusAtRoll(s, R)?.id).results.map(steps => toll(traverse(end, steps).at(-1)));
+  const future = forecastDestinations(s, R, end).map(toll);
   const ctx = { cards, economy, baseline: boardValue(s, economy, cards), routes: new Map(),
     discardValue: copy => cardValue(s, R, copy, cards, economy),
     reserve: W.reserve + Math.max(toll(end), mean(future)) };

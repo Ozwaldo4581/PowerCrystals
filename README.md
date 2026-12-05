@@ -52,6 +52,8 @@ Run `node scripts/simulate-expansion-c.mjs 20270701 240` to exercise the Increme
 
 Run `node scripts/simulate-expansion-d.mjs 20270701 240` to exercise the 48 Increment 5 additions. The test recipes rotate across both participants. [Increment 5 roster](docs/CARD_IMPLEMENTATION_STATUS.md#prompt-33d-activation)
 
+Run `node scripts/simulate-expansion-e.mjs 20270701 240` to exercise the Increment 6 additions. Six test-only recipes rotate across both participants. The report includes ordinary card usage, creature movement commands, and activated abilities.
+
 Use a separate browser profile or a different local origin when checking saved progress, rewards, or audio settings. The baseline results and outstanding checks are recorded in the [M02 project notes](./PROJECT_NOTES.md#m02--post-migration-verification).
 
 ## Status effects
@@ -61,6 +63,14 @@ Participant **Details** and the territory **Inspector** show the active status, 
 Land Ward blocks individual targeting and allows explicit cleansing. Spell Guard keeps a participant selectable and negates one eligible effect after its caster pays. A protected territory may still be affected by an area spell. Direct Health protection and combat damage follow separate rules.
 
 Truce, Safe Haven and Toll Lock affect landing choices and tolls. Far Command and Quick Command let you use your normal territory command on any land you currently own. Costs, invasion restrictions and the turn’s board-action limit still apply. [Status rules](docs/Power_Crystals_GDD_v1_2.md#b4-status-definitions-and-all-status-spells)
+
+## Creature movement
+
+The **Move creature** command ordinarily reaches an adjacent territory. Lynx can also reach any vacant territory. Grove Nymph can reach any vacant Earth territory, and Sky Llama and Sky Wyvern can reach any vacant Air territory. Raven Monk can invade a distant enemy Air territory. Long March adds any legal vacant territory to the affected creature's Move options. The normal ownership, terrain and invasion restrictions still apply.
+
+Wind Steed's activated ability costs 60 crystals and moves a chosen allied creature exactly two circuit edges. The route may pass through Base, a checkpoint or the Exchange. Every creature destination must be a territory. Creature movement leaves the participant's token in place, resets the origin to vacant Level 1 and clears the moving creature's status. Movement invasions use combat without a landing toll.
+
+Swap Allies exchanges two legal creatures on your territories, preserving their current stats and the land levels. The swap clears both territory statuses and returns the spell to your draw pile. [Territory commands](docs/Power_Crystals_GDD_v1_2.md#territory-commands)
 
 ## Architecture
 

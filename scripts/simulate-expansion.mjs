@@ -29,9 +29,10 @@ function createRecipe(index, recipeCount, additions, fillerCards, copiesByKind) 
 
 function createCoverage(additions) {
   const usage = Object.fromEntries(additions.map(({ id, kind }) => [id, {
-    kind, drawn: new Set(), played: new Set(), fought: new Set(), equipped: new Set(),
+    kind, drawn: new Set(), played: new Set(), fought: new Set(), equipped: new Set(), activated: new Set(), moved: new Set(),
   }]));
   const spellIds = new Map(additions.filter(card => card.kind === 'spell').map(({ id, name }) => [name, id]));
+  const creatureIds = new Map(additions.filter(card => card.kind === 'creature').map(({ id, name }) => [name, id]));
 
   function observeMatch() {
     let battleIndex = 0;
@@ -58,6 +59,12 @@ function createCoverage(additions) {
         const entry = state.log[logIndex];
         const cast = entry.kind === 'spell' && /^(Player|Rival) cast (.+) for \d+ C(?: and \d+ discard\(s\))? →/.exec(entry.text);
         if (cast) record(spellIds.get(cast[2]), 'played', cast[1].toLowerCase());
+        const activation = (entry.kind === 'command' || entry.kind === 'combat') &&
+          /^(Player|Rival) activated (.+?) (?:at space \d+|to move from space \d+)/.exec(entry.text);
+        if (activation) record(creatureIds.get(activation[2]), 'activated', activation[1].toLowerCase());
+        const movement = (entry.kind === 'command' || entry.kind === 'combat') &&
+          /^(Player|Rival) (?:moved|sent) (.+?) from space \d+/.exec(entry.text);
+        if (movement) record(creatureIds.get(movement[2]), 'moved', movement[1].toLowerCase());
       }
     };
   }
@@ -73,10 +80,21 @@ function createCoverage(additions) {
     if (oneSide.length) console.log(`One side only: ${oneSide.map(([id, value]) => `${id} (${[...value[field]].join()})`).join(', ')}.`);
   }
 
-  return { observeMatch, print };
+  function printCommands() {
+    for (const side of sides) {
+      const name = side === 'player' ? 'Player' : 'Rival';
+      for (const action of ['activated', 'moved']) {
+        const ids = Object.entries(usage).filter(([, value]) => value[action].has(side)).map(([id]) => id);
+        console.log(`${name} ${action} ${ids.length} added creature cards${ids.length ? ` (${ids.join(', ')})` : ''}.`);
+      }
+    }
+  }
+
+  return { observeMatch, print, printCommands };
 }
 
-export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, copiesByKind, defaultCount = 100, showCombatUsage = false }) {
+export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, copiesByKind, defaultCount = 100,
+  showCombatUsage = false, showCommandUsage = false }) {
   const seed = Number(process.argv[2] ?? FIRST_SIMULATION_SEED);
   const count = Number(process.argv[3] ?? defaultCount);
   assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Expected a 32-bit unsigned start seed.');
@@ -122,4 +140,5 @@ export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, 
     coverage.print('fought', 'creature');
     coverage.print('equipped', 'item');
   }
+  if (showCommandUsage) coverage.printCommands();
 }

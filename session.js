@@ -1,7 +1,7 @@
 import { createInitialState } from './state.js';
 import { dealOpeningHands } from './opening-deal.js';
 import { matchDecks } from './match-deck.js';
-import { chooseTurnOrder, commitRoll, stepMovement, endTurn, discardCard, summonCreature,
+import { chooseTurnOrder, commitRoll, chooseMovementDirection, stepMovement, endTurn, discardCard, summonCreature,
   previewTerritoryCommand, executeTerritoryCommand, previewLiquidation, liquidateTerritory,
   payLandingToll, checkInvasion, commitInvasion, commitEquipment, completeInvasion, acknowledgeCombat,
   canUseSpellPhase, passSpell, previewSpell, commitSpell, committableSpellTarget, previewExchange, commitExchange,
@@ -33,6 +33,8 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   let pendingSpell = null;
   let onBattleDone;
   let resumeAfterCombat = null;
+  let resumeAfterExchange;
+  let resumeAfterPlayerLanding;
   let resumeAfterPlayerDebt;
   let resumeAfterPlayerDraw;
   const drawOptions = { decksById, shuffleRng, rng };
@@ -155,11 +157,18 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     plan('board', choice => {
       if (choice?.type === 'summon' && commitSummon('rival', choice.instanceId, finishRivalTurn, choice.discardInstanceIds)) return;
       if (choice?.type === 'command') {
-        const committed = executeTerritoryCommand(state, 'rival', choice.command, cardsById);
+        const committed = executeTerritoryCommand(state, 'rival', choice.command, cardsById, drawOptions);
         if (committed.battle && startCombat(committed, finishRivalTurn)) return;
+        if (committed.ok) { finishCommand(committed, finishRivalTurn); return; }
       }
       finishRivalTurn();
     });
+  }
+
+  function finishCommand(result, onDone) {
+    const resume = () => continueAfterDiscards(onDone ?? (() => render(state)));
+    if (state.matchResult || result.blocked || result.turnEnded) finishLanding(result, resume);
+    else resume();
   }
 
   function presentTokenPulse(actor, stage, onDone) {
@@ -182,6 +191,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   function finishMovement(result, onDone) {
     if (result.exchangeVisit) {
       const visit = result.exchangeVisit;
+      if (visit.actor === 'player') resumeAfterExchange = onDone;
       render(state);
       if (visit.actor === 'rival') later(() => plan('exchange', choice => {
         if (!commitExchange(state, 'rival', visit, choice?.trade ?? null).ok) return;
@@ -192,7 +202,11 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     }
     const landing = result.decision;
     if (!landing) { finishLanding(result, onDone); return; }
-    if (landing.visitor === 'player') { render(state); return; }
+    if (landing.visitor === 'player') {
+      resumeAfterPlayerLanding = onDone;
+      render(state);
+      return;
+    }
     const choice = decide('landing');
     if (choice?.type === 'invade' && startCombat(commitInvasion(state, 'rival', landing, choice.instanceId, cardsById,
       choice.discardInstanceIds), onDone)) return;
@@ -218,6 +232,12 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     const result = commitSpell(state, actor, instanceId, targetId, cardsById, expected, { ...drawOptions, discardInstanceIds });
     if (!result.ok) return false;
     function complete(presented) {
+      if (state.matchResult) {
+        const transport = result.effectResult?.transport;
+        if (transport && transport.from !== transport.to && presentTokenPulse(transport.participant, 'arrival', afterTurnChange)) return;
+        afterTurnChange();
+        return;
+      }
       const continueSpell = () => continueAfterDiscards(() => onDone(result, presented));
       if (result.turnEnded || result.blocked) finishLanding(result, continueSpell);
       else continueSpell();
@@ -236,7 +256,22 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   }
 
   function rivalRoll() {
-    rollAndMove('rival', () => later(rivalBoardAction, RIVAL_THINK_MS));
+    rollAndMove('rival', afterRivalMovement);
+  }
+
+  function afterRivalMovement() {
+    later(rivalBoardAction, RIVAL_THINK_MS);
+  }
+
+  function continueTransportation(result, presented, onDone) {
+    const transport = result.effectResult?.transport;
+    const resume = () => {
+      if (!presented) render(state);
+      if (result.movement) animateMovement(onDone);
+      else onDone?.();
+    };
+    if (transport && transport.from !== transport.to && presentTokenPulse(transport.participant, 'arrival', resume)) return;
+    resume();
   }
 
   function rivalSpellThenMove() {
@@ -249,12 +284,20 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
           if (result.extraCast) {
             if (!presented) render(state);
             later(rivalSpellThenMove, RIVAL_THINK_MS);
-          } else rivalRoll();
+          } else if (result.movement) continueTransportation(result, presented, afterRivalMovement);
+          else rivalRoll();
         }, discardInstanceIds)) return;
       }
       passSpell(state, 'rival');
     }
     rivalRoll();
+  }
+
+  function beginRoute(actor, path, onDone) {
+    const move = () => animateMovement(onDone);
+    if (path.length && presentTokenPulse(actor, 'departure', move)) return;
+    render(state);
+    move();
   }
 
   function rollAndMove(actor, onDone) {
@@ -265,11 +308,13 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
 
     function beginMovement() {
       rollPending = false;
-      const move = () => animateMovement(onDone);
-      // The existing first-hop delay supplies the brief pause after departure.
-      if (committed.path.length && presentTokenPulse(actor, 'departure', move)) return;
-      render(state);
-      move();
+      if (committed.directionChoice) {
+        render(state);
+        if (actor === 'rival') plan('direction', choice => {
+          const route = chooseMovementDirection(state, actor, choice?.direction ?? committed.directions[0]);
+          if (route.ok) beginRoute(actor, route.path, onDone);
+        });
+      } else beginRoute(actor, committed.path, onDone);
     }
     if (rollView) {
       // Capture the source before a forced roll consumes its status. Keep the
@@ -289,6 +334,8 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     pendingSpell = null;
     onBattleDone = undefined;
     resumeAfterCombat = null;
+    resumeAfterExchange = undefined;
+    resumeAfterPlayerLanding = undefined;
     resumeAfterPlayerDebt = undefined;
   }
 
@@ -411,7 +458,8 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       if (cardPresentationPending || !pendingSpell || pendingSpell.quote !== quote) return false;
       const { instanceId, targetId } = pendingSpell;
       pendingSpell = null;
-      return castSpell('player', instanceId, targetId, quote, (_result, presented) => {
+      return castSpell('player', instanceId, targetId, quote, (result, presented) => {
+        if (result.movement) { continueTransportation(result, presented); return; }
         if (!presented) render(state);
         onDone?.();
       });
@@ -419,14 +467,23 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     roll() {
       return rollAndMove('player');
     },
+    chooseDirection(direction) {
+      if (!state || rollPending || cardPresentationPending || menuPaused || concession) return false;
+      const route = chooseMovementDirection(state, 'player', direction);
+      if (!route.ok) return false;
+      beginRoute('player', route.path);
+      return true;
+    },
     previewExchange(visit, trade) {
       if (tokenPulse) return { ok: false, reason: 'Movement presentation is in progress.' };
       return state && previewExchange(state, 'player', visit, trade);
     },
     tradeAtExchange(visit, trade) {
       if (!state || tokenPulse || !commitExchange(state, 'player', visit, trade).ok) return false;
+      const onDone = resumeAfterExchange;
+      resumeAfterExchange = undefined;
       render(state);
-      animateMovement();
+      animateMovement(onDone);
       return true;
     },
     end() {
@@ -457,10 +514,10 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       const { request } = pendingCommand;
       pendingCommand = null;
       if (state.selectedSpaceId !== request.spaceId) return false;
-      const committed = executeTerritoryCommand(state, 'player', request, cardsById);
+      const committed = executeTerritoryCommand(state, 'player', request, cardsById, { ...drawOptions, expected: quote });
       if (!committed.ok) return false;
       if (committed.battle) return startCombat(committed);
-      render(state);
+      finishCommand(committed);
       return true;
     },
     payToll(landing) {
@@ -468,7 +525,9 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       const result = payLandingToll(state, 'player', landing, drawOptions);
       if (!result.ok) return false;
       pendingInvasion = null;
-      finishLanding(result);
+      const onDone = resumeAfterPlayerLanding;
+      resumeAfterPlayerLanding = undefined;
+      finishLanding(result, onDone);
       return true;
     },
     previewInvasion(instanceId, discardInstanceIds) {
@@ -488,7 +547,11 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       if (tokenPulse || !pendingInvasion || pendingInvasion.quote !== quote) return false;
       const { landing, instanceId, discardInstanceIds } = pendingInvasion;
       pendingInvasion = null;
-      return startCombat(commitInvasion(state, 'player', landing, instanceId, cardsById, discardInstanceIds));
+      const committed = commitInvasion(state, 'player', landing, instanceId, cardsById, discardInstanceIds);
+      if (!committed.ok) return false;
+      const onDone = resumeAfterPlayerLanding;
+      resumeAfterPlayerLanding = undefined;
+      return startCombat(committed, onDone);
     },
     chooseEquipment(decision, instanceId) {
       if (!state) return false;

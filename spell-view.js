@@ -1,7 +1,7 @@
 import { canUseSpellPhase, checkSpell } from './rules.js';
 import { createDeploymentDiscardPicker } from './deployment-cost-view.js';
 
-export function createSpellView(dialog, opener, pass, roll, end, session, cardsById, onOpen = () => {}) {
+export function createSpellView(dialog, opener, pass, roll, end, session, cardsById, onOpen = () => {}, showTargets = () => {}) {
   const cardInput = dialog.querySelector('#spell-card');
   const targetInput = dialog.querySelector('#spell-target');
   const targetField = dialog.querySelector('#spell-target-field');
@@ -19,6 +19,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   let discardInstanceIds;
   const option = (label, value) => new Option(label, value);
   const selectedCard = () => spells[cardInput.selectedIndex - 1];
+  const destinations = target => target?.destinations ?? (target?.destination ? [target.destination] : []);
 
   function refreshQuote() {
     session.cancelSpell();
@@ -27,13 +28,14 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     confirm.textContent = 'Confirm cast';
     const spell = selectedCard();
     const target = targets[targetInput.selectedIndex - 1];
+    showTargets(targets.flatMap(destinations), destinations(target));
     if (!spell || !target) return;
     const preview = session.previewSpell(spell.instanceId, target.id, discardInstanceIds);
     if (!preview.ok) { note.textContent = preview.reason; return; }
     quote = preview;
     const cost = quote.discards.length ? ` Cost includes ${quote.discards.length} discard(s).` : '';
-    note.textContent = `Target: ${quote.target.label}. ${quote.summary}${cost} ${quote.extraCast
-      ? 'Extra cast: cast again or pass.' : 'This ends your Spell phase.'}${blockedNotes}`;
+    const next = quote.extraCast ? 'Extra cast: cast again or pass.' : quote.spell.skipRoll && !quote.negated ? '' : 'This ends your Spell phase.';
+    note.textContent = `Target: ${quote.target.label}. ${quote.summary}${cost}${next ? ` ${next}` : ''}${blockedNotes}`;
     confirm.textContent = `Confirm cast · ${quote.cost} C`;
     confirm.disabled = false;
   }
@@ -45,6 +47,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     confirm.textContent = 'Confirm cast';
     targetField.hidden = true;
     targetInput.replaceChildren(option('Choose a target…', ''));
+    showTargets();
     targets = [];
     blockedNotes = '';
     const spell = selectedCard();
@@ -61,6 +64,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     if (restricted.length) blockedNotes = ` Some targets are unavailable. ${restricted.join(' ')}`;
     targetField.hidden = false;
     targets.forEach((target, i) => targetInput.add(option(target.label, String(i))));
+    showTargets(targets.flatMap(destinations));
     note.textContent = `Choose the target to preview the effect.${blockedNotes}`;
     if (targets.length === 1) {
       targetInput.selectedIndex = 1;
@@ -90,6 +94,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   function cancel() {
     quote = null;
     session.cancelSpell();
+    showTargets();
     dialog.close();
   }
 
@@ -117,6 +122,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     const current = quote;
     if (!current) return;
     // Close the picker without canceling its quote before opening the reveal.
+    showTargets();
     dialog.close();
     if (session.confirmSpell(current, () => {
       const nextButton = current.extraCast ? (opener.disabled ? pass : opener) : roll;

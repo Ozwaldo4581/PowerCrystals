@@ -1,0 +1,745 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_2",
+      "name": "Iron Dragon",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "First strike / Damage immunity: Neutral / Activated ability (70 C): Deals 30 damage to target Neutral creature.",
+      "element": "Neutral",
+      "attack": 60,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_12",
+      "name": "Market Doll",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 30,
+      "printedText": "Activated ability (70 C): Lowers the value of all elemental shares by 20%.",
+      "element": "Neutral",
+      "attack": 20,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_44",
+      "name": "Land Wraith",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "Activated ability (80 C): Steals target level 1 enemy territory, then is destroyed.",
+      "element": "Neutral",
+      "attack": 10,
+      "health": 10,
+      "maxHealth": 10,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_66",
+      "name": "Ember Shell",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 80,
+      "printedText": "Defensive / Activated ability (50 C): Casts Half Toll on target land.",
+      "element": "Fire",
+      "attack": 50,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_74",
+      "name": "Door Spirit",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 10,
+      "printedText": "Activated ability (70 C): Adds Land Ward to target territory.",
+      "element": "Fire",
+      "attack": 10,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_75",
+      "name": "Hearth Spirit",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 10,
+      "printedText": "Activated ability (30 C): Adds Life Ward to target territory.",
+      "element": "Fire",
+      "attack": 20,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_82",
+      "name": "Ash Imp",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 10,
+      "printedText": "Activated ability (50 C): Reduces target player's most numerous elemental share by 40%, then is destroyed.",
+      "element": "Fire",
+      "attack": 20,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_84",
+      "name": "Pyre King",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 160,
+      "printedText": "Activated ability (30 C): User gains (number of creatures destroyed thus far x50) crystals, then number is reset. / Combat modifier: Attack+10 to Fire+Earth creatures.",
+      "element": "Fire",
+      "attack": 70,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [
+        "Air"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire",
+          "Fire"
+        ],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_85",
+      "name": "Ember Fiend",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 20,
+      "printedText": "Activated ability (60 C): Deals 20 damage to target creature.",
+      "element": "Fire",
+      "attack": 20,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_86",
+      "name": "Queen Bee",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "Activated ability (20 C): Adds Killer Bee to user's hand.",
+      "element": "Fire",
+      "attack": 20,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_92",
+      "name": "Cinder Drake",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "Activated ability (100 C): Deals 10 damage to all Neutral+Water+Earth+Air creatures.",
+      "element": "Fire",
+      "attack": 40,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire",
+          "Fire"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_98",
+      "name": "Storyteller",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 55,
+      "printedText": "Creature assist / Activated ability (30 C): Clears all players of status effects.",
+      "element": "Fire",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_104",
+      "name": "River Beast",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "Activated ability (80 C): Transforms target territory belonging to user into a Water land.",
+      "element": "Water",
+      "attack": 30,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [
+        "Fire"
+      ],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_113",
+      "name": "Page Moth",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 10,
+      "printedText": "Activated ability (40 C): User chooses a card from target enemy player's hand and destroys it.",
+      "element": "Water",
+      "attack": 10,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_126",
+      "name": "Water Horse",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Stops all passing players other than user when placed on a Water land.",
+      "element": "Water",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_134",
+      "name": "Shaman",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Scroll Critical Hit / Activated ability (50 C): Removes status effects from all creatures (territories).",
+      "element": "Water",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_143",
+      "name": "Swamp Hexer",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 20,
+      "printedText": "Defensive / Activated ability (50 C): Adds Roll 0 to target player.",
+      "element": "Water",
+      "attack": 10,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [
+        "Fire"
+      ],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_150",
+      "name": "Lynx",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Can move to any vacant land within the area. / Cannot be targeted by spells or activated abilities.",
+      "element": "Earth",
+      "attack": 20,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_157",
+      "name": "Grove Nymph",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "Creature assist / Can move to any vacant Earth land within the area.",
+      "element": "Earth",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [
+        "Air"
+      ],
+      "forbiddenEquipment": [
+        "Weapon"
+      ]
+    },
+    {
+      "id": "card_163",
+      "name": "Stone Dragon",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 140,
+      "printedText": "First strike / Damage immunity: Earth / Activated ability (80 C): Deals 30 damage to target Fire or Air creature.",
+      "element": "Earth",
+      "attack": 50,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [
+        "Air"
+      ],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth",
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_164",
+      "name": "Herbalist",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Regenerates / Activated ability (20 C): Recovers target creature's Health by 30.",
+      "element": "Earth",
+      "attack": 10,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_198",
+      "name": "Cloud Tinker",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "Activated ability (20 C): User chooses a card from target player's hand and destroys it. Target player draws a new card.",
+      "element": "Air",
+      "attack": 10,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_202",
+      "name": "Bolt Tower",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 30,
+      "printedText": "Defensive / Activated ability (30 C): Deals 10 damage to target creature.",
+      "element": "Air",
+      "attack": 10,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_207",
+      "name": "Sky Llama",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "Activated ability (30 C): Adds Roll 6 to target player. / Able to move to any vacant Air land in the area.",
+      "element": "Air",
+      "attack": 20,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_211",
+      "name": "Storm Dragon",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 140,
+      "printedText": "First strike / Damage immunity: Air / Activated ability (80 C): Deals 30 damage to target Water or Earth creature.",
+      "element": "Air",
+      "attack": 60,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [
+        "Earth"
+      ],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air",
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_223",
+      "name": "Wind Steed",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Activated ability (60 C): Moves target creature belonging to user 2 spaces.",
+      "element": "Air",
+      "attack": 40,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_231",
+      "name": "Raven Monk",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 110,
+      "printedText": "First strike / Scroll Critical Hit / Can move to any opponent-owned Air land in the area.",
+      "element": "Air",
+      "attack": 40,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_236",
+      "name": "Hexer",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Activated ability (30 C): Steals (number of spell and item cards in target enemy player's hand x20) crystals. / Scroll Critical Hit",
+      "element": "Air",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon"
+      ]
+    },
+    {
+      "id": "card_237",
+      "name": "Sky Wyvern",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 90,
+      "printedText": "First strike / Can move to any vacant Air land in the area.",
+      "element": "Air",
+      "attack": 40,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [
+        "Earth"
+      ],
+      "forbiddenEquipment": [
+        "Armor"
+      ]
+    },
+    {
+      "id": "card_243",
+      "name": "Forge Giant",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "First strike / Activated ability (200 C): Raises target level 1 territory to level 3.",
+      "affinities": [
+        "Earth",
+        "Air"
+      ],
+      "attack": 40,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth",
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_332",
+      "name": "Reverse Step",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Target player moves backward instead of forward upon rolling the die.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_363",
+      "name": "Vacant Jump",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Transports user to nearest vacant land within the area. User cannot roll the die this turn.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_375",
+      "name": "Earth Jump",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Transports user to nearest Earth land within the area. User cannot roll the die this turn.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_388",
+      "name": "Roll 0",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 30,
+      "printedText": "Target player's next die roll yields a 0.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_403",
+      "name": "Water Jump",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Transports user to nearest Water land within the area. User cannot roll the die this turn.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_415",
+      "name": "Fire Jump",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Transports user to nearest Fire land within the area. User cannot roll the die this turn.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_423",
+      "name": "Air Jump",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Transports user to nearest Air land within the area. User cannot roll the die this turn.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_429",
+      "name": "Snare",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "Forces any player that steps onto target territory to stop. Effect ends when triggered or after 2 rounds.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_437",
+      "name": "Swap Allies",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "Exchanges creatures in 2 of user's territories. / Returns to deck",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_457",
+      "name": "Long March",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 20,
+      "printedText": "Target creature can travel to any vacant land within the area when moving.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_463",
+      "name": "Waypoint Jump",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 10,
+      "printedText": "Transports user to nearest special land (checkpoint, temple, etc.). User cannot roll the die this turn.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_480",
+      "name": "Base Recall",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 80,
+      "printedText": "Transports target player straight to base. User cannot roll the die this turn.",
+      "spellType": "Single-target instant",
+      "spellRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_194",
+      "name": "Cutthroat",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 20,
+      "printedText": "Activated ability (80 C): Destroys target creature if it has taken damage of 20 or more, then returns to user's hand.",
+      "element": "Air",
+      "attack": 40,
+      "health": 10,
+      "maxHealth": 10,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air"
+        ],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_212",
+      "name": "Storm Lord",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 160,
+      "printedText": "Activated ability (60 C): Target enemy player loses (number of elemental shares owned x5) crystals. / Combat modifier: Attack+10 to Water+Air creatures.",
+      "element": "Air",
+      "attack": 70,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [
+        "Fire"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air",
+          "Air"
+        ],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_248",
+      "name": "Rune Mage",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "Cannot be targeted by spells or activated abilities. / Activated ability (60 C): Adds Spell Guard to target player. / Scroll Critical Hit",
+      "affinities": [
+        "Fire",
+        "Water"
+      ],
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire",
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    }
+  ]
+}

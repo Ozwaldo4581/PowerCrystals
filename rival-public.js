@@ -37,7 +37,9 @@ export function rivalPublicState(state) {
       actor: pendingDiscard.actor, drawId: pendingDiscard.drawId, resumePhase: pendingDiscard.resumePhase,
     },
     lastLanding: copyLanding(lastLanding), tollObligation: tollObligation && { ...tollObligation },
-    movement: movement && { participant: movement.participant, index: movement.index, path: [...movement.path] },
+    movement: movement && { participant: movement.participant, index: movement.index, path: [...movement.path],
+      kind: movement.kind, value: movement.value, direction: movement.direction,
+      ...(movement.directions && { directions: [...movement.directions] }) },
     exchangeVisit: exchangeVisit && { ...exchangeVisit }, combatResult: Boolean(state.combatResult),
     equipmentDecision: equipmentDecision && { actor: equipmentDecision.actor, role: equipmentDecision.role,
       battle: publicBattle(equipmentDecision.battle) },
@@ -47,7 +49,7 @@ export function rivalPublicState(state) {
         attack: creature.attack, health: creature.health, maxHealth: creature.maxHealth } }];
     })),
     participants: Object.fromEntries(Object.entries(state.participants).map(([key, p]) => [key, {
-      id: p.id, name: p.name, position: p.position, crystals: p.crystals, shares: { ...p.shares },
+      id: p.id, name: p.name, position: p.position, direction: p.direction, crystals: p.crystals, shares: { ...p.shares },
       checkpoints: { ...p.checkpoints }, lapsCompleted: p.lapsCompleted, status: copyStatus(p.status),
       hand: p.hand.map(copyCard), drawCount: p.drawPile.length,
     }])),

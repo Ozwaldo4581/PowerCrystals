@@ -4,6 +4,7 @@ import { BOARD_SPELLS, boardSpellTargets, applyBoardSpell } from './direct-board
 import { ECONOMY_SPELLS, economySpellTargets, applyEconomySpell, previewEconomySpell } from './direct-economy-effects.js';
 import { HAND_SPELLS, handSpellTargets, applyHandSpell } from './direct-hand-effects.js';
 import { STATUS_SPELLS, statusSpellTargets, applyStatusSpell } from './status-spell-effects.js';
+import { TRANSPORTATION_SPELLS } from './transportation-spells.js';
 
 export const DIRECT_SPELL_FAMILIES = Object.freeze({
   board: { definitions: BOARD_SPELLS, targets: boardSpellTargets, apply: applyBoardSpell },
@@ -45,6 +46,7 @@ export function spellEffect(cardId) {
     return { effect: 'movement-status', scope: 'player', statusId: MOVEMENT_SPELLS[cardId] };
   }
   if (Object.hasOwn(INSTANT_SPELLS, cardId)) return INSTANT_SPELLS[cardId];
+  if (Object.hasOwn(TRANSPORTATION_SPELLS, cardId)) return TRANSPORTATION_SPELLS[cardId];
   for (const [family, { definitions }] of Object.entries(DIRECT_SPELL_FAMILIES)) {
     if (Object.hasOwn(definitions, cardId)) return { ...definitions[cardId], family };
   }
@@ -76,7 +78,8 @@ const TARGET_LABELS = {
 
 export function spellTargetLabel(spell) {
   if (!spell) return undefined;
-  if (spell.family) return spell.targetLabel ?? TARGET_LABELS[spell.scope];
+  if (spell.targetLabel) return spell.targetLabel;
+  if (spell.family) return TARGET_LABELS[spell.scope];
   if (spell.affinities?.length) return `One deployed ${spell.affinities.join(' or ')} creature (either side)`;
   return TARGET_LABELS[spell.scope];
 }

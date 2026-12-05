@@ -190,7 +190,7 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
 #match-menu .menu-action:hover { filter: brightness(1.16); }
 .menu-action svg { width: 20px; height: 20px; }
 .menu-options { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; color: #b9c7db; font-size: 16px; }
-#concede-dialog, #territory-dialog, #spell-dialog, #exchange-dialog { touch-action: pan-y; }
+#concede-dialog, #territory-dialog, #spell-dialog, #exchange-dialog, #movement-direction-dialog { touch-action: pan-y; }
 
 /* ================= Responsive layouts =================
    One DOM, one game: these rules only rearrange the existing panels. Orientation changes
@@ -247,7 +247,7 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
     max-width: calc(100vw - 12px) !important; max-height: calc(100dvh - 12px) !important;
     overflow: auto; overscroll-behavior: contain; touch-action: pan-y;
   }
-  .match-dialog, :is(#territory-dialog, #spell-dialog, #exchange-dialog) { padding: 14px; font-size: 17px; }
+  .match-dialog, :is(#territory-dialog, #spell-dialog, #exchange-dialog, #movement-direction-dialog) { padding: 14px; font-size: 17px; }
   .match-dialog h2 { font-size: 24px; }
   #match-menu { --menu-top: 6px; --menu-right: 6px; overflow: auto; overscroll-behavior: contain; }
   #match-menu[open] { grid-template-columns: minmax(0, 1fr); }

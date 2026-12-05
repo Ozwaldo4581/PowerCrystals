@@ -1,7 +1,8 @@
 // Development-only driver. The real session owns setup, Rival, timers, and all commitments.
 import { createSession } from './session.js';
 import { PHASES, canDiscard, checkSpell, checkSummon, checkInvasion, previewTerritoryCommand,
-  previewLiquidation, previewDebtShareSale, previewExchange, creatureNeighbors } from './rules.js';
+  previewLiquidation, previewDebtShareSale, previewExchange, commandSpacesFor, creatureNeighbors,
+  activatedAbilityOptions, creatureMovementTargets } from './rules.js';
 import { checkEquipment } from './equipment.js';
 import { SHARE_ELEMENTS, deriveShareMarket } from './shares.js';
 import { createMatchAudit, requireState } from './simulation-audit.js';
@@ -78,6 +79,9 @@ function playerAction(s, game, cards, rng) {
     const trade = choices.length && rng() < .8 ? pick(choices) : null;
     return run('resolve Player Exchange', () => game.tradeAtExchange(visit, trade));
   }
+  if (s.movement?.kind === 'choosing-direction' && s.movement.participant === PLAYER) {
+    return run('choose Player movement direction', () => game.chooseDirection(pick(s.movement.directions)));
+  }
   if (s.phase === PHASES.MOVE && !s.movement && !s.hasRolled) return run('roll Player die', game.roll);
   if (s.phase === PHASES.LANDING_DECISION) {
     const invaders = hand.map(copy => ({ copy, quote: checkInvasion(s, PLAYER, copy.instanceId, cards) }))
@@ -97,9 +101,14 @@ function playerAction(s, game, cards, rng) {
       game.inspectCard(copy.instanceId);
       return game.summon(copy.instanceId, position, deploymentDiscards(quote));
     });
-    const commands = s.commandSpaces.flatMap(spaceId => [{ kind: 'improve', spaceId, target: s.territories[spaceId].level + 1 },
-      ...creatureNeighbors(spaceId).flatMap(target => ['move', 'activate'].map(kind => ({ kind, spaceId, target })))])
-      .filter(command => previewTerritoryCommand(s, PLAYER, command, cards).ok);
+    const commands = commandSpacesFor(s, PLAYER).flatMap(spaceId => {
+      const moves = creatureMovementTargets(s, PLAYER, spaceId, cards).filter(option => option.ok);
+      const abilities = activatedAbilityOptions(s, PLAYER, spaceId, cards);
+      // Keep the original adjacent-target order for the fixed-deck seed baseline.
+      const targets = new Set([...creatureNeighbors(spaceId), ...moves.map(option => option.id), ...abilities.map(option => option.id)]);
+      return [{ kind: 'improve', spaceId, target: s.territories[spaceId].level + 1 },
+        ...[...targets].flatMap(target => ['move', 'activate'].map(kind => ({ kind, spaceId, target })))];
+    }).filter(command => previewTerritoryCommand(s, PLAYER, command, cards).ok);
     const command = commands.length && rng() < .8 ? pick(commands) : null;
     if (command) return run(`Player ${command.kind} command`, () => {
       game.inspect(command.spaceId);

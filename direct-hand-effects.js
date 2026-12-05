@@ -70,6 +70,14 @@ export function returnToDrawPile(participant, instance, rng) {
   return index;
 }
 
+export function returnSpentToDrawPile(participant, instance, { rng, project }) {
+  const index = participant.spent.indexOf(instance);
+  if (index < 0) return;
+  participant.spent.splice(index, 1);
+  if (project) participant.drawCount = (participant.drawCount ?? 0) + 1;
+  else returnToDrawPile(participant, instance, rng);
+}
+
 /** A live Seek Card caster may choose any kind represented in that caster's remaining pile. */
 export function eligibleSeekKinds(drawPile, cardsById) {
   if (!drawPile) return [];
@@ -100,11 +108,13 @@ function eligibleHandOptions(state, actor, spell, hands, cardsById) {
       const definition = cardsById[instance.cardId];
       if (!definition || (spell.kind && definition.kind !== spell.kind)) return [];
       const slot = participant.hand.findIndex(card => card.instanceId === instance.instanceId) + 1;
+      const replacement = spell.replacementDraw ? ` ${participant.name} draws one replacement from the current pile if possible.` : '';
+      const payment = spell.crystals ? ` ${participant.name} gains ${spell.crystals} C from the bank.` : '';
       const action = spell.action === 'erase'
         ? `Erase every ${definition.name} from both hands and remaining draw piles.`
         : spell.action === 'steal'
           ? `Take ${definition.name} from ${participant.name}.`
-          : `Destroy ${definition.name}. ${participant.name} gains ${spell.crystals} C from the bank.`;
+          : `Destroy ${definition.name}.${replacement}${payment}`;
       return [{
         id: instance.instanceId, controller, instance, definition,
         label: `${participant.name} · hand slot ${slot} · ${definition.name}`,
@@ -114,10 +124,11 @@ function eligibleHandOptions(state, actor, spell, hands, cardsById) {
   });
 }
 
-function drawPreview(spell, participant, count) {
+function drawPreview(spell, participant, count, cardsById) {
   const draw = count > 0 ? `Draw up to ${cardCountText(count)} from the current pile.` : '';
   const gain = spell.crystals ? `${participant.name} gains ${spell.crystals} C from the bank.` : '';
-  const creation = spell.createdCardId ? 'Add a fresh copy of this spell to your hand. A full hand discards the incoming copy.' : '';
+  const created = cardsById?.[spell.createdCardId];
+  const creation = spell.createdCardId ? `Add a fresh copy of ${created?.kind === 'creature' ? created.name : 'this spell'} to your hand. A full hand discards the incoming copy.` : '';
   return [gain, draw, creation].filter(Boolean).join(' ');
 }
 
@@ -148,7 +159,7 @@ export function handSpellTargets(state, actor, spell, cardsById, { instance, dis
         ? 'Replace the remaining draw pile with the shuffled full starting recipe.'
         : spell.action === 'replace-pile'
           ? `Replace up to ${cardCountText(spell.count)} at random in the remaining pile with fresh ${cardsById[spell.replacementCardId].name} cards.`
-          : drawPreview(spell, participant, spell.count);
+          : drawPreview(spell, participant, spell.count, cardsById);
       return { id, label: participant.name, summary, destination: { kind: 'participant', id } };
     });
   }
@@ -161,7 +172,7 @@ export function handSpellTargets(state, actor, spell, cardsById, { instance, dis
   const count = hands[actor].length;
   const summary = spell.action === 'redraw'
     ? `Discard the remaining ${cardCountText(count)} in your hand and draw up to ${count} from the current pile.`
-    : drawPreview(spell, caster, spell.count);
+    : drawPreview(spell, caster, spell.count, cardsById);
   const commitKey = spell.action === 'redraw' ? JSON.stringify(hands[actor].map(card => card.instanceId)) : undefined;
   return [{ id: 'self', label: caster.name, summary, commitKey, destination: { kind: 'participant', id: actor } }];
 }
@@ -263,7 +274,12 @@ export function applyHandSpell(state, actor, spell, target, ops) {
       } else if (spell.action === 'destroy') {
         discardHandCard(state, controller, card.instanceId);
         destroyed = 1;
-        gained = grantCrystals(state, controller, spell.crystals);
+        if (spell.crystals) gained = grantCrystals(state, controller, spell.crystals);
+        if (spell.replacementDraw) {
+          const draw = drawCards(participant, 1, project);
+          drawn = draw.count;
+          pendingDiscard = requestDrawOverflow(participant, draw, ops);
+        }
       } else {
         ({ hand: destroyed, pile: pileDestroyed } = eraseCardCopies(state, card.cardId, ops));
       }
