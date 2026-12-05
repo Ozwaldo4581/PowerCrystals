@@ -202,6 +202,7 @@ const creatureDefeatEffects = Object.freeze({
     return draw?.count ? { effect: 'draw', count: draw.count } : null;
   },
   card_171: (_fighters, role, _source, context) => grantCrystals(role, context.lap(role) * 50, context),
+  card_180: (_fighters, role, source, context) => levelEffect(role, source, context, -1),
   card_182: (_fighters, role, _source, context) =>
     grantCrystals(role, context.deployed().filter(creature => hasAffinity(creature, 'Fire')).length * 10, context),
   card_201: (fighters, role, source, context) => destroyCombatant(fighters, role, opponent(role), source, 'creature', context),
@@ -223,6 +224,9 @@ const creatureVictoryEffects = Object.freeze({
 });
 
 const creatureAfterCombat = Object.freeze({
+  card_76_1: (_fighters, role, source, context) => {
+    context.transformCreature(role, 'card_76', source);
+  },
   card_37: (fighters, role) => {
     const target = opponent(role);
     if (!fighters[target].alive) return null;

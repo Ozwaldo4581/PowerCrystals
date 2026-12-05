@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_23",
+      "name": "Earth Golem",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Creature assist / Damage immunity: Scroll attacks. / Transforms into Twin Golem if Sky Golem is used as Creature assist.",
+      "element": "Neutral",
+      "attack": 20,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_51",
+      "name": "Sky Golem",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "First strike / Creature assist / Transforms into Twin Golem if Earth Golem is used as Creature assist.",
+      "element": "Neutral",
+      "attack": 40,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_73",
+      "name": "Reaper",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "Activated ability (50 C): Evolves into Tomb Guard.",
+      "element": "Fire",
+      "attack": 70,
+      "health": 10,
+      "maxHealth": 10,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_76",
+      "name": "Dragonling",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Activated ability (120 C): Evolves into Flame Dragon. / Damage immunity: Scroll attacks.",
+      "element": "Fire",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_107",
+      "name": "Sea Horn",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 70,
+      "printedText": "Damage immunity: Earth+Air / Activated ability (30 C): Evolves into Mist Drake.",
+      "element": "Water",
+      "attack": 40,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_133",
+      "name": "Mist Drake",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 70,
+      "printedText": "Damage immunity: Fire+Water / Activated ability (30 C): Evolves into Sea Horn.",
+      "element": "Water",
+      "attack": 30,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_151",
+      "name": "Bone Guardian",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "Regenerates / Activated ability (60 C): Transforms target Skeleton Guard into Bone Guardian.",
+      "element": "Earth",
+      "attack": 40,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [
+        "Water"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_152",
+      "name": "Root Soldiers",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "During combat: Attack+ (number of Earth creatures in play x5). / Activated ability (50 C): Evolves into Mud Golem.",
+      "element": "Earth",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_180",
+      "name": "Quake Beast",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 90,
+      "printedText": "Activated ability (120 C): Evolves into Moss Giant. / On defeat: Lowers levelof combat territory by 1.",
+      "element": "Earth",
+      "attack": 40,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_181",
+      "name": "Thorn Lizard",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Reflects: 1/2 of damage received (excludes scroll attacks). / Activated ability (80 C): Evolves into Quake Beast.",
+      "element": "Earth",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_227",
+      "name": "Bog Sprite",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Activated ability (80 C): Evolves into Marsh Troll.",
+      "element": "Air",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_229",
+      "name": "Sword Maiden",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 90,
+      "printedText": "First strike / Status: Life Ward / Activated ability (100 C): Evolves into Sword Queen.",
+      "element": "Air",
+      "attack": 40,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_230",
+      "name": "Wind Sprite",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Damage immunity: Attacks from creatures with Max Health of 40 and up. / Activated ability (100 C): Evolves into Thunderbird.",
+      "element": "Air",
+      "attack": 20,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    }
+  ]
+}

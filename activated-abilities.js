@@ -6,6 +6,7 @@ const status = (cost, scope, applyStatusId, parameters) => activation(cost, 'sta
 const cleanse = (cost, scope) => activation(cost, 'status', scope, { operation: 'clear', cleansing: true });
 const economy = (cost, scope, operation, parameters) => activation(cost, 'economy', scope, { operation, ...parameters });
 const hand = (cost, scope, action, parameters) => activation(cost, 'hand', scope, { action, ...parameters });
+const evolution = (cost, resultCardId) => board(cost, 'caster', 'transform', { resultCardId });
 
 const abilities = Object.freeze({
   card_1: cleanse(50, 'creature'),
@@ -16,8 +17,10 @@ const abilities = Object.freeze({
   card_66: status(50, 'territory', 'half-toll'),
   card_71: board(80, 'chosen-vacant', 'place', { cardId: 'card_61', sourceFate: 'destroy' }),
   card_72: activation(30, 'movement', 'adjacent'),
+  card_73: evolution(50, 'card_171'),
   card_74: status(70, 'territory', 'land-ward'),
   card_75: status(30, 'territory', 'life-ward'),
+  card_76: evolution(120, 'card_76_1'),
   card_77: board(60, 'creature', 'attack', { delta: 20, cap: 100 }),
   card_82: economy(50, 'player-share', 'reduce-leading-shares', { numerator: 40, denominator: 100, sourceFate: 'destroy' }),
   card_84: economy(30, 'caster', 'destruction-income', { amount: 50 }),
@@ -27,12 +30,16 @@ const abilities = Object.freeze({
   card_98: cleanse(30, 'all-players'),
   card_101: board(0, 'owned-territory', 'release', { ownedByActor: true }),
   card_104: board(80, 'owned-territory', 'terrain', { terrain: 'Water', ownedByActor: true }),
+  card_107: evolution(30, 'card_133'),
   card_113: hand(40, 'opposing-hand', 'destroy', { guardScope: 'opposing-player' }),
   card_119: hand(40, 'caster', 'draw', { count: 1, needsHandSpace: true }),
   card_124: status(50, 'creature', 'paralysis'),
   card_127: board(40, 'creature', 'attack', { delta: -20 }),
+  card_133: evolution(30, 'card_107'),
   card_134: cleanse(50, 'area'),
   card_143: status(50, 'player', 'roll-zero'),
+  card_151: board(60, 'creature', 'transform', { targetCardId: 'card_50', resultCardId: 'card_151' }),
+  card_152: evolution(50, 'card_170'),
   card_163: damage(80, 30, ['Fire', 'Air']),
   card_164: board(20, 'creature', 'heal', { amount: 30 }),
   card_165: status(50, 'caster', 'quick-command'),
@@ -40,6 +47,8 @@ const abilities = Object.freeze({
   card_169: board(40, 'creature', 'train', { maxHealthDelta: 10, maxHealthCap: 100 }),
   card_177: status(40, 'territory', 'safe-haven', { selfOnly: true }),
   card_179: board(80, 'owned-territory', 'terrain', { terrain: 'Earth', ownedByActor: true }),
+  card_180: evolution(120, 'card_153'),
+  card_181: evolution(80, 'card_180'),
   card_182: economy(0, 'caster', 'creature-income', { affinity: 'Earth', amount: 20 }),
   card_188: status(100, 'area', 'poison'),
   card_194: board(80, 'creature', 'destroy', { minimumDamage: 20, sourceFate: 'return' }),
@@ -49,6 +58,9 @@ const abilities = Object.freeze({
   card_211: damage(80, 30, ['Water', 'Earth']),
   card_212: economy(60, 'opposing-player', 'share-tax', { amount: 5 }),
   card_223: activation(60, 'movement', 'owned-creature'),
+  card_227: evolution(80, 'card_123'),
+  card_229: evolution(100, 'card_229_1'),
+  card_230: evolution(100, 'card_203'),
   card_236: economy(30, 'opposing-player', 'crystal-theft', { amount: 20 }),
   card_243: board(200, 'territory', 'level', { level: 1, delta: 2 }),
   card_248: status(60, 'player', 'spell-guard'),

@@ -4,7 +4,7 @@ import test from 'node:test';
 import { applyBoardSpell, boardSpellTargets, BOARD_PROTECTION, BOARD_SPELLS } from '../direct-board-effects.js';
 import { CONFIG } from '../config.js';
 import { expandRecipe } from '../opening-deal.js';
-import { checkSpell, commitRoll, commitSpell, PHASES, previewSpell, stepMovement } from '../rules.js';
+import { checkSpell, commitRoll, commitSpell, executeTerritoryCommand, PHASES, previewSpell, stepMovement } from '../rules.js';
 import { applyStatus, makeStatus } from '../shared-status.js';
 import { createInitialState } from '../state.js';
 import { checkStatusTarget, territoryProtectionReason } from '../status-protections.js';
@@ -53,6 +53,44 @@ function cast(state, actor, cardId, target) {
 }
 
 for (const side of ['player', 'rival']) {
+  test(`${side} distinguishes Titan Golem's targeting immunity from Sword Queen's damage immunity`, () => {
+    const { state, actor, enemy } = fixture(side);
+    const titan = occupy(state, 1, enemy, 'card_6_1');
+    const queen = occupy(state, 2, enemy, 'card_229_1');
+    const bolt = drawSpell(state, actor, 'card_409');
+    const choices = checkSpell(state, actor, bolt, cards);
+    assert.deepEqual(choices.blockedTargets.map(target => target.id), [1]);
+    assert.deepEqual(choices.targets.map(target => target.id), [2]);
+    assert.match(choices.targets[0].protectionReason, /Sword Queen/);
+    cast(state, actor, 'card_409', 2);
+    assert.equal(queen.health, 40);
+    cast(state, actor, 'card_465', 'area');
+    assert.deepEqual([titan.health, queen.health], [60, 40]);
+
+    assert.match(checkStatusTarget({ state, target: 1, kind: 'creature', channel: 'activated' }).reason, /Titan Golem/);
+    assert.equal(checkStatusTarget({ state, target: 2, kind: 'creature', channel: 'activated' }).ok, true);
+    assert.equal(territoryProtectionReason(state, 1, 'damage', { channel: 'activated' }), null);
+    assert.match(territoryProtectionReason(state, 2, 'damage', { channel: 'activated' }), /Sword Queen/);
+    assert.equal(territoryProtectionReason(state, 2, 'damage', { channel: 'combat' }), null);
+    assert.equal(territoryProtectionReason(state, 2, 'healing', { channel: 'activated' }), null);
+    placeActivator('card_92');
+    assert.equal(executeTerritoryCommand(state, actor, { kind: 'activate', spaceId: 3, target: 'area' }, cards).ok, true);
+    assert.deepEqual([titan.health, queen.health], [50, 40]);
+    placeActivator('card_194');
+    queen.health = 20;
+    assert.equal(executeTerritoryCommand(state, actor, { kind: 'activate', spaceId: 3, target: 2 }, cards).ok, true);
+    assert.equal(state.territories[2].creature, null);
+    assert.equal(state.destructionHistory[0].instance.cardId, 'card_229_1');
+
+    function placeActivator(cardId) {
+      occupy(state, 3, actor, cardId);
+      state.phase = PHASES.LANDING;
+      state.commandSpaces = [3];
+      state.hasRolled = true;
+      state.boardActionUsed = false;
+    }
+  });
+
   test(`${side} applies the same single-target protections to Beast Golem, Ember Cat, Flame Sylph, Familiar and Winged Horse`, () => {
     const { state, actor, enemy } = fixture(side);
     const traits = ['card_6', 'card_68', 'card_93', 'card_162', 'card_220'];

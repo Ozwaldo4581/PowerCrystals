@@ -93,13 +93,16 @@ function run(cardsById, markup) {
       view.render(state);
       return (state.combatResult ?? state.combatChoice).record;
     }
-    function drainFrames() {
+    function drainFrames(onFrame) {
       while (frames.length) {
         const old = dialog.querySelector('.combat-step');
         const previous = old?.textContent;
         frames.shift()();
         const step = text('.combat-step');
-        if (step && step !== previous) shown.push(step);
+        if (step && step !== previous) {
+          shown.push(step);
+          onFrame?.(step);
+        }
       }
     }
     try { test({ dialog, state, player, tile, cues, shown, equipment, discards, view, text, button, choose, prepare, resolve, drainFrames,
@@ -651,6 +654,60 @@ function run(cardsById, markup) {
       assert(!transcript.includes('into Reed Stalker'), 'a later equipment form is suppressed');
       equal(record.events.filter(event => event.type === 'prepare').length, 1, 'preparation recorded once');
       assert(h.button('Continue'), 'the effect-free result still has the manual acknowledgment');
+    });
+  });
+
+  check('Fusion consumes its revealed assist and temporary cleanup shows the fused permanent creature', () => {
+    battle({ invaderId: 'card_23', invaderItem: 'card_51', defenderId: 'card_18',
+      invaderPlayerStatus: ['beast-form', 'card_413'], defenderStats: { attack: 0 } }, h => {
+      h.resolve(h.prepare());
+      assert(h.text('.combat-step').includes('Golem Fusion') && h.text('.combat-step').includes('supporting creature was consumed'),
+        'the fusion frame names the committed consumption');
+      equal([h.text('.invader h3'), h.text('.invader .persistent strong'), h.text('.invader .combat-loadout')],
+        ['Twin Golem', '50 / 50', 'Equipment slot empty'], 'the fused form shows its reset Health and empty assist slot');
+      h.drainFrames();
+      const transcript = h.text('.combat-transcript');
+      assert(transcript.indexOf('Golem Fusion') < transcript.indexOf('Temporary Transformation') &&
+        transcript.includes('Thunder Lizard reverted to Twin Golem'), 'the transcript distinguishes permanent fusion from its later temporary form');
+      assert(h.text('.combat-result').includes('Invader 70 C') && h.button('Continue'), 'one original payment and manual acknowledgment remain visible');
+      const committed = JSON.stringify(h.state);
+      h.button('Replay presentation').click();
+      h.drainFrames();
+      equal(JSON.stringify(h.state), committed, 'fusion replay leaves the live state and spent cards unchanged');
+    });
+  });
+
+  check('A destroyed assist is shown as lost and does not produce a fusion frame', () => {
+    battle({ invaderId: 'card_204', defenderId: 'card_23', defenderItem: 'card_51' }, h => {
+      h.resolve(h.prepare());
+      h.drainFrames();
+      assert(h.text('.combat-transcript').includes("Scrap Imp destroyed Earth Golem's Sky Golem") &&
+        !h.text('.combat-transcript').includes('Golem Fusion'), 'playback shows the equipment conflict instead of a fusion');
+      equal(h.text('.defender h3'), 'Earth Golem', 'the permanent identity stays the entering Golem');
+    });
+  });
+
+  check('Flame Dragon permanently becomes Dragonling after combat and replay keeps the printed reset', () => {
+    battle({ invaderId: 'card_18', defenderId: 'card_76_1', defenderStats: { attack: 65, health: 42, maxHealth: 80 },
+      defenderStatus: ['life-ward', 'card_229'], defenderItem: 'card_296' }, h => {
+      h.resolve(h.prepare());
+      assert(h.text('.combat-step').includes('strikes first') && h.text('.defender h3') === 'Flame Dragon',
+        'the strike sequence begins in Flame Dragon form');
+      let reset = null;
+      h.drainFrames(step => {
+        if (step.includes('Permanent Evolution')) reset = [h.text('.defender h3'), h.text('.defender .persistent strong'),
+          h.text('.defender .combat-affinity')];
+      });
+      equal(reset, ['Dragonling', '30 / 30', 'Neutral affinity'],
+        'the evolution frame renders the new form and printed Health while Grey Cloak still affects combat affinity');
+      assert(h.text('.defender').includes('Fought as Flame Dragon') && h.text('.combat-transcript').includes('Life Ward was cleared'),
+        'the result identifies the form that fought and the committed status clearing');
+      equal([h.text('.defender h3'), h.text('.defender .persistent strong'), h.text('.defender .combat-affinity'), h.tile.creature.attack],
+        ['Dragonling', '30 / 30', 'Fire affinity', 20], 'settlement retains the permanent reset with printed affinity');
+      const committed = JSON.stringify(h.state);
+      h.button('Replay presentation').click();
+      h.drainFrames();
+      equal(JSON.stringify(h.state), committed, 'Flame Dragon replay leaves the original committed record untouched');
     });
   });
 }

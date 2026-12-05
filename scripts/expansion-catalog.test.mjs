@@ -26,6 +26,7 @@ const crossPhaseAdditions = validateExpansionCards(await readJson('../assets/pow
 const equipmentConflictAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-k.json'));
 const combatChoiceAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-l.json'));
 const temporaryFormAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-m.json'));
+const permanentFormAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-n.json'));
 const rivalOnly = validateRivalOnlyCards(await readJson('../assets/power-crystals-rival-only.json'));
 const generated = validateGeneratedCards(await readJson('../assets/power-crystals-generated.json'));
 const priorAdditions = [...earlierAdditions, ...layeredAdditions];
@@ -37,14 +38,15 @@ const beforeCrossPhase = [...beforeDefensiveCombat, ...defensiveCombatAdditions]
 const beforeEquipmentConflicts = [...beforeCrossPhase, ...crossPhaseAdditions];
 const beforeCombatChoices = [...beforeEquipmentConflicts, ...equipmentConflictAdditions];
 const beforeTemporaryForms = [...beforeCombatChoices, ...combatChoiceAdditions];
-const additions = [...beforeTemporaryForms, ...temporaryFormAdditions];
+const beforePermanentForms = [...beforeTemporaryForms, ...temporaryFormAdditions];
+const additions = [...beforePermanentForms, ...permanentFormAdditions];
 const catalog = createPlayableCatalog(fixed, { ordinary: additions, rivalOnly, generated });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
 
 test('The runtime keeps foundation definitions, fixed recipes, and prior reward order', () => {
   assert.equal(decksById, fixed.decksById);
-  assert.deepEqual(catalog.generatedCardIds, ['card_293_1']);
+  assert.deepEqual(catalog.generatedCardIds, ['card_293_1', 'card_23_1', 'card_6_1', 'card_76_1', 'card_229_1']);
   assert.deepEqual(catalog.rivalOnlyCardIds, ['card_240']);
   const base = Object.keys(fixed.cardsById);
   assert.deepEqual(rewardCardIds.slice(0, base.length), base);
@@ -56,6 +58,7 @@ test('The runtime keeps foundation definitions, fixed recipes, and prior reward 
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeEquipmentConflicts.length), beforeEquipmentConflicts.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeCombatChoices.length), beforeCombatChoices.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeTemporaryForms.length), beforeTemporaryForms.map(({ id }) => id));
+  assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforePermanentForms.length), beforePermanentForms.map(({ id }) => id));
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));
@@ -127,22 +130,27 @@ test('Dual-affinity runtime definitions keep both printed affinities and deploym
   }
 });
 
-test('Source holds, deferred cards, and match-only definitions stay outside play and rewards', () => {
+test('Source holds and deferred cards stay outside play, and named forms stay outside rewards and saved decks', () => {
   const starter = original.decks[original.selectedDeckId];
   for (const id of ['card_22', 'card_30', 'card_38', 'card_70', 'card_83', 'card_95',
-    'card_257', 'card_438', 'card_29', 'card_41', 'card_23_1']) {
+    'card_257', 'card_438', 'card_29', 'card_41']) {
     assert(!Object.hasOwn(catalog.cardsById, id));
     assert(!Object.hasOwn(deckCardsById, id));
     assert(!rewardCardIds.includes(id));
     const profile = { ...original, collection: { ...original.collection, [id]: 1 } };
     const cards = { ...starter.cards, card_16: starter.cards.card_16 - 1, [id]: 1 };
     const draft = { id: 'held-card-deck', name: 'Held card deck', cards };
-    if (id === 'card_23_1') {
-      assert.throws(() => saveDeck(profile, draft), /invalid card ID card_23_1/);
-    } else {
-      const saved = saveDeck(profile, draft);
-      assert.throws(() => selectDeck(saved, draft.id, deckCardsById), /not a legal deck/);
-    }
+    const saved = saveDeck(profile, draft);
+    assert.throws(() => selectDeck(saved, draft.id, deckCardsById), /not a legal deck/);
+  }
+  for (const id of catalog.generatedCardIds) {
+    assert(Object.hasOwn(catalog.cardsById, id));
+    assert(!Object.hasOwn(deckCardsById, id));
+    assert(!rewardCardIds.includes(id));
+    assert(!Object.hasOwn(decksById.starter_fire_earth.recipe, id));
+    assert(!Object.hasOwn(decksById.rival_fixed.recipe, id));
+    const cards = { ...starter.cards, card_16: starter.cards.card_16 - 1, [id]: 1 };
+    assert.throws(() => saveDeck(original, { id: 'generated-form', name: 'Generated form', cards }), new RegExp(`invalid card ID ${id}`));
   }
 });
 

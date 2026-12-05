@@ -46,14 +46,16 @@ async function capture(checkout, profile, seed, count, output) {
   const workingTree = Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: checkout, encoding: 'utf8' }).trim());
   const importCheckout = name => import(pathToFileURL(resolve(checkout, name)));
   const readJson = name => JSON.parse(readFileSync(resolve(checkout, name), 'utf8'));
-  const [{ simulateMatch }, { validateFixedDecks }, { createPlayableCatalog, validateExpansionCards, validateRivalOnlyCards }] =
+  const [{ simulateMatch }, { validateFixedDecks }, { createPlayableCatalog, validateExpansionCards, validateRivalOnlyCards, validateGeneratedCards }] =
     await Promise.all(['match-simulation.js', 'fixed-decks.js', 'playable-catalog.js'].map(importCheckout));
   const fixed = validateFixedDecks(readJson('Power_Crystals_Fixed_Decks.json'));
   const assets = readdirSync(resolve(checkout, 'assets')).filter(name => /^power-crystals-expansion-[a-z]+\.json$/.test(name)).sort();
   const ordinary = assets.filter(name => profile === 'fixed' || /-[a-g]\.json$/.test(name))
     .flatMap(name => validateExpansionCards(readJson(`assets/${name}`)));
   const rivalOnly = profile === 'fixed' ? validateRivalOnlyCards(readJson('assets/power-crystals-rival-only.json')) : [];
-  const catalog = createPlayableCatalog(fixed, { ordinary, rivalOnly });
+  const generated = profile === 'fixed' && validateGeneratedCards ?
+    validateGeneratedCards(readJson('assets/power-crystals-generated.json')) : [];
+  const catalog = createPlayableCatalog(fixed, { ordinary, rivalOnly, generated });
   const reference = profile === 'fixed' ? catalog : { ...catalog, decksById: obligationRecipes(catalog) };
   const gzip = createGzip();
   const file = createWriteStream(output);
@@ -112,7 +114,7 @@ function readCapture(path) {
   return createInterface({ input: createReadStream(path).pipe(createGunzip()), crlfDelay: Infinity })[Symbol.asyncIterator]();
 }
 
-async function compare(baselinePath, candidatePath) {
+async function compare(baselinePath, candidatePath, { exact = false } = {}) {
   const baseline = readCapture(baselinePath);
   const candidate = readCapture(candidatePath);
   const { revision: baselineRevision, workingTree: baselineWorkingTree, ...expected } = JSON.parse((await baseline.next()).value);
@@ -124,8 +126,10 @@ async function compare(baselinePath, candidatePath) {
     assert(!before.done && !after.done, `Missing replay at index ${i}.`);
     const expectedMatch = JSON.parse(before.value);
     const actualMatch = JSON.parse(after.value);
-    removeAdditivePlayback(expectedMatch.terminal);
-    removeAdditivePlayback(actualMatch.terminal);
+    if (!exact) {
+      removeAdditivePlayback(expectedMatch.terminal);
+      removeAdditivePlayback(actualMatch.terminal);
+    }
     const changed = difference(expectedMatch, actualMatch);
     if (changed) mismatches.push({ seed: (expected.seed + i) >>> 0, ...changed });
   }
@@ -139,4 +143,5 @@ async function compare(baselinePath, candidatePath) {
 const [command, ...args] = process.argv.slice(2);
 if (command === 'capture' && args.length === 5) await capture(args[0], args[1], Number(args[2]), Number(args[3]), args[4]);
 else if (command === 'compare' && args.length === 2) await compare(...args);
-else throw new Error('Usage: capture <checkout> <fixed|obligations> <seed> <count> <output.gz> | compare <baseline.gz> <candidate.gz>');
+else if (command === 'compare-exact' && args.length === 2) await compare(...args, { exact: true });
+else throw new Error('Usage: capture <checkout> <fixed|obligations> <seed> <count> <output.gz> | compare|compare-exact <baseline.gz> <candidate.gz>');

@@ -3,9 +3,10 @@ import { territoryOwner } from './economy.js';
 import { affinitiesOf, hasAffinity } from './affinities.js';
 import { addFreshHandCard, returnToDrawPile, returnToHand } from './direct-hand-effects.js';
 import { recordCreatureDestruction } from './destruction.js';
-import { captureCreatureIdentity, creatureWithPrintedStats, withCreatureIdentity } from './creature-transformations.js';
+import { captureCreatureIdentity, creatureWithPrintedStats, transformCombatCreature, withCreatureIdentity } from './creature-transformations.js';
 import { hasGlobalEffect } from './deployed-effects.js';
-import { captureCombatSetup, defenderTerrainHealth, prepareCombatants, healCombatHealth, restoreCombatHealth, survivingHealth } from './combat-preparation.js';
+import { captureCombatSetup, combatDeployedSources, defenderTerrainHealth, prepareCombatants, healCombatHealth, restoreCombatHealth,
+  survivingHealth } from './combat-preparation.js';
 import { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, matchingCombatPredicate, combatMatchText,
   combatAttackBlockReason, combatAttackCount, combatEffectSuppressed, combatEquipmentForEffects, combatScroll,
   combatSuppressionSource, effectiveCreatureAbility } from './combat-abilities.js';
@@ -317,7 +318,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
   let effectFree = encounter.effectFree;
   let reportStatuses = roles.some(role => tracksStatus(initialStatuses[role]));
   const emit = event => {
-    reportStatuses ||= Boolean(effectFree) || roles.some(role => tracksStatus(fighters[role].combatStatus));
+    reportStatuses ||= event.clearedStatusId != null || Boolean(effectFree) || roles.some(role => tracksStatus(fighters[role].combatStatus));
     events.push(Object.freeze({ health: healthFrame(fighters), ...event, ...changedStatFrame(encounter, fighters),
       ...(reportStatuses && { statuses: statusFrame(fighters) }) }));
   };
@@ -354,8 +355,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
       emit({ type: 'timed_bounty', role: beneficiary, target: role, amount: 200, instanceId: instance.instanceId });
     },
   });
-  const deployed = () => (encounter.setupSnapshot?.deployed ?? []).filter(source =>
-    source.instanceId !== fighters.defender.instanceId || fighters.defender.alive);
+  const deployed = () => combatDeployedSources(encounter.setupSnapshot, fighters.defender);
   function credit(role, amount, deathInstanceId) {
     if (amount === 0) return;
     wallets[role] += amount;
@@ -370,6 +370,14 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
     checkChance: percent => percent >= 100 || (percent > 0 && checkChance(percent)),
     explicitlyDestroyed: checkpoints.explicitlyDestroyed,
     defeat: (role, source, previousStats) => checkpoints.stage(role, source, previousStats, true),
+    transformCreature(role, cardId, sourceCardId) {
+      const change = transformCombatCreature(fighters[role], encounter.cardDefinitions?.[cardId], {
+        role, spaceId: encounter.spaceId, phase: 'after_combat', sourceCardId,
+      });
+      if (!change) return;
+      fighters[role] = change.fighter;
+      emit(change.event);
+    },
     damageBase(role, amount, source) {
       const target = fighters[role];
       if (!target.alive || amount <= 0) return;
@@ -551,6 +559,16 @@ export function combatEffectText(event, fighters, includePools = false, cardName
     const source = cardNameById?.(event.sourceCardId) ?? event.sourceCardId;
     return `${source} transformed ${event.from.cardName} into ${event.to.cardName} for combat (${event.to.attack} ATK, ${event.to.health} HP, ${event.to.affinities.join(' + ')}).`;
   }
+  if (event.type === 'permanent_transformation') {
+    const from = event.from.cardName;
+    const { cardName, attack, health, maxHealth } = event.to;
+    const action = event.equipment ?
+      `${from} fused with ${cardNameById?.(event.equipment.cardId) ?? event.equipment.cardId} to become` :
+      `${cardNameById?.(event.sourceCardId) ?? from} permanently changed ${from} into`;
+    const consumed = event.equipment ? ' The supporting creature was consumed.' : '';
+    const cleared = event.clearedStatusId ? ` ${statusDefinition(event.clearedStatusId)?.name ?? event.clearedStatusId} was cleared.` : '';
+    return `${action} ${cardName} (${attack} ATK, ${health}/${maxHealth} HP).${consumed}${cleared}`;
+  }
   if (event.type === 'temporary_reversion') {
     return event.alive ? `${event.from.cardName} reverted to ${event.to.cardName} with ${event.persistentHealth}/${event.to.maxHealth} persistent Health.` :
       `${event.to.cardName} was destroyed while fighting as ${event.from.cardName}.`;
@@ -655,7 +673,7 @@ function battleFighterSnapshots(encounter, loadout, entering = false) {
 function beforeCombatFrames(encounter, health, initial) {
   const events = encounter.equipmentEvents ?? [];
   const forms = encounter.formEvents ?? [];
-  if (!events.length && !forms.length) return { revealHealth: health, frames: [] };
+  if (!events.length && !forms.length) return { revealHealth: health, revealStatus: initial, frames: [] };
   let frame = Object.freeze(Object.fromEntries(roles.map(role => {
     const fighter = encounter.enteringFighters[role];
     const exposedBaseHealth = fighter.permanentCurrentHealth;
@@ -663,12 +681,19 @@ function beforeCombatFrames(encounter, health, initial) {
       terrainBonusHealth: fighter.terrainBonusHealth, alive: exposedBaseHealth > 0 })];
   })));
   const revealHealth = frame;
+  const revealStatus = initial.statuses && events.some(event => event.clearedStatusId) ?
+    { statuses: statusFrame({ ...encounter, ...encounter.enteringFighters }) } : initial;
+  let currentStatus = revealStatus;
   const frames = events.map(event => {
     if (event.type === 'before_combat_growth') {
       const { role, amount } = event;
       frame = Object.freeze({ ...frame, [role]: Object.freeze({ ...frame[role], exposedBaseHealth: frame[role].exposedBaseHealth + amount }) });
+    } else if (event.type === 'permanent_transformation') {
+      const { role, permanentStats } = event;
+      frame = Object.freeze({ ...frame, [role]: Object.freeze({ ...frame[role], exposedBaseHealth: permanentStats.health }) });
+      if (currentStatus.statuses) currentStatus = { statuses: Object.freeze({ ...currentStatus.statuses, [role]: null }) };
     }
-    return Object.freeze({ ...event, health: frame, ...initial });
+    return Object.freeze({ ...event, health: frame, ...currentStatus });
   });
   for (const event of forms) {
     const { role, to } = event;
@@ -678,8 +703,10 @@ function beforeCombatFrames(encounter, health, initial) {
       suppressedBaseHealth: permanent - exposed, temporaryBonusHealth: to.health - exposed, alive: to.health > 0 }) });
     frames.push(Object.freeze({ ...event, health: frame, ...initial }));
   }
-  return { revealHealth, frames };
+  return { revealHealth, revealStatus, frames };
 }
+
+const combatTracksTransformStatus = encounter => encounter.equipmentEvents?.some(event => event.clearedStatusId);
 
 function combatOpeningRecord(encounter, fight, tracked) {
   const fighters = battleFighterSnapshots(encounter);
@@ -692,10 +719,10 @@ function combatOpeningRecord(encounter, fight, tracked) {
   });
   const health = healthFrame(encounter);
   const initial = tracked ? { statuses: statusFrame(encounter) } : {};
-  const { revealHealth, frames } = beforeCombatFrames(encounter, health, initial);
+  const { revealHealth, revealStatus, frames } = beforeCombatFrames(encounter, health, initial);
   const event = (type, data) => Object.freeze({ type, ...data });
   const lateSuppression = encounter.lateFormSuppression && fight.events[0]?.type === 'combat_suppression';
-  const events = [event('equipment_reveal', { health: revealHealth, fighters: revealedFighters, ...initial,
+  const events = [event('equipment_reveal', { health: revealHealth, fighters: revealedFighters, ...revealStatus,
     ...(equipmentCommitments.length && { equipmentCommitments: Object.freeze(equipmentCommitments) }) }),
     ...frames,
     ...(lateSuppression ? [fight.events[0]] : []),
@@ -708,7 +735,7 @@ function combatOpeningRecord(encounter, fight, tracked) {
 }
 
 export function recordCombatProgress(encounter, progress) {
-  const record = combatOpeningRecord(encounter, progress, progress.events.some(frame => frame.statuses));
+  const record = combatOpeningRecord(encounter, progress, combatTracksTransformStatus(encounter) || progress.events.some(frame => frame.statuses));
   return Object.freeze({ ...record, events: Object.freeze(record.events) });
 }
 
@@ -719,7 +746,8 @@ export function recordBattle(encounter, fight, settlement, tile, payment) {
   const occupant = tile.creature && Object.freeze({ cardId: tile.creature.instance.cardId, instanceId: tile.creature.instance.instanceId,
     health: tile.creature.health, maxHealth: tile.creature.maxHealth });
   const event = (type, data) => Object.freeze({ type, ...data });
-  const tracked = tracksStatus(tile.status) || tile.status?.sourceCardId === 'card_54' || fight.events.some(frame => frame.statuses);
+  const tracked = tracksStatus(tile.status) || tile.status?.sourceCardId === 'card_54' ||
+    combatTracksTransformStatus(encounter) || fight.events.some(frame => frame.statuses);
   const { events, ...record } = combatOpeningRecord(encounter, fight, tracked);
   const final = tracked ? { statuses: statusFrame(fight) } : {};
   const settledStatuses = tracked ? { statuses: Object.freeze(Object.fromEntries(roles.map(role => [role,

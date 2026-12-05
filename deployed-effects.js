@@ -85,6 +85,8 @@ export function combatModifierSources(snapshot, fighter, role) {
     if (aura.role ? aura.role !== role : !isDeployed) return false;
     if (aura.cardIds && !aura.cardIds.includes(fighter.cardId)) return false;
     if (aura.affinities && !matchesAnyAffinity(fighter, aura.affinities)) return false;
+    if (aura.minimumBaseAttack !== undefined &&
+      !((fighter.currentBaseAttack ?? fighter.permanentAttack) >= aura.minimumBaseAttack)) return false;
     applied.add(source.cardId);
     return true;
   });

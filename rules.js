@@ -7,7 +7,7 @@ import { applyObligationCash, enqueueObligations, hasPendingObligations, project
 import { ABILITY, INVASION, getCreatureAbility, hasAbility, creatureNeighbors, describeLandingCombat, describeMovementCombat,
   prepareCombat, resolveBeforeCombat, startCombatResolution, settleCombat, commitCombatProgress,
   landingCaptureEntryDefinition, recordCombatProgress, recordBattle, combatEffectText, sampleCombatSetup } from './combat.js';
-import { creatureWithPrintedStats } from './creature-transformations.js';
+import { creatureWithPrintedStats, transformBoardCreature } from './creature-transformations.js';
 import { combatDrawCount } from './combat-events.js';
 import { activatedAbility } from './activated-abilities.js';
 import { entryEffects, makeEntryStatus, resolveNormalEntry } from './entry-actions.js';
@@ -475,6 +475,9 @@ export function commitEquipment(state, actor, decision, instanceId, cardsById, r
   for (const { controller, instance } of encounter.equipmentConsumedBeforeCombat) {
     state.participants[controller].spent.push(instance);
   }
+  if (encounter.equipmentEvents.some(event => event.type === 'permanent_transformation' && event.role === 'defender')) {
+    transformBoardCreature(state, battle.spaceId, encounter.defender.identity.permanentDefinition);
+  }
   state.combatEncounter = encounter;
   sealedEquipment.delete(state);
   state.equipmentDecision = null;
@@ -539,6 +542,13 @@ export function commitCombatChoice(state, actor, decisionId, optionId) {
   return advanceCombat(state, combat, optionId);
 }
 
+function syncSuspendedDefenderForm(state, encounter, events) {
+  const change = events.findLast(event => event.type === 'permanent_transformation' && event.role === 'defender');
+  const { spaceId } = encounter;
+  if (!change || state.territories[spaceId]?.creature?.instance.instanceId !== change.instanceId) return;
+  transformBoardCreature(state, spaceId, encounter.cardDefinitions?.[change.toCardId]);
+}
+
 function advanceCombat(state, combat, optionId) {
   const { encounter, discardDecisions, drawOptions } = combat;
   if (combat.pendingChoice && optionId === undefined) return showCombatChoice(state, combat);
@@ -548,7 +558,8 @@ function advanceCombat(state, combat, optionId) {
     combat.pendingChoice = null;
     const resolved = step.fight ?? step.progress;
     const cardName = id => drawOptions?.cardsById?.[id]?.name;
-    for (const event of resolved.events.slice(combat.loggedEvents)) {
+    const newEvents = resolved.events.slice(combat.loggedEvents);
+    for (const event of newEvents) {
       // The standard loss record is written during settlement. The playback owns the checkpoint frame.
       if (event.type === 'death_checkpoint') continue;
       const text = combatEffectText(event, encounter, false, cardName);
@@ -556,6 +567,7 @@ function advanceCombat(state, combat, optionId) {
     }
     combat.loggedEvents = resolved.events.length;
     if (step.choice) {
+      syncSuspendedDefenderForm(state, encounter, newEvents);
       combat.committed = commitCombatProgress(state, encounter, resolved, combat.committed);
       combat.pendingChoice = Object.freeze({ ...step.choice, record: recordCombatProgress(encounter, resolved) });
       state.combatChoice = null;
@@ -568,6 +580,7 @@ function advanceCombat(state, combat, optionId) {
     state.combatChoice = null;
     state.phase = PHASES.COMBAT;
     if (suspendForCardEffectDiscards(state, discardDecisions, PHASES.COMBAT)) {
+      syncSuspendedDefenderForm(state, encounter, newEvents);
       return { ok: true, awaitingDiscard: true };
     }
   }
@@ -1192,10 +1205,12 @@ export function checkActivatedAbility(state, actor, spaceId, cardsById) {
     return { ok: true, ability, cost, definition, instance, targets, blockedTargets: [] };
   }
   if (ability.createdCardId && !cardsById[ability.createdCardId]) return reject('The created card definition is unavailable.');
+  if (ability.resultCardId && (cardsById[ability.resultCardId]?.kind !== 'creature' ||
+    cardsById[ability.resultCardId].id !== ability.resultCardId)) return reject('The transformation result is unavailable.');
   const domain = DIRECT_SPELL_FAMILIES[ability.family];
   const blockedTargets = [];
   const options = {
-    instance, cardsById, cost, channel: 'activated',
+    instance, cardsById, cost, channel: 'activated', sourceSpaceId: spaceId,
     onTargetBlocked: (id, reason, label) => blockedTargets.push({ id, reason, label }),
   };
   const targets = domain.targets(state, actor, ability, cardsById, options).map(target => {
@@ -1295,7 +1310,7 @@ function applyCommandActivation(state, actor, plan, cardsById, options, actionDe
   });
   const domain = DIRECT_SPELL_FAMILIES[ability.family];
   const effectResult = guard ?? domain.apply(state, actor, ability, target, {
-    ...options, cardsById, instance, channel: 'activated',
+    ...options, cardsById, instance, channel: 'activated', sourceSpaceId: spaceId,
     mandatoryLosses: losses => shortages.push(...losses),
     requestDiscard: (owner, drawId) => discards.push({ actor: owner, drawId }),
     destroyCreature,
@@ -1309,8 +1324,10 @@ function applyCommandActivation(state, actor, plan, cardsById, options, actionDe
       returnToHand(owner, { cardId: definition.id, instanceId: `projected:return:${instance.instanceId}` }, HAND_LIMIT) :
       addFreshHandCard(owner, definition.id, HAND_LIMIT).zone;
   }
-  const summary = guard?.summary ?? target.summary;
-  log(state, `${name(state, actor)} ${plan.description} for ${plan.cost} C → ${target.label}. ${summary}`, 'command', actionDetails);
+  const transformation = effectResult.transformation;
+  const summary = transformation ? effectResult.summary : guard?.summary ?? target.summary;
+  const details = transformation ? { ...actionDetails, transformation } : actionDetails;
+  log(state, `${name(state, actor)} ${plan.description} for ${plan.cost} C → ${target.label}. ${summary}`, 'command', details);
   suspendForCardEffectDiscards(state, discards, state.phase);
   const obligations = effectObligations(shortages,
     { name: definition.name, cardId: definition.id, controller: actor, instanceId: instance.instanceId, spaceId },

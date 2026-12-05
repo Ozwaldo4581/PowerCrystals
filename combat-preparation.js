@@ -52,7 +52,19 @@ export function captureCombatSetup(state, cardsById) {
   });
 }
 
-function applyLoadoutToSnapshot(battle, loadout) {
+export function combatDeployedSources(snapshot, defender) {
+  const sources = snapshot?.deployed ?? empty;
+  const definition = defender.identity?.permanentDefinition;
+  return sources.flatMap(source => {
+    if (source.instanceId !== defender.instanceId) return [source];
+    if (defender.alive === false) return [];
+    if (!definition || source.cardId === definition.id) return [source];
+    return [Object.freeze({ ...source, cardId: definition.id, cardName: definition.name,
+      affinities: Object.freeze([...affinitiesOf(definition)]) })];
+  });
+}
+
+function applyLoadoutToSnapshot(battle, loadout, defender) {
   const snapshot = battle.setupSnapshot;
   const participants = Object.fromEntries(roles.map(role => {
     const { controller } = battle[role];
@@ -69,7 +81,7 @@ function applyLoadoutToSnapshot(battle, loadout) {
     }];
   }));
   return { round: snapshot?.round ?? 1, destructionCount: snapshot?.destructionCount ?? 0,
-    deployed: snapshot?.deployed ?? empty, participants };
+    deployed: combatDeployedSources(snapshot, defender), participants };
 }
 
 function temporaryFighter(fighter, equipment) {
@@ -102,9 +114,8 @@ function equipmentLayer(fighter, equipment, role) {
     ...flatStatEntries(equipment.attack, equipment.health, 'equipment', name, role, attribution)];
 }
 
-function statusLayers(battle, role) {
-  const fighter = battle[role];
-  const territoryStatus = enteringCombatStatus(battle, role);
+function statusLayers(battle, role, fighter) {
+  const territoryStatus = enteringCombatStatus({ ...battle, [role]: fighter }, role);
   const playerStatusId = battle.setupSnapshot?.participants[fighter.controller]?.statusId;
   const creatureStatus = fighter.creatureCombatStatus;
   const playerStatus = fighter.playerCombatStatus;
@@ -128,8 +139,9 @@ function randomDescriptors(battle, { equipment, combatForms, suppression }) {
   if (suppression) return empty;
   return Object.freeze(roles.flatMap(role => {
     const fighter = combatForms[role], item = equipment[role];
-    const creature = isParalyzed(enteringCombatStatus(battle, role)) ? empty : creatureLayer(fighter, role);
-    const status = statusLayers(battle, role);
+    const combatStatus = enteringCombatStatus({ ...battle, [role]: fighter }, role);
+    const creature = isParalyzed(combatStatus) ? empty : creatureLayer(fighter, role);
+    const status = statusLayers(battle, role, fighter);
     const sourceIds = { creature: fighter.cardId, 'creature status': battle.territoryStatus?.sourceCardId,
       equipment: equipmentCardId(item) };
     const entries = [...creature, ...status.creature, ...status.player, ...equipmentLayer(fighter, item, role)];
@@ -240,10 +252,11 @@ export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = re
   const setupResolved = setupRolls !== undefined || setupRandomness.length === 0;
   const rolls = Object.freeze(Object.fromEntries(setupRandomness.map(({ key, outcomes }) =>
     [key, setupRolls?.[key] ?? outcomes[0]])));
-  const snapshot = applyLoadoutToSnapshot(battle, originalEquipment);
+  const snapshot = applyLoadoutToSnapshot(battle, originalEquipment, beforeCombat.fighters.defender);
+  const currentTerritoryStatus = enteringCombatStatus({ ...battle, defender: combatForms.defender }, 'defender');
   const forms = Object.fromEntries(roles.map(role => {
     const entering = battle[role];
-    const combatStatus = enteringCombatStatus(battle, role);
+    const combatStatus = enteringCombatStatus({ ...battle, [role]: combatForms[role] }, role);
     const equipment = suppression ? null : slots[role];
     const reportStatus = isParalyzed(combatStatus) || combatStatus?.id === 'confusion' || combatStatus?.id === 'bare-knuckles';
     const fighter = { ...combatForms[role], ...(reportStatus && { combatStatus }), ...(suppression && { combatEffectsDisabled: true }) };
@@ -257,7 +270,7 @@ export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = re
     const fighter = forms[role], equipped = slots[role], enemyRole = opposite(role);
     const equipment = suppression ? null : equipped;
     const useCreature = !combatEffectSuppressed(fighter, 'creature');
-    const context = { ...snapshot, fighter, equipment, role, level: battle.level ?? 1, rolls, territoryStatus: battle.territoryStatus,
+    const context = { ...snapshot, fighter, equipment, role, level: battle.level ?? 1, rolls, territoryStatus: currentTerritoryStatus,
       opponent: forms[enemyRole], participant: snapshot.participants[role], opposition: snapshot.participants[enemyRole],
       enemyEquipment: suppression ? null : slots[enemyRole] };
     const startingAttack = fighter.currentBaseAttack ?? fighter.permanentAttack;
@@ -271,7 +284,7 @@ export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = re
     const intrinsicAttack = stats.attack - startingAttack;
 
     if (!suppression) {
-      const status = statusLayers(battle, role);
+      const status = statusLayers(battle, role, fighter);
       applyLayer(stats, contributions, context, status.creature);
       applyLayer(stats, contributions, context, status.player);
     }
@@ -305,10 +318,11 @@ export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = re
 
   // Representatives only support preview formatting. Authoritative resolution supplies actual sampled rolls.
   const enteringFighters = Object.freeze({ invader: battle.invader, defender: battle.defender });
-  return { ...battle, ...(suppression && { effectFree: suppression }), invader: prepare('invader'), defender: prepare('defender'),
+  const encounter = { ...battle, ...(suppression && { effectFree: suppression }), invader: prepare('invader'), defender: prepare('defender'),
     enteringFighters, originalEquipment, equipmentEvents: events, equipmentConsumedBeforeCombat: consumed,
     ...(formEvents.length && { formEvents }), ...(lateFormSuppression && { lateFormSuppression }),
     setupRandomness, setupResolved, setupRolls: setupResolved ? rolls : null };
+  return Object.defineProperty(encounter, 'cardDefinitions', { value: battle.cardDefinitions });
 }
 
 export const survivingHealth = fighter => Math.min(fighter.permanentMaxHealth,

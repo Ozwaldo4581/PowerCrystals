@@ -28,7 +28,8 @@ export const isParalyzed = status => status?.id === 'paralysis';
 export const hasBareKnuckles = status => status?.id === 'bare-knuckles';
 
 export function enteringCombatStatus(battle, role) {
-  return battle[role].combatStatus ?? (role === 'defender' ? battle.territoryStatus : undefined);
+  const status = battle[role].combatStatus;
+  return status !== undefined ? status : role === 'defender' ? battle.territoryStatus : undefined;
 }
 
 export function equipmentSelectionBlockReason(status) {

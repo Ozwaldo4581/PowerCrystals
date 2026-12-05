@@ -162,3 +162,153 @@ Defeat replacements must follow confirmed destruction and eligible non-replaceme
 | Substitute (`card_438`) | Who chooses the incoming creature and which crystal, ownership and discard requirements apply. |
 
 Increment 12 still needs Scatter Scroll’s full displacement, advanced cross-zone returns and removals, private pile inspection and spell-driven combat. Bone Mage and Void Horror will use permanent destruction identities. General random transformation pools remain scheduled for Increment 14. [Source decisions and expansion sequence](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation)
+
+## Second review — C3
+
+C3 starts from merged PR #16 on `main` at `9fe23b91bba6c46a054ce019066b648149eeb094`. Its first parent is merged B5 at `0326c3de72a01e43f43e174d278a2ba58da4acdc`, and its second parent is the C1–C2 development head at `cb579f668172edc0aeafd350fcef047637c59fe1`. [Merged PR #16](https://github.com/Ozwaldo4581/PowerCrystals/pull/16)
+
+### C3 ordinary activation
+
+| Card | Stable ID | Rarity | Named result and other printed requirements |
+| --- | --- | --- | --- |
+| Earth Golem | `card_23` | Uncommon | Fuses with Sky Golem into Twin Golem. Creature assist and immunity to numerical and status-only scrolls. Scroll equipment prohibited. |
+| Sky Golem | `card_51` | Uncommon | Fuses with Earth Golem into Twin Golem. First strike and Creature assist. Scroll equipment prohibited. |
+| Reaper | `card_73` | Rare | 50 C to Tomb Guard (`card_171`). One additional hand discard for ordinary deployment. Weapons prohibited. |
+| Dragonling | `card_76` | Common | 120 C to Flame Dragon (`card_76_1`). Immunity to numerical and status-only scrolls. Scroll equipment prohibited. |
+| Sea Horn | `card_107` | Common | 30 C to Mist Drake (`card_133`). Free physical immunity against Earth or Air. Scroll equipment prohibited. |
+| Mist Drake | `card_133` | Common | 30 C to Sea Horn (`card_107`). Free physical immunity against Fire or Water. Scroll equipment prohibited. |
+| Bone Guardian | `card_151` | Rare | 60 C to permanently transform a selected deployed Skeleton Guard (`card_50`) into Bone Guardian. Regenerates. Requires one owned Earth territory for ordinary deployment. Water terrain prohibited. |
+| Root Soldiers | `card_152` | Rare | 50 C to Mud Golem (`card_170`). Gains 5 Attack per deployed Earth creature at preparation. |
+| Quake Beast | `card_180` | Uncommon | 120 C to Moss Giant (`card_153`). Requires one owned Earth territory for ordinary deployment. Scroll equipment prohibited. On confirmed combat defeat, reduces the reserved territory's level by one within protections and level bounds. |
+| Thorn Lizard | `card_181` | Common | 80 C to Quake Beast (`card_180`). Half physical reflection returns `floor(damage / 2)` as terminal damage and leaves the rest on the defender. Armor and Scroll equipment prohibited. |
+| Bog Sprite | `card_227` | Common | 80 C to Marsh Troll (`card_123`). |
+| Sword Maiden | `card_229` | Rare | 100 C to Sword Queen (`card_229_1`). First strike and Life Ward on normal entry. Requires one owned Air territory for ordinary deployment. |
+| Wind Sprite | `card_230` | Common | 100 C to Thunderbird (`card_203`). Free physical immunity when the opponent's current form has at least 40 Max Health. |
+
+The validated catalog contains **438 ordinary cards** with 225 creatures, 72 items and 141 spells. Rarities total 163 Common, 144 Uncommon and 131 Rare. Both original 50-card recipes, existing version 1 profiles, collection and saved decks remain compatible. The victory reward continues to draw nine ordinary IDs uniformly with replacement. [Ordinary definitions](../assets/power-crystals-expansion-n.json) · [Coverage](catalog/implementation-coverage.json) · [Price and reward rules](RULES_OVERRIDES.md)
+
+### C3 named generated forms
+
+| Definition | Verified creation route | Printed stats and requirements |
+| --- | --- | --- |
+| Twin Golem (`card_23_1`) | Earth Golem with Sky Golem assist, or Sky Golem with Earth Golem assist. | Neutral, 50 Attack and 50/50 Health. Costs 200 C or 400 C under Tithe Stone, with one additional discard on ordinary deployment. First strike, Creature assist, scroll immunity, prohibited Scroll equipment and the Beast Golem fusion route. |
+| Titan Golem (`card_6_1`) | Twin Golem with Beast Golem (`card_6`) assist. | Neutral, 80 Attack and 80/80 Health. Costs 250 C or 500 C under Tithe Stone, with one additional discard on ordinary deployment. First strike, scroll immunity, prohibited Scroll equipment and creature targeting immunity against spells and activations. |
+| Flame Dragon (`card_76_1`) | Dragonling's 120 C activation. | Fire, 70 Attack and 70/70 Health. Costs 250 C or 500 C under Tithe Stone and requires two owned Fire territories for ordinary deployment. First strike, an external +10 Attack modifier for other eligible deployed combatants with current-form base Attack at least 60, and a surviving After combat evolution to Dragonling. |
+| Sword Queen (`card_229_1`) | Sword Maiden's 100 C activation. | Air, 40 Attack and 40/40 Health. Costs 250 C or 500 C under Tithe Stone and requires two owned Air territories for ordinary deployment. First strike, Creature assist and damage immunity against spells and activated abilities. Applicable effects can still select it. |
+| Reed Stalker (`card_293_1`) | Shape Belt's final eligible equipment slot. | Temporary form carried from C1–C2. |
+
+Named paths waive the result's printed deployment costs and prerequisites. A permanent generated copy that returns to hand retains its generated ID and uses its usual requirements when deployed from hand. The five generated definitions are match-only. Fire Lily (`card_240`) remains available for explicit Rival recipes. [Generated definitions](../assets/power-crystals-generated.json) · [Catalog availability](catalog/README.md) · [GDD named paths](Power_Crystals_GDD_v1_2.md#named-transformations-and-creation-paths)
+
+### C3 lifecycle and presentation
+
+All named evolutions use the shared command and permanent transformation rules. The same match copy stays on its land with the same controller, level and terrain. Transformation clears the old status and restores printed Attack and current and maximum Health. Each evolution uses one command and the source activation price. Sea Horn and Mist Drake can evolve again only on a later legal activation. Bone Guardian selects an eligible Skeleton Guard belonging to either participant, with shared creature targeting protections. The transformation generates no death record, ordinary entry status, Quick action or extra attack. [Activated abilities](../activated-abilities.js) · [Transformation operation](../creature-transformations.js)
+
+Fusion resolves the host's conditional assist use after the four original equipment and creature conflict opportunities. The qualifying current assist is consumed once at its committed payment, and its ordinary temporary stat bonus is skipped. Destruction or displacement of the matching assist before fusion prevents the path. A legally transferred eligible assist can enable it. The resulting form supplies its current stats and abilities without restarting preparation. The recorded terrain qualification, Copycat's entering definitions and Ghoul's entering status check retain their snapshots. Later temporary forms preserve the fused identity and reconcile surviving persistent Health to it. [Ordered equipment and fusion](../combat-equipment-conflicts.js) · [Combat preparation](../combat-preparation.js)
+
+Flame Dragon's reversion resolves at the surviving creature After combat boundary from the current combat form. Paralysis and effect-free combat suppress it as applicable. A death confirmed before that event keeps the permanent identity at the checkpoint. The reversion writes Dragonling's full printed persistent stats and clears the old status before final reconciliation. [After combat effects](../combat-followups.js) · [Combat settlement](../combat.js)
+
+Player and Rival use the same sources, pricing, protection and settlement. The Rival scores the paid command and resulting permanent stats, status and abilities on an isolated public projection. Hypothetical fusion, equipment consumption and Flame Dragon reversion use the shared combat rules. The existing playback shows original commitments, fusion and the consumed copy, then any subsequent form and actual resulting stats. Combat results still wait for manual Continue. [Rival evaluator](../rival-evaluator.js) · [Combat view](../combat-view.js)
+
+### C3 verification
+
+#### Deterministic checks and production build
+
+Catalog validation checked all 487 master definitions, 367 indexed references, both original recipes, each new activation's supported target IDs, the 438 ordinary registrations and the separate generated and Rival-only registries. Vite 7.3.8 built 177 modules. All **1,680** deterministic tests passed on the exact merged baseline and **1,799** passed on C3, including 119 added cases. [Catalog validator](../scripts/validate-catalog.mjs) · [Activation fixtures](../scripts/expansion-increment-11-c3-activations.test.mjs) · [Fusion and reversion fixtures](../scripts/expansion-increment-11-c3-fusion.test.mjs) · [Secondary combat fixtures](../scripts/expansion-increment-11-c3-secondary.test.mjs) · [Rival fixtures](../scripts/expansion-increment-11-c3-rival.test.mjs)
+
+The initial package install failed because the default npm cache was outside the writable workspace. Installation succeeded with a writable cache. The first full C3 suite found six carried preparation fixtures whose lightweight equipment records had no card copy. Fusion now checks for an eligible assist before reading its copy, and all six original assertions pass. Focused fixture corrections also covered the single-affinity storage field, a live Tithe Stone source, a legal Cutthroat target and Twin Golem's new match-only availability. [Equipment conflicts](../combat-equipment-conflicts.js) · [Grey Cloak verification](../scripts/expansion-increment-11-c3-fusion.test.mjs)
+
+#### Production Chromium
+
+| Check | Merged C1–C2 | C3 |
+| --- | --- | --- |
+| Regression, all 32 suites | 524 passed, 18 known failures | 524 passed, same 18 known failures |
+| Layout | 23 passed, three known failures | 23 passed, same three known failures |
+| Inspection | 68 passed | 68 passed |
+| Deployment | Four passed | Four passed |
+| Layered combat at desktop and mobile portrait | 68 passed | 74 passed, including all 68 carried checks |
+
+Chromium 156.0.8078.79 completed all suites with zero uncaught page errors. The 18 regression failures are `decks` 6, `summon` 10/11/12/14, `commands` K, `debt` I, `battle-presentation` L/N/P, `creature-assist` M, `movement-status` O, `token-movement` 7, `card-collection` 5/8, `deck-select` 8 and `audio` 1/20. The three layout failures are the seventh-slot discard controls at 1280×720 and 1920×1080 and the long turn prompt at 1920×1080. Unmodified production launch, Pass, Roll, concession cancellation and confirmation, Rematch and byte-for-byte profile retention passed at 1280×720, 393×852 and 852×393. [Regression runner](../verification.html) · [Layered combat checks](../layered-combat-view-checks.html)
+
+Standalone production smoke used temporary seeded fixtures to drive the shipped controls at 1280×720 and 393×852. The original standalone driver was unavailable in the repository. Reconstructing its documented cases produced 104 individual passes on each revision across all 102 carried groups, with active and paralyzed Sea Monk counted separately at each size. All 24 new passes exercised named activations, both Twin Golem paths, Titan Golem, Flame Dragon reversion, a removed assist, legal generated hand use, generated hand return and a temporary form after fusion. The separate manual Play checklists were outside the automated runs. [Carried smoke scope](#production-chromium) · [New layered checks](../layered-combat-view-checks.js)
+
+| Carried smoke group | Historical groups | Merged C1–C2 individual passes | C3 individual passes |
+| --- | ---: | ---: | ---: |
+| Increment 9 and earlier | 28 | 28 | 28 |
+| B1 | 10 | 10 | 10 |
+| B2–B3 | 22 | 24 | 24 |
+| B4 | 20 | 20 | 20 |
+| B5 | 8 | 8 | 8 |
+| C1–C2 | 14 | 14 | 14 |
+
+The first smoke runs exposed fixture issues with status expiry, prerequisite terrain and card pricing, disabled options and displayed labels, clipped damage, committed share field names, and navigation under concurrent Chromium runs. Isolated reruns with the documented placements, values and committed outcomes passed on C3. [Carried B5 smoke scope](INCREMENT_10_COMPLETION.md#b5-production-chromium) · [Earlier smoke scope](INCREMENT_9_COMPLETION.md#production-build-and-chromium-checks)
+
+#### Fixed-recipe and obligation replays
+
+All 200 fixed-recipe replays and 48 carried obligation and protection replays matched the actual merged C1–C2 revision in Node. The comparison kept complete committed gameplay records, winners, ending reasons, action metrics and terminal state after normalizing runtime match and copy identifiers. Every replay ended at Base, and all obligation queues finished empty. [Replay capture and exact comparison](../scripts/compare-increment-10-b4-replays.mjs) · [Obligation recipes](../scripts/simulation-obligations.mjs)
+
+| Starting seed | Fixed matches | Player / Rival wins | Obligation matches | Player / Rival wins | Bank payments P / R | Guard cancellations P / R | Liquidations P / R | Bankruptcies P / R |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `20270701` | 100 | 2 / 98 | 24 | 0 / 24 | 36 / 82 | 18 / 0 | 127 / 31 | 14 / 0 |
+| `4294967246` | 100 | 4 / 96 | 24 | 1 / 23 | 43 / 78 | 26 / 0 | 131 / 46 | 16 / 0 |
+
+Production Chromium 156.0.8078.79 ran the same fixed recipes and matched all 200 rendered per-match rows and aggregate summaries across the two builds, with zero page errors. [Browser simulation runner](../verification.html)
+
+#### Expansion simulations
+
+The two 240-match batches cycled nine pairings of three ordinary-only, 50-card test recipes. Each participant drew and used all 13 new ordinary cards in both batches, through a territory placement, battle entry or committed support. The first batch audited 3,000 battles with 3 Player wins and 237 Rival wins. The second audited 3,216 battles with 6 Player wins and 234 Rival wins. All 480 matches ended at Base. These results reflect the exploratory policies and recipes used for effect coverage. [C3 simulation recipes and committed-event audit](../scripts/simulate-increment-11-c3.mjs)
+
+The audit checks committed costs, retained match copy, controller and territory, exact resulting definition and printed stats, cleared status, original equipment conflicts, exactly-once assist disposition, preparation and reversion order, permanent destruction and Timed Bounty attribution, surviving Health, final ownership and level, toll settlement, and concealed equipment and draw-pile boundaries. The initial audit assumed every death event included a differing-form descriptor and that each Rival command rendered before ending its turn. The rerun used the stable fighter ID and the command log for those cases. The initial Flame Dragon reversion record also exposed a shared event field collision. A distinct permanent-stat field now preserves the printed reset alongside the combat frame. [Shared transformation event](../creature-transformations.js) · [Committed-event checks](../scripts/simulate-increment-11-c3.mjs)
+
+| Committed activation | `20270701`, Player / Rival | `4294967246`, Player / Rival |
+| --- | ---: | ---: |
+| Reaper → Tomb Guard | 29 / 2 | 31 / 4 |
+| Dragonling → Flame Dragon | 32 / 3 | 28 / 2 |
+| Sea Horn → Mist Drake | 19 / 3 | 26 / 0 |
+| Mist Drake → Sea Horn | 36 / 3 | 41 / 3 |
+| Bone Guardian transforms Skeleton Guard | 28 / 4 | 21 / 4 |
+| Root Soldiers → Mud Golem | 41 / 0 | 34 / 2 |
+| Quake Beast → Moss Giant | 15 / 1 | 13 / 1 |
+| Thorn Lizard → Quake Beast | 27 / 1 | 27 / 0 |
+| Bog Sprite → Marsh Troll | 17 / 0 | 18 / 1 |
+| Sword Maiden → Sword Queen | 9 / 0 | 17 / 0 |
+| Wind Sprite → Thunderbird | 36 / 0 | 33 / 0 |
+
+| Committed combat or board effect | `20270701`, Player / Rival | `4294967246`, Player / Rival |
+| --- | ---: | ---: |
+| Earth Golem + Sky Golem → Twin Golem | 7 / 21 | 19 / 16 |
+| Sky Golem + Earth Golem → Twin Golem | 10 / 9 | 14 / 8 |
+| Twin Golem + Beast Golem → Titan Golem | 1 / 0 | 0 / 0 |
+| Fusion uses a transferred assist | 0 / 1 | 0 / 1 |
+| Equipment conflict prevents fusion | 6 / 0 | 6 / 0 |
+| Effect-free combat prevents fusion | 1 / 0 | 0 / 0 |
+| Temporary form after fusion reverts to the new permanent identity | 0 / 0 | 2 / 0 |
+| Flame Dragon → Dragonling After combat | 6 / 2 | 5 / 0 |
+| Temporary form displaces Flame Dragon's After combat reversion | 2 / 1 | 0 / 0 |
+| Flame Dragon's external Attack bonus | 4 / 6 | 7 / 5 |
+| Sword Queen prevents damage from a committed area spell | 0 / 0 | 7 / 0 |
+| Twin Golem returns to hand after combat | 2 / 0 | 8 / 0 |
+| Twin Golem goes to spent after a combat return with a full hand | 0 / 0 | 1 / 0 |
+| Returned Twin Golem copies subsequently used | 1 / 0 | 3 / 0 |
+| Earth Golem blocks a numerical scroll attack | 0 / 2 | 0 / 3 |
+| Earth Golem blocks a status-only scroll attack | 0 / 5 | 0 / 6 |
+| Dragonling blocks a numerical scroll attack | 0 / 1 | 0 / 3 |
+| Dragonling blocks a status-only scroll attack | 0 / 3 | 0 / 3 |
+| Sea Horn physical immunity | 7 / 20 | 4 / 20 |
+| Mist Drake physical immunity | 14 / 35 | 19 / 44 |
+| Wind Sprite physical immunity | 70 / 73 | 69 / 69 |
+| Thorn Lizard half reflection | 81 / 100 | 93 / 104 |
+| Root Soldiers Earth census | 260 / 253 | 236 / 266 |
+| Quake Beast level reduction on defeat | 7 / 14 | 10 / 14 |
+| Timed Bounty for a generated creature's confirmed combat death | 1 / 1 | 0 / 1 |
+
+Seeded play did not exercise Rival Sword Maiden or Wind Sprite activations, Rival Titan Golem creation, Titan Golem in a subsequent battle or protected target selection, Sword Queen as support, either generated Golem blocking a scroll, or a Rival generated card returning to hand. Only Twin Golem returned to hand. Paralysis and effect-free combat suppressing Flame Dragon's surviving reversion also lacked a committed seeded example. Focused deterministic checks cover both participants' exact activation paths, generated first strike and assist abilities, generated deploy and hand-return paths, targeting and damage protections, scroll handling, suppression, current-form boundaries and the reserved combat land. [Activation fixtures](../scripts/expansion-increment-11-c3-activations.test.mjs) · [Fusion and reversion fixtures](../scripts/expansion-increment-11-c3-fusion.test.mjs) · [Other combat fixtures](../scripts/expansion-increment-11-c3-secondary.test.mjs) · [Protection fixtures](../scripts/expansion-status-protections.test.mjs) · [Generated hand deployment fixtures](../scripts/expansion-prerequisites.test.mjs)
+
+### C3 remaining dependencies
+
+| Stage | Held cards | Required mechanics |
+| --- | --- | --- |
+| C4 | Gorgon (`card_132`), Basilisk (`card_155`), Elder Mimic (`card_136`), Statue Tome (`card_249`), Rat Charm (`card_302`), Petrify (`card_444`) | Ordered physical Hit transformations, a surviving equipment transformation, highest-current-permanent-Max-Health ties, and a board spell that checks permanent Max Health and pays its extra discard. |
+| C5 | Ancient Bones (`card_22`), Rat Bones (`card_30`), Ashbird (`card_95`), Bone Brooch (`card_295`) | Confirmed defeat replacements and fresh hand return. Bone Brooch gets replacement priority, with one replacement per defeated creature. Ancient Bones and Rat Bones also require their occupied-land toll rules. |
+| C6 | Dragon Egg (`card_14`), Wall Shape (`card_475`) | Exact five-dragon pool and fixed wall-by-affinity lookup, including a legal choice for dual-affinity targets. |
+
+For C4, first wire a permanent transformation into the ordered Hit queue and prove that later predicates, death checkpoints and strike opportunities see the correct identities. Add Gorgon, Basilisk and Rat Charm against that contract, then add Statue Tome's surviving equipment timing. Implement Elder Mimic's mandatory tie selection through the existing choice mechanism and Petrify through the board spell quote and commit path. Verify the ordinary deployment and casting discards alongside each activation. The source holds above remain open for Coal Golem, Pyre Hound, Solitude Stone and Substitute. [Source holds](#source-holds-and-increment-12-dependencies) · [GDD transformation and replacement rulings](Power_Crystals_GDD_v1_2.md#transformation-state-and-timing)
