@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Movement invasion checks</title>
+  <link rel="stylesheet" href="./verification.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Stage 4.3 · Creature movement invasions</h1>
+      <p>Isolated fixtures for cases A–S and additional settlement regressions.</p>
+      <p id="summary" role="status">Loading definitions…</p>
+      <ol id="results" type="A"></ol>
+    </header>
+    <section>
+      <h2>Live Play checklist · Not run automatically</h2>
+      <p>At 1280×720, inspect an eligible owned space and choose Territory commands → Move Creature → an enemy neighbor. Check the cost, permanent stats, equipment options, chain changes and origin warning. Cancel and confirm nothing changed. Reopen, confirm, and check that the token stays put and that the origin is vacant before either side chooses equipment. Continue from the result and check that no movement toll was charged, even if you paid a landing toll there earlier. On Rival’s turn, take a defense decision and verify Rival waits for Continue. Restart during a preview and during equipment selection.</p>
+      <p><a href="./verification.html">Open the verification runner</a></p>
+    </section>
+  </main>
+  <script type="module" src="./stage4-movement-checks.js"></script>
+</body>
+</html>

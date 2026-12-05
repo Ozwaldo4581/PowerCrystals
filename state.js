@@ -1,0 +1,73 @@
+import { CONFIG, MAP, SPACE_TYPES, RULES_PROFILE } from './config.js';
+import { deriveEconomy } from './economy.js';
+import { emptyHoldings } from './shares.js';
+
+function createParticipant(id, name) {
+  return {
+    id,
+    name,
+    position: 0,
+    direction: 'clockwise',
+    crystals: CONFIG.startingCrystals,
+    shares: emptyHoldings(),
+    lapsCompleted: 0,
+    checkpoints: { A: false, B: false },
+    status: null,
+    hand: [],
+    drawPile: [],
+    spent: [],
+  };
+}
+
+let matchSequence = 0;
+
+export function createInitialState() {
+  const territories = {};
+  for (const space of MAP.spaces) {
+    if (!SPACE_TYPES[space.type].special) {
+      territories[space.id] = {
+        owner: null,
+        element: SPACE_TYPES[space.type].label,
+        level: CONFIG.territoryStartLevel,
+        baseValue: CONFIG.territoryBaseValue,
+        creature: null,
+      };
+    }
+  }
+  return {
+    rulesProfile: RULES_PROFILE,
+    matchId: globalThis.crypto?.randomUUID?.() ?? `match-${Date.now()}-${++matchSequence}`,
+    matchResult: null,
+    round: 1,
+    phase: 'Start',
+    activeParticipant: null,
+    turnOrder: [],
+    turnIndex: 0,
+    hasRolled: false,
+    boardActionUsed: false,
+    commandSpaces: [],
+    lastRoll: null,
+    movement: null,
+    exchangeVisit: null,
+    log: [],
+    participants: {
+      player: createParticipant('player', 'Player'),
+      rival: createParticipant('rival', 'Rival'),
+    },
+    territories,
+    selectedSpaceId: null,
+    selectedInstanceId: null,
+    pendingDiscard: null,
+    lastLanding: null,
+    tollObligation: null,
+    equipmentDecision: null,
+    combatEncounter: null,
+    combatResult: null,
+    battleHistory: [],
+    creatureDeaths: [],
+  };
+}
+
+export function totalPower(state, participantId) {
+  return deriveEconomy(state).participants[participantId].totalPower;
+}

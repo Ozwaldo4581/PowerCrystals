@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Creature assist</title>
+  <link rel="stylesheet" href="./verification.css">
+  <link rel="stylesheet" href="./combat-view.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Stage 5.3 · Creature assist A–N</h1>
+      <p>Deterministic scenarios exercise combat, hidden loadouts, Rival policy, settlement and the human equipment picker.</p>
+      <p id="summary" role="status">Not run — loading definitions…</p>
+      <ol id="results" type="A"></ol>
+    </header>
+    <section id="manual">
+      <h2>Manual Play</h2>
+      <p>At 1280×720, invade or defend with Squirrel or Treefolk while you have another creature in hand. Check for the assist button, cost and both bonuses. Confirm that the choice uses the same slot as items, stays hidden until reveal, and never creates a third combatant. Skip and replay the result, then Continue. Verify that only the selected copy was spent and only the combatant's persistent Health carries forward.</p>
+      <p>Use <a href="./verification.html">Run All Tests</a> to include these fixtures and the earlier regression suites.</p>
+    </section>
+  </main>
+  <script type="module" src="./stage5-assist-checks.js"></script>
+</body>
+</html>

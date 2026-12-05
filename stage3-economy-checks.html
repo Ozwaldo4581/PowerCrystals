@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Territory economy checks</title>
+  <style>body { background:#141922; color:#edf2f9; font:16px/1.6 system-ui; max-width:900px; margin:32px auto; padding:0 20px } .pass { color:#98e5aa } .fail { color:#ff9e97 }</style>
+</head>
+<body>
+  <h1>Stage 3 · Increment 2 development checks</h1>
+  <p>Deterministic fixtures use the production rules, sessions, deck loader and renderers. Fixture-only levels, ownership and randomness are not loaded by ordinary Play.</p>
+  <p id="summary" role="status">Running…</p>
+  <ol id="results"></ol>
+  <p>Live check at 1280×720: inspect vacant and owned land, grow a same-element chain, and verify the HUD and inspector agree. On an enemy landing, compare the logged toll and both wallets. If the Player cannot pay and owns land, verify the turn shows the original toll, cash paid and remaining debt, and Restart Prototype is still available.</p>
+  <script type="module" src="./stage3-economy-checks.js"></script>
+</body>
+</html>

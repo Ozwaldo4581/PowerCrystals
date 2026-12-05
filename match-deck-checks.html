@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Selected deck in matches</title>
+  <link rel="stylesheet" href="./verification.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Selected Deck in Matches</h1>
+      <p>Starts real sessions with the Starter Deck and a newly constructed deck, then checks dealing, shuffling, draw-pile renewal, rematches, the unchanged Rival deck and profile isolation. It uses in-memory profiles only.</p>
+      <p id="summary" role="status">Not run — loading fixtures…</p>
+      <ol id="results"></ol>
+    </header>
+    <section id="manual">
+      <h2>Live checklist</h2>
+      <p>Build and select a legal deck, then Play Match: the Player hand shows only that deck's cards. Finish or concede, then Rematch; also try Restart Prototype. Make the selected deck illegal by editing the stored profile, for example lowering an owned quantity, then press Play: the title should explain why and offer Select Deck and Edit Deck.</p>
+    </section>
+  </main>
+  <script type="module" src="./match-deck-checks.js"></script>
+</body>
+</html>

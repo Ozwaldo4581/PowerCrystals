@@ -1,0 +1,96 @@
+# Power Crystals — Audio Asset Reference
+
+Reference for replacing temporary sounds with final production audio.
+
+- **Registry:** `audio-registry.js` is the only place audio files are named. To ship a final file, put it under `assets/audio/` and set that entry's `src` (e.g. `src: 'assets/audio/crystal_gain.mp3'`). The `synth` fallback is then ignored. No other code changes are needed.
+- **Current state:** no audio files are supplied. Every `src` is `null`. All SFX below play their **synthesized Web Audio fallback** (`synth`). Both BGM tracks are silent.
+- **Volume:** effective level = Master × channel (BGM or SFX) × entry `gain`. Mute silences everything and pauses music. Settings persist in the profile (`audioSettings`).
+- **Limits:** per-ID `cooldownMs` and `maxVoices`, plus a global cap of 8 simultaneous SFX (`MAX_SFX_VOICES`). Missing, failing or refused files are swallowed with one console warning per ID and never affect gameplay.
+- **Playback:** audio starts only after the first user gesture. Gameplay never awaits audio.
+- **Palette:** crystalline fantasy. This means soft glass bells, layered chimes, warm tonal resonance and airy magical texture. Physical events (combat, cards, steps) keep a real impact or paper body, with light crystal accents. Repeated cues are short and quiet; only results and rewards are allowed longer phrases (≤ 1.8 s).
+
+Each table below lists the ID, its current source and gain, its trigger and the intended direction.
+
+## Background music (`BGM`)
+
+| ID | Current | Trigger | Direction |
+|---|---|---|---|
+| `bgm.title` | none (silent) | Title screen; Return to Title; invalid-deck return | Calm, mysterious crystalline ambient loop |
+| `bgm.match` | none (silent) | Match start (continues across Rematch/Restart, never stacks) | Understated ambient loop that leaves room for SFX |
+
+## Interface (`UI_SFX`, via `ui-sounds.js`)
+
+| ID | Current | Trigger | Direction |
+|---|---|---|---|
+| `ui_hover` | synth, gain 0.22 | Mouse/pen enters an enabled control | Barely-there glass tick |
+| `ui_click` | synth, 0.5 | Generic button activation | Short glass tap |
+| `ui_confirm` | synth, 0.55 | Confirm/Save/Play/Roll/End Turn-type buttons | Two-note rising chime |
+| `ui_cancel` | synth, 0.5 | Cancel/Close/Back/Pass | Two-note falling tick |
+| `ui_invalid` | synth, 0.55 | `aria-disabled` control; rejected action (`uiSounds.invalid()`) | Low muted thud, never harsh |
+| `ui_card_select` | synth, 0.5 | Hand/collection card face clicked | Light card tick with a glint |
+| `ui_modal_open` | synth, 0.4 | Dialog opens (dice, summon, reward and in-combat dialogs are silent) | Soft upward swell |
+| `ui_modal_close` | synth, 0.4 | Dialog closes | Soft downward swell |
+
+## Economy, territory and status (`gameplay-audio.js`, committed state diffs)
+
+| ID | Current | Trigger | Direction |
+|---|---|---|---|
+| `crystal_gain` | synth, 0.42 | Wallet increase: income, toll received, Exchange sale. Player's direction first, else Rival's | Pleasant ascending glass chime |
+| `crystal_loss` | synth, 0.38 | Wallet decrease: costs, tolls paid, Exchange purchase; in-combat landing toll | Soft descending crystalline tone |
+| `territory_claim` | synth, 0.5 | Territory ownership acquired; combat capture | Warm positive crystalline flourish |
+| `territory_upgrade` | synth, 0.45 | Territory level increases | Gentle ascending resonance |
+| `territory_loss` | synth, 0.48 | Ownership lost; combat leaves the space vacant | Muted descending impact |
+| `status_apply` | synth, 0.34 | Movement or other status applied | Delicate magical shimmer |
+| `status_expire` | synth, 0.3 | Status expires or is cleared | Soft fading tonal texture |
+
+## Combat (`combat-view.js`, synced to battle frames; voiced once per battle)
+
+| ID | Current | Trigger | Direction |
+|---|---|---|---|
+| `combat_start` | synth, 0.55 | Combat window first enters combat | Low resonant dramatic impact |
+| `equipment_reveal` | synth, 0.42 | Reveal screen/frame, only if something was equipped | Subtle metallic/crystal accent |
+| `combat_attack` | synth, 0.55 | Physical strike (non-critical) | Short, clean physical strike |
+| `combat_damage` | synth, 0.55 | Strike dealt damage (200 ms after the strike) | Muted, weighty impact |
+| `combat_scroll` | synth, 0.5 | Scroll attack | Focused magical energy discharge |
+| `combat_block` | synth, 0.52 | Physical immunity or damage reduction | Firm resonant shield impact |
+| `combat_critical` | synth, 0.6 | Critical Hit | Emphasized strike with sharp tonal accent |
+| `combat_regenerate` | synth, 0.45 | Regeneration frame | Warm restorative chime |
+| `card_destroy` | synth, 0.5 | Creature defeated | Short controlled crystal shatter (not harsh glass) |
+| `combat_defend` | synth, 0.45 | Defender holds (retreat/defended) | Restrained positive resolution |
+
+## Cards, dice and movement
+
+| ID | Current | Trigger | Direction |
+|---|---|---|---|
+| `card_draw` | synth, 0.4 | `draw` log entry (either participant) | Soft card shuffle |
+| `card_discard` | synth, 0.42 | `discard` log entry | Short clean card flick |
+| `card_whoosh` | synth, 0.32 | Each summon/spell card flight (to and away from the modal) | Gentle airy whoosh |
+| `creature_summon` | synth, 0.5 | Summon presentation completes on the territory (absorbs `territory_claim`) | Soft magical impact with crystal resonance |
+| `spell_cast` | synth, 0.4 | Spell impact (absorbs `status_*`) | Brief delicate shimmer |
+| `dice_tick` | synth, 0.22 (cooldown 30 ms) | Each face change of the roll cadence; never on forced rolls | Tiny glass percussion tick |
+| `dice_result` | synth, 0.5 | Final result pulse (only cue for forced rolls) | Satisfying tonal impact with soft chime |
+| `token_depart` | synth, 0.3 | Departure token pulse | Subtle tonal cue |
+| `token_step` | synth, 0.28 (cooldown 70 ms) | Moving token advances a space | Soft tactile tap |
+| `token_arrive` | synth, 0.4 | Arrival token pulse (replaces the last step) | Slightly emphasized crystal landing |
+
+## Match progression, results, collection
+
+| ID | Current | Trigger | Direction |
+|---|---|---|---|
+| `match_start` | synth, 0.45 | New match ID first rendered (first match, Rematch, Restart) | Brief elegant crystalline flourish |
+| `turn_start` | synth, 0.36 | `turn` log entry with the human Player active | Soft recognizable two-tone chime |
+| `checkpoint_reach` | synth, 0.36 | Checkpoint A/B marker set (either participant); replaces that commit's `crystal_gain` | Delicate glass bell |
+| `lap_complete` | synth, 0.46 | `lapsCompleted` increases (qualified lap); replaces `crystal_gain` | Warm ascending crystalline flourish |
+| `victory` | synth, 0.55 (~1.4 s) | Player wins (incl. dev Skip to Victory); once per match ID | Triumphant but restrained fanfare |
+| `defeat` | synth, 0.48 (~1.8 s) | Rival wins (incl. concession); once per match ID | Subdued descending phrase |
+| `draw` | synth, 0.45 (~1.25 s) | Match drawn; once per match ID | Gentle neutral resolution |
+| `reward_open` | synth, 0.45 | Reward pack presentation, 1.1 s after `victory` | Crystalline build-up and release |
+| `reward_reveal` | synth, 0.5 | Nine cards shown together: ONE combined cue, ≥ 650 ms after open; silent if already claimed | Satisfying layered glass chime |
+| `deck_save` | synth, 0.4 | Deck editor save succeeded | Soft positive confirmation |
+| `deck_select` | synth, 0.38 | Selected deck successfully changed | Delicate selection chime |
+
+## Legacy placeholders (registered, currently unused)
+
+`sfx.ui.click`, `sfx.ui.open`, `sfx.dice.roll`, `sfx.card.flip`, `sfx.crystal.chime`, `sfx.token.step`, `sfx.combat.hit`, `sfx.match.victory`, `sfx.match.defeat`.
+
+These come from the first audio pass. They have no `src` and no synth, and nothing triggers them. The IDs above superseded them. Remove them, or fold them into the IDs above, when final assets arrive.

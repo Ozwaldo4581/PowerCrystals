@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Deck selection checks</title>
+  <link rel="stylesheet" href="./verification.css">
+  <link rel="stylesheet" href="./deck-view.css">
+  <link rel="stylesheet" href="./hands-view.css">
+  <link rel="stylesheet" href="./card-viewer.css">
+  <link rel="stylesheet" href="./collection-view.css">
+  <link rel="stylesheet" href="./deck-editor.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Deck Selection</h1>
+      <p>Drives the Select Deck modal against an in-memory store (listing, highlight, legal-only selection, immediate persistence, View / Edit and Create New Deck through the shared editor), then checks the real title menu read-only.</p>
+      <p id="summary" role="status">Not run — loading fixtures…</p>
+      <ol id="results"></ol>
+    </header>
+    <section id="manual">
+      <h2>Live checklist</h2>
+      <p>At 1280×720 and 1920×1080: build a legal deck, select it in Select Deck and confirm the Current Deck line updates. Refresh — the selection persists. Rename the selected deck from Select Deck or Card Collection and confirm the line updates. Confirm an incomplete deck’s Select button is disabled.</p>
+    </section>
+  </main>
+  <script type="module" src="./deck-select-checks.js"></script>
+</body>
+</html>

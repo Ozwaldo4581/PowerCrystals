@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Audio checks</title>
+  <link rel="stylesheet" href="./verification.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Audio management and settings</h1>
+      <p>Uses fake audio elements and in-memory storage; plays no sound and never touches the real profile.</p>
+      <p id="summary" role="status">Not run — loading fixtures…</p>
+      <ol id="results"></ol>
+    </header>
+    <section id="manual">
+      <h2>Live checklist</h2>
+      <p>Open Audio from the title and Audio Settings from Match Menu. Drag each slider: the percentage updates immediately. Toggle Mute, Restore Defaults, Close. Refresh and reopen: values persist. With no audio files in the registry the game is silent and the console shows no audio errors; play a full turn to confirm nothing waits on audio.</p>
+    </section>
+    <dialog class="match-dialog" id="audio-dialog">
+      <button id="audio-close" type="button">Close</button>
+      <input id="audio-master" type="range" min="0" max="100"><output id="audio-master-value"></output>
+      <input id="audio-music" type="range" min="0" max="100"><output id="audio-music-value"></output>
+      <input id="audio-sfx" type="range" min="0" max="100"><output id="audio-sfx-value"></output>
+      <input id="audio-mute" type="checkbox"><p id="audio-status"></p>
+      <button id="audio-defaults" type="button">Restore Defaults</button>
+    </dialog>
+  </main>
+  <script type="module" src="./audio-checks.js"></script>
+</body>
+</html>

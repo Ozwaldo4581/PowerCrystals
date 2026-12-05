@@ -1,0 +1,57 @@
+{
+  "rulesProfile": "foundation_v0_1",
+  "cards": [
+    {"id":"card_16","name":"Mercenary","kind":"creature","rarity":"Common","costCrystals":40,"printedText":"","element":"Neutral","attack":40,"health":40,"maxHealth":40,"forbiddenTerrains":[],"forbiddenEquipment":[]},
+    {"id":"card_18","name":"Rat","kind":"creature","rarity":"Common","costCrystals":0,"printedText":"First strike.","element":"Neutral","attack":20,"health":10,"maxHealth":10,"forbiddenTerrains":[],"forbiddenEquipment":["Scroll"]},
+    {"id":"card_19","name":"Briar Goblin","kind":"creature","rarity":"Common","costCrystals":0,"printedText":"","element":"Neutral","attack":20,"health":30,"maxHealth":30,"forbiddenTerrains":[],"forbiddenEquipment":[]},
+    {"id":"card_50","name":"Skeleton Guard","kind":"creature","rarity":"Common","costCrystals":30,"printedText":"Regenerates.","element":"Neutral","attack":30,"health":40,"maxHealth":40,"forbiddenTerrains":[],"forbiddenEquipment":["Scroll"]},
+    {"id":"card_72","name":"Living Flame","kind":"creature","rarity":"Common","costCrystals":40,"printedText":"Defensive / Activated ability (30 C): Moves to a neighboring land.","element":"Fire","attack":30,"health":50,"maxHealth":50,"forbiddenTerrains":["Water"],"forbiddenEquipment":["Armor","Scroll"]},
+    {"id":"card_79","name":"Smoke Elemental","kind":"creature","rarity":"Common","costCrystals":70,"printedText":"Damage reduction: 1/2 of damage received (excludes scroll attacks).","element":"Fire","attack":30,"health":30,"maxHealth":30,"forbiddenTerrains":[],"forbiddenEquipment":["Armor"]},
+    {"id":"card_91","name":"Minotaur Guard","kind":"creature","rarity":"Common","costCrystals":70,"printedText":"","element":"Fire","attack":40,"health":40,"maxHealth":40,"forbiddenTerrains":[],"forbiddenEquipment":[]},
+    {"id":"card_94","name":"Fire Wisp","kind":"creature","rarity":"Common","costCrystals":30,"printedText":"During combat: Attack+20 when invading.","element":"Fire","attack":20,"health":30,"maxHealth":30,"forbiddenTerrains":[],"forbiddenEquipment":[]},
+    {"id":"card_96","name":"Fire Ogre","kind":"creature","rarity":"Common","costCrystals":50,"printedText":"","element":"Fire","attack":30,"health":40,"maxHealth":40,"forbiddenTerrains":[],"forbiddenEquipment":[]},
+    {"id":"card_108","name":"Water Wisp","kind":"creature","rarity":"Common","costCrystals":30,"printedText":"Damage immunity: Creatures with Max Health of 30 and under.","element":"Water","attack":20,"health":30,"maxHealth":30,"forbiddenTerrains":[],"forbiddenEquipment":[]},
+    {"id":"card_112","name":"Water Ogre","kind":"creature","rarity":"Common","costCrystals":50,"printedText":"","element":"Water","attack":30,"health":40,"maxHealth":40,"forbiddenTerrains":[],"forbiddenEquipment":[]},
+    {"id":"card_158","name":"Dwarf Guard","kind":"creature","rarity":"Common","costCrystals":70,"printedText":"","element":"Earth","attack":30,"health":50,"maxHealth":50,"forbiddenTerrains":[],"forbiddenEquipment":[]},
+    {"id":"card_161","name":"Earth Ogre","kind":"creature","rarity":"Common","costCrystals":50,"printedText":"","element":"Earth","attack":30,"health":40,"maxHealth":40,"forbiddenTerrains":[],"forbiddenEquipment":[]},
+    {"id":"card_183","name":"Squirrel","kind":"creature","rarity":"Common","costCrystals":30,"printedText":"Creature assist","element":"Earth","attack":20,"health":30,"maxHealth":30,"forbiddenTerrains":[],"forbiddenEquipment":["Scroll"]},
+    {"id":"card_189","name":"Stone Wall","kind":"creature","rarity":"Common","costCrystals":30,"printedText":"Defensive","element":"Earth","attack":0,"health":60,"maxHealth":60,"forbiddenTerrains":["Air"],"forbiddenEquipment":["Armor","Scroll"]},
+    {"id":"card_193","name":"Treefolk","kind":"creature","rarity":"Common","costCrystals":60,"printedText":"Creature assist","element":"Earth","attack":30,"health":30,"maxHealth":30,"forbiddenTerrains":[],"forbiddenEquipment":["Weapon"]},
+    {"id":"card_195","name":"Raven","kind":"creature","rarity":"Common","costCrystals":30,"printedText":"Critical Hit: Creatures with Max Health of 30 and under.","element":"Air","attack":20,"health":30,"maxHealth":30,"forbiddenTerrains":[],"forbiddenEquipment":["Scroll"]},
+    {"id":"card_238","name":"Air Ogre","kind":"creature","rarity":"Common","costCrystals":50,"printedText":"","element":"Air","attack":30,"health":40,"maxHealth":40,"forbiddenTerrains":[],"forbiddenEquipment":[]},
+    {"id":"card_261","name":"Chainmail","kind":"item","rarity":"Common","costCrystals":10,"printedText":"Health+30","itemType":"Armor"},
+    {"id":"card_274","name":"Fire Scroll","kind":"item","rarity":"Common","costCrystals":60,"printedText":"Scroll Attack: Attack=30 / Scroll Critical Hit: Water Air","itemType":"Scroll"},
+    {"id":"card_286","name":"Leather Vest","kind":"item","rarity":"Common","costCrystals":0,"printedText":"Health+20","itemType":"Armor"},
+    {"id":"card_288","name":"Sword","kind":"item","rarity":"Common","costCrystals":10,"printedText":"Attack+30","itemType":"Weapon"},
+    {"id":"card_289","name":"Iron Mace","kind":"item","rarity":"Common","costCrystals":0,"printedText":"Attack+20","itemType":"Weapon"},
+    {"id":"card_308","name":"Rock","kind":"item","rarity":"Common","costCrystals":40,"printedText":"First strike / Attack+10 / Health+10","itemType":"Tool"},
+    {"id":"card_347","name":"Shatter","kind":"spell","rarity":"Common","costCrystals":30,"printedText":"User chooses a non-creature card from target enemy player's hand and destroys it. / Extra cast","spellType":"Single-target instant"},
+    {"id":"card_349","name":"Heal","kind":"spell","rarity":"Common","costCrystals":10,"printedText":"Fully recovers target creature's Health.","spellType":"Single-target instant"},
+    {"id":"card_384","name":"Sprint","kind":"spell","rarity":"Common","costCrystals":50,"printedText":"Locks target player's die roll to 6-8 for 2 rounds.","spellType":"Single-target status"},
+    {"id":"card_389","name":"Roll 1","kind":"spell","rarity":"Common","costCrystals":20,"printedText":"Target player's next die roll yields a 1.","spellType":"Single-target status"},
+    {"id":"card_392","name":"Roll 6","kind":"spell","rarity":"Common","costCrystals":10,"printedText":"Target player's next die roll yields a 6.","spellType":"Single-target status"},
+    {"id":"card_409","name":"Force Bolt","kind":"spell","rarity":"Common","costCrystals":50,"printedText":"Deals 20 damage to target enemy creature.","spellType":"Single-target instant"},
+    {"id":"card_410","name":"Lap Bonus","kind":"spell","rarity":"Common","costCrystals":0,"printedText":"User gains (lap number x50) crystals.","spellType":"Single-target instant"},
+    {"id":"card_453","name":"Drag","kind":"spell","rarity":"Common","costCrystals":20,"printedText":"Locks target player's die roll to 1-3 for 2 rounds.","spellType":"Single-target status"}
+  ],
+  "decks": [
+    {
+      "id":"starter_fire_earth", "name":"Fire & Earth Starter",
+      "recipe": {
+        "card_16":2, "card_18":2, "card_19":2, "card_50":2, "card_72":2, "card_79":2, "card_91":2,
+        "card_94":2, "card_96":2, "card_158":2, "card_161":2, "card_183":2, "card_189":2, "card_193":2,
+        "card_261":2, "card_274":1, "card_286":2, "card_288":2, "card_289":2,
+        "card_347":2, "card_349":2, "card_384":1, "card_389":2, "card_392":2, "card_409":2, "card_410":2
+      }
+    },
+    {
+      "id":"rival_fixed", "name":"Rival",
+      "recipe": {
+        "card_16":4, "card_18":4, "card_19":4, "card_94":2, "card_96":4, "card_108":2,
+        "card_112":4, "card_161":4, "card_183":2, "card_195":2, "card_238":4,
+        "card_286":2, "card_289":2, "card_308":2,
+        "card_384":2, "card_409":2, "card_410":2, "card_453":2
+      }
+    }
+  ]
+}

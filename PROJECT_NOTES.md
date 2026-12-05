@@ -1,0 +1,596 @@
+# Power Crystals — Project Notes
+
+Design references: **Power Crystals GDD v1.2** and **Foundation GDD v0.01**.
+Rules profile: **foundation_v0_1** (unchanged).
+
+## Responsive layout (desktop, mobile landscape, mobile portrait)
+- **One implementation:** all changes are CSS in `match-layout.css` plus the title-stage fit in `main.js`. The same DOM, views and session serve every layout; rotation/resizing is pure reflow, so matches, selections, pending decisions, audio and animations are untouched. Animations measure element positions when they play, so they follow the current layout.
+- **Landscape (default):** board left, sidebar right. `--board-size` = min(half the content width, available height), so board and sidebar split ~50/50; the board stays square. Sidebar rows: condensed participants (`--participants-h`, Wallet + Total Power + Details), Inspector (`minmax(--inspector-min, 1fr)`, internal scroll, never collapsed), hand. Board typography, gaps, radii and tokens scale from `--board-size` using the approved 1920×1080 ratios, with small floors. The center keeps the crystal icon, title and Turn Controls; `--center-unit` has a 9 px floor and the center scrolls internally rather than clipping.
+- **Hand:** `--mini-width` fits six normal slots across the hand width (portrait 2:3 cards), capped at 17dvh so short screens keep the Inspector. The 7th (overflow) card scrolls horizontally.
+- **Short landscape (≤560 px tall):** tighter frame/gaps, the board is sticky while the sidebar may scroll the page; the Inspector keeps ≥140 px.
+- **Portrait:** `.match-side` uses `display: contents` so its panels join one column: bar → participants → square full-width board → Inspector (fixed clamp height, internal scroll) → hand. The page scrolls vertically; horizontal overflow is hidden.
+- **Modals (≤760 px wide or ≤560 px tall):** every open dialog is capped to the viewport with internal scrolling; the Match Menu stacks its panel above the log in one column; narrow command dialogs use single-column fields.
+- **Title:** `fitStage()` uses a 1080×1920 virtual stage in portrait (`.portrait-stage`) and 1920×1080 in landscape.
+- **Not run:** browser checks at 1920×1080, 1280×720, 844×390 (phone landscape) and 390×844 (phone portrait), rotation during a match and with modals open. Existing `layout-checks` target only the two desktop sizes.
+
+## Removed controls
+- Restart Prototype (match bar, spell, Exchange and combat dialogs), the dev Skip to Victory button and the Match Menu Sound modal (`sound-view.js`) were removed. New matches start from Play, Rematch or Return to Title. Audio Settings remains the single volume control.
+
+## Match progression, results and collection audio
+- **Reference:** `AUDIO_ASSETS.md` lists every registered audio ID, its current source (all synth fallbacks or silent), its trigger and its intended direction.
+- **Progression (`gameplay-audio.js`):**
+  - `match_start` plays once per new match ID (first match, Rematch, Restart).
+  - `turn_start` plays on a committed `turn` log entry with the Player active. The Rival's turns are silent.
+  - `checkpoint_reach` / `lap_complete` play on checkpoint marker or `lapsCompleted` changes for either participant. They replace that commit's `crystal_gain` so the income chime doesn't stack.
+- **Results (`main.js` result block):**
+  - `victory`, `defeat` or `draw` plays once per match ID, from the existing guard that also prevents representing a completed result.
+  - Concession counts as a defeat; dev Skip to Victory counts as a victory.
+- **Rewards (`reward-view.js`, `sfx` option):**
+  - `reward_open` plays 1.1 s after `victory`, then ONE combined `reward_reveal` (≥ 650 ms later) when the nine cards appear together.
+  - An already-claimed pack is silent. Timers are cancelled on close/reset.
+  - The reward dialog's generic modal chime is suppressed.
+- **Decks:** `deck_save` plays on a successful deck-editor save (`onSaved`); `deck_select` on a successful selection (`onChange`).
+- **Unchanged:** reward generation, quantities, deck validation and profile data.
+- **Integration review (code-level, not listened to):**
+  - All SFX (files and synth) go through `playSfx`, so every cue respects Master × SFX × gain and mute. Existing fixtures cover the volume math and mute.
+  - Ordinary cues are 0.22–0.55 gain and ≤ 0.8 s; results and rewards are ≤ 1.8 s.
+  - Per-ID cooldowns and voice caps, plus the global cap of 8, limit stacking during fast Rival play.
+  - Audio is fire-and-forget and never awaited. Missing files fall back silently.
+  - Settings persist through the profile and are untouched by Rematch.
+  - **Open question:** no BGM files exist, so the balance between music and SFX is unverified.
+
+## Card, dice and movement audio
+- **Registry (`GAMEPLAY_SFX`):** `card_draw`, `card_discard`, `card_whoosh`, `creature_summon`, `spell_cast`, `dice_tick`, `dice_result`, `token_depart`, `token_step`, `token_arrive`, each with a replaceable synth fallback. Card handling is mostly paper/air noise; only the summon and spell payoffs carry crystalline tone. `dice_tick` and `token_step` are ≤ 60 ms, low gain, `maxVoices: 1` with cooldowns (30 / 70 ms) so fast-Rival animations thin out instead of stacking.
+- **Cards:** `card_draw` / `card_discard` come from new committed log entries of kind `draw` / `discard` (either participant; one cue per kind per commit) in `gameplay-audio.js`. `summon-view.js` (`sfx` option) plays `card_whoosh` at the start of every card flight (to the modal and away from it), `creature_summon` when the summon presentation completes (card reaches its territory), and `spell_cast` at spell impact, just before the impact render.
+  - Payoff absorption: `creature_summon` / `spell_cast` call `gameplayAudio.absorb('territory' | 'status')`, so the next committed diff drops the duplicate `territory_*` / `status_*` cue and delays its remaining cues (e.g. the crystal cost) by 220 ms.
+- **Dice (`dice-roll-view.js`, `sfx` option):** `dice_tick` on every face change of the existing fast-to-slow cadence (13 ticks, same for normal and modified ranges such as Sprint/Drag); `dice_result` when the final result pulses. Forced rolls (single-result sources: Roll 1 / Roll 6) and reduced motion skip cycling, so only `dice_result` plays. Audio never touches the game RNG.
+- **Movement (`gameplayAudio.observeMovement(state, tokenPulse)`, first line of the session render, including arrival frames):** a new departure pulse → `token_depart`; each position change of the moving participant → `token_step`; a new arrival pulse → `token_arrive` (replaces that final hop's step). With reduced motion there are no pulses, so only steps play. New match IDs and redraws are silent.
+- **Fixtures (`audio-checks`):** cue lengths/limits, draw/discard for both participants, absorption, Player and Rival movement sequences, redraw silence, and the real dice view for normal, Sprint (Rival), Roll 1 / Roll 6 forced and fast-Rival rolls. Not yet executed in a browser; listening test pending.
+- No animation timing, card effect, movement rule or progression was changed.
+
+## Gameplay audio: economy, territory, status and combat
+- **Registry:** `GAMEPLAY_SFX` in `audio-registry.js` (merged into `SFX`): `crystal_gain`, `crystal_loss`, `territory_claim`, `territory_upgrade`, `territory_loss`, `status_apply`, `status_expire`, `combat_start`, `equipment_reveal`, `combat_attack`, `combat_damage`, `combat_scroll`, `combat_block`, `combat_critical`, `combat_regenerate`, `card_destroy`, `combat_defend`. No files supplied yet: each has a replaceable synth fallback (crystalline sine partials for economy/territory; band-passed noise body + low tone for physical combat hits, via the new `type: 'noise'` synth note in `audio.js`). All notes end by 0.8 s. Setting `src` replaces a cue with no code changes.
+- **Economy / territory / status (`gameplay-audio.js`):** `observe(state)` runs on each full committed render in `main.js` (not token-arrival frames) and diffs a snapshot of wallets, territory owner/level and participant/territory statuses (compared by value). Inspections and redraws are silent; Total Power is never read. A new match ID only sets a silent baseline; no cues after `matchResult`.
+  - One cue per category per commit, staggered 150 ms: territory (claim > loss > upgrade), then crystal (Player's wallet direction first, else Rival's — so a toll between both plays one cue), then status (apply > expire).
+  - Covers income, tolls, summon/spell/equipment costs, improvements and Exchange trades for both participants via the same two crystal cues.
+  - While a combat window is active (`equipmentDecision`, `combatEncounter`, `combatResult`), economy/territory diffs are absorbed silently; the combat view voices them.
+- **Combat (`combat-view.js`, `sfx` option):** `combat_start` when the window first enters combat (generic modal chime suppressed via `data-sfx="none"`); `equipment_reveal` on the reveal screen/frame only when at least one side equipped something. Each battle-sequence frame voices its event: strike → `combat_scroll` / `combat_critical` / `combat_attack`, then 200 ms later `card_destroy` (defeated) / `combat_block` (immunity or reduction) / `combat_damage` (damage dealt); regeneration → `combat_regenerate`; settlement → `territory_claim` (captured), `territory_loss` (vacant) or `combat_defend` (defender holds); landing toll → `crystal_loss`.
+  - Each result is voiced once (WeakSet). **Replay presentation, the remainder after Skip to result, result review and Continue are silent.** Fast Rival / reduced motion play only `card_destroy` + the settlement cue.
+- **Fixtures:** `audio-checks` covers cue IDs/lengths, Player and Rival gain/loss, two-sided toll dedupe, claim/upgrade/loss, status apply/expire, combat absorption and redraw silence (also fixed the registry prefix check to accept `snake_case` cue IDs). Not yet executed in a browser; listening test pending.
+
+## Interface sound cues
+
+- **IDs (`UI_SFX` in `audio-registry.js`, merged into `SFX`):** `ui_hover`, `ui_click`, `ui_confirm`, `ui_cancel`, `ui_invalid`, `ui_card_select`, `ui_modal_open`, `ui_modal_close`. No audio files were supplied, so each has a short **synthesized Web Audio fallback** (`synth`: soft sine/triangle glass ticks and small two-note chimes, low-passed, all ≤ 0.3 s). Setting `src` to a file replaces the fallback with no code changes. Hover gain (0.22) is well below every activation cue (0.4–0.55); per-ID cooldowns and voice caps apply as for all SFX. The Audio Context is created on the first gesture.
+- **`ui-sounds.js` (`installUiSounds(audio)`, called once in `main.js`)** applies cues by passive document-level delegation, so it covers the main menu, Match Menu, Turn Controls, participant panels, Inspector, card viewer, Card Collection, deck selection/editor, Exchange, combat, results/rewards and Audio Settings without touching their code or behavior:
+  - Hover: `pointerover` from mouse/pen only (never touch), once per newly entered control; disabled controls are silent.
+  - Activation: `click`, which also covers keyboard Enter/Space and touch. `classifyControl` picks `ui_card_select` (hand/collection card faces), `ui_cancel` (Cancel/Close/Back/Pass/Return to Title, `form method="dialog"` closers), `ui_confirm` (Confirm/Save/Play Match/Rematch/Continue/Summon/Invade/Buy/Sell/Pay Toll/Roll/End Turn/Select…), else `ui_click`. Disabled controls never fire; `aria-disabled="true"` gives `ui_invalid`; range sliders are silent. Override any element with `data-sfx="click|confirm|cancel|card|invalid|none"`.
+  - Modals: a `MutationObserver` on dialog `open` plays `ui_modal_open`/`ui_modal_close`. The activation cue waits one tick; if it was an ordinary click the modal cue **replaces** it, while confirm/cancel/card cues win over the modal tone — one sound per interaction. Programmatic opens (combat, Exchange, results, rewards) chime; dice and summon/spell presentation dialogs (`.dice-roll`, `.summon-dialog`) are silent.
+  - `uiSounds.invalid()` replaces a pending click with `ui_invalid`; used when Play/Rematch is refused for an illegal deck.
+- Nothing awaits audio; mute/volume from Audio Settings apply to every cue.
+- [Audio checks](./audio-checks.html) add registry coverage, classification, hover once/no touch/no disabled, one cue per click incl. keyboard, modal replacement and presentation silence, and invalid replacement. **Not run here: 0 executed, 0 passed, 0 failed.** The sound character itself needs a live listen.
+
+## Audio infrastructure and Audio Settings
+
+- **Registry (`audio-registry.js`):** the only place audio files are named. Stable IDs: `bgm.title`, `bgm.match`; `sfx.ui.click`, `sfx.ui.open`, `sfx.dice.roll`, `sfx.card.flip`, `sfx.crystal.chime`, `sfx.token.step`, `sfx.combat.hit`, `sfx.match.victory`, `sfx.match.defeat`. Each entry has `src` (an `assets/...` path or `null`), `gain`, and for SFX `preload`, `cooldownMs` and `maxVoices`. **No audio assets have been supplied yet, so every `src` is `null`** and the game is silent. To add or replace a sound, set `src`; no gameplay code changes.
+- **Manager (`audio.js`, `createAudioManager`):** `playMusic(id)` keeps one looping BGM element; the same ID never restarts, a new ID stops the old one first (no overlap). Modals don't touch music, so it continues through them. `playSfx(id)` is fire-and-forget and returns a boolean synchronously; per-ID cooldown, per-ID voice cap and a global cap (`MAX_SFX_VOICES = 8`) prevent pile-ups. Preload-flagged SFX are loaded once into templates and cloned. Playback is locked until `unlockOnFirstGesture` sees a pointer/key/touch, then any requested music starts. Unknown IDs, `null` sources, load errors, thrown constructors and rejected `play()` promises are swallowed with one console warning per ID. Nothing is awaited by gameplay. Muted or zero-volume music is paused; SFX are skipped.
+- **Wiring (`main.js`):** title → `bgm.title`; `startMatch()` (Play/Rematch/Restart) → `bgm.match` (continuous across rematches); Return to Title or invalid-deck return → `bgm.title`. No SFX are triggered by gameplay events yet; that is future work once assets exist. No gameplay logic changed.
+- **Settings (`audio-settings-view.js`, `#audio-dialog`):** Master, BGM and Sound Effects sliders (0–100%), Mute all audio, Restore Defaults and Close. Opened from the title (**Audio**), the title Settings dialog, and Match Menu (**Audio Settings**, stacked over the menu like How to Play). Changes apply on `input` immediately; slider drags are saved debounced (250 ms), toggles/defaults/close save at once. A failed save keeps the applied values and shows a message.
+- **Persistence:** `profile.audioSettings = { master, music, sfx, muted }` (defaults 0.8 / 0.6 / 0.8 / false), stored in the existing profile (schema still v1; older profiles without the field load with defaults and are not rewritten at startup). `setAudioSettings` is a pure update; saves reread the latest profile and go through `persistProfile`, serialized, so collection, decks, selection and rewards are never altered. Unreadable stored profiles are still never overwritten (settings then live in memory).
+- [Audio checks](./audio-checks.html) (registered in the runner) use fake audio elements and in-memory storage to cover the registry, unlock gating, no-overlap music, volume math, mute, clamping, cooldown and voice caps, graceful failures, profile round-trip and isolation, and the modal (immediate apply, debounced save, mute, defaults, failed save, Close). **Not run here: 0 executed, 0 passed, 0 failed.**
+
+## Victory target 5,000 and dev Skip to Victory
+
+- `CONFIG.victoryTarget` is now **5,000** Total Power (was 7,000). The HUD, rules text, result reason and evaluator heuristics all read the constant. Fixture literals in `victory-checks.js`, `stability-checks.js`, `stage3-economy-checks.js` and `exchange-checks.js` were shifted by −2,000 so every boundary case (exactly at target, 1 below, lap-converted) keeps the same relationship. Older sections below that mention 7,000 are historical.
+- **Match Menu → ⚡ Skip to Victory (Dev)** closes the menu and calls `session.skipToVictory()`, which commits `devSkipToVictory(state)` (reason `dev-victory`, winner Player) through the normal result path. It is refused while a roll, card presentation or concession confirmation is pending. Because the reason is not concession, it is reward-eligible: it opens Victory Rewards (nine cards, exactly once per match ID) and then the result dialog. This is a development shortcut and should be removed or hidden before release.
+- **Verification status:** browser fixtures were not executed in this editing environment; 0 tests run, 0 passed, 0 failed. Static validation only.
+
+## Victory rewards (temporary foundation rule)
+
+- Rules live in `profile.js`.
+  - `isRewardEligible(result)`: the winner is `player` and the reason isn't concession. Defeats, draws and concessions get nothing.
+  - `rollRewardCards(catalogIds, rng)`: nine independent picks, with replacement, from the distinct IDs of the whole catalog (all 32 definitions, including Rival-only and unowned cards). Equal odds; no rarity weighting, quotas or duplicate protection.
+  - `grantVictoryReward(profile, matchId, cards)`: adds +1 owned per card (duplicates accumulate). In the same update it records `matchRewards[matchId] = { matchId, completedAt, reward: { type: 'victory', cards } }`. If that match ID was already recorded, it returns `granted: false` with the original cards and changes nothing.
+- `main.js` presents each completed match once, keyed by `presentedResultFor`. For an eligible victory it opens Victory Rewards with `claimVictoryReward(matchId)`.
+  - That claim is cached per match ID for the page. It rereads the stored profile, grants the pack, persists it immediately through `persistProfile`, then calls `profileChanged()`, so Card Collection and the deck editor show the cards at once.
+  - The match-ID record blocks repeats across refreshes, reopened results and repeated completion handling. A failed save may be retried.
+  - Rewards are never added to saved decks.
+- `reward-view.js` is the modal, using the collection dialog shell. It shows nine portrait cards in pack order, with duplicates as separate cards; empty artwork areas are kept by `card-face.js`. Clicking a card opens the existing enlarged viewer, which browses the pack. **Continue** (the only exit) leads to the existing result dialog. Starting a new match dismisses the modal.
+- [Reward checks](./reward-checks.html) cover eligibility, pack size, duplicates, the reachability of all cards, a uniformity test over 72,000 draws, duplicate accumulation, persistence round-trip, exactly-once grants including after a simulated refresh, untouched decks, collection summary, and the modal, viewer and Continue. Not run here.
+
+## Selected deck in matches
+
+- **Play Match**, **Rematch** and **Restart Prototype** all go through `startMatch()` in `main.js`. It reads the current profile synchronously and calls `resolveSelectedDeck(profile, cardsById)` (`match-deck.js`), then `session.start({ playerDeck })`.
+- `resolveSelectedDeck` refuses a deck that is missing, isn't exactly 50 cards, has more copies than owned, or contains unknown card IDs. Each refusal comes with a readable explanation. On success it returns a frozen copy of the recipe.
+- `session.start({ playerDeck })` builds a match-specific deck table with `matchDecks(decksById, playerDeck)`. The Player slot (`starter_fire_earth`, the key `opening-deal.js` reads) holds the selected recipe; the Rival slot is the unchanged fixed `rival_fixed` deck. That table is used for the opening deal and stored in the session's `drawOptions`, so turn-start draw-pile renewal rebuilds the **complete selected recipe**.
+- Shuffling, opening hands, draws, discards, the hand limit and every rule are unchanged. Headless fixtures that call `start()` with no argument keep the fixed Player deck.
+- Card instances are fresh match copies, and nothing in a match writes the profile, so owned quantities and saved recipes never change. Rematch and Restart re-read the selected deck, so a deck selected or edited from the Match Menu's Card Collection applies to the next match.
+- **Invalid selection:** Play stays on the title screen. If Rematch or Restart finds the deck invalid, the match stops and the game returns to the title. Either way, `#start-message` explains the problem and `#deck-problem-actions` offers **Select Deck** and **Edit Deck**. The message clears once the selected deck is legal again.
+- [Selected-deck match checks](./match-deck-checks.html) start real sessions with the Starter Deck and a new legal deck. They check Player and Rival copies against the correct recipes, shuffle variation, full renewal from the selected recipe, rematches with the same or a different deck and fresh instance IDs, profile byte-identity, the fixed Rival deck, and missing, short or over-owned refusals. They cover dealing and renewal, not full simulated matches. Not run here.
+
+## Main menu deck selection
+
+- Under **Play Match** on the title screen: **Current Deck: <name>** (`#current-deck`), then the **Select Deck** button (`#select-deck-btn`). Card Collection, How to Play and Settings are unchanged.
+- `deck-select-view.js` builds the Select Deck modal from the collection dialog shell (`.collection-dialog.deck-select-dialog`, smaller fixed size, scrolling list; styles in `deck-editor.css`). Each row shows the name, the card count and a status: Selected, Ready or Not match-legal. The selected row has a gold highlight and `aria-current`. Each row has a **Select** button and a **View / Edit** button, which opens the editor. The modal also has **Create New Deck** and **Close** buttons.
+- Selecting a deck persists immediately through `persistProfile(selectDeck(...))`. The Select button is disabled for illegal decks, and `selectDeck` itself rejects them.
+- `main.js` creates **one shared deck editor** for Card Collection and Select Deck (`getEditor`). Its saves and deck selections call `profileChanged()`, which refreshes the Current Deck line and any open list. Starting a match or showing a result closes all profile dialogs.
+- Matches deal from the selected deck (see “Selected deck in matches”). The Rival deck is unchanged, and no rewards are given.
+- [Deck selection checks](./deck-select-checks.html) cover listing, highlighting, legal-only selection (including a forced click), immediate persistence, rename refresh, editor access, Close, and the real title menu order and indicator (read-only). Not run here.
+
+## Deck editor
+
+- `deck-editor.js` (+ `deck-editor.css`) is a shared modal opened from Card Collection: each saved deck's **Edit** button (`data-open-deck`) and **Create New Deck**. The dialog has the same fixed size as the collection, an editable name (max 40 characters, required), an "N / 50 cards" count, and Cancel / Save Deck buttons. A validation list explains what is wrong. On the left, owned cards appear as the existing portrait faces, each with Owned / In deck / Available counts and −/+ buttons, plus a type filter. On the right is the deck list (×qty, −/+). Both panels scroll internally. Clicking a face or deck row opens the full card viewer.
+- The editor works on a private copy of the deck and collection. Cancel or Esc discards it, so nothing is written. On save, the editor rereads the latest profile, merges the deck with `saveDeck` and persists it through `persistProfile`. New decks get a `createDeckId` ID (`deck-<uuid>`), which never changes. Editing, including renaming Starter Deck, keeps the ID. Decks only reference owned quantities, so multiple decks can use the same copies and the collection is never changed.
+- **Rules** (`validateDeck` in `profile.js`): exactly `DECK_SIZE` = 50 cards, and no card above its owned quantity. FOUNDATION_GDD.md documents no other deck-construction rules, so no per-card copy limit was added. The + button is capped by available copies and the 50-card total.
+- **Incomplete or illegal decks:** a deck that is not the selected one may be saved as a draft. It is shown as “Not match-legal” in Saved Decks. The **selected** deck must stay legal, so Save is blocked while it is illegal. `selectDeck` refuses illegal decks, so an invalid deck can never become the match deck. Matches deal from the selected deck.
+- `main.js` `persistProfile` writes to `localStorage` only when the profile was loaded or created successfully and still reads back as valid. Unreadable stored data is never overwritten. With an unsaved fallback profile, edits stay in memory for the session.
+- [Deck editor checks](./deck-editor-checks.html) use an in-memory store to cover creation to 50, owned-copy caps, name validation, unique ID and an untouched collection, editing and renaming in place, illegal draft saves and blocked selection, the selected-deck save block, Cancel and Esc byte-identity, over-owned flags, card inspection, and Card Collection integration. Not run here.
+
+## Card Collection
+
+- **Card Collection** replaces View Decks on the title screen and in Match Menu, How to Play and match results. The fixed Player/Rival deck reference modal (`deck-view.js`) was removed. Fixed recipes in `Power_Crystals_Fixed_Decks.json` and `fixed-decks.js` are unchanged, and matches still use them, including the Rival deck. `deck-view.css` remains because `.deck-control` and `.deck-header` are shared.
+- `collection-view.js` rereads the saved profile from `localStorage` each time the modal opens. It uses `profile.js`’s unsaved fallback only if no stored profile is readable. Each owned card with quantity above zero appears once as the existing portrait card face with a ×N badge, in catalog order. The header shows total and distinct cards owned. Filters cover All, Creature, Item and Spell, and the element filter applies to creatures. Clicking a card opens the existing enlarged viewer, which browses the filtered set.
+- Saved Decks lists each profile deck’s name, total card count, selected status and “Not match-legal” when applicable. **Edit** (`data-open-deck`) and **Create New Deck** open the deck editor; the list refreshes after a save. Viewing alone never writes the profile.
+- The modal has a fixed size (up to 1480×900, within the viewport). The card grid and deck list scroll internally.
+- [Collection checks](./collection-checks.html) are in the [verification runner](./verification.html). They compare displayed IDs, quantities and totals with starter and modified profiles, including zero quantities. They also cover filters, deck rows, reserved buttons, viewer opening, the unchanged Rival recipe, and the real title modal against the saved profile without writing to it. These checks were not run here.
+
+## Persistent player profile (data layer only)
+
+- `profile.js` stores one hidden profile in browser `localStorage` under `power-crystals.profile`. It has no accounts, login, or profile selection. Card Collection reads it; the deck editor is the only UI that writes it (decks only).
+- Schema `version: 1` includes `createdAt` and `collection` (owned quantities by stable `card_N` ID). `decks` are keyed by unique deck ID as `{ id, name, cards }`. The profile also stores `selectedDeckId` and `matchRewards`, keyed by match ID as `{ matchId, completedAt, reward }`.
+- `main.js` calls `initializeProfile` on page load. It writes only when no profile exists, using the fixed `starter_fire_earth` recipe for the collection and the selected **Starter Deck** (`starter-deck`). Existing profiles are loaded without writing. Corrupt, unavailable or newer-version data is never overwritten; the game uses an unsaved in-memory starter profile. Future schema upgrades go in `migrateProfile`.
+- Pure helpers (`saveDeck`, `selectDeck`, `recordMatchReward`, `hasMatchReward`) return validated copies. `saveProfile` validates the profile before persisting it. `recordMatchReward` refuses a repeated match ID.
+- Matches still deal from the fixed recipes into fresh copies. Match state never references the profile, so using, discarding, or losing a card cannot reduce owned quantities. Restart and rematch leave the profile untouched.
+- The [profile checks](./profile-checks.html) cover initialization, no-overwrite on repeat startup, corrupt and newer data, deck/selection round-trip, reward deduplication, and collection isolation from matches. They also reload the real game in a frame, start a match and restart it, then confirm the stored profile is byte-identical. The checks are in the [verification runner](./verification.html) but were not run here.
+
+## Animated spell casts
+
+- Both sides share the creature summon card, dimmed modal, and timings. Casts leave the visible hand slot or caster panel without switching the displayed hand. Heal and Force Bolt land on the affected territory, movement spells land on the affected token, Shatter lands on the affected opponent’s panel, and Lap Bonus lands on the caster’s panel. With no visible destination, the card shrinks and fades at board center.
+- Target confirmation comes before playback. The rules commit exactly once, and the match display updates at impact while the native modal still blocks input for the target pulse. Player controls and Rival follow-up casts or rolls resume after the pulse; Shatter’s Extra cast and existing movement status replacement and clocks are unchanged. Fast Rival shortens the cast, and reduced motion keeps a static reveal without flights or a pulse. Restart and stop cancel playback; headless sessions retain their original timing.
+- [Spell presentation checks](./spell-presentation-checks.html) cover all eight spells for both sides in the existing [verification runner](./verification.html). The [landscape checks](./layout-checks.html) also cover the live Play confirmation path. Browser execution and visual checks were not run here.
+
+## Animated creature summons
+
+- Successful Player and Rival summons use the existing full portrait card face and reserved artwork well. The card flies from its visible hand slot to a centered, dimmed reveal, holds for review, then shrinks into the destination. If the summoner’s card is not on screen, the flight starts at their participant panel without switching the displayed hand. Cyan and red identify the summoner.
+- The session commits the summon through the existing rules exactly once. The board and hand keep their pre-summon display until playback finishes, and the native modal blocks interaction. Only then does the territory reveal its creature and owner and the Rival finish its turn. Fast Rival shortens travel and review; reduced motion shows a static card before revealing the territory. Restart or stop cancels old playback; sessions without a presenter keep their original behavior.
+- The [summon presentation checks](./summon-presentation-checks.html) are part of the existing [verification runner](./verification.html). They cover both sides and provide a live checklist for motion and layout. The separate [landscape checks](./layout-checks.html) also exercise the actual Play button wiring: the live Summon button must open the card modal before ownership appears. Browser execution and live visual checks were not run here.
+
+## Departure and arrival token pulses
+
+- After the dice reveal, the moving crystal briefly scales and glows in cyan (Player) or red (Rival). The original 300 ms first-hop delay serves as the pause after departure; route hops keep their original cadence. A second pulse at the actual destination precedes landing decisions, automatic Rival actions, or a Base victory result. Token and board layout are unchanged.
+- Fast Rival shortens the Rival pulses and keeps its existing accelerated hops. Reduced motion skips both pulses and their waits. The rules still commit movement, checkpoint income, Exchange eligibility and landing outcomes on exactly the same steps. Finalizing an Exchange visit does not replay the arrival pulse; direct bankruptcy relocation remains separate.
+- The [token movement fixtures](./token-movement-checks.html) are registered in the existing [verification runner](./verification.html). They cover both sides, action gating, normal and accelerated timing, reduced motion, Exchange landings and passage, and a winning Base hop. Browser fixtures and live visual checks were not run here.
+
+## Animated dice roll presentation
+
+- The same modal opens on every committed Player and Rival movement roll. Normal, Sprint and Drag cycle only their legal faces for about 1.37 seconds at normal speed, then pulse the committed number. Roll 1 and Roll 6 reveal and pulse immediately. All rolls hold the final result for one extra second before auto-dismissing. Modifier names and effects come from the shipped card definitions.
+- Fast Rival shortens Rival playback only. Reduced motion replaces animation with a short static result for both sides. The native dialog keeps the board inert and blocks Escape while the result is playing.
+- The rules engine commits once before playback. Presentation does not sample RNG, and no movement step is scheduled until the modal closes. Restart and match teardown invalidate outstanding presentation work. Session callers without the optional presenter (including seeded simulation) keep their original scheduling.
+- The [dice roll checks](./dice-roll-checks.html) are registered in the existing [verification runner](./verification.html). They cover all five roll conditions for both participants, motion settings, the movement gate, duplicate completion and restart. Browser fixtures and live checks at 1280×720 and 1920×1080 were not run here.
+
+## Stable landscape match layout
+
+- The landscape match uses named board and sidebar areas with viewport-sized tracks. The two equal participant panels show only name, Wallet, Total Power, and Details. Selecting either panel still switches the public hand; choosing Details does not.
+- Details uses the existing session pause to present current participant stats, including economy and shares, victory progress, chains, checkpoints, position, laps, and movement status. Close or Escape returns to the same hand, Inspector selection, and pending decision without a gameplay render.
+- The Inspector fills the recovered space. Its heading and cost stay in place while facts and contextual actions scroll together when needed. The board and sidebar retain their sizes across phases. The hand reserves room for a seventh card and its discard controls, so existing slots do not resize during overflow. No portrait layout, rules, card data, or Rival logic changed.
+- The landscape board center restores the approved vertical stack: crystal above the centered title, then the centered Turn Controls panel at roughly 77% of the interior width. The panel sizes to its rows, prompt, and buttons without an internal scrollbar. Mandatory liquidation remains inside the board, with scrolling confined to the sale preview.
+- The [landscape checks](./layout-checks.html) target 1280×720 and 1920×1080, including the board-center geometry, normal turn transitions, modal pause/resume, and Inspector and overflow stress fixtures. Browser execution and live visual comparison were not run here.
+
+## Manual combat result acknowledgment
+
+- Completed Player and Rival battles keep the existing outcome, final persistent Health, equipment and toll breakdown, and replayable transcript visible until the human chooses **Continue**. Fast Rival still skips straight to the result; it no longer dismisses it. Replay and Skip only change what is shown.
+- The existing single-use acknowledgment resumes the match without settling combat again. Landing tolls still resolve as part of combat settlement; any outstanding mandatory liquidation waits for Continue, then finishes before normal turn progression. Combat rules, Rival strategy, and styling are unchanged.
+- The [combat presentation fixtures](./stage4-presentation-checks.html) cover Player and Rival results, normal and Fast Rival playback, duplicate dismissal, and both sides’ liquidation sequencing. The paths were reviewed in source; the browser fixtures and live match checks were not run here.
+
+## Inspector mockup refinement
+
+- The match Inspector shows the selected card’s crystal cost once in the header (including zero), then the contextual action, gold card name, two compact columns of relevant facts, and faithful full-width printed rules. Territory facts and command quotes remain available. Summon appears only for a legal selection; invalid selections still show the existing rule reason where applicable.
+- The first hand-card click selects and inspects that copy; clicking it again opens the existing paused viewer without changing the selection. A legal Player creature uses the highlight for summoning or overflow discard, with the same confirmation and validation. No card data, gameplay rules, viewer, hand layout, Match Menu, Event Log, or artwork changed in this refinement.
+- The Stage 2 presentation fixture checks isolated header cost, zero cost and Attack, and owner/slot context. Browser execution and live layout at 1280×720 and 1920×1080 were not run here.
+
+## Prompt 28B — Match log, Inspector and hand card viewer (historical)
+
+- **Menu and Event Log:** Ordinary gameplay no longer renders an Event Log panel. Events continue accumulating in the match history. Opening Match Menu shows the complete log immediately to the left, at the latest entry, with independent backward scrolling. Both panels share a native modal backdrop and close together. Match status, How to Play, Concede Match and its confirmation/result flow, View Decks, and Fast Rival remain available.
+- **Full-width Inspector:** The middle row under the participant panels shows grouped territory, economy and occupant facts without an internal scroller. It includes public status timing where applicable and contextual action prices quoted by the existing rules. The complete board, center emblem, turn controls, participant hand switching and six portrait slots (seven on overflow) are retained. Participant stats and the Menu log still have their own scrolling when needed.
+- **Card inspection:** Clicking an occupied card in either hand opens a read-only native modal. Previous/next buttons and arrow keys follow the displayed order by physical copy, with no wrapping. Close or Escape restores the underlying screen. Both modals share the existing session pause/resume mechanism. Discard and summon use explicit **Select** controls plus their existing confirmation; spell, Shatter, territory exchange, invasion, equipment/assist, and defense keep their existing pickers or actions, with read-only hand access from the relevant decision dialogs.
+- **Visual adaptation:** The viewer follows the approved side-by-side mockup using the current navy, gold and elemental styles. Both card sizes use the same crisp card face and empty inset artwork wells. A presentation-only stable-ID registry accepts future artwork paths; none were assigned or generated. No card data, scripts that govern gameplay, map, decks, Rival logic or match-result rules changed. Work stops at Prompt 28B.
+- **Checks performed:** Reviewed source wiring for the unbounded event history, shared pause and resume, copy order, explicit selection and concealed equipment boundaries. Static project validation reported no blocking issues. The existing verification runner and suites are retained; older hand display fixtures use the current shared-hand API. The separate [card viewer checks](./inspection-checks.html) exercise all 32 cards at both desktop sizes and provide a live workflow checklist. **Not run:** Browser acceptance A–AA, the 1920×1080 and 1280×720 fixture runs, the existing browser regression suites, or live match play. Actual layout fit, keyboard and backdrop behavior, and Rival timing are not confirmed by static validation.
+
+## Prompt 28A — Approved match interface
+
+- **Layout and card faces:** The match uses a responsive navy-and-gold grid with the complete elemental circuit at left and the emblem, turn controls and liquidation inside it. On the right, selectable Player/Rival status panels sit over the separate scrolling Inspector and Event Log and one shared public hand. Player is selected in each new match. Hand switching is presentation-only; entering a human discard, spell, summon, invasion or equipment decision selects Player. The six portrait slots grow to seven during overflow. Card frames identify element or type, and the Inspector uses the full printed card details. Shatter still uses the authorized opposing-card picker; equipment/assist, including defense on Rival's turn, still uses the existing decision dialog and concealment rules.
+- **Modal match menu:** The top-right Menu opens a right-aligned native modal, also reachable from match decision dialogs. The unchanged board stays underneath and is inert. Configuration provides STATUS, and committed match state provides TURN STATUS. How to Play opens the unchanged rules dialog; closing it or canceling concession returns to the still-open Menu. While the Menu is open, guarded Rival, movement and combat presentation callbacks wait between atomic actions. Closing resumes pending work through the same scheduler; confirming concession uses the existing result path and invalidates that work. Restart Prototype remains separate; View Decks and Fast Rival are available inside Menu.
+- **Mockup adaptations:** Tile labels, ownership markers, creature stats, progress bars and additional economy details are retained rather than reducing tiles and panels to the illustrative labels. Card art wells use reusable glyphs instead of illustrations. Existing spell, territory, market and combat decision dialogs remain in place. No gameplay rules, data, recipes, evaluator or match-result rules changed. No Prompt 29 work or card art was started.
+- **Checks performed:** Source review traced the 24 configured coordinates, public-hand and inspector wiring, configuration-backed status, existing spell/equipment/concession paths, and the shared scheduler guard. Static project validation reported no blocking issues. All 21 verification suites remain registered; four fixtures were added to the existing match-ending suite for pause/resume, concession invalidation, public hand overflow/inspection and menu status. **Not run:** browser acceptance **A–Z**, full deterministic verification, seeded simulations, or the live [1920×1080 and 1280×720 checklist](./victory-checks.html#manual). In particular, actual layout, native modal input/focus behavior and live timing are not confirmed by static validation.
+
+## Foundation stabilization — regression and seeded matches
+
+- **Coverage retained:** The 21-suite [verification runner](./verification.html) retains all 20 prior deterministic suites: the 24-space board, initiative and phases, movement/checkpoints/lap income and healing, the 32-card catalog and exact fixed 50-copy recipes, opening draws/overflow/renewal, summons/ownership, chains and tolls, territory commands, liquidation/bankruptcy, landing and movement invasions, concealed equipment and persistent/temporary Health. The combat suites cover all foundation creature abilities and equipment effects (including support, initiative, scrolls and affinity modifiers); the spell suites cover all eight spells and status replacement/expiry. Rival legal-action and public-information fixtures, Exchange, Base and round-limit outcomes, concession, restart and rematch fixtures remain registered. No previous suite was replaced.
+- **Exact economy:** The new [economy and invariant suite](./stability-checks.html) pins the 200 C starting wallet, 50 C checkpoints, `200 + 20 × (completedLaps − 1) + 20 × ownedTerritories + qualifyingShareDividend`, floored 20% permanent Max Health lap healing, land levels 1–5 and values `100/200/400/800/1600`, chain multipliers `1.0/1.5/1.8/2.0/2.2`, toll rates `20/30/40/60/80%`, upgrade cost as the unchained difference, terrain conversion at `100 × level + 200`, and the 7,000 Power / 100 complete rounds limits. **Exchange is included**: starting prices, strict-lead dividends and liquidation remain active.
+- **Simulation:** Use **Run Simulation** on the verification page. The default batch is ten seeds starting at `20270701`; choose 1 for replay or 25/50/100 for a larger sample. The driver uses the production session, shipped Rival evaluator, real recipes and rules. A seeded test-only policy takes legal Player decisions with independent random streams for turn/dice, shuffles and policy choices. Animations are omitted. The observer checks balances and integer accounting, deployments and Health, live card zones and overflow, action budgets, frozen/final tolls, one settlement per invasion, and result integrity. Restart/rematch token and callback isolation is also covered by the deterministic suites. A stall, invariant violation or exhausted processing budget reports the seed, phase and recent events; it does not generate a synthetic game result.
+- **Actual results:** Static project validation reported no blocking diagnostics. JavaScript/browser execution was unavailable here: deterministic tests **0 passed, 0 failed, 335 not run** (source inventory across 21 suites; excludes manual checks and the optional external-catalog comparison). Automated matches **0 completed, 0 failed, 10 default matches not run**. No win rates, average rounds, or strategy patterns were observed. The development page calculates these from completed matches when run; they describe the test policies and seeds, not human-versus-Rival balance.
+- **Defects and limitations:** No gameplay defect was confirmed or corrected in this pass. Browser suites and simulator, the 1280×720 live check, complete human matches and repeated result navigation, and the independent approved-catalog comparison remain unverified. The Player automation is a testing policy, not a human model; the production Rival is a bounded tactical evaluator, not a full-game search. Ordinary Play is unchanged: one human, one Rival, one map, fixed decks, and no saved matches, progression or rewards. No card data, constants, victory rules or visual assets changed.
+
+## Prompt 27 — Repeatable fixed-deck matches (Stage 7)
+
+- **Title and references:** Power Crystals opens on **Crystal Circuit**, with **Play Match**, **View Decks**, **How to Play**, and **Settings** for the existing Fast Rival playback option. The rules reference covers the implemented victory, turn, route, board, combat, spell, card, debt, and Exchange rules. The same read-only card inspector is available from the title, rules, board, and results; it displays recipe quantities, never live draw order.
+- **Fresh setup:** Play Match and Rematch share the same setup path: new match identity, 24 spaces with 20 vacant level-1 territories, both sides at Base with 200 C, zero laps/shares, clear checkpoint markers, and no statuses or obligations. Both unchanged 50-copy recipes are independently shuffled and deal four opening cards each. A fair coin flip sets the order for the match; only the first participant immediately takes the normal round-1 draw.
+- **Results and navigation:** Victory, Defeat, and Draw explain the ending and show the final round and both sides’ wallet, owned territory value/count, completed laps, share market value, and Total Power. View Decks leaves the frozen result underneath. Rematch starts a new duel, while Return to Title discards the completed session. Pending decisions, deferred work, and scheduled game and combat-presentation callbacks are invalidated before a match can be replaced. The existing debug Restart Prototype remains separate from ordinary rematch.
+- **Limits:** One Rival, one map, fixed decks. No rewards, collection, deck editing, progression, or saved matches. Closing or refreshing abandons an unfinished match. Fast Rival is a playback option for the current page, not a difficulty or saved preference.
+- **Actual verification:** Static project validation found no blocking issues. The [verification runner](./verification.html) includes updated ending fixtures and new checks for exact recipe identity, opening draws, rematch isolation, and stale callbacks. The browser suites, [1280×720 Play checklist](./victory-checks.html#manual), and completing and repeating full matches without reload were **not run here**. Live dialog navigation, full-loop behavior, and strategic balance remain unverified.
+
+## Prompt 26 — Foundation match endings (historical)
+
+- **Objective and Base victory:** Both participants need **7,000 Total Power** from the authoritative economy: wallet crystals + owned territory value (including chains) + share market value. The HUD displays both bars and shows **Return to Base** whenever the goal is met but the match is still live. A win is checked only on the active participant’s committed arrival at or passage through Base (space 0), including an explicit zero-step resolution there; no zero die face was added. Resolve a qualified lap first: increment completed laps, pay lap income and any share dividends, restore eligible deployed creatures’ Health, and clear checkpoint markers. Two markers are required for the lap, not for victory. No win is possible with mandatory debt still pending. Initial placement, starting a turn on Base, inspection, commands, opponent-turn income or repricing, outside relocation, and bankruptcy rescue are not victory events. A confirmed Base win cuts the remaining route before landing or any later toll/action.
+- **Round limit:** The fixed coin-flip order defines each complete round. After the second participant completes round **100**, settle mandatory effects and debt and run the normal End-phase cleanup before comparing final Total Power. Higher power wins at any score; equality draws. Round 101 never starts. An earlier Base win in round 100 still ends immediately. Bankruptcy remains ordinary recovery with 200 C and a direct relocation to Base. If combat bankruptcy closes the last turn, the terminal comparison follows the normal combat-result acknowledgment, after the settlement and recovery.
+- **Concession and result:** **Concede Match** pauses the match while confirmation is open. Cancel resumes the same state and pending work; confirm immediately records a Player loss without resolving any abandoned choices or debt. A single frozen result stores the match ID, winner (null for a draw), reason (`base-victory`, `round-limit`, or `concession`), final round, and each participant’s Total Power, wallet, territory value and share value. The result screen presents Victory, Defeat, or Draw with the settled breakdown. Queued work cannot continue after commitment. **Restart Prototype** discards the current match and starts a fresh ID; it is not a concession. There are no rewards or persistent progression. Rematch and result navigation are deferred to Prompt 27.
+- **Verification:** Static project validation found no blocking diagnostics. Acceptance cases A–N and additional lap, zero-movement, combat-at-cap and result-display fixtures are registered in the [20-suite verification runner](./verification.html). Browser suites, the [1280×720 Play checklist](./victory-checks.html#manual), and complete-match playtesting were **not run here**.
+
+## Prompt 25 — Foundation Rival evaluator (historical)
+
+- **Fairness and execution:** `rival-public.js` passes a detached snapshot of hands, wallets, deployments, statuses, current committed movement, battle matchup and deck counts. Draw-pile contents, RNG, future outcomes, UI selections and sealed equipment never cross that boundary. `rival-candidates.js` enumerates options with the same checks and previews used for human actions. `rival-evaluator.js` simulates deterministic effects on scratch state or uses pure rule calculations, then ranks outcomes. Only `session.js` commits the winner. The same cost, turn, board action, combat, debt and bankruptcy rules apply to both sides; cards, fixed recipes and `foundation_v0_1` are unchanged.
+- **Scoring:** `RIVAL_WEIGHTS` contains crystal-equivalent tuning. Optional actions compete against Pass (zero; stable ties prefer no action) or the mandatory toll. Board valuation includes both Total Power totals, chain and share-price changes, expected toll value, defender durability/affinity, the loss of improved origins, and a soft liquidity penalty below 200 C. Hand valuation weighs current affordability, redundant copies, expansion, equipment utility and situational spells. Both players' public movement distributions are enumerated exactly per evaluated roll, with a discounted second roll for persistent movement effects; route evaluation uses shared checkpoint/Base income, projected landing tolls, affordability on vacant lands and useful command access. Shatter evaluates the victim's public card value and re-plans for Extra cast.
+- **Combat and assets:** All affordable legal equipment and creature assists, including Pass, use the shared combat preparation and resolver. Opposing Pass and each distinct legal public loadout form the reply set; a weighted worst-case/mean blend favors reliable outcomes. Scores count capture/hold, persistent damage, actual toll if held, cost and hand consumption. Exchange evaluates all affordable buys up to the legal cap and bounded sale breakpoints around cash reserve and dividend leads. Debt weighs remaining obligation, loss of defenders and tolls, portfolio repricing and collateral chain losses; it requotes after every sale or release, leaving bankruptcy to the rules.
+- **Play:** The Rival keeps a readable pace by default. **Fast Rival** accelerates Rival movement and skips its attack replay to the result; the regular replay also has **Skip to result**. Human defense always waits for a real equipment choice or Pass. After either side attacks, the completed result waits for the human to choose **Continue**, even with Fast Rival enabled. Larger searches are sliced across browser callbacks; restarting invalidates queued work.
+- **Limits:** This is bounded tactical scoring, not a full-game search. Movement estimates cannot predict deployment, later trades, or later spell choices, and use toll exposure rather than planning speculative battles. Defender risk away from an actual encounter uses a durability proxy. Exchange sale quantities are sampled at decision breakpoints; debt is re-planned greedily, not exhaustively optimized. The evaluator’s 7,000 Total Power and Base-distance heuristics do not commit results; the match rules above do. No strategic balance claim has been made.
+- **Actual verification:** Static project validation found no blocking diagnostics. The [Rival checks](./rival-checks.html) are registered in the [19-suite runner](./verification.html). The Rival checks, browser regressions, [1280×720 Play checklist](./rival-checks.html#manual), and complete-match playtesting were **not run here**.
+
+## Included in the foundation — Elemental shares and Exchange (Prompt 24 handoff)
+
+- **Space 12** is the Exchange, in its original position on the 24-space Crystal Circuit. It remains a special space: it cannot hold a deployment, be improved, change terrain, or grant global territory-command access. The `foundation_v0_1` profile, 32-card catalog and both 50-copy recipes are unchanged. No share-related cards or collection assets were added.
+- **Holdings and price:** Both sides start with 0 Fire, Water, Earth and Air shares. Each price is `max(1, 10 + floor(sum of matching unchained territory values / 100) + marketAdjustment)`, with adjustments fixed at zero. All matching ordinary lands count, including vacant lands; each contributes `100 × 2^(level − 1)`. Chain multipliers, special, Neutral and multi-element terrain are excluded. The four starting prices are 15 C. Deriving from the current board keeps upgrades, terrain changes, resets, spells and battle settlements in sync without a separate price cache.
+- **Visits ([authorized landing-only rule](./FOUNDATION_GDD.md)):** Player and Rival may use the Exchange only when the final step of committed movement lands on space 12. Passing through does not pause the route, create a visit, or allow trading. Starting there or relocating onto the space does not open a visit. Buy 0–50 whole shares of one element with wallet crystals, sell any positive held quantity of one element, or Pass. There is no fee or price impact from trading. Resolving the visit consumes it once, finishes landing, and leaves the board action untouched. Checkpoint and Base pass-through effects, share liquidation, and Rival trade strategy are unchanged. Restart clears holdings and pending decisions and invalidates callbacks.
+- **Power and dividends:** The HUD separates wallet crystals, owned land value, share value and Total Power; the Exchange inspector shows all four quotes. On a qualified Base arrival, the ordinary `200 + 20 × (completed laps − 1) + 20 × owned lands` payout also includes `floor(holding value × 10 / 100)` for each element where the arriving participant holds strictly more than the opponent. Ties pay nothing; the dividend is rounded separately per element. Existing checkpoint markers and lap healing are unchanged.
+- **Debt:** Cash is applied first; the debtor may then sell shares anywhere or release land, in either order. Land resets can change both sides' portfolio values and the quotes for subsequent share sales. The original toll never changes. Bankruptcy runs only after cash, shares and land cannot cover the shortfall. Rival compares shares and land, requotes after each sale, and at the Exchange weighs a 200 C cash reserve, public toll exposure, and attainable dividend leads; that reserve is not a player restriction.
+- **Verification:** The [Exchange suite](./exchange-checks.html) covers direct landings and uninterrupted pass-through for both participants, rejected trades without a visit, the Player dialog, the existing Rival buy/sell/pass strategy, and checkpoint and Base pass-through income. It is registered in the [regression runner](./verification.html). Browser fixtures and the [1280×720 Play checklist](./exchange-checks.html#manual) were not run here.
+
+## Stage 6 foundation stabilization (historical)
+
+- **Catalog audit:** `Power_Crystals_Fixed_Decks.json` is unchanged. It contains **32 distinct Common cards**: **18 creatures, 6 items and 8 spells**, with the v1.2 ID/name pairs intact. Exact immutable recipes are **50 Player copies** (28 creatures, 9 items, 13 spells) and **50 Rival copies** (36 creatures, 6 items, 8 spells). See [the creature and equipment tables](#foundation-card-coverage) and the two spell sections below for all 32 effects and roles. Source review traced printed abilities through deployment/territory validation, combat preparation and resolution, equipment legality, or spell and movement commitment—not just inspector text.
+- **Card zones:** The frozen recipes expand into unique immutable ID/definition pairs. Normal draw transfers one exact copy into hand. Renewal builds a new full draw pile without touching old cards, injuries or deployments. Deployments wrap a copy with persistent stats; a committed invader leaves hand or its old territory, and the defending deployment is reserved until settlement. Sealed items/assists stay in hand until both commitments, then move to their combat slots and finally to spent. An exchange returns the outgoing identity without its stats; a surviving retreat instead creates a fresh identity from the same definition, with an immutable old-to-new link in battle history. That return goes to spent if the hand is already at six. A capture preserves the original invader and remaining persistent Health. The destruction ledger records only actual creature defeats; ordinary discards, Shatter, equipment/assist use, retreat and liquidation do not create creature deaths.
+- **Continuation:** Start and ordinary Draw advance automatically; only a human overflow needs a discard. Spell closes with an ordinary cast or Pass, and one Roll advances through movement to a land action or enemy-landing decision. Commitments lock combat through private equipment selection, resolution and result acknowledgment. The Rival acts automatically when it owns the decision, pauses for human defense, then resumes after the result and any required liquidation. Combat Continue and equipment Pass are deliberate acknowledgments. End Turn hands off once. Restart is available inside the spell and combat dialogs and invalidates old choices and timers.
+- **Verification:** Static validation found no blocking diagnostics. **Not run:** Stage 6 integration cases A–T, the Stage 6.1 and 6.2 suites, all Stage 1–5 browser regressions, the independent original-JSON comparison, and ordinary Play at 1280×720. This editing environment cannot execute the browser fixtures. Run the current suites from [the verification runner](./verification.html), then use the [integration desktop checklist](./foundation-integration-checks.html#manual).
+- **Known limits / next stage:** No further foundation-card defect was confirmed by source review; browser acceptance and desktop layout are unverified. **Stage 7: complete Rival strategy and the match loop**, including victory and round-limit handling. No new cards, statuses, collection features or other mechanics were added.
+
+## Implemented: Stage 6, Increment 2 — Movement spells and player statuses
+
+- **Sprint (`card_384`, 50 C)** replaces normal rolls with equally likely 6/7/8; **Drag (`card_453`, 20 C)** replaces them with equally likely 1/2/3. **Roll 1 (`card_389`, 20 C)** and **Roll 6 (`card_392`, 10 C)** fix the next committed roll to 1 or 6 without sampling RNG. Each spell targets either participant, uses the standard spell allowance, and leaves the board action available. The catalog, both fixed recipes and `foundation_v0_1` are unchanged.
+- Each side has one status slot. A new status replaces the old one, and the log records the replacement. The phase-entry clock expires Sprint and Drag immediately before the applying participant enters the application phase two absolute rounds later. Mandatory discard delays entry to Spell; round changes and other participants’ phase entries do not expire it. Fixed results only consume on a committed roll, or can be replaced or explicitly cleared. Bankruptcy clears the debtor’s slot without rolling; restart starts with both slots empty.
+- **Status** shows the effect and deadline under the affected participant; **Last die** and the log name the committed result’s source. Eight-space rolls go through the ordinary clockwise path with unchanged route income and landing rules.
+- The temporary Rival policy enumerates public legal outcomes for the next roll, comparing checkpoint/lap income and landing toll exposure against the printed cost. It retains its instant-spell priorities and does not sample the future roll. The final evaluator remains deferred to Stage 7.
+- **Verification:** Static validation reported no blocking diagnostics. Stage 6.2 browser cases A–P, earlier regression suites, and ordinary Play at 1280×720 were **not run**. Use [Run All Tests](./verification.html) for all sixteen suites and the [Stage 6.2 desktop checklist](./stage6-status-checks.html#manual) for the Play check.
+
+## Implemented: Stage 6, Increment 1 — Spell phase and instant spells (historical)
+
+- The turn goes **Start → Draw → Spell → Move → Landing and board action → End**. Mandatory overflow resolves first. Use **Spells** to choose the exact hand copy and target, review cost and consequences, and confirm; or choose **Pass spells** to proceed to Roll. Cancel and rejected or stale confirmations do not spend or close the phase. An ordinary spell closes it; each Shatter leaves it open with no hard cap. Spell casting does not consume the board action; Living Flame still uses its territory command.
+- **Shatter (`card_347`, 30 C):** destroys the selected opposing item or spell copy, places it in spent, and grants Extra cast. No creature destruction is recorded. **Heal (`card_349`, 10 C):** restores persistent Health of any deployed creature to permanent Max Health, with no other changes; a full-Health creature is legal.
+- **Force Bolt (`card_409`, 50 C):** deals 20 persistent damage to one opposing deployed creature, ignoring combat defenses and regeneration. A lethal Bolt records one spell-sourced creature death, clears the territory to vacant Level 1 without changing terrain, and immediately changes the derived chain, land values and Total Power. No combat or toll is resolved by the spell. **Lap Bonus (`card_410`, 0 C):** the bank adds 50 C per completed lap at resolution; zero laps is legal. No route income, movement, or healing occurs.
+- Rival uses the same legality and commitment path. The temporary policy prefers positive Lap Bonus, meaningful friendly healing, profitable lethal Bolt, or removing a threatening public hand card with Shatter; otherwise it passes. It never looks at upcoming draws or sealed combat choices. The final strategic spell evaluator is Stage 7.
+- **Verification at handoff:** Static validation reported no blocking diagnostics; Stage 6.1 A–Q, the shipped-dialog fixture R, all earlier browser suites, and ordinary Play at 1280×720 were **not run**. The older fixtures pass explicitly before rolling, and the Rat-dependent toll/renewal fixtures defer Rival's Force Bolts in their seeded draw piles.
+
+## Implemented: Stage 5 complete — Living Flame and foundation abilities (historical)
+
+- **Territory commands → Activated Ability · 30 C** is Living Flame's printed exception to Defensive. It requires the active participant's unused board action, an eligible owned origin and enough spendable crystals. Only the two actual circuit neighbors are considered; Water, special spaces and friendly occupants are rejected. Ordinary movement and hand invasion remain blocked.
+- The preview shows the 30 C charge, destination, lost improvements and, when applicable, the defender and possible equipment. Cancel is non-mutating. Confirm deducts the activation cost once, spends the action and vacates the origin, clearing status and resetting to Level 1 without changing terrain. The token does not move. A vacant move or capture keeps the physical deployment and permanent stats, including injuries as updated by combat. Enemy moves reuse concealed movement combat, with no 40 C summon charge and no landing toll. A surviving retreat produces a fresh printed copy, in hand or spent at the six-card cap, and the origin remains vacant.
+- Rival quotes the same command, considers profitable vacant relocations and invasions, and checks equipment affordability after the 30 C payment. Its movement combat still waits for human defense and result acknowledgement. The unchanged fixed Rival recipe does not contain Living Flame; Rival activation is covered using seeded fixtures.
+
+### Foundation card coverage
+
+| Foundation creature | Implemented coverage |
+| --- | --- |
+| `card_16` Mercenary | Printed stats and normal rules; no special ability |
+| `card_18` Rat | First strike; cannot use Scrolls |
+| `card_19` Briar Goblin | Printed stats and normal rules; no special ability |
+| `card_50` Skeleton Guard | Regenerates persistent Health after surviving combat; cannot use Scrolls |
+| `card_72` Living Flame | Common Fire, 40 C, 30 ATK, 50 HP / Max HP; Defensive and 30 C neighboring movement; no Water, Armor or Scrolls |
+| `card_79` Smoke Elemental | Halves incoming physical damage, rounded down; cannot use Armor |
+| `card_91` Minotaur Guard | Printed stats and normal rules; no special ability |
+| `card_94` Fire Wisp | +20 Attack while invading |
+| `card_96` Fire Ogre | Printed stats and normal rules; no special ability |
+| `card_108` Water Wisp | Immune to physical strikes by attackers with permanent Max Health ≤30 |
+| `card_112` Water Ogre | Printed stats and normal rules; no special ability |
+| `card_158` Dwarf Guard | Printed stats and normal rules; no special ability |
+| `card_161` Earth Ogre | Printed stats and normal rules; no special ability |
+| `card_183` Squirrel | Creature assist; cannot use Scrolls |
+| `card_189` Stone Wall | Defensive; no Air, Armor or Scrolls; can defend with Rock |
+| `card_193` Treefolk | Creature assist; cannot use Weapons |
+| `card_195` Raven | Ordinary physical Critical Hit ×1.5 against permanent Max Health ≤30; cannot use Scrolls |
+| `card_238` Air Ogre | Printed stats and normal rules; no special ability |
+
+| Foundation equipment | Implemented coverage |
+| --- | --- |
+| `card_261` Chainmail | 10 C Armor; +30 temporary Health |
+| `card_274` Fire Scroll | 60 C Scroll; replaces physical strike with 30 damage, or 45 against Water/Air; bypasses terrain Health and physical defenses |
+| `card_286` Leather Vest | 0 C Armor; +20 temporary Health |
+| `card_288` Sword | 10 C Weapon; +30 combat Attack |
+| `card_289` Iron Mace | 0 C Weapon; +20 combat Attack |
+| `card_308` Rock | 40 C Tool; First strike, +10 combat Attack and +10 temporary Health |
+
+All eight spell effects and movement status timing are documented in the Stage 6 sections above.
+
+**Verification:** Stage 5.4 A–O and the catalog audit, all earlier browser suites, and ordinary Play at 1280×720 were **Not run** at handoff. The [Stage 5.4 checks](./stage5-complete-checks.html) include a separate desktop checklist.
+
+## Implemented: Stage 5, Increment 3 — Creature assist (historical)
+
+- Only Squirrel (`card_183`) and Treefolk (`card_193`) can use a creature from their controller's hand as an assist. It takes the same single concealed slot as an ordinary item or Pass, has no item category, and uses the support's full printed crystal cost. Deployment terrain, ownership, summon-only discards and Defensive do not restrict supports. Squirrel's Scroll restriction and Treefolk's Weapon restriction still apply to ordinary items.
+- A support adds its printed Attack to combat Attack and its printed Max Health to temporary Health (T). It grants no abilities, extra attacks or adjacency, and does not deploy or change permanent stats. Both sides pay and remove the exact selected copies only at reveal; the cards go to spent after combat without a creature-death event. Cleanup discards unused temporary Health without healing injuries.
+- The private picker shows the cost and both stat bonuses, including +0 Attack, and the reveal and battle transcript identify the supports. Rival uses the same legality and resolver against publicly possible responses, weighing the combat outcome first and preferring the cheaper equivalent choice or Pass. The sealed commitment is never an AI input.
+- No catalog, recipe or rules-profile changes. No equipment-creature, fusion or transformation systems were added.
+- **Verification:** Static validation reported no blocking diagnostics. Stage 5.3 A–N, all earlier browser regression suites, and ordinary Play at 1280×720 are **Not run**. Open [the Creature assist checks](./stage5-assist-checks.html) for the fixtures and desktop checklist, or choose **Run All Tests** in [the verification runner](./verification.html) to run all thirteen suites.
+
+## Implemented: Stage 5, Increment 2 — Defensive responses, regeneration and scroll attacks (historical)
+
+- Physical strikes start from final combat Attack, apply any ordinary Critical Hit and round down, then check the target's defensive response before consuming terrain → equipment → persistent Health. Water Wisp (`card_108`) blocks the whole physical packet from an attacker with permanent Max Health ≤30. Smoke Elemental (`card_79`) halves incoming physical damage, rounded down. Full immunity takes precedence over reduction. A strike records outgoing and received damage, actual Health removed by pool, overkill, and whether the target was defeated before its attack opportunity.
+- Fire Scroll (`card_274`) is a 60 C Scroll using the same concealed, single-use equipment slot. A legal wearer uses its normal attack opportunity and initiative to deal 30 numerical scroll damage, or 45 against Water or Air affinity regardless of terrain. Scrolls ignore Attack bonuses, ordinary Critical Hit, both physical defensive responses, and terrain Health. They consume equipment then persistent Health; exhausting those two pools defeats a target even if terrain Health remains. The exact equipped copy is paid for at reveal and spent after combat, even when the wearer never gets to strike.
+- Any surviving Skeleton Guard (`card_50`) restores persistent Health to permanent Max Health after all strikes, before cleanup and settlement. Defeated guards do not revive; terrain and equipment Health are not restored. Scrolls remain forbidden for Skeleton Guard and Armor remains forbidden for Smoke Elemental.
+- Both invasion types and Rival's public-information predictions use the same resolver. The battle panel, transcript and event log distinguish physical strikes, critical damage, immunity, reduction, scroll damage and regeneration. Skip and Replay read the committed record without applying combat or charges again. The fixed catalog, recipes and rules profile are unchanged.
+- **Verification:** Static validation reported no blocking diagnostics. Stage 5.2 A–Q, Stage 1–5.1 browser regressions, and ordinary Play at 1280×720 are **Not run**. Open [the Stage 5.2 checks](./stage5-defense-checks.html) for the new fixtures and desktop checklist, or choose **Run All Tests** on [the verification page](./verification.html) to run all twelve suites. A browser pass is not claimed.
+
+## Implemented: Stage 5, Increment 1 — Initiative and offensive combat modifiers (historical)
+
+- After equipment reveal and stat preparation, higher initiative attacks first: First strike +1, ordinary 0, Last strike −1 (reserved). Ties favor the invader. No fighter attacks twice or after being defeated. Rat has intrinsic First strike on either side; Rock supplies First strike without stacking, +10 combat Attack and +10 equipment Health. Rock remains a 40 C Tool in the normal concealed, one-slot, single-use equipment flow.
+- Fire Wisp gains +20 combat Attack only as the invader in either invasion type. Raven multiplies outgoing physical damage (not Attack) by 1.5, rounded down, against permanent Max Health of 30 or less. Current, terrain and equipment Health do not affect this threshold. Physical damage still drains terrain → equipment → persistent Health. Settlement persists only permanent stats and surviving persistent Health; landing toll and debt rules are unchanged.
+- The battle panel and transcript show initiative, its sources, who strikes first, and applied offensive modifiers from the committed record. Skip and Replay remain presentation-only. Existing Defensive restrictions still apply. The fixed catalog and recipes are unchanged.
+- **Verification:** A–M, the Stage 1–4 browser regression suites, and ordinary Play at 1280×720 are all **Not run**. Open [the Stage 5 checks](./stage5-offense-checks.html) directly, or use **Run All Tests** on [the verification page](./verification.html) to run all eleven suites. No browser acceptance is claimed.
+
+## Implemented: Stage 4 stabilization — Basic combat presentation (historical)
+
+- The shared combat screen puts the invader on the left and the defender on the right. Reusable affinity-tinted crests stand in for creature art. The panel separates persistent Health, equipment Health, and terrain Health, and shows permanent Attack, adjacency, equipment bonuses, and total combat Attack. Strike frames report actual damage and how much each pool absorbed, in terrain → equipment → persistent order.
+- Phase order: commit an invasion → privately lock invader equipment and then defender equipment → reveal and pay both together → prepare combat stats → invader strike → defender retaliation only if alive → survival → territory settlement → landing toll if due. Once both choices commit, the gameplay engine settles exactly once. `combatResult.record` / `state.battleHistory` hold immutable snapshots of loadouts, prepared stats, strikes, survival, cleaned-up Health, final occupancy, and any initial toll disposition. The view reads those snapshots; Skip, Replay and inspecting the transcript never resolve combat again. Continue acknowledges the result once and opens existing liquidation if needed. Restart clears that match's history and invalidates queued presentation work.
+- Landing invasions pay the printed deployment cost and can charge a settled, chain-adjusted toll after a defending hold. Movement invasions pay no deployment cost or toll, even on a destination where a separate landing toll was already paid. They vacate and reset the origin before combat; a surviving capture keeps the destination level, and a retreat returns a fresh copy or discards it when the hand is full.
+- Defensive and deployment/equipment restrictions remain active. All 32 definitions and both 50-card recipes are unchanged.
+
+| Verification scope | Actual status |
+| --- | --- |
+| Static project validation | No blocking diagnostics; not a runtime test |
+| Deterministic basic-combat scenarios A–O | Not run — browser execution unavailable here |
+| Existing Stage 1–4.3 fixture suites | Not run — browser execution unavailable here |
+| Manual Play at 1280×720 | Not run — deferred by the project owner |
+
+Run the suites with [Run All Tests](./verification.html), or open the [A–O scenarios](./stage4-presentation-checks.html) directly. **Known defects:** no specific runtime defect confirmed in the Stage 4 pass; browser behavior and desktop layout remain unverified.
+
+## Implemented: Stage 4, Increment 3 — Creature movement invasions
+
+- After normal token movement and mandatory landing settlement, an eligible owned land can use **Territory commands → Move creature**. Eligibility is unchanged: the land was entered this turn, including the owned landing, or the token ended on Base or a checkpoint. Passing those special spaces does not grant remote access. One shared board action is required; pending debt blocks it. Only real circuit neighbors are valid; special spaces, jumps, friendly occupants and terrain-forbidden destinations are blocked. Defensive creatures cannot use this command; Living Flame’s separate activated command is documented above. Ordinary moves to vacant lands still work.
+- An enemy neighbor opens a cancellable preview showing the origin, value lost, actual mover stats, destination and defender, both sides' legal equipment options, and chain changes. Confirmation alone spends the action and clears origin ownership, occupancy and status, resetting the origin to level 1 without changing terrain. The same physical instance enters combat with its current permanent stats, without drawing or paying for another copy. The token, checkpoint and lap records are untouched. The origin does not support the invader's adjacency Attack, because the matchup is prepared after vacancy.
+- `landing_invasion` and `movement_invasion` share `combat.js` matchup preparation, the concealed equipment flow, ordinary physical strikes and settlement. Only a defending hold in a landing invasion can create a landing toll. Movement neither creates a toll nor replaces any earlier paid obligation, even at the same destination. Existing frozen debt, liquidation and bankruptcy handling still apply to landing tolls. The destination is reserved by the equipment/combat phases. Moving captures retain destination level and terrain and the mover's surviving stats. On a hold the origin remains empty: a defeated mover enters the death ledger; a surviving retreat retires the deployment and creates a fresh printed card in hand or spent at the six-card cap. Mutual defeat resets both lands to vacant level 1. Equipment is paid once on reveal, then spent separately from deaths.
+- Rival keeps its ordinary summon preference. Otherwise it compares legal moving attacks against a safe improvement or Pass. It accounts for lost chain-adjusted land value, potential captured value, equipment cost and battle results against publicly possible defensive equipment. Unprofitable moves are skipped. Human defenders get the same equipment prompt during Rival's turn, which waits for Continue. Restart invalidates pending quotes and decisions, plus any queued reveal or combat work.
+
+### Stage 4.3 verification status
+
+| Scope | Executed status |
+| --- | --- |
+| Static project validation | No blocking diagnostics; not a runtime test |
+| Stage 4.3 fixtures A–S and supplemental settlement/eligibility checks | Not run |
+| Stage 1–4.2 browser regression | Not run |
+| Ordinary Play at 1280×720 | Not run |
+
+Open [the movement invasion checks](./stage4-movement-checks.html), or select **Run All Tests** in [the verification runner](./verification.html) to run the isolated suites. Use the movement invasion page's separate live checklist for ordinary Play and record actual outcomes before acceptance. No browser acceptance is claimed.
+
+## Implemented: Stage 4, Increment 2 — Concealed equipment and human defense (historical)
+
+- After the invasion creature and its printed summon cost are public, the invader commits one item or Pass, then the defender commits one item or Pass. Choices cannot be changed. No equipment payment, hand removal, highlight, log or stat change occurs before both commitments. The rules coordinator keeps sealed choices outside the public match state. At reveal, each exact item copy leaves its hand and its printed cost is paid once. Both choices are shown together, and equipped copies are consumed to spent after combat regardless of outcome.
+- Chainmail (`card_261`, Armor, 10 C) gives +30 temporary Health. Leather Vest (`card_286`, Armor, 0 C) gives +20 temporary Health. Sword (`card_288`, Weapon, 10 C) gives +30 combat Attack. Iron Mace (`card_289`, Weapon, 0 C) gives +20 combat Attack. Categories and restrictions use the unchanged fixed catalog. Rock, Fire Scroll and the specific Creature assist exceptions are documented above. Spells cannot fill an equipment slot.
+- Physical damage consumes terrain protection, then equipment protection, then base Health. Attack bonuses and unused protection are discarded at cleanup; survivors keep only remaining base Health, capped by permanent Max Health.
+- Rival evaluates Pass and legal items with the shared resolver against publicly possible responses, not the sealed selection. It favors improved capture/hold, survival or persistent Health and prefers Pass for an equal outcome. The existing pre-invasion policy is unchanged. A Rival invasion pauses for a real human defensive choice, then waits for result acknowledgement and mandatory settlement before proceeding. Restart invalidates all outstanding choices, reveal work and confirmations.
+
+### Stage 4.2 acceptance
+
+| Scope | Executed status |
+| --- | --- |
+| Stage 4.2 fixtures A–U | Not run |
+| Stage 4.1 fixtures A–R (adapted to pass equipment) | Not run |
+| Stage 1–3 browser regression | Not run |
+| Ordinary Play at 1280×720 | Not run |
+
+Open [the equipment checks](./stage4-equipment-checks.html) for A–U or use [Run All Tests](./verification.html) for all isolated suites. Use the live checklist on the equipment checks page for ordinary Play. No browser acceptance is claimed.
+
+## Implemented: Stage 4, Increment 1 — Landing invasions and physical combat (historical)
+
+- Enemy landings now wait for **Invade** or **Pay Toll**. Pay Toll freezes the current toll and uses the existing debt path without consuming the board action. Invasion validates an affordable, terrain-legal creature copy in the visitor's hand; `card_72` and `card_189` are Defensive and cannot invade. The preview is cancellable. Commit pays the printed cost once, removes that exact hand copy, spends the shared board action, and reserves the land until settlement.
+- `combat.js` separates encounter preparation, physical strikes and survival settlement from presentation and Rival policy. Ordinary initiative ties favor the invader; a defeated defender does not retaliate. Both sides gain +10 Attack per owned ordinary circuit neighbor. Only a matching elemental defender gains `10 × level` terrain Health. Damage uses terrain, temporary, then exposed base Health. A survivor retains only the exposed base Health, capped at its permanent maximum. Terrain and adjacency are never written to permanent stats.
+- Capture retains the terrain, level, and surviving invader's identity and Health; mutual defeat leaves vacant level-1 land. A surviving defender retains its persistent injuries. If both survive, the invader returns as a fresh card in hand (or spent if the hand is full). Confirmed deaths have a separate ledger and log. Only a defending hold creates a post-combat toll, derived once from the settled board. The result panel pauses further actions until **Continue**, without replaying settlement. Restart invalidates outstanding invasion and result controls and queued combat work.
+- Rival uses the same resolution to predict captures from public hand and board information. It only invades when capture is predicted and its printed cost is no greater than the current toll, ranking lower cost, then higher surviving Health, then hand order. Otherwise it pays normally. Players can review and acknowledge a Rival result without making a defense choice.
+- The 24-space circuit, rules profile, catalog and recipes are unchanged.
+
+### Stage 4.1 acceptance
+
+Open [the combat checks](./stage4-combat-checks.html) on the project preview to run A–R, or open [verification.html](./verification.html) and click **Run All Tests** for Stage 1–4 regressions. A separate 1280×720 Play checklist is on the combat check page. The Stage 3 toll regressions now explicitly choose Pay Toll where they used to assume automatic human payment. The owner deferred full Stage 3 browser execution.
+
+| Case | Expected behavior | Executed status |
+| --- | --- | --- |
+| A | Defensive creatures cannot invade | Not run |
+| B | Terrain and affordability rejection is atomic | Not run |
+| C | Cancel preserves wallet and decision | Not run |
+| D | Cost and exact-copy hand removal occur once | Not run |
+| E | Matching level-3 defender gains 30 terrain Health | Not run |
+| F | Neutral and mismatched defenders get zero terrain Health | Not run |
+| G | Two friendly ordinary neighbors grant 20 Attack | Not run |
+| H | Defeated defender never retaliates | Not run |
+| I | Capture preserves level and costs no toll | Not run |
+| J | Defender keeps injuries; one toll charged | Not run |
+| K | Both survive; fresh card returns and one toll charged | Not run |
+| L | Full hand sends fresh return to spent | Not run |
+| M | Mutual defeat resets vacancy to level 1 | Not run |
+| N | Combat bonuses do not become permanent | Not run |
+| O | Failed invasion still spends board action | Not run |
+| P | Post-combat toll can trigger release or bankruptcy | Not run |
+| Q | Restart drops stale callbacks and confirmations | Not run |
+| R | Ordinary toll, Rival turn loop and complete Stage 1–3 regression | Not run |
+| Live | 1280×720 ordinary Play | Not run |
+
+No browser or JavaScript execution was available during implementation; these statuses are not pass claims.
+
+## Implemented: Stage 3, Increment 4 — Debt, liquidation, bankruptcy and lap healing
+
+Stage 3 added summoning and ownership, terrain chains and Total Power, landing tolls, territory improvement/terrain change/exchange/movement, mandatory debt resolution, and qualified-lap healing. Stage 4.1 now routes an enemy landing through a choice first; its payment and debt handling still use the Stage 3 rules.
+
+- **Economy:** unchained value is `100 × 2^(level − 1)`. Chain multipliers for 1/2/3/4/5+ owned same-element territories are `1.0/1.5/1.8/2.0/2.2`. Value is `floor(unchained × multiplier)`. Level 1–5 toll rates are `20/30/40/60/80%` of that value, floored. Total Power is wallet plus owned territory value, with zero share contribution. Improvement costs `100 × (2^(newLevel − 1) − 2^(oldLevel − 1))`; ordinary terrain conversion costs `100 × level + 200`; normal creature movement is free, and summon/exchange use the printed creature cost. Voluntary spending requires full affordability.
+- **Mandatory toll:** only a completed enemy landing creates an obligation. The original amount, unique obligation and landing IDs, parties, and source space stay fixed; immutable record snapshots track paid and remaining amounts. Apply `min(wallet, remaining)` to the creditor immediately, then enter liquidation if a shortfall and assets remain. Optional actions and turn advancement are unavailable until resolution. The toll is never requoted for the same landing.
+- **Liquidation:** any currently owned ordinary land is available, regardless of traversal. Quote the exact current chain-adjusted value before each release; preview affected chains, other values and tolls, payment, remaining debt and excess cash. Release the exact occupant into spent (not a destruction event), clear owner/status, reset to level 1, and keep current terrain. Credit the pre-release value and pay the frozen balance from it. The next release uses recalculated chains (e.g. two level-1 Fire lands produce 150 then 100). The board and inspector remain accessible alongside the human confirmation panel. Duplicate, superseded, or old-session confirmations cannot replay a release. A full payment keeps excess cash and resumes the prior phase without consuming the unused normal action. Released land is removed from command eligibility.
+- **Bankruptcy:** with remaining debt but no cash or land, forgive only the shortfall. The creditor retains only actual payments; the debtor receives exactly 200 from the bank and relocates directly to Base facing clockwise. Clear checkpoints and existing player status; preserve laps, hand, draw pile and recipe. No arrival event, income, healing, or new draw for the bankrupt turn. An active debtor ends through normal turn cleanup; an inactive debtor does not end the active turn. The 200 grant cannot be collected on the forgiven debt. The match continues.
+- **Qualified lap:** reaching or passing Base with both checkpoint markers increments lap `k`, pays `200 + 20 × (k − 1) + 20 × ownedTerritoryCount` (zero dividends), heals each owned deployed creature to `min(permanentMaxHealth, currentHealth + floor(permanentMaxHealth × 20 / 100))`, and clears the markers. No changes to Attack or Max Health. It runs once per qualified arrival; initial placement, unqualified visits and recovery do not heal. Checkpoint payments remain a separate 50 per first visit per lap. Regenerates is not processed.
+- **Temporary Rival:** retain the existing discard and summon preferences. Optional improvements are one level, leave at least 200 crystals and rank affinity match, larger current chain, then lower space ID. For liquidation, prefer a single release that covers the remainder with the least loss to other holdings; otherwise choose most immediate proceeds, then least collateral loss. Lower space ID breaks remaining ties. Requote after every release. The human cannot direct Rival liquidation.
+
+### Stage 3 verification handoff
+
+**Acceptance remains pending.** No browser or JavaScript execution was available in the editing environment. All six automated suites, the independent Prompt 5 comparison, and the separate 1280×720 live checks are **Not run** here. Static validation is not a fixture run. No gameplay changes were made in this verification pass.
+
+1. Open the game's project preview in a browser tab. On that same project URL, replace `index.html` with `verification.html` (or append `verification.html` to the project directory URL if the preview opens at the directory). Use the served preview, not a local `file://` copy.
+2. Click **Run All Tests**. Wait for all suites to report (the runner also includes Stage 4.1 and 4.2). Review the total and expand any case to see the expected and actual values; failures show details automatically. If a suite is incomplete, open its original page from the runner and inspect its status or browser console before treating the run as complete.
+3. To run suites individually, open `stage1-checks.html`, `stage2-checks.html`, `stage3-checks.html`, `stage3-economy-checks.html`, `stage3-command-checks.html`, or `stage3-debt-checks.html` in place of `verification.html`. Each starts automatically. The isolated fixtures use the production gameplay modules and never connect to an active match. In debt cases C–F and M, review frozen debt, sequential chain revaluation, and bankruptcy continuation. Debt J–L and the command suite cover healing limits and persistent creature Health.
+4. Open ordinary Play in a separate tab at a 1280×720 viewport, click **Play**, and follow the live checklists linked from the runner, especially [debt case R](./stage3-debt-checks.html#manual) for liquidation, board inspection, and restart. If the independent original Prompt 5 JSON is available, use the file picker on `stage2-checks.html` to run that separate comparison. These checks are not included in the automated totals.
+
+Record actual fixture outcomes and the live result before accepting Stage 3. The owner subsequently deferred that execution and authorized Stage 4.1.
+
+### Increment 4 acceptance and regression
+
+[Stage 3 debt checks](./stage3-debt-checks.html) contains isolated A–Q fixtures plus the manual checklist for R and links to the earlier suites. Fixtures for exact 80/200/300 obligations adjust only the test source tile's base value; the shipped map and valuation table are untouched. Earlier fixtures that expected a full pause or no healing now assert the new behavior. Source review traced movement, settlement, card zones, turn handoff, and restart generation guards. It did not execute the browser fixtures or the 1280×720 preview. No concrete runtime defect was observed; runtime behavior and desktop layout remain unverified.
+
+| Case | Fixture | Executed status |
+| --- | --- | --- |
+| A | Affordable 30-crystal toll | Not run |
+| B | Cash first, liquidation with excess | Not run |
+| C | Frozen 300-crystal obligation | Not run |
+| D | Sequential Fire releases reprice to 150 then 100 | Not run |
+| E | No-asset bankruptcy and normal handoff | Not run |
+| F | Bankruptcy after last release | Not run |
+| G | Duplicate, stale and render safety | Not run |
+| H | Rival automatic liquidation and recovery | Not run |
+| I | 240-crystal qualified first lap with two claims | Not run |
+| J | Owned-only qualified-lap healing | Not run |
+| K | Healing cap and pass-through Base | Not run |
+| L | Unqualified Base arrival | Not run |
+| M | Recovery without arrival effects; inactive debtor | Not run |
+| N | Spent-zone identity and no destruction | Not run |
+| O | Normal action survives successful settlement | Not run |
+| P | Restart invalidates releases and Rival callbacks | Not run |
+| Q | Both turn orders and full board/economy regression | Not run |
+| R | Live 1280×720 controls and readability | Not run |
+
+## Implemented: Stage 3, Increment 3 — Territory commands
+
+- Each turn starts with an empty eligibility record. Movement records each entered occupied territory owned by the active participant, including the final space; a zero-step landing on owned land also qualifies. Only a final landing on Base (0), Checkpoint A (6), or Checkpoint B (18) grants access to every owned territory. Pass-through and the Exchange (12) never grant global access.
+- After movement and any mandatory toll, the active participant can summon on a legal vacant landing, improve, change terrain, exchange, move, or pass with End Turn. The five successful board actions share one action slot. Rejections, previews, cancel and paid tolls leave it available; pending debt blocks it. Gold markings identify command-eligible spaces. Inspect a marked tile to open the command dialog. Quotes do not change match state, and commitment revalidates the action before spending. A discarded, superseded or old-session confirmation cannot commit; existing timer-generation checks also invalidate stale Rival callbacks.
+- **Improve:** choose any higher level through 5 for `100 × (2^(newLevel − 1) − 2^(oldLevel − 1))`. Costs by starting level: L1→2/3/4/5 = 100/300/700/1500; L2→3/4/5 = 200/600/1400; L3→4/5 = 400/1200; L4→5 = 800. Chains do not affect price. The quote shows current/proposed level, wallet, value, toll and Total Power. Occupant and stats are unchanged.
+- **Terrain:** choose another ordinary element for `100 × level + 200` (300/400/500/600/700); the cost branch for future non-chain source terrain is `100 × level`. No Neutral or multi-element terrain is added. Preview shows both chain counts and affected values/tolls plus wallet and Total Power. Ownership, level, occupant, affinity and stats remain unchanged even if that creature could not deploy onto the new terrain. The board now uses live terrain rather than the original map color and label for ordinary spaces.
+- **Exchange:** validate the incoming creature from the active hand under the existing deployment checks and pay its printed cost only. The incoming instance leaves the hand before the outgoing instance returns; the incoming board stats start at printed values. The outgoing hand instance has no injury, permanent-stat or territory-status data, and uses its definition's printed stats. Ownership, terrain and level are unchanged; nothing is destroyed.
+- **Move:** destination must be the actual adjacent space in either direction (±1 modulo 24), vacant, ordinary and legal under printed terrain restrictions. Occupied and special spaces and jumps are blocked. `card_72` Living Flame and `card_189` Stone Wall are Defensive and cannot use normal movement. Cost is zero; the same instance keeps permanent stats and current Health, loses its old territory status, and takes ownership of the destination without changing its level. The origin loses owner/occupant/status, resets to level 1 and retains terrain. No token movement, toll or income is triggered. No activated movement is implemented.
+- Every completed command logs actor, affected space(s), and cost. Voluntary spending never creates debt. In the current foundation, command previews include changes to land values, tolls, share prices and Total Power. The catalog and both fixed recipes were not edited.
+- **Temporary Rival policy:** keep the existing summon-first and discard behavior. If no legal summon is selected, consider only legal one-level improvements that leave at least 200 crystals. Prefer an affinity match, then higher current chain count, then lower space ID. Pass if none qualify. No Rival terrain changes, exchanges or creature moves. These reserve/level preferences do not constrain the human. Increment 4 adds mandatory liquidation and bankruptcy without expanding this optional-action policy.
+
+### Acceptance results
+
+Open `stage3-command-checks.html` on the project server. It reports Pass/Fail for each deterministic fixture. Source inspection checked rule wiring, expected fixture values, and use of the existing turn/session paths; it did not execute gameplay. None of the development pages or the live 1280×720 smoke check were run in this environment.
+
+| Case | Fixture | Executed status |
+| --- | --- | --- |
+| A | Owned landing, highlight/inspector and zero-step access | Not run |
+| B | Two entered lands and turn reset | Not run |
+| C | Base and both checkpoint landings grant global access | Not run |
+| D | Passing Base or either checkpoint does not | Not run |
+| E | Exchange does not grant global access | Not run |
+| F | L1→2: 100 cost, 200 value, 60 toll | Not run |
+| G | L1→5: 1500 cost, plus all cumulative prices | Not run |
+| H | Two-territory chain: 300 value, 90 toll | Not run |
+| I | Maximum level and invalid targets rejected | Not run |
+| J | Unaffordable improvement leaves state intact | Not run |
+| K | Fire→Earth: 300 at level 1; both chains reprice | Not run |
+| L | Living Flame retained on Water; Stone Wall on Air | Not run |
+| M | Exchange clears injuries and retains level | Not run |
+| N | Six-card exchange, restrictions and identity | Not run |
+| O | Free move, level reset, stats and chain effects | Not run |
+| P | No token movement or landing effects | Not run |
+| Q | Both Defensive creatures blocked | Not run |
+| R | Special, occupied and forbidden destinations blocked | Not run |
+| S | Shared normal action limit across summon and commands | Not run |
+| T | Paid toll leaves action; pending debt blocks | Not run |
+| U | Pure preview/cancel and old confirmation invalidation | Not run |
+| V | Rival summon priority, legal upgrades, reserve and ranking | Not run |
+| W | Draw, discard, renewal, summon, toll and lap income regression | Not run |
+
+## Implemented: Stage 3, Increment 2 — Territory economy and tolls
+
+- Ownership requires an occupant on ordinary land. Vacant land starts at level 1 with base value 100 and contributes no owned value or toll; special spaces, including the Exchange at 12, remain unclaimable. Derive economy from current ownership, terrain, level and wallet rather than storing derived amounts on tiles.
+- Chains are per owner and per Fire, Water, Earth or Air terrain across the entire map; creature affinity and adjacency do not count. Both actual chain size and the capped multiplier are displayed. Sizes 1/2/3/4/5+ use `10/15/18/20/22` tenths. Non-chain terrain uses 10 tenths.
+- Levels 1–5 use `unchained = 100 × 2^(level − 1)` (100/200/400/800/1600). `value = floor(unchained × chainTenths / 10)` and `toll = floor(value × tollPercent / 100)`, with toll percentages 20/30/40/60/80 and no active extra modifiers. Total Power was originally wallet plus owned land value; the Exchange increment adds share market value as described above.
+- Every completed landing has a unique ID. An opponent-owned final destination creates a single obligation from that landing's current toll; route pass-through never creates debt. Affordable payments move the exact amount and log payer, recipient, space and crystals. They do not consume the normal board action. Checkpoint income remains 50 on first visit per lap; qualified Base income at this stage was `200 + 20 × (lap − 1) + 20 × actualOwnedCount`. Later increments add lap healing and share dividends.
+- **Historical temporary debt blocker:** Increment 2 froze the obligation but did not transfer partial payments. Increment 4 replaces it with cash-first liquidation and bankruptcy, described above.
+- Increment 2 added the economy only; territory commands were added in Increment 3 above. No combat, equipment, spells, share trading or new cards/maps were added.
+
+Open `stage3-economy-checks.html` on the same server as the game. It reports each of the 25 matrix cases and A–O separately. All are **Not run** at handoff: source and static review do not execute the browser fixtures or the 1280×720 live layout. Existing Stage 1–3 check pages are still available; the Increment 1 Rival landing fixture now expects the real 20-crystal toll.
+
+## Post-Prompt 9 — Card-name migration
+- Updated only the `name` field of each of the 32 authoritative card definitions. Card IDs, non-name fields, both immutable deck recipes, and instance allocation are unchanged. Hands, deck lists, inspectors, deployed creatures, and summon messages already resolve names from definitions by card ID. Draw and discard logs still omit card names. No gameplay conditions depended on old display names.
+- Source comparison against the supplied table found no quantity discrepancies and no duplicate or unresolved IDs: 32 Common cards (18 creatures, 6 items, 8 spells); Player 50 copies across 26 IDs (28/9/13); Rival 50 copies across 18 IDs (36/6/8); 12 shared IDs. Rock (`card_308`) is a 40-crystal Tool with First strike, Attack+10 and Health+10, with two Rival copies. Leather Vest (`card_286`) is zero-cost Armor with Health+20, with two copies in each recipe.
+- Updated the Stage 2 catalog and Stage 3 presentation fixtures for the renamed catalog. Browser check pages and live play were not run for this migration. No gameplay features were added.
+
+## Post-v1.2 regression review
+
+The JSON catalog was compared by ID against Prompt 9A's migration/quantity table. Both recipes match (including absent entries), with 50 cards each and 12 shared IDs. Reviewed the production setup, movement, income, turn/draw, summon, restart and rendering paths. No concrete production regression was identified, so production rules, UI and recipes were not changed. All new fixtures and injected values are confined to the development pages; ordinary Play still uses its regular decks, randomness and timers.
+
+| Requested section | Browser status | Source finding and fixture coverage |
+| --- | --- | --- |
+| 1. Board and match setup | **Not run** | `stage1-checks.html`: exact clockwise coordinates, special spaces, starting wallets, shared tokens, half-threshold coin mapping and both fixed orders. `stage3-checks.html`: 20 vacant level-1 territories worth 100 each. |
+| 2. Movement and income | **Not run** | Stage 1 now probes all six roll buckets and repeat arrivals at both checkpoints; existing fixtures cover lap qualification and 500 then 820 without land. Stage 3 adds two actual claims, separate checkpoint income, a 240-crystal first Base payment and unchanged damaged Health. Source has no dividend or healing path. |
+| 3. Fixed decks and hands | **Not run** | Recipes match by source comparison. Stage 2 covers the deal, first normal draw, both discards, count-only pile display, and 6/0 → 7/49 → 6/49. Stage 3 additionally checks a full renewal shuffle and fresh IDs while retaining the exact deployed and held objects. |
+| 4. Creature summoning | **Not run** | Stage 3 asserts the five named cards' printed and runtime stats, exact costs, off-affinity claims, both Defensive terrain restrictions, exact-copy transfer, and identical legality for Rival. Existing cases cover all special spaces; a new session fixture checks cancellation and repeat confirmation. |
+| 5. State safety | **Not run** | Stages 1–3 cover duplicate roll, turn handoff/draw, discard and summon, plus both turn orders, read-only inspection (apart from selection), and stale restart callbacks and commands. |
+| 6. Presentation | **Not run** | Source resolves names by card ID. Stage 2 checks names and numeric zeros in hands/card inspection; Stage 3 checks deployed names, attacks and summon log text. The Stage 3 page includes a manual 1280×720 checklist for ordinary Play, including View decks and action readability. |
+
+Run the three development pages on the same project server as `index.html`; each reports its executed assertions. Then open ordinary Play at 1280×720 and follow the Stage 3 manual checklist. No tolls, territory commands, bankruptcy, healing, combat, spells, trading, victory handling or progression were added.
+
+## Implemented: Stage 1
+- Title, Play, Restart Prototype, and the exact Crystal Circuit: 24 clockwise perimeter spaces on a 7×7 grid, inspectable terrain, and two tokens that can share a space.
+- Player and Rival start at Base with 200 crystals and Total Power, zero laps and unvisited checkpoints. Initial placement does not pay.
+- A fresh coin flip sets a fixed turn order. A round advances after both turns. Draw and Spell are no-ops; Roll commits a single 1–6 result, then movement traverses each edge. End Turn is available after landing. The temporary Rival rolls, moves, passes its board action, and ends automatically.
+- Arrivals award +50 per newly marked checkpoint. Both markers qualify the next Base arrival for `200 + 20 × (lap - 1) + 20 × ownedTerritoryCount`, then clear. The original Stage 1 route-only fixture has no ownership or trades (it now passes at the Exchange), so Total Power equals wallet. Expected first and second circuit totals: 500 and 820.
+- Status, input hints, inspector, and scrollable event log are derived from state. Restart invalidates old animation and Rival callbacks.
+
+## Stabilization and known defects
+- Fixed title/board visibility rules that could override the `hidden` attribute. Fixed log scroll snapping during inspection/re-rendering and log resizing when the inspector changes. Space buttons retain focus across renders.
+- No other concrete Stage 1 defects identified in review. Deterministic runtime and 1280×720 interaction checks were not run in the editing environment; browser behavior is unverified.
+- To run deterministic checks, open `stage1-checks.html` on the same project server as `index.html`. It uses its own clock, rolls, and fixtures, and is not loaded by ordinary Play. For live checks, open normal Play at 1280×720: inspect Base for both tokens, double-click Roll and End Turn, restart mid-hop and before a Rival roll, and scroll a long log while inspecting spaces. Watch the board and controls stay in place. Random Rival-first restarts are supposed to start a new Rival turn.
+
+## Source layout
+`config.js` holds map and constants; `state.js` sets up participant and board state; `rules.js` processes authoritative actions and income; `session.js` schedules movement and the Rival; `main.js` wires the browser; `ui.js` renders state.
+
+## Implemented: Fixed card reference
+- `Power_Crystals_Fixed_Decks.json` preserves the records supplied as readable JSON. `fixed-decks.js` builds one immutable definition per ID and a separate immutable recipe for each participant. It checks definition fields, unique IDs, recipe references, the 1–4 copy range, and every quantity against the approved recipe by ID. Invalid records are reported, not corrected.
+- Catalog: 32 cards (18 creatures, 6 items, 8 spells). Player (`starter_fire_earth`): 50 copies across 26 IDs (28/9/13). Rival (`rival_fixed`): 50 copies across 18 IDs (36/6/8).
+- From the board, **View decks** opens a read-only Player/Rival reference with quantities, totals, and a card inspector. It does not build a draw pile, deal cards, execute rules text, or edit recipes. The board loop is unchanged.
+
+## Implemented: Opening deal and public hands
+- On Play and Restart, `opening-deal.js` expands each approved recipe into 50 distinct instances and applies Fisher–Yates independently to each pile. Four instances move to each owner's hand before the existing single coin flip starts the turn loop. The shared definitions and recipes are unchanged.
+- A page namespace and monotonic allocator keep instance IDs distinct across both players and restarts; future refill code can reuse `expandRecipe` for new copies. Moving a copy does not change its ID.
+- Both hands are face-up with counts, and any individual copy is inspectable regardless of ownership or cost. The interface gets the hand and remaining pile count only; View decks still shows fixed recipes. Inspection never plays a card or changes a turn.
+- The opening deal itself is 4 in hand and 46 in pile for each side, before the first normal draw. Restart rebuilds both piles, clears board and hand selection, and invalidates old movement and Rival timers.
+
+## Implemented: Normal draw and discards
+- Every committed turn starts with one normal draw, including the first turn after the opening deal. An empty pile is rebuilt from the active participant's full original recipe, with 50 fresh instance IDs and a fresh shuffle, before drawing one. Drawing the last existing copy leaves the pile at zero until the next draw.
+- At seven cards, the turn stays in Draw. The human can inspect all cards but can confirm only a copy from their own hand for the current pending draw. That copy moves to the spent list; stale and repeated confirmations cannot remove another card. The same turn then proceeds through the skipped Spell phase to Move.
+- Rival uses only its own hand to select the most recently drawn copy among duplicates, or the newest copy if no duplicates exist, then follows its usual roll-and-pass routine. Draw and discard log entries do not reveal upcoming cards. Restart clears pending discards and prevents old callbacks or discard commands from affecting the new session.
+- Preview check: the first actor shows 5 in hand / 45 in pile. On your third turn, inspect a Rival card (confirm stays disabled), then select any of your seven and confirm. You should have six cards and be able to Roll in the same turn without another draw. Try restarting with a discard pending. Live browser checks were not run during editing.
+
+## Stage 2 verification
+
+Open `stage2-checks.html` on the same server as the preview. It reports Pass/Fail for each deterministic case and exercises the production deck loader, opening deal, turn and discard rules, session scheduling, hand inspector, and log renderer. Its fixed rolls and shuffle, fake clock, and near-empty pile fixture are not loaded by `index.html`. No production behavior changed in this verification pass.
+
+| Requested check | Status at handoff | Evidence and next step |
+| --- | --- | --- |
+| 1. Card data | **Pass — source inspection** for both per-ID recipes against the loader’s approved quantity table, 32 definitions (18/6/8), 12 shared IDs, both 50-card totals, two Player Wayfarer Leathers, the five zero costs, zero Attack, Tool type, and Hearthfire restrictions. **Not run — independent full comparison.** | The original Prompt 5 text is not separately available in this revision. Paste its raw JSON body into a separate file, then select that file on the check page to compare all non-name fields of the 32 definitions and each quantity in both recipes. Current display names are checked separately against the migration table; the shipped JSON is not an independent baseline. |
+| 2. Opening and first draw | **Not run — browser fixture.** | Captures 100 distinct IDs and 4/46 for each side before turn order, then 5/45 vs. 4/46 for each coin outcome before any scheduled Rival action. |
+| 3. Overflow and duplicates | **Not run — browser fixture and live controls.** | Drives both participants to seven using normal turns. Checks blocked human actions, the exact duplicate instance spent, no extra draw/discard, and one completed Rival turn. |
+| 4. Empty pile | **Not run — browser fixture.** | Leaves one copy in the Player pile at a normal turn boundary, then checks 6/0 → 7/49 → 6/49 and verifies original hand IDs, exact refill counts by definition, and 50 fresh IDs. |
+| 5. Public hands and restart | **Not run — browser fixture and live UI.** | Exercises both hand inspectors, count-only pile display, Rival discard rejection, a restart during a pending discard, and old vs. new Rival callbacks. Source inspection confirms View decks reads fixed recipes, not runtime piles. |
+| 6. Board regression | **Not run — browser fixture.** | Drives eight Player rolls of six through the live turn path with the Rival taking scheduled turns and overflow resolved. Checks 500 then 820, marker resets, Total Power, round advancement and handoff. |
+
+Static validation found no blocking issues; it did not execute these tests. For the live smoke check at 1280×720, press Play and inspect both hands and View decks. On your third turn, check the seven-card hand, disabled Roll and End Turn, and Confirm discard only for a Player card. Confirm once and reopen the inspector: six cards, no extra draw, and Roll available. Restart during another pending discard and again just as the Rival becomes active; only the new session should draw or act.
+
+## Implemented: Stage 3, Increment 1 — Summoning and ownership
+
+- On landing on an empty ordinary territory, the Player can inspect any hand card, select a marked legal creature from their own hand, and click **Summon** to pay the displayed cost, or use **End Turn** to pass. A summon consumes one board action but does not move the token or end the turn. A rejected or unconfirmed choice does not change the hand, wallet, territory or action.
+- Each ordinary space stores its terrain, level (1), base value (100), owner, and optional occupant. The occupant retains the exact original card instance and stores its own Attack, current Health and Max Health. The board shows cyan Player and coral Rival ownership borders, with owner initials, terrain, level, name and stats; the inspector also shows Max Health, affinity and printed text. Movement tokens are separate.
+- Both actors share the same legality checks. Affinity is not a restriction by itself; Wandering Hearthfire cannot enter Water and Bedrock Bulwark cannot enter Air. There are no additional summon prerequisites or summon-discard costs in the shipped definitions. No separate Foundation GDD was available in this project revision, so legality for the shipped catalog is based on the supplied Stage 3 rules and fixed card definitions. The optional structured `summonRequirements` fields allow an owned-terrain prerequisite and a quoted discard cost without inferring costs from unrelated rules text or altering the catalog.
+- Rival checks its hand after landing and picks a legal creature by matching element, higher printed Health, lower cost, then earlier hand slot. It passes if there is no legal summon. An enemy-occupied territory can be passed without toll; no replacement or invasion is allowed.
+- Total Power is wallet plus the base values of owned territories. The unchanged lap formula already counts actual ownership, so every owned territory adds 20 crystals per completed lap.
+- Static validation: no blocking issues. Browser checks were not executed here. Open `stage3-checks.html` for the deterministic summon/decline, identity, timing and legality, Rival, board rendering, restart, and lap-bonus checks. The Stage 1 and 2 check pages remain no-summoning regression fixtures. At 1280×720 in ordinary Play, verify the cost and eligibility before summoning, the resulting tile and inspector, the next turn's draw, and that Restart clears claims.

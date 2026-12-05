@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Card Viewer Checks</title>
+  <link rel="stylesheet" href="./deck-view.css">
+  <link rel="stylesheet" href="./hands-view.css">
+  <link rel="stylesheet" href="./card-viewer.css">
+  <link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    html { scrollbar-width: none; color-scheme: dark; }
+    body { margin: 0; background: #10151e; color: #dfe5ee; }
+    main { max-width: 900px; margin: auto; padding: 32px; font: 16px/1.5 system-ui, sans-serif; }
+    main a { color: #9ce4f1; }
+    .pass { color: #9ae9b5; }
+    .fail { color: #ffb5ac; }
+    .fixture-viewport { position: fixed; left: -10000px; top: 0; border: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Prompt 28B — Card viewer checks</h1>
+    <p id="summary">Checking both desktop sizes in isolated browser viewports…</p>
+    <ul id="results"></ul>
+    <p><a href="./index.html">Play Match</a> · <a href="./layout-checks.html">Landscape match layout checks</a> · <a href="./verification.html">Existing verification runner</a></p>
+    <h2>Live acceptance</h2>
+    <ol>
+      <li>At 1920×1080 and 1280×720, play a match and inspect vacant, occupied, command-ready and Exchange spaces. Check all facts, action costs, turn controls and hand slots are visible. Open Menu during Rival movement; check newest log entries, scroll back, close both panels together and watch movement resume once.</li>
+      <li>Open Player and Rival cards. Try clicking outside, navigating in both directions and pressing Escape. Check the same hand and board selection return. Open a card during a timed Rival turn and check progression remains paused until close.</li>
+      <li>At human overflow, inspect all seven and close; use Select and Confirm discard to discard just one copy. Summon using Select then Summon. Open and close the viewer over a pending spell or Shatter target, invasion, exchange creature, equipment and creature assist (including human defense). Check existing selections and confirmations are intact and no sealed choices are disclosed.</li>
+    </ol>
+  </main>
+  <script type="module" src="./inspection-checks.js"></script>
+</body>
+</html>

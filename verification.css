@@ -1,0 +1,21 @@
+:root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; color: #ebf1ff; background: #101524; }
+body { margin: 0; }
+main { max-width: 1120px; margin: auto; padding: clamp(16px, 4vw, 48px); }
+header, section { padding: clamp(16px, 3vw, 28px); margin-bottom: 16px; background: #192235; border: 1px solid #344460; border-radius: 14px; }
+h1, h2 { line-height: 1.2; margin: 0 0 .5em; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); }
+h2 { font-size: 1.25rem; }
+p { margin: .6em 0; }
+.eyebrow { font-size: .78rem; letter-spacing: .12em; font-weight: 750; color: #99dcff; }
+button { margin-top: .75rem; padding: .62rem .95rem; color: #121d32; background: #a7deff; font: inherit; font-weight: 750; border: 0; border-radius: 8px; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+a { color: #addaef; }
+summary { cursor: pointer; }
+.case-list, .assertions { padding-left: 1.5rem; }
+.case-list > li { margin: .65rem 0; border-top: 1px solid #344460; padding-top: .6rem; }
+.case-list li::marker { color: #9baac4; }
+.assertions li { padding: .4rem 0; overflow-wrap: anywhere; }
+.assertions code { font-size: .88em; }
+.pass { color: #9ae9b5; }
+.fail { color: #ffb5ac; }
+.failure { white-space: pre-wrap; overflow-wrap: anywhere; }

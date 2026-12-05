@@ -1,0 +1,77 @@
+#combat-dialog { box-sizing: border-box; width: min(700px, calc(100vw - 24px)); max-height: calc(100dvh - 26px); overflow: auto; color: #e6edf8; background: #141c29; border: 1px solid #607798; border-radius: 14px; padding: clamp(15px, 3vw, 25px); box-shadow: 0 22px 90px #000b; font: 15px/1.45 system-ui, sans-serif; }
+#combat-dialog::backdrop { background: #080c15cf; }
+#combat-title { margin: 0 0 6px; color: #f7dda3; font: 700 26px/1.15 'Oxanium', system-ui, sans-serif; }
+#combat-dialog p { margin: 5px 0; }
+#combat-dialog .combat-tag { display: block; color: #9cd9ef; text-transform: uppercase; font-size: 11px; font-weight: 800; letter-spacing: .13em; }
+#combat-dialog .combat-notice { color: #c8b991; }
+.combat-body { margin: 13px 0; }
+.combat-context { font-weight: 700; color: #b6dced; }
+.combat-body label { display: grid; gap: 5px; margin: 13px 0 5px; }
+.combat-body select { width: 100%; min-width: 0; color-scheme: dark; }
+.combat-matchup { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 10px; margin: 10px 0; }
+.combat-fighter { padding: 10px 12px; border-radius: 9px; border: 1px solid #354b65; border-left: 3px solid #70bfdd; background: #1c293b; }
+.combat-fighter.defender { border-left-color: #df8e85; }
+.combat-fighter h3 { margin: 2px 0 4px; font-size: 19px; }
+.combat-strikes { margin: 8px 0; padding-left: 23px; }
+.combat-strikes li { margin-bottom: 3px; }
+.combat-outcome { color: #f7dda3; font-weight: 800; }
+.combat-controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.combat-controls button:first-child { margin-right: auto; }
+.combat-controls .combat-primary:enabled { color: #101723; background: #a8dcf2; border-color: #a8dcf2; font-weight: 750; }
+.log-combat, .log-combat-effect { color: #a8dcf2; }
+.log-destroy { color: #ffb6ad; }
+.combat-loadout, .equipment-benefit { color: #a8dcf2; font-weight: 700; }
+.equipment-heading { margin: 12px 0 7px; font-size: 16px; }
+.equipment-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 7px; }
+.equipment-option { border: 1px solid #354b65; border-radius: 7px; padding: 7px 10px; background: #192333; font-size: 13px; }
+.equipment-option summary { cursor: pointer; font-weight: 750; color: #e6edf8; }
+.equipment-option button { font-size: 13px; padding: 4px 8px; }
+#combat-dialog { width: min(850px, calc(100vw - 24px)); overscroll-behavior: contain; touch-action: pan-y; }
+#combat-dialog[open] { display: flex; flex-direction: column; }
+#combat-dialog > :not(.combat-body) { flex: 0 0 auto; }
+.combat-body { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding-right: 4px; }
+.combat-matchup { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.combat-fighter { border-left-width: 1px; border-top: 3px solid #70bfdd; background: linear-gradient(145deg, #22344b, #182434 75%); }
+.combat-fighter.defender { border-top-color: #df8e85; border-left-color: #354b65; }
+.combat-fighter.defender .combat-tag { color: #ffc3b7; }
+.combat-defeated .combat-portrait { filter: grayscale(1); opacity: .65; }
+.combat-identity { display: flex; align-items: center; gap: 10px; }
+.combat-portrait { flex: 0 0 48px; width: 48px; height: 48px; color: #b5cbe6; }
+.combat-portrait[data-affinity="Fire"] { color: #ffad8f; }
+.combat-portrait[data-affinity="Water"] { color: #9edcff; }
+.combat-portrait[data-affinity="Earth"] { color: #a9dfaa; }
+.combat-portrait[data-affinity="Air"] { color: #d2bbff; }
+.combat-affinity { font-size: 12px; color: #bacadd; }
+.combat-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 9px 0; }
+.combat-stats > div, .combat-pool-label { display: flex; justify-content: space-between; gap: 4px; align-items: baseline; }
+.combat-stats dt, .combat-pool-label { color: #ced9e9; font-size: 12px; }
+.combat-stats dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
+.combat-stats > :last-child dd { color: #f7dda3; }
+.combat-loadout, .combat-modifiers { font-size: 13px; }
+.combat-modifiers { color: #f7dda3; }
+.combat-pools { display: grid; gap: 5px; margin-top: 7px; }
+.combat-pool { --pool: #86d7b0; }
+.combat-pool.temporary { --pool: #84d5f7; }
+.combat-pool.terrain { --pool: #edbd78; }
+.combat-pool strong { color: var(--pool); font-variant-numeric: tabular-nums; }
+.combat-pool progress { display: block; width: 100%; height: 5px; border: 0; overflow: hidden; border-radius: 5px; appearance: none; background: #0f1723; }
+.combat-pool progress::-webkit-progress-bar { background: #0f1723; }
+.combat-pool progress::-webkit-progress-value { background: var(--pool); }
+.combat-pool progress::-moz-progress-bar { background: var(--pool); }
+.combat-transcript summary { cursor: pointer; }
+.combat-result, #combat-dialog .combat-step { padding: 8px 12px; border: 1px solid #485b74; border-radius: 8px; background: #192638; }
+#combat-dialog .combat-step { min-height: 3em; }
+.combat-transcript { margin-top: 8px; color: #c7dbef; font-size: 13px; }
+.combat-controls { padding-top: 9px; border-top: 1px solid #354b65; }
+@media (prefers-reduced-motion: no-preference) {
+  .combat-hit { animation: combat-hit .48s ease-out; }
+  @keyframes combat-hit { from { box-shadow: inset 0 0 0 2px #ffb3a1, inset 0 0 26px #e3785855; } to { box-shadow: inset 0 0 0 0 transparent; } }
+}
+@media (max-width: 570px) {
+  .combat-stats { grid-template-columns: 1fr; }
+  .combat-matchup { gap: 6px; }
+  .combat-fighter { padding: 8px; }
+  .combat-portrait { flex-basis: 26px; width: 26px; height: 26px; }
+  .combat-fighter h3 { font-size: 15px; }
+}
+

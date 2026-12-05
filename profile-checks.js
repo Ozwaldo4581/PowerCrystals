@@ -1,0 +1,134 @@
+import { createCheckReport } from './check-report.js';
+import { loadFixedDecks } from './fixed-decks.js';
+import { createSession } from './session.js';
+import { PROFILE_KEY, PROFILE_VERSION, STARTER_DECK_ID, initializeProfile, loadProfile, saveProfile,
+  saveDeck, selectDeck, recordMatchReward, hasMatchReward } from './profile.js';
+
+const { check, assert, equal, finish, fail } = createCheckReport();
+const KEY = 'test-profile';
+function memory(seed = {}) {
+  const data = new Map(Object.entries(seed));
+  let writes = 0;
+  return { getItem: k => data.has(k) ? data.get(k) : null, setItem(k, v) { writes++; data.set(k, String(v)); },
+    get writes() { return writes; }, raw: k => data.get(k) };
+}
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function until(predicate, label) {
+  for (let i = 0; i < 150; i++) { if (predicate()) return; await delay(40); }
+  throw new Error(label);
+}
+
+async function run({ decksById, cardsById }) {
+  const recipe = decksById.starter_fire_earth.recipe;
+
+  check('A missing profile initializes the collection and Starter Deck from the fixed Player recipe', () => {
+    const store = memory();
+    const { status, profile, persisted } = initializeProfile(decksById, store, KEY);
+    equal([status, persisted, profile.version, profile.selectedDeckId], ['created', true, PROFILE_VERSION, STARTER_DECK_ID], 'created and selected');
+    equal(profile.collection, { ...recipe }, 'owned quantities equal the Player deck');
+    equal(profile.decks[STARTER_DECK_ID], { id: STARTER_DECK_ID, name: 'Starter Deck', cards: { ...recipe } }, 'Starter Deck recipe');
+    equal([Object.values(profile.collection).reduce((a, b) => a + b, 0), profile.matchRewards], [50, {}], '50 owned copies, no rewards');
+    assert(Object.keys(profile.collection).every(id => cardsById[id]), 'stable catalog card IDs');
+    equal(JSON.parse(store.raw(KEY)), profile, 'written to storage');
+  });
+
+  check('Startup, refresh and update loads never overwrite existing progress', () => {
+    const store = memory();
+    let { profile } = initializeProfile(decksById, store, KEY);
+    profile = saveDeck(profile, { id: 'deck-custom', name: 'Custom', cards: { ...profile.decks[STARTER_DECK_ID].cards } });
+    profile = selectDeck(profile, 'deck-custom');
+    profile.collection.card_18 += 1;
+    saveProfile(profile, store, KEY);
+    const saved = store.raw(KEY), writes = store.writes;
+    for (let i = 0; i < 3; i++) equal(initializeProfile(decksById, store, KEY).status, 'loaded', 'reload uses saved profile');
+    equal([store.raw(KEY), store.writes], [saved, writes], 'no writes on repeated startup');
+  });
+
+  check('Corrupt or newer saved data is preserved rather than replaced', () => {
+    for (const text of ['{broken', JSON.stringify({ version: PROFILE_VERSION + 1, future: true })]) {
+      const store = memory({ [KEY]: text });
+      const result = initializeProfile(decksById, store, KEY);
+      equal([result.status, result.persisted, store.raw(KEY), store.writes], ['invalid', false, text, 0], 'untouched');
+      equal(result.profile.selectedDeckId, STARTER_DECK_ID, 'game still gets an unsaved starter profile');
+    }
+  });
+
+  check('Saving and loading round-trips multiple uniquely identified decks and selection', () => {
+    const store = memory();
+    let { profile } = initializeProfile(decksById, store, KEY);
+    profile = saveDeck(profile, { name: 'Alpha', cards: { card_16: 2 } });
+    profile = saveDeck(profile, { name: 'Beta', cards: { ...profile.collection } });
+    const ids = Object.keys(profile.decks);
+    equal([ids.length, new Set(ids).size], [3, 3], 'unique deck IDs');
+    profile = saveDeck(profile, { ...profile.decks[ids[1]], name: 'Alpha 2' });
+    profile = selectDeck(profile, ids[2]);
+    saveProfile(profile, store, KEY);
+    const loaded = loadProfile(store, KEY);
+    equal([loaded.status, loaded.profile], ['loaded', profile], 'exact round trip');
+    equal(loaded.profile.decks[ids[1]].name, 'Alpha 2', 'existing ID updates in place');
+    let threw = false;
+    try { selectDeck(profile, 'missing'); } catch { threw = true; }
+    assert(threw, 'unknown deck cannot be selected');
+    threw = false;
+    try { selectDeck(profile, ids[1]); } catch { threw = true; }
+    assert(threw, 'an incomplete deck cannot be selected for matches');
+    threw = false;
+    try { saveDeck(profile, { name: 'Bad', cards: { card_18: 0 } }); } catch { threw = true; }
+    assert(threw, 'invalid quantities are rejected');
+  });
+
+  check('Completed match rewards are recorded once', () => {
+    const store = memory();
+    let { profile } = initializeProfile(decksById, store, KEY);
+    const first = recordMatchReward(profile, 'match-7', { crystals: 0 });
+    const repeat = recordMatchReward(first.profile, 'match-7', { crystals: 999 });
+    equal([first.recorded, repeat.recorded, hasMatchReward(repeat.profile, 'match-7')], [true, false, true], 'duplicate rejected');
+    equal(repeat.profile.matchRewards['match-7'].reward, { crystals: 0 }, 'original record kept');
+    saveProfile(repeat.profile, store, KEY);
+    equal(Object.keys(loadProfile(store, KEY).profile.matchRewards), ['match-7'], 'persists');
+  });
+
+  check('Match play and restart never alter owned quantities', () => {
+    const store = memory();
+    const { profile } = initializeProfile(decksById, store, KEY);
+    const saved = store.raw(KEY);
+    let state;
+    const game = createSession({ decksById, cardsById, render: next => { state = next; }, schedule() {} });
+    game.start();
+    const player = state.participants.player;
+    player.spent.push(player.hand.pop()); // Simulate using a card.
+    game.start();
+    game.stop();
+    equal([store.raw(KEY), profile.collection], [saved, { ...recipe }], 'collection untouched by match state');
+  });
+
+  // Real browser-local storage and real page reloads of the shipped game.
+  const before = localStorage.getItem(PROFILE_KEY);
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:absolute;left:-10000px;width:1280px;height:720px';
+  document.body.append(frame);
+  const load = () => new Promise(resolve => { frame.addEventListener('load', resolve, { once: true }); frame.src = `./index.html?refresh=${Math.random()}`; });
+  try {
+    await load();
+    await until(() => localStorage.getItem(PROFILE_KEY) !== null, 'game startup did not create or keep a profile');
+    const first = localStorage.getItem(PROFILE_KEY);
+    check('Game startup creates the profile only when absent', () => {
+      if (before !== null) equal(first, before, 'existing profile unchanged');
+      else equal(loadProfile(localStorage).profile.collection, { ...recipe }, 'new profile matches starter recipe');
+    });
+    await load();
+    const doc = frame.contentDocument;
+    await delay(300);
+    doc.querySelector('#play-btn').click();
+    await until(() => doc.querySelector('.space'), 'match did not start');
+    await delay(300);
+    check('Browser refresh, match start and rematch leave the saved profile untouched', () => {
+      equal(localStorage.getItem(PROFILE_KEY), first, 'byte-identical after reload and restart');
+    });
+  } catch (error) {
+    check('Real browser refresh fixture', () => { throw error; });
+  } finally { frame.remove(); }
+  finish('Uses the real local profile only through the game’s own startup.');
+}
+
+loadFixedDecks().then(run).catch(fail);

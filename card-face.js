@@ -1,0 +1,28 @@
+import { cardNode as node, KIND_LABEL } from './card-detail.js';
+import { SPACE_TYPES } from './config.js';
+
+// Presentation-only asset registry. Add a valid project-relative artwork path per stable ID.
+const ARTWORK_BY_ID = Object.freeze({});
+
+export function renderCardFace(face, card, { large = false } = {}) {
+  face.classList.add('hand-card', `hand-${card.kind}`);
+  if (card.element) face.style.setProperty('--card-accent', SPACE_TYPES[card.element.toLowerCase()]?.color ?? '#929eaf');
+  const art = node('span', undefined, 'hand-art');
+  art.setAttribute('aria-hidden', 'true');
+  const artwork = ARTWORK_BY_ID[card.id];
+  if (artwork) {
+    const image = node('img');
+    image.alt = '';
+    image.addEventListener('error', () => image.remove(), { once: true });
+    image.src = artwork;
+    art.append(image);
+  }
+  const metadata = [KIND_LABEL[card.kind], card.element, large && (card.itemType ?? card.spellType), large && card.rarity];
+  // Keep a short excerpt on the miniature; the viewer always renders the complete text.
+  const summary = large ? card.printedText : card.printedText.split(' / ')[0];
+  face.append(node('strong', card.name, 'hand-name'), node('span', `${card.costCrystals} C`, 'hand-cost'),
+    node('span', metadata.filter(Boolean).join(' · '), 'hand-kind'), art);
+  if (card.kind === 'creature') face.append(node('span', `${card.attack} ATK · ${card.health} HP`, 'hand-effect'));
+  if ((large || card.kind !== 'creature') && summary) face.append(node('span', summary, 'hand-summary'));
+  return face;
+}

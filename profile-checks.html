@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Player profile checks</title>
+  <link rel="stylesheet" href="./verification.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Persistent player profile</h1>
+      <p>Isolated checks use in-memory storage. The final checks load the real game twice in a frame, then start and restart a match, confirming that the browser-local profile is created once and never changed.</p>
+      <p id="summary" role="status">Not run — loading fixtures…</p>
+      <ol id="results"></ol>
+    </header>
+  </main>
+  <script type="module" src="./profile-checks.js"></script>
+</body>
+</html>

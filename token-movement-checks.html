@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Token movement checks</title>
+  <link rel="stylesheet" href="./verification.css">
+  <link rel="stylesheet" href="./match-layout.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Token movement presentation</h1>
+      <p>Controlled clocks exercise the shipped session and board renderer for both participants.</p>
+      <p id="summary" role="status">Not run — loading fixtures…</p>
+      <ol id="results"></ol>
+    </header>
+    <section id="manual">
+      <h2>Live Play checklist</h2>
+      <p>Watch a Player and Rival roll at 1280×720 or 1920×1080. After the dice dialog closes, look for a cyan or red pulse on the starting space, a short pause, the usual hops, and one pulse on the destination. Only the moving token should pulse; the board must not shift. End Turn, territory actions, and landing dialogs must wait for the arrival pulse.</p>
+      <p>Try landing on and passing through the Exchange. Then enable Fast Rival and check its quicker pulses, and try reduced motion to confirm no pulses or related delays for either side. See the <a href="./verification.html">full regression runner</a>.</p>
+    </section>
+  </main>
+  <script type="module" src="./token-movement-checks.js"></script>
+</body>
+</html>

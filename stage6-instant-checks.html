@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Stage 6.1 instant spell checks</title>
+  <link rel="stylesheet" href="./verification.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Stage 6.1 · Spell phase and instant spells</h1>
+      <p>Cases A–Q cover the phase boundary, individual effects, commitment, and the Rival. Case R exercises the shipped spell dialog.</p>
+      <p id="summary" role="status">Not run — loading fixtures…</p>
+      <ol id="results" type="A"></ol>
+    </header>
+    <section id="manual">
+      <h2>Manual Play at 1280×720 · Not run</h2>
+      <p>Open ordinary Play. On your turn, confirm that any mandatory discard happens before Spells and Pass spells become available. Pick a spell and target, read the cost and expected effect, then cancel. Confirm the wallet, hand and phase are unchanged. Cast a legal spell and check the log and target. With Shatter, verify you can cast again or pass. With any other instant spell, verify that Roll replaces the Spell controls and that you can still take a board action after landing.</p>
+      <p>Check the Rival takes its turn without player input. See the <a href="./stage6-status-checks.html#manual">Stage 6.2 checklist</a> for movement spells, or use <a href="./verification.html">Run All Tests</a> for all regression suites.</p>
+    </section>
+  </main>
+  <script type="module" src="./stage6-instant-checks.js"></script>
+</body>
+</html>

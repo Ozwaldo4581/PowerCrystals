@@ -1,0 +1,51 @@
+.dice-roll {
+  --roll-accent: #5fd3f3;
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 28px));
+  height: 274px;
+  margin: auto;
+  padding: 19px 18px 17px;
+  overflow: hidden;
+  border: 1px solid #415570;
+  border-radius: 16px;
+  background: #151d2a;
+  box-shadow: 0 20px 80px #0009;
+  color: #c5d0e0;
+  text-align: center;
+  font: 500 15px/1.25 system-ui, sans-serif;
+}
+.dice-roll[open] {
+  display: grid;
+  grid-template-rows: 30px 66px 86px 1fr;
+  justify-items: center;
+  align-items: center;
+}
+.dice-roll[data-participant="rival"] { --roll-accent: #f57878; }
+.dice-roll::backdrop { background: #080c15c9; }
+.dice-roll h2 {
+  margin: 0;
+  color: var(--roll-accent);
+  font: 700 25px/1 'Oxanium', system-ui, sans-serif;
+  text-transform: uppercase;
+  outline: none;
+}
+.dice-modifier p { margin: 0; }
+.dice-modifier .dice-card { margin-bottom: 4px; color: #efc665; font-size: 19px; font-weight: 700; }
+.dice-modifier[data-modified="false"] .dice-card { display: none; }
+.dice-face {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 86px;
+  height: 86px;
+  overflow: hidden;
+  border: 1px solid #8a7550;
+  border-radius: 16px;
+  background: #202d40;
+  color: #fff;
+  font: 700 60px/1 'Oxanium', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.dice-roll[data-stage="result"] .dice-face { border: 2px solid #efc665; }
+.dice-caption { align-self: end; margin: 0 0 4px; font-size: 13px; }
+.dice-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

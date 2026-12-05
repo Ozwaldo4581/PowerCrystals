@@ -1,0 +1,56 @@
+// This is the only adapter allowed to read live match state for the evaluator.
+// Copy fields explicitly: do not pass the state, UI selection, RNG, card piles,
+// sealed/revealed combat records, or private match capabilities across this boundary.
+const copyCard = ({ instanceId, cardId }) => ({ instanceId, cardId });
+function copyStatus(status) {
+  if (!status) return status;
+  const { id, sourceCardId, target, appliedBy, round, phase, expiry } = status;
+  return { id, sourceCardId, target, appliedBy, round, phase, expiry: expiry && {
+    kind: expiry.kind, participant: expiry.participant, round: expiry.round, phase: expiry.phase,
+  } };
+}
+
+export function publicBattle(battle) {
+  const fighter = ({ controller, cardId, cardName, instanceId, instance, affinity, permanentAttack,
+    permanentCurrentHealth, permanentMaxHealth, adjacencyAttack, terrainBonusHealth }) =>
+    ({ controller, cardId, cardName, instanceId, instance: copyCard(instance), affinity, permanentAttack,
+      permanentCurrentHealth, permanentMaxHealth, adjacencyAttack, terrainBonusHealth });
+  const { kind, spaceId, level, terrain, cost, activationCost, originId, landing } = battle;
+  return { kind, spaceId, level, terrain, cost, activationCost, originId, landing: copyLanding(landing),
+    invader: fighter(battle.invader), defender: fighter(battle.defender) };
+}
+const copyLanding = landing => landing && { id: landing.id, visitor: landing.visitor, spaceId: landing.spaceId };
+
+export function rivalPublicState(state) {
+  const { round, phase, activeParticipant, turnIndex, turnOrder, hasRolled, boardActionUsed, commandSpaces,
+    pendingDiscard, lastLanding, tollObligation, movement, exchangeVisit, equipmentDecision } = state;
+  return {
+    round, phase, activeParticipant, turnIndex, turnOrder: [...turnOrder], hasRolled, boardActionUsed,
+    commandSpaces: [...commandSpaces], pendingDiscard: pendingDiscard && { ...pendingDiscard },
+    lastLanding: copyLanding(lastLanding), tollObligation: tollObligation && { ...tollObligation },
+    movement: movement && { participant: movement.participant, index: movement.index, path: [...movement.path] },
+    exchangeVisit: exchangeVisit && { ...exchangeVisit }, combatResult: Boolean(state.combatResult),
+    equipmentDecision: equipmentDecision && { actor: equipmentDecision.actor, role: equipmentDecision.role,
+      battle: publicBattle(equipmentDecision.battle) },
+    territories: Object.fromEntries(Object.entries(state.territories).map(([id, t]) => {
+      const { owner, element, level, baseValue, creature } = t;
+      return [id, { owner, element, level, baseValue, creature: creature && { instance: copyCard(creature.instance),
+        attack: creature.attack, health: creature.health, maxHealth: creature.maxHealth } }];
+    })),
+    participants: Object.fromEntries(Object.entries(state.participants).map(([key, p]) => [key, {
+      id: p.id, name: p.name, position: p.position, crystals: p.crystals, shares: { ...p.shares },
+      checkpoints: { ...p.checkpoints }, lapsCompleted: p.lapsCompleted, status: copyStatus(p.status),
+      hand: p.hand.map(copyCard), drawCount: p.drawPile.length,
+    }])),
+  };
+}
+
+// Isolated scratch state for authoritative, deterministic transitions. Simulations
+// never call draw, live movement stepping, equip commitment or combat settlement.
+export function forkPublic(state) {
+  return { ...state, log: [], creatureDeaths: [], commandSpaces: [...state.commandSpaces],
+    territories: Object.fromEntries(Object.entries(state.territories).map(([id, tile]) => [id,
+      { ...tile, creature: tile.creature && { ...tile.creature } }])),
+    participants: Object.fromEntries(Object.entries(state.participants).map(([id, p]) => [id,
+      { ...p, shares: { ...p.shares }, hand: [...p.hand], spent: [], checkpoints: { ...p.checkpoints } }])) };
+}

@@ -1,0 +1,26 @@
+#deck-dialog { box-sizing: border-box; width: min(920px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 22px; border: 1px solid #485365; border-radius: 14px; background: #161c25; color: #dfe5ee; box-shadow: 0 20px 80px #0009; touch-action: pan-y; }
+#deck-dialog::backdrop { background: #090d14cc; }
+.deck-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.deck-header h2, #deck-name, #card-detail h3 { color: #e8c46a; font-family: 'Oxanium', system-ui, sans-serif; margin: 0; }
+.deck-note, #deck-summary, .deck-kind, .card-stats dt { color: #b1bed1; }
+.deck-note { margin: 4px 0 16px; }
+.deck-switch { display: flex; gap: 8px; margin-bottom: 16px; }
+.deck-control, .deck-card { background: #253142; color: #dfe5ee; border: 1px solid #485365; border-radius: 8px; padding: 8px 14px; font: 700 16px 'Rajdhani', system-ui, sans-serif; cursor: pointer; }
+.deck-control:disabled { cursor: default; opacity: .5; }
+.deck-control:not(:disabled):hover, .deck-card:hover { background: #34455b; }
+.deck-control[aria-pressed="true"], .deck-card[aria-pressed="true"] { border-color: #e8c46a; background: #313140; }
+#deck-dialog button:focus-visible { outline: 2px solid #5fd3f3; outline-offset: 2px; }
+#deck-summary { margin: 5px 0 14px; min-height: 1.2em; }
+.deck-content { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; height: clamp(190px, calc(100dvh - 270px), 450px); }
+#deck-list, #card-detail { margin: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; border: 1px solid #344153; border-radius: 10px; background: #1e2633; }
+#deck-list { padding: 8px; list-style: none; }
+#deck-list li + li { margin-top: 5px; }
+.deck-card { display: grid; grid-template-columns: minmax(0, 1fr) auto 2.1em; align-items: center; gap: 8px; width: 100%; text-align: left; padding-inline: 10px; }
+.deck-card strong { text-align: right; color: #e8c46a; font-variant-numeric: tabular-nums; }
+#card-detail { padding: 16px; font-size: 17px; }
+.deck-kicker { color: #5fd3f3; font-size: 13px; letter-spacing: .13em; margin: 0 0 8px; }
+.card-stats { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; }
+.card-stats dd { margin: 0; text-align: right; }
+#card-detail h4 { margin: 12px 0 6px; }
+.printed-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .deck-content { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }

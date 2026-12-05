@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Summon presentation checks</title>
+  <link rel="stylesheet" href="./verification.css">
+  <link rel="stylesheet" href="./hands-view.css">
+  <link rel="stylesheet" href="./card-viewer.css">
+  <link rel="stylesheet" href="./summon-view.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Creature summon presentation</h1>
+      <p>Deterministic checks for Player and Rival summons using the shipped session, board, hand and card renderers.</p>
+      <p id="summary" role="status">Not run — loading fixtures…</p>
+      <ol id="results"></ol>
+    </header>
+    <section id="manual">
+      <h2>Live Play checklist</h2>
+      <p>At 1280×720 and 1920×1080, summon as Player and watch a Rival summon while the Player hand is selected. Check that the card leaves its slot or the Rival panel, grows into a centered complete card over a dim board, and shrinks into the correct space. The creature and ownership marker should appear only as the card lands, without layout shifts or a hand switch.</p>
+      <p>Try clicking the board, End Turn, and pressing Escape during playback. Repeat with Fast Rival and reduced motion. Use the <a href="./verification.html">full regression runner</a> to check the deterministic fixtures.</p>
+    </section>
+  </main>
+  <script type="module" src="./summon-presentation-checks.js"></script>
+</body>
+</html>

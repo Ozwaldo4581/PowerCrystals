@@ -1,0 +1,144 @@
+// Development-only observer. Match state remains owned by the production session.
+import { MAP, SPACE_TYPES, CONFIG } from './config.js';
+import { PHASES, HAND_LIMIT } from './rules.js';
+import { deriveEconomy } from './economy.js';
+
+export function requireState(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const sides = ['player', 'rival'];
+const natural = n => Number.isSafeInteger(n) && n >= 0;
+const metrics = () => ({ summons: 0, improvements: 0, landingInvasions: 0, movementInvasions: 0,
+  captures: 0, equipment: 0, spells: 0, liquidations: 0, bankruptcies: 0, trades: 0 });
+
+export function createMatchAudit(cards) {
+  const stats = { player: metrics(), rival: metrics() };
+  const debts = new Map(), tolls = new Set(), encounters = new Set();
+  const pendingBattles = [];
+  let logIndex = 0, battleIndex = 0, landingSerial = 0, turnActions = 0, turnsEnded = 0, endings = 0, result;
+
+  function observe(s) {
+    const check = requireState;
+    check(Number.isInteger(s.round) && s.round >= 1 && s.round <= CONFIG.roundLimit, `Invalid round ${s.round}`);
+    const zones = new Map();
+    const add = (copy, zone) => {
+      check(copy?.instanceId && Object.hasOwn(cards, copy.cardId), `Missing or unknown card in ${zone}`);
+      check(!zones.has(copy.instanceId), `One copy (${copy.cardId}) occupies ${zones.get(copy.instanceId)} and ${zone}`);
+      zones.set(copy.instanceId, zone);
+    };
+    for (const side of sides) {
+      const p = s.participants[side];
+      check(natural(p.crystals), `Invalid wallet for ${side}: ${p.crystals}`);
+      check(Object.values(p.shares).every(natural), `Invalid share quantity for ${side}`);
+      const overflow = s.pendingDiscard?.actor === side;
+      check(overflow ? p.hand.length === HAND_LIMIT + 1 && s.activeParticipant === side && s.phase === PHASES.DRAW &&
+        p.hand.some(c => c.instanceId === s.pendingDiscard.drawId) : p.hand.length <= HAND_LIMIT, `Invalid hand/overflow for ${side}`);
+      for (const zone of ['hand', 'drawPile', 'spent']) for (const copy of p[zone]) add(copy, `${side}.${zone}`);
+    }
+    for (const space of MAP.spaces) {
+      const t = s.territories[space.id];
+      if (SPACE_TYPES[space.type].special) {
+        check(!Object.hasOwn(s.territories, space.id), `Special space ${space.id} has territory state`);
+        continue;
+      }
+      check(t && Number.isInteger(t.level) && t.level >= 1 && t.level <= 5 && t.baseValue === 100, `Invalid land at ${space.id}`);
+      if (!t.creature) { check(t.owner === null && t.level === 1, `Vacant land ${space.id} is owned or upgraded`); continue; }
+      const { health, maxHealth, instance } = t.creature;
+      check(sides.includes(t.owner) && cards[instance?.cardId]?.kind === 'creature', `Invalid occupant or owner at ${space.id}`);
+      check(natural(health) && natural(maxHealth) && health <= maxHealth, `Invalid persistent Health at ${space.id}: ${health}/${maxHealth}`);
+      add(instance, `territory ${space.id}`);
+    }
+    check(Object.keys(s.territories).length === 20, 'Expected exactly 20 ordinary territories');
+    for (const { instance } of s.creatureDeaths) add(instance, 'confirmed dead');
+    // Defender is still deployed. The reserved invader and revealed loadouts are separate live zones;
+    // sealed loadouts are still in hand, and result/history snapshots are not live zones.
+    const battle = s.equipmentDecision?.battle ?? s.combatEncounter;
+    if (battle) {
+      add(battle.invader.instance, 'invading');
+      check(zones.get(battle.defender.instance.instanceId) === `territory ${battle.spaceId}`, 'Reserved defender is not on its land');
+      for (const f of [battle.invader, battle.defender]) if (f.equipment) add(f.equipment.instance, 'revealed equipment');
+    }
+    const debt = s.tollObligation;
+    if (debt) {
+      const prev = debts.get(debt.id);
+      check(Object.isFrozen(debt) && [debt.amount, debt.paid, debt.remaining].every(natural) && debt.amount === debt.paid + debt.remaining,
+        'Invalid toll accounting');
+      check(!prev || (prev.amount === debt.amount && prev.landingId === debt.landingId && prev.debtor === debt.debtor &&
+        prev.creditor === debt.creditor && debt.paid >= prev.paid && (prev.status !== 'paid' || debt === prev)), 'Toll was repriced, reopened or charged twice');
+      check(debt.status === (debt.remaining ? 'pending' : 'paid'), 'Toll status disagrees with balance');
+      debts.set(debt.id, debt);
+    }
+    const economy = deriveEconomy(s);
+    for (const p of Object.values(economy.participants)) check([p.wallet, p.ownedValue, p.shareValue, p.totalPower].every(natural), 'Invalid derived Total Power');
+    for (const t of Object.values(economy.territories)) check([t.value, t.toll].every(natural), 'Invalid derived land value or toll');
+    check(Object.values(economy.market).every(m => natural(m.price) && m.price > 0), 'Invalid market price');
+
+    for (; logIndex < s.log.length; logIndex++) {
+      const { kind, text } = s.log[logIndex];
+      const side = /^(Player|Rival)\b/.exec(text)?.[1].toLowerCase();
+      const profile = stats[side];
+      if (kind === 'turn') turnActions = 0;
+      if (kind === 'end') turnsEnded++;
+      if (kind === 'land') landingSerial++;
+      if (kind === 'toll' || (kind === 'bankruptcy' && /went bankrupt/.test(text))) {
+        check(landingSerial > 0 && !tolls.has(landingSerial), `Landing ${landingSerial} charged more than once`);
+        tolls.add(landingSerial);
+        if (kind === 'bankruptcy') profile.bankruptcies++;
+      }
+      if (kind === 'summon') profile.summons++;
+      if (kind === 'command' && / improved space /.test(text)) profile.improvements++;
+      const invasion = kind === 'combat' && (/^(?:Player|Rival) invaded space /.test(text) ? 'landingInvasions' :
+        /^(?:Player|Rival) (?:sent|activated) .+ to invade space /.test(text) ? 'movementInvasions' : null);
+      if (invasion) { profile[invasion]++; pendingBattles.push({ side, invasion }); }
+      if (kind === 'command' || kind === 'summon' || invasion) {
+        check(++turnActions === 1, 'More than one board action committed in a turn');
+      }
+      if (kind === 'spell' && / cast /.test(text)) profile.spells++;
+      if (kind === 'liquidation') profile.liquidations++;
+      if (kind === 'exchange' && / (?:bought|sold) /.test(text)) profile.trades++;
+      if (kind === 'system' && / · (?:base-victory|round-limit|concession)\.$/.test(text)) endings++;
+    }
+    if (s.activeParticipant) check(Boolean(turnActions) === s.boardActionUsed,
+      'Board action flag disagrees with committed action ledger');
+    for (; battleIndex < s.battleHistory.length; battleIndex++) {
+      const record = s.battleHistory[battleIndex];
+      const committed = pendingBattles.shift();
+      const encounter = s.combatResult?.encounter;
+      check(committed && !encounters.has(encounter) && encounter && s.combatResult.record === record &&
+        committed.side === record.fighters.invader.controller && (committed.invasion === 'landingInvasions') === (record.kind === 'landing_invasion'),
+        'Battle settled twice or without a matching committed invasion');
+      encounters.add(encounter);
+      check([record.activationCost, record.deploymentCost].every(natural), 'Invalid invasion cost');
+      const payment = record.events.find(e => e.type === 'landing_toll');
+      if (payment) {
+        check(record.kind === 'landing_invasion' && [payment.amount, payment.paid, payment.remaining, payment.forgiven ?? 0].every(natural) &&
+          payment.amount === payment.paid + payment.remaining + (payment.forgiven ?? 0), 'Invalid combat toll settlement');
+      }
+      if (record.events.find(e => e.type === 'settlement')?.outcome === 'captured') stats[committed.side].captures++;
+      for (const f of Object.values(record.fighters)) if (f.equipment) {
+        check(natural(f.equipment.cost), 'Non-integer or negative equipment cost');
+        stats[f.controller].equipment++;
+      }
+    }
+    if (s.matchResult) {
+      check(!result || s.matchResult === result, 'Match result replaced');
+      result = s.matchResult;
+      check(endings === 1 && Object.isFrozen(result) && result.matchId === s.matchId && s.phase === PHASES.FINISHED &&
+        s.activeParticipant === null && result.finalRound === s.round && !pendingBattles.length, 'Invalid or repeated match commitment');
+      for (const side of sides) for (const field of ['wallet', 'ownedValue', 'shareValue', 'totalPower']) {
+        check(result.participants[side][field] === economy.participants[side][field], `Result ${side}.${field} does not equal settled economy`);
+      }
+      const { player, rival } = result.participants;
+      if (result.reason === 'round-limit') {
+        const expected = player.totalPower === rival.totalPower ? null : player.totalPower > rival.totalPower ? 'player' : 'rival';
+        check(result.finalRound === CONFIG.roundLimit && turnsEnded === CONFIG.roundLimit * 2 && result.winner === expected, 'Incorrect round-limit outcome');
+      } else {
+        const winner = result.winner;
+        check(result.reason === 'base-victory' && sides.includes(winner) && result.participants[winner].totalPower >= CONFIG.victoryTarget &&
+          s.participants[winner].position === 0, 'Incorrect Base outcome (simulation never concedes)');
+      }
+    } else check(!endings && !result, 'Result ledger disagrees with live match');
+  }
+  return { observe, stats, get completedRounds() { return Math.floor(turnsEnded / 2); } };
+}

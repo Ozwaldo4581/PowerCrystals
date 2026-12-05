@@ -1,0 +1,531 @@
+import { createInitialState } from './state.js';
+import { dealOpeningHands } from './opening-deal.js';
+import { matchDecks } from './match-deck.js';
+import { chooseTurnOrder, commitRoll, stepMovement, endTurn, discardCard, summonCreature,
+  previewTerritoryCommand, executeTerritoryCommand, previewLiquidation, liquidateTerritory,
+  payLandingToll, checkInvasion, commitInvasion, commitEquipment, completeInvasion, acknowledgeCombat,
+  canUseSpellPhase, passSpell, previewSpell, commitSpell, previewExchange, commitExchange,
+  previewDebtShareSale, liquidateShares, concedeMatch, devSkipToVictory } from './rules.js';
+import { evaluateRival, pickRival } from './rival-evaluator.js';
+import { rivalPublicState } from './rival-public.js';
+
+export function chooseRivalRelease(state, cards) {
+  const quote = pickRival(rivalPublicState(state), 'debt', cards)?.quote;
+  if (!quote) return;
+  return quote.kind === 'sell' ? previewDebtShareSale(state, 'rival', quote.element, quote.quantity) :
+    previewLiquidation(state, 'rival', quote.spaceId);
+}
+
+const STEP_MS = 300;
+const RIVAL_THINK_MS = 800;
+const TOKEN_PULSE_MS = 320;
+const FAST_TOKEN_PULSE_MS = 160;
+
+// The browser uses real randomness and timers. A separate development page
+// supplies a deterministic clock and random source to drive this same loop.
+export function createSession({ render, rng = Math.random, schedule = setTimeout, decksById, cardsById, shuffleRng = Math.random,
+  fastRival = () => false, chunkRival = false, rollView, summonView, animateTokens = false, reducedMotion = () => false }) {
+  let state;
+  let generation = 0;
+  let pendingCommand = null; // UI-only quotes; never persisted in match state.
+  let pendingRelease = null;
+  let pendingInvasion = null;
+  let pendingSpell = null;
+  let onBattleDone;
+  let resumeAfterCombat = null;
+  let resumeAfterPlayerDebt;
+  const drawOptions = { decksById, shuffleRng };
+  let concession = null;
+  let menuPaused = false;
+  let rollPending = false;
+  let cardPresentationPending = false;
+  let tokenPulse = null;
+  const isTokenPulsing = () => tokenPulse !== null;
+  const deferred = [];
+
+  function whenResumed(fn) {
+    if (!state || state.matchResult) return;
+    if (concession || menuPaused) deferred.push(fn);
+    else fn();
+  }
+
+  function resumeDeferred() {
+    if (concession || menuPaused) return;
+    for (const fn of deferred.splice(0)) later(fn, 0);
+  }
+
+  function guardWork(fn) {
+    const queuedGeneration = generation;
+    let fired = false;
+    return () => {
+      if (fired || queuedGeneration !== generation || !state || state.matchResult) return;
+      fired = true;
+      whenResumed(fn);
+    };
+  }
+
+  function later(fn, ms) {
+    schedule(guardWork(fn), ms > 0 && (state.activeParticipant === 'rival' || ms === RIVAL_THINK_MS) && fastRival() ? Math.min(ms, 35) : ms);
+  }
+
+  const decide = kind => pickRival(rivalPublicState(state), kind, cardsById);
+  function plan(kind, apply) {
+    if (!chunkRival) { apply(decide(kind)); return; }
+    const task = evaluateRival(rivalPublicState(state), kind, cardsById);
+    function advance() {
+      const start = performance.now();
+      for (let n = 0; n < 24; n++) {
+        const step = task.next();
+        if (step.done) { apply(step.value); return; }
+        if (performance.now() - start >= 5) break;
+      }
+      later(advance, 0);
+    }
+    advance();
+  }
+
+  function finishLanding(result, onDone) {
+    if (state.matchResult || result.turnEnded) { afterTurnChange(); return; }
+    render(state);
+    if (!result.blocked) { onDone?.(); return; }
+    const debt = state.tollObligation;
+    if (debt.debtor === 'player') {
+      resumeAfterPlayerDebt = onDone;
+      return;
+    }
+    later(() => {
+      if (state.tollObligation !== debt) return;
+      const choice = chooseRivalRelease(state, cardsById);
+      // A pending debt always has a legal asset: the rules otherwise recover immediately.
+      const released = choice?.kind === 'sell' ? liquidateShares(state, 'rival', choice, drawOptions) :
+        liquidateTerritory(state, 'rival', choice, drawOptions);
+      if (released.ok) finishLanding(released, onDone);
+    }, RIVAL_THINK_MS);
+  }
+
+  function advanceEquipment(encounter) {
+    const decision = state.equipmentDecision;
+    render(state);
+    if (decision?.actor === 'rival') {
+      later(() => {
+        if (state.equipmentDecision !== decision) return;
+        const itemId = decide('equipment')?.instanceId ?? null;
+        const committed = commitEquipment(state, 'rival', decision, itemId, cardsById);
+        if (committed.ok) advanceEquipment(committed.encounter);
+      }, RIVAL_THINK_MS);
+    } else if (encounter) {
+      later(() => {
+        const settled = completeInvasion(state, encounter, drawOptions);
+        if (!settled.ok) return;
+        resumeAfterCombat = { settled, onDone: onBattleDone };
+        onBattleDone = undefined;
+        render(state);
+      }, STEP_MS);
+    }
+  }
+
+  function startCombat(committed, onDone) {
+    if (!committed.ok) return false;
+    onBattleDone = onDone;
+    advanceEquipment();
+    return true;
+  }
+
+  function finishRivalTurn() {
+    if (endTurn(state, 'rival', drawOptions).ok) afterTurnChange();
+  }
+
+  function commitSummon(actor, instanceId, onDone) {
+    if (!summonCreature(state, actor, instanceId, cardsById).ok) return false;
+    if (!summonView) { onDone(); return true; }
+
+    // Commit once, but keep the previous board and hand DOM for the flight.
+    const { name, position: spaceId } = state.participants[actor];
+    const { cardId } = state.territories[spaceId].creature.instance;
+    cardPresentationPending = true;
+    summonView.play(Object.freeze({ actor, name, instanceId, spaceId, definition: cardsById[cardId] }), guardWork(() => {
+      cardPresentationPending = false;
+      onDone();
+    }));
+    return true;
+  }
+
+  function rivalBoardAction() {
+    plan('board', choice => {
+      if (choice?.type === 'summon' && commitSummon('rival', choice.instanceId, finishRivalTurn)) return;
+      if (choice?.type === 'command') {
+        const committed = executeTerritoryCommand(state, 'rival', choice.command, cardsById);
+        if (committed.battle && startCombat(committed, finishRivalTurn)) return;
+      }
+      finishRivalTurn();
+    });
+  }
+
+  function presentTokenPulse(actor, stage, onDone) {
+    if (!animateTokens || reducedMotion()) return false;
+    const duration = actor === 'rival' && fastRival() ? FAST_TOKEN_PULSE_MS : TOKEN_PULSE_MS;
+    const pulse = Object.freeze({ actor, stage, duration });
+    tokenPulse = pulse;
+    render(state, pulse);
+    const resume = () => {
+      if (tokenPulse !== pulse) return;
+      tokenPulse = null;
+      onDone();
+    };
+    // A winning hop has already settled. It still displays its arrival pulse
+    // before revealing the result, even though normal scheduled work is closed.
+    schedule(state.matchResult ? resume : guardWork(resume), duration);
+    return true;
+  }
+
+  function finishMovement(result, onDone) {
+    if (result.exchangeVisit) {
+      const visit = result.exchangeVisit;
+      render(state);
+      if (visit.actor === 'rival') later(() => plan('exchange', choice => {
+        if (!commitExchange(state, 'rival', visit, choice?.trade ?? null).ok) return;
+        render(state);
+        animateMovement(onDone);
+      }), RIVAL_THINK_MS);
+      return;
+    }
+    const landing = result.decision;
+    if (!landing) { finishLanding(result, onDone); return; }
+    if (landing.visitor === 'player') { render(state); return; }
+    const choice = decide('landing');
+    if (choice?.type === 'invade' && startCombat(commitInvasion(state, 'rival', landing, choice.instanceId, cardsById), onDone)) return;
+    const payment = payLandingToll(state, 'rival', landing, drawOptions);
+    if (payment.ok) finishLanding(payment, onDone);
+  }
+
+  function animateMovement(onDone) {
+    later(() => {
+      const move = state.movement;
+      const tookStep = move && move.index < move.path.length;
+      const result = stepMovement(state);
+      if (!result.ok) return;
+      if (!result.done && !result.exchangeVisit) { render(state); animateMovement(onDone); return; }
+      const finish = () => finishMovement(result, onDone);
+      // Finishing the already-exhausted path after an Exchange visit is not a hop.
+      if (tookStep && presentTokenPulse(move.participant, 'arrival', finish)) return;
+      finish();
+    }, STEP_MS);
+  }
+
+  function castSpell(actor, instanceId, targetId, expected, onDone) {
+    const result = commitSpell(state, actor, instanceId, targetId, cardsById, expected);
+    if (!result.ok) return false;
+    if (!summonView?.playSpell) { onDone(result, false); return true; }
+
+    const { effect, target, definition } = result;
+    const destination = effect === 'movement-status' ? { kind: 'token', id: target.id } :
+      effect === 'heal' || effect === 'bolt' ? { kind: 'territory', id: target.id } :
+      effect === 'shatter' ? { kind: 'participant', id: target.controller } :
+      effect === 'lap' ? { kind: 'participant', id: actor } : null;
+    // Rules settle once; the old DOM provides the origin and stays visible until impact.
+    cardPresentationPending = true;
+    summonView.playSpell(Object.freeze({ actor, name: state.participants[actor].name, instanceId, definition,
+      target: destination }), guardWork(() => {
+      cardPresentationPending = false;
+      onDone(result, true);
+    }), guardWork(() => render(state)));
+    return true;
+  }
+
+  function rivalRoll() {
+    rollAndMove('rival', () => later(rivalBoardAction, RIVAL_THINK_MS));
+  }
+
+  function rivalSpellThenMove() {
+    if (canUseSpellPhase(state, 'rival')) {
+      const choice = decide('spell');
+      if (choice?.type === 'spell' && castSpell('rival', choice.instanceId, choice.targetId, undefined, (result, presented) => {
+        if (result.extraCast) {
+          if (!presented) render(state);
+          later(rivalSpellThenMove, RIVAL_THINK_MS);
+        } else rivalRoll();
+      })) return;
+      passSpell(state, 'rival');
+    }
+    rivalRoll();
+  }
+
+  function rollAndMove(actor, onDone) {
+    if (!state || rollPending || cardPresentationPending || menuPaused || concession) return false;
+    const { name, status } = state.participants[actor];
+    const committed = commitRoll(state, actor, rng);
+    if (!committed.ok) return false;
+
+    function beginMovement() {
+      rollPending = false;
+      const move = () => animateMovement(onDone);
+      // The existing first-hop delay supplies the brief pause after departure.
+      if (committed.path.length && presentTokenPulse(actor, 'departure', move)) return;
+      render(state);
+      move();
+    }
+    if (rollView) {
+      // Capture the source before a forced roll consumes its status. Keep the
+      // previous board on screen so Turn Controls cannot spoil the reveal.
+      rollPending = true;
+      const { source, value } = committed;
+      rollView.play(Object.freeze({ participant: actor, name, source, value, sourceCardId: status?.sourceCardId }),
+        guardWork(beginMovement));
+    } else beginMovement();
+    return true;
+  }
+
+  function clearDecisions() {
+    pendingCommand = null;
+    pendingRelease = null;
+    pendingInvasion = null;
+    pendingSpell = null;
+    onBattleDone = undefined;
+    resumeAfterCombat = null;
+    resumeAfterPlayerDebt = undefined;
+  }
+
+  // Session-level presentation pause: never edits the match or pending decisions.
+  function pauseForMenu() {
+    if (!state || state.matchResult || concession || menuPaused || rollPending || cardPresentationPending) return false;
+    menuPaused = true;
+    return true;
+  }
+
+  function resumeFromMenu() {
+    if (!menuPaused) return false;
+    menuPaused = false;
+    resumeDeferred();
+    return true;
+  }
+
+  function invalidateWork() {
+    generation++;
+    rollPending = false;
+    rollView?.reset();
+    cardPresentationPending = false;
+    summonView?.reset();
+    tokenPulse = null;
+    concession = null;
+    menuPaused = false;
+    deferred.length = 0;
+    clearDecisions();
+  }
+
+  function afterTurnChange() {
+    if (state.matchResult) invalidateWork();
+    else clearDecisions();
+    render(state);
+    if (state.matchResult || state.activeParticipant !== 'rival') return;
+    later(() => {
+      function resolveDraw() {
+        const pending = state.pendingDiscard;
+        if (pending?.actor === 'rival') {
+          const choice = decide('discard');
+          if (!choice || !discardCard(state, 'rival', choice.instanceId, pending.drawId).ok) return;
+          if (state.pendingDiscard) { later(resolveDraw, RIVAL_THINK_MS); return; }
+        }
+        rivalSpellThenMove();
+      }
+      resolveDraw();
+    }, RIVAL_THINK_MS);
+  }
+
+  return {
+    /**
+     * playerDeck ({ id, name, recipe }) replaces the Player's fixed recipe for this
+     * match only; omitted, the fixed Player deck is used (headless fixtures).
+     */
+    start({ playerDeck = null } = {}) {
+      invalidateWork();
+      state = createInitialState();
+      drawOptions.decksById = decksById ? matchDecks(decksById, playerDeck) : decksById;
+      // The movement-only development harness can omit decks. Ordinary Play supplies both.
+      if (decksById) dealOpeningHands(state, drawOptions.decksById, shuffleRng);
+      chooseTurnOrder(state, rng, drawOptions);
+      afterTurnChange();
+    },
+    stop() {
+      invalidateWork();
+      state = null;
+    },
+    guardWork,
+    whenResumed,
+    isTokenPulsing,
+    pauseForMenu,
+    resumeFromMenu,
+    requestConcession() {
+      if (!state || state.matchResult || concession || rollPending || cardPresentationPending) return null;
+      concession = Object.freeze({ matchId: state.matchId });
+      return concession;
+    },
+    cancelConcession(token) {
+      if (!token || token !== concession) return false;
+      concession = null;
+      resumeDeferred();
+      return true;
+    },
+    confirmConcession(token) {
+      if (!token || token !== concession || !concedeMatch(state).ok) return false;
+      afterTurnChange();
+      return true;
+    },
+    skipToVictory() {
+      if (!state || state.matchResult || concession || rollPending || cardPresentationPending) return false;
+      if (!devSkipToVictory(state).ok) return false;
+      afterTurnChange();
+      return true;
+    },
+    passSpell() {
+      if (!state || cardPresentationPending || !passSpell(state, 'player').ok) return false;
+      pendingSpell = null;
+      render(state);
+      return true;
+    },
+    previewSpell(instanceId, targetId) {
+      pendingSpell = null;
+      if (cardPresentationPending) return { ok: false, reason: 'Card presentation is in progress.' };
+      if (!state) return { ok: false, reason: 'No active game.' };
+      const quote = previewSpell(state, 'player', instanceId, targetId, cardsById);
+      if (quote.ok) pendingSpell = { quote, instanceId, targetId };
+      return quote;
+    },
+    cancelSpell() {
+      pendingSpell = null;
+    },
+    confirmSpell(quote, onDone) {
+      if (cardPresentationPending || !pendingSpell || pendingSpell.quote !== quote) return false;
+      const { instanceId, targetId } = pendingSpell;
+      pendingSpell = null;
+      return castSpell('player', instanceId, targetId, quote, (_result, presented) => {
+        if (!presented) render(state);
+        onDone?.();
+      });
+    },
+    roll() {
+      return rollAndMove('player');
+    },
+    previewExchange(visit, trade) {
+      if (tokenPulse) return { ok: false, reason: 'Movement presentation is in progress.' };
+      return state && previewExchange(state, 'player', visit, trade);
+    },
+    tradeAtExchange(visit, trade) {
+      if (!state || tokenPulse || !commitExchange(state, 'player', visit, trade).ok) return false;
+      render(state);
+      animateMovement();
+      return true;
+    },
+    end() {
+      if (!state || tokenPulse || cardPresentationPending || !endTurn(state, 'player', drawOptions).ok) return false;
+      afterTurnChange();
+      return true;
+    },
+    summon(instanceId, spaceId) {
+      if (!state || tokenPulse || cardPresentationPending || state.selectedInstanceId !== instanceId || state.participants.player.position !== spaceId) return false;
+      return commitSummon('player', instanceId, () => render(state));
+    },
+    previewCommand(command) {
+      pendingCommand = null;
+      if (cardPresentationPending) return { ok: false, reason: 'Card presentation is in progress.' };
+      if (tokenPulse) return { ok: false, reason: 'Movement presentation is in progress.' };
+      if (!state || !command || state.selectedSpaceId !== command.spaceId) return { ok: false, reason: 'Select an eligible territory first.' };
+      const request = { ...command };
+      const quote = previewTerritoryCommand(state, 'player', request, cardsById);
+      if (quote.ok) pendingCommand = { request, quote };
+      return quote;
+    },
+    cancelCommand() {
+      pendingCommand = null;
+    },
+    confirmCommand(quote) {
+      if (tokenPulse || cardPresentationPending || !pendingCommand || pendingCommand.quote !== quote) return false;
+      const { request } = pendingCommand;
+      pendingCommand = null;
+      if (state.selectedSpaceId !== request.spaceId) return false;
+      const committed = executeTerritoryCommand(state, 'player', request, cardsById);
+      if (!committed.ok) return false;
+      if (committed.battle) return startCombat(committed);
+      render(state);
+      return true;
+    },
+    payToll(landing) {
+      if (!state || tokenPulse) return false;
+      const result = payLandingToll(state, 'player', landing, drawOptions);
+      if (!result.ok) return false;
+      pendingInvasion = null;
+      finishLanding(result);
+      return true;
+    },
+    previewInvasion(instanceId) {
+      pendingInvasion = null;
+      if (tokenPulse) return { ok: false, reason: 'Movement presentation is in progress.' };
+      if (!state) return { ok: false, reason: 'No active game.' };
+      const quote = checkInvasion(state, 'player', instanceId, cardsById);
+      if (quote.ok) pendingInvasion = quote;
+      return quote;
+    },
+    cancelInvasion() {
+      pendingInvasion = null;
+    },
+    confirmInvasion(quote) {
+      if (tokenPulse || !pendingInvasion || pendingInvasion !== quote) return false;
+      pendingInvasion = null;
+      const { landing, invader } = quote.encounter;
+      return startCombat(commitInvasion(state, 'player', landing, invader.instanceId, cardsById));
+    },
+    chooseEquipment(decision, instanceId) {
+      if (!state) return false;
+      const committed = commitEquipment(state, 'player', decision, instanceId, cardsById);
+      if (!committed.ok) return false;
+      advanceEquipment(committed.encounter);
+      return true;
+    },
+    continueCombat(result) {
+      if (!resumeAfterCombat || !acknowledgeCombat(state, result)) return false;
+      const { settled, onDone } = resumeAfterCombat;
+      resumeAfterCombat = null;
+      finishLanding(settled, onDone);
+      return true;
+    },
+    previewRelease(spaceId) {
+      const quote = state && previewLiquidation(state, 'player', spaceId);
+      pendingRelease = quote?.ok ? quote : null;
+      return quote;
+    },
+    previewDebtShareSale(element, quantity) {
+      const quote = state && previewDebtShareSale(state, 'player', element, quantity);
+      pendingRelease = quote?.ok ? quote : null;
+      return quote;
+    },
+    confirmRelease(quote) {
+      if (!pendingRelease || pendingRelease !== quote) return false;
+      pendingRelease = null;
+      const result = quote.kind === 'sell' ? liquidateShares(state, 'player', quote, drawOptions) :
+        liquidateTerritory(state, 'player', quote, drawOptions);
+      if (!result.ok) return false;
+      const onDone = resumeAfterPlayerDebt;
+      resumeAfterPlayerDebt = undefined;
+      finishLanding(result, onDone);
+      return true;
+    },
+    confirmDiscard(instanceId, drawId) {
+      if (!state || state.selectedInstanceId !== instanceId || !discardCard(state, 'player', instanceId, drawId).ok) return false;
+      render(state);
+      return true;
+    },
+    inspect(id) {
+      if (!state || state.matchResult || tokenPulse || cardPresentationPending) return;
+      pendingCommand = null;
+      state.selectedSpaceId = id;
+      state.selectedInstanceId = null;
+      render(state);
+    },
+    inspectCard(instanceId) {
+      if (!state || state.matchResult || tokenPulse || cardPresentationPending || !Object.values(state.participants).some(p => p.hand.some(card => card.instanceId === instanceId))) return;
+      pendingCommand = null;
+      state.selectedSpaceId = null;
+      state.selectedInstanceId = instanceId;
+      render(state);
+    },
+  };
+}

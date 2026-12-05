@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Verification</title>
+  <link rel="stylesheet" href="./verification.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Foundation verification</h1>
+      <p>Run the deterministic regression suites against the shipped rules, sessions, deck loader and renderers. Each suite runs on its own fixture page, separate from ordinary Play.</p>
+      <button id="run" type="button" disabled>Run All Tests</button>
+      <p id="totals" role="status">Not run — waiting for the runner to load.</p>
+    </header>
+    <noscript><p>JavaScript is required. Use the project preview with JavaScript enabled.</p></noscript>
+    <section aria-labelledby="simulation-title">
+      <h2 id="simulation-title">Seeded match simulation</h2>
+      <p>Run the production session without animations. A seeded test policy takes legal Player actions against the shipped Rival. Use the same start seed to reproduce a batch, or choose a reported seed and one match to investigate a failure.</p>
+      <form id="simulation-form">
+        <label>Start seed <input id="simulation-seed" type="number" min="0" max="4294967295" step="1" required></label>
+        <label>Matches <select id="simulation-count"><option>1</option><option selected>10</option><option>25</option><option>50</option><option>100</option></select></label>
+        <button type="submit" disabled>Run Simulation</button>
+      </form>
+      <p id="simulation-status" role="status">Not run.</p>
+      <div id="simulation-summary"></div>
+      <ol class="case-list" id="simulation-results"></ol>
+    </section>
+    <div id="suites"></div>
+    <section aria-labelledby="manual">
+      <h2 id="manual">Separate checks · Not run by this page</h2>
+      <p><strong>Debt case R and live smoke checks:</strong> Open <a href="./index.html" target="_blank" rel="noopener">ordinary Play</a> at 1280×720 in a separate tab and follow the <a href="./stage3-debt-checks.html#manual" target="_blank" rel="noopener">liquidation</a>, <a href="./exchange-checks.html#manual" target="_blank" rel="noopener">Exchange</a>, and <a href="./victory-checks.html#manual" target="_blank" rel="noopener">match-ending</a> checklists.</p>
+      <p><strong>Independent Prompt 5 baseline:</strong> If you have the original approved JSON, open the <a href="./stage2-checks.html" target="_blank" rel="noopener">Stage 2 suite</a> and select it under Independent Prompt 5 comparison. Do not use the shipped catalog as its own baseline.</p>
+    </section>
+    <div id="fixtures" hidden></div>
+  </main>
+  <script type="module" src="./verification.js"></script>
+  <script type="module" src="./simulation-view.js"></script>
+</body>
+</html>

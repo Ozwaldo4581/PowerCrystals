@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Defensive responses, regeneration and scroll attacks</title>
+  <link rel="stylesheet" href="./verification.css">
+  <link rel="stylesheet" href="./combat-view.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Stage 5.2 · Defensive responses, regeneration and scroll attacks A–Q</h1>
+      <p>Deterministic scenarios exercise the production combat, equipment, settlement and battle presentation.</p>
+      <p id="summary" role="status">Not run — loading definitions…</p>
+      <ol id="results" type="A"></ol>
+    </header>
+    <section id="manual">
+      <h2>Manual Play</h2>
+      <p>At 1280×720, check that Fire Scroll is available at 60 C for eligible creatures but blocked for Skeleton Guard. Choices should stay hidden until both sides lock. In a scroll battle, confirm that terrain Health does not move on the scroll frame, even if the target is defeated. Look for immunity, reduction and regeneration messages when those abilities trigger. Skip, open the transcript, replay, then Continue and compare the board and event log; neither Health nor spending should be applied again.</p>
+      <p>Open the <a href="./verification.html">verification runner</a> and choose Run All Tests to include the earlier regression suites.</p>
+    </section>
+  </main>
+  <script type="module" src="./stage5-defense-checks.js"></script>
+</body>
+</html>

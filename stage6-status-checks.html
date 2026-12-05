@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Stage 6.2 movement status checks</title>
+  <link rel="stylesheet" href="./verification.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Stage 6.2 · Movement spells and the status clock</h1>
+      <p>Cases A–O cover distributions, replacement, expiry, route processing, cleanup and commitment. Case P covers Rival decisions on the public board.</p>
+      <p id="summary" role="status">Not run — loading fixtures…</p>
+      <ol id="results" type="A"></ol>
+    </header>
+    <section id="manual">
+      <h2>Manual Play at 1280×720 · Not run</h2>
+      <p>In ordinary Play, inspect a movement spell. Open Spells and verify both participants are selectable, the cost and deadline are shown, and no random result is revealed. Confirm a cast and check the affected participant’s status panel. Roll and check the source label; a fixed spell should disappear when the roll commits, while Sprint or Drag should remain. If the target already has a status, verify the old one is replaced and the log says so. Check that the public hands, turn controls and scrollable log remain usable with both statuses active, then restart and verify both slots are empty.</p>
+      <p>Use <a href="./verification.html">Run All Tests</a> for this and the earlier regression suites.</p>
+    </section>
+  </main>
+  <script type="module" src="./stage6-status-checks.js"></script>
+</body>
+</html>

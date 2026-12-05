@@ -1,0 +1,34 @@
+.summon-dialog {
+  --summon-accent: #5fd3f3;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+}
+.summon-dialog[data-participant='rival'] { --summon-accent: #e86a6a; }
+.summon-dialog[open] { display: grid; place-items: center; }
+.summon-dialog::backdrop { background: transparent; }
+.summon-shade { position: absolute; inset: 0; background: #070e19a6; }
+.summon-dialog:is([data-stage='landing'], [data-stage='impact']) .summon-shade { opacity: 0; }
+.summon-dialog[data-stage='impact'] .summon-card { visibility: hidden; }
+.summon-dialog .summon-card.hand-card {
+  width: min(360px, 48dvh, 90vw);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--summon-accent), 0 16px 46px #0009;
+  font-size: clamp(12px, 2.85dvh, 25px);
+  outline: none;
+}
+.summon-caption {
+  color: var(--summon-accent);
+  font: 700 .66em/1.2 'Oxanium', system-ui, sans-serif;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+.summon-source { visibility: hidden; }

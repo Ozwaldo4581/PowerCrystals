@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Stage 3 development checks</title>
+  <style>body { background: #141922; color: #edf2f9; font: 16px/1.6 system-ui; max-width: 850px; margin: 32px auto; padding: 0 20px; } .pass { color: #98e5aa; } .fail { color: #ff9e97; }</style>
+</head>
+<body>
+  <h1>Stage 3 · Increment 1 development checks</h1>
+  <p>Isolated fixtures run against the real rules, session and board renderer. This page is not loaded by ordinary Play.</p>
+  <p id="summary" role="status">Running…</p>
+  <ol id="results"></ol>
+  <p>Live check in ordinary Play at 1280×720 (no injected hands or rolls): check that the board, both hand panels, inspector and legal action buttons remain readable, including while a hand overflows. In View decks, switch between both decks and inspect Rat (0 crystals), Stone Wall (Attack 0) and Rival’s Rock (×2). Close the reference and check that hand and inspector names agree.</p>
+  <p>Land on a vacant ordinary space. Check that an item or Rival card cannot enable Summon. Select a marked creature, check the cost, then inspect the tile instead to cancel. Select the creature again and summon, checking name and stats on the tile and in the inspector and the new event-log message. Verify the token can later move without the creature. Restart mid-hop and verify the board is cleared and no old hop continues.</p>
+  <script type="module" src="./stage3-checks.js"></script>
+</body>
+</html>

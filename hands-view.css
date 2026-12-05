@@ -1,0 +1,29 @@
+#start-message { color: #f0b8aa; font-size: 24px; text-align: center; max-width: 900px; margin: 0; }
+#public-hands header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+#public-hands h3 { margin: 0; text-transform: uppercase; }
+.hand-count { color: #aebfd3; font-size: .92em; }
+.hand-cards { display: grid; grid-auto-flow: column; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(6px, .55vw, 11px); overflow-x: auto; padding: 3px; overscroll-behavior: contain; touch-action: pan-x; }
+.hand-cards.overflow-hand { grid-template-columns: repeat(7, minmax(76px, 1fr)); }
+.hand-card, .hand-empty { min-width: 0; aspect-ratio: 2 / 3; box-sizing: border-box; border-radius: 8px; }
+.hand-card { --card-accent: #929eaf; display: flex; flex-direction: column; align-items: stretch; gap: 3px; position: relative; padding: clamp(4px, .42vw, 8px); border: 1px solid var(--card-accent); border-top-width: 3px; background: linear-gradient(155deg, color-mix(in srgb, var(--card-accent) 34%, #1a2331), #171f2b 82%); color: #f3f6fa; cursor: pointer; font: 600 clamp(11px, 1vw, 19px)/1.08 'Rajdhani', system-ui, sans-serif; text-align: center; }
+.hand-item { --card-accent: #caa45c; }
+.hand-spell { --card-accent: #a68ad4; }
+.hand-name { display: grid; place-items: center; min-height: 2.16em; font-size: 1.08em; overflow-wrap: anywhere; }
+.hand-cost { color: #ffe198; font-weight: 700; }
+.hand-kind { color: #d3deeb; font-size: .94em; }
+.hand-slot { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.hand-slot > .hand-card { width: 100%; }
+.hand-select.deck-control { font-size: .8em; padding: 2px 3px; }
+.hand-art { position: relative; flex: 1 1 0; min-height: 16px; border: 1px solid #ffffff24; border-radius: 5px; background: #141c27; }
+.hand-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+.hand-slot .hand-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .88em; }
+.hand-effect { display: grid; place-items: center; min-height: 1.35em; }
+.hand-item .hand-effect, .hand-spell .hand-effect { font-size: .92em; }
+.overflow-hand .hand-card { gap: 2px; font-size: clamp(11px, .89vw, 17px); }
+.overflow-hand .hand-art { min-height: 12px; }
+.hand-empty { display: grid; place-items: center; border: 1px dashed #3a485d; background: #121a24; color: #566783; font-size: 1.45em; }
+.hand-card:hover { filter: brightness(1.18); }
+.hand-card[aria-pressed="true"] { border-color: #e8c46a; box-shadow: inset 0 0 0 1px #e8c46a; outline: 2px solid #e8c46a; outline-offset: 1px; }
+.hand-card:focus-visible { outline: 2px solid #5fd3f3; outline-offset: 1px; }
+.log-draw { color: #b1bed1; }
+.log-discard { color: #e8c46a; }

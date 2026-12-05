@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Deck editor checks</title>
+  <link rel="stylesheet" href="./verification.css">
+  <link rel="stylesheet" href="./deck-view.css">
+  <link rel="stylesheet" href="./hands-view.css">
+  <link rel="stylesheet" href="./card-viewer.css">
+  <link rel="stylesheet" href="./collection-view.css">
+  <link rel="stylesheet" href="./deck-editor.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Deck Editor</h1>
+      <p>Drives the shipped deck editor against an in-memory browser storage: creation, editing and renaming, validation, saving, canceling and persistence. It never touches the real saved profile.</p>
+      <p id="summary" role="status">Not run — loading fixtures…</p>
+      <ol id="results"></ol>
+    </header>
+    <section id="manual">
+      <h2>Live checklist</h2>
+      <p>At 1280×720 and 1920×1080: open Card Collection, select Create New Deck, add 50 cards, rename, then save. Refresh the page and confirm the deck is listed. Edit Starter Deck, remove a card and confirm Save is blocked with feedback. Edit a copy, then Cancel or press Esc and confirm nothing changed. Click card faces and deck rows to open the full card viewer. Both panels scroll internally while the modal keeps a fixed size.</p>
+    </section>
+  </main>
+  <script type="module" src="./deck-editor-checks.js"></script>
+</body>
+</html>

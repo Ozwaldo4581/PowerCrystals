@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Mandatory debt and healing checks</title>
+  <style>body { background:#141922; color:#edf2f9; font:16px/1.6 system-ui; max-width:900px; margin:32px auto; padding:0 20px } .pass { color:#98e5aa } .fail { color:#ff9e97 } a { color:#90d7ee }</style>
+</head>
+<body>
+  <h1>Stage 3 · Increment 4 development checks</h1>
+  <p>A–Q drive the shipped rules, session and selected production renderers with isolated fixtures. R is a separate manual check of the live board.</p>
+  <p id="summary" role="status">Loading definitions…</p>
+  <ol id="results" type="A"></ol>
+  <p>Full regression: also run the <a href="./stage1-checks.html">movement</a>, <a href="./stage2-checks.html">deck and draw</a>, <a href="./stage3-checks.html">summon</a>, <a href="./stage3-economy-checks.html">economy matrix</a> and <a href="./stage3-command-checks.html">territory commands</a> checks.</p>
+  <p id="manual">R manual checklist (1280×720, ordinary Play): when landing on enemy land with an unaffordable toll while holding land, choose Pay Toll and check the cash-paid and remaining-debt amounts; inspect the source and your marked lands; select a release and read the price, resulting debt and chain changes. Confirm once, verify excess cash and End Turn/eligible commands if settled, or another legal choice if still in debt. Check Restart during liquidation and the recovery log after bankruptcy. Use the keyboard to reach and scroll the preview and inspector.</p>
+  <script type="module" src="./stage3-debt-checks.js"></script>
+</body>
+</html>

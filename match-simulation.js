@@ -1,0 +1,142 @@
+// Development-only driver. The real session owns setup, Rival, timers, and all commitments.
+import { createSession } from './session.js';
+import { PHASES, canDiscard, checkSpell, checkSummon, checkInvasion, previewTerritoryCommand,
+  previewLiquidation, previewDebtShareSale, previewExchange, creatureNeighbors } from './rules.js';
+import { checkEquipment } from './equipment.js';
+import { SHARE_ELEMENTS, deriveShareMarket } from './shares.js';
+import { createMatchAudit, requireState } from './simulation-audit.js';
+
+const PLAYER = 'player';
+const MAX_OPERATIONS = 20000; // Diagnostic watchdog only; no synthetic match result on failure.
+export const FIRST_SIMULATION_SEED = 20270701;
+export const POLICY_LABEL = 'Seeded legal Player policy vs shipped Rival';
+
+function randomStream(seed) {
+  let x = seed >>> 0;
+  return () => {
+    x = (x + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(x ^ (x >>> 15), x | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function playerAction(s, game, cards, rng) {
+  const pick = values => values[Math.floor(rng() * values.length)];
+  const { hand, crystals, shares, position } = s.participants.player;
+  const run = (label, fn) => ({ label, fn });
+  if (s.combatResult) return run('acknowledge combat', () => game.continueCombat(s.combatResult));
+  const decision = s.equipmentDecision;
+  if (decision?.actor === PLAYER) {
+    const items = hand.filter(c => checkEquipment(s.participants.player, decision.battle[decision.role].cardId, c.instanceId, cards).ok);
+    const choice = items.length && rng() < .75 ? pick(items).instanceId : null;
+    return run('choose Player equipment or pass', () => game.chooseEquipment(decision, choice));
+  }
+  if (s.activeParticipant !== PLAYER) return;
+  if (s.pendingDiscard) {
+    const { drawId } = s.pendingDiscard;
+    const copy = pick(hand.filter(c => canDiscard(s, PLAYER, c.instanceId, drawId)));
+    return run('discard Player overflow', () => {
+      if (!copy) return false;
+      game.inspectCard(copy.instanceId);
+      return game.confirmDiscard(copy.instanceId, drawId);
+    });
+  }
+  if (s.phase === PHASES.SPELL) {
+    const choices = hand.flatMap(copy => {
+      const quote = checkSpell(s, PLAYER, copy.instanceId, cards);
+      return quote.ok ? quote.targets.map(t => [copy.instanceId, t.id]) : [];
+    });
+    return choices.length && rng() < .75 ? run('cast legal Player spell', () => game.confirmSpell(game.previewSpell(...pick(choices)))) :
+      run('pass Player spells', game.passSpell);
+  }
+  if (s.exchangeVisit?.actor === PLAYER) {
+    const visit = s.exchangeVisit;
+    const market = deriveShareMarket(s);
+    const trades = SHARE_ELEMENTS.flatMap(element => {
+      const quantity = Math.min(50, Math.floor((crystals - 100) / market[element].price));
+      return [{ kind: 'buy', element, quantity }, { kind: 'sell', element, quantity: shares[element] }];
+    }).filter(trade => trade.quantity > 0 && previewExchange(s, PLAYER, visit, trade).ok);
+    const choices = trades.filter(t => t.kind === (crystals < 100 ? 'sell' : 'buy'));
+    const trade = choices.length && rng() < .8 ? pick(choices) : null;
+    return run('resolve Player Exchange', () => game.tradeAtExchange(visit, trade));
+  }
+  if (s.phase === PHASES.MOVE && !s.movement && !s.hasRolled) return run('roll Player die', game.roll);
+  if (s.phase === PHASES.LANDING_DECISION) {
+    const invaders = hand.filter(c => checkInvasion(s, PLAYER, c.instanceId, cards).ok);
+    return invaders.length && rng() < .72 ? run('commit Player landing invasion', () => game.confirmInvasion(game.previewInvasion(pick(invaders).instanceId))) :
+      run('pay Player landing toll', () => game.payToll(s.lastLanding));
+  }
+  if (s.phase === PHASES.PENDING_DEBT && s.tollObligation?.debtor === PLAYER) {
+    const market = deriveShareMarket(s);
+    const sharesToSell = SHARE_ELEMENTS.map(element => [element,
+      Math.min(shares[element], Math.ceil(s.tollObligation.remaining / market[element].price))]);
+    const sale = sharesToSell.find(([element, quantity]) => previewDebtShareSale(s, PLAYER, element, quantity).ok);
+    const release = Object.keys(s.territories).map(Number).find(id => previewLiquidation(s, PLAYER, id).ok);
+    return run('resolve Player liquidation', () => sale ? game.confirmRelease(game.previewDebtShareSale(...sale)) :
+      release !== undefined && game.confirmRelease(game.previewRelease(release)));
+  }
+  if (s.phase !== PHASES.LANDING || s.movement) return;
+  if (!s.boardActionUsed) {
+    const summon = pick(hand.filter(c => checkSummon(s, PLAYER, c.instanceId, cards).ok));
+    if (summon) return run('summon Player creature', () => {
+      game.inspectCard(summon.instanceId);
+      return game.summon(summon.instanceId, position);
+    });
+    const commands = s.commandSpaces.flatMap(spaceId => [{ kind: 'improve', spaceId, target: s.territories[spaceId].level + 1 },
+      ...creatureNeighbors(spaceId).flatMap(target => ['move', 'activate'].map(kind => ({ kind, spaceId, target })))])
+      .filter(command => previewTerritoryCommand(s, PLAYER, command, cards).ok);
+    const command = commands.length && rng() < .8 ? pick(commands) : null;
+    if (command) return run(`Player ${command.kind} command`, () => {
+      game.inspect(command.spaceId);
+      return game.confirmCommand(game.previewCommand(command));
+    });
+  }
+  return run('end Player turn', game.end);
+}
+
+// Yield to the browser regularly without changing the order of engine callbacks.
+export function* simulateMatch(seed, { cardsById, decksById }) {
+  const audit = createMatchAudit(cardsById), queue = [], recent = [];
+  const policyRng = randomStream(seed ^ 0x3c6ef372);
+  let state, operations = 0, action = 'start match';
+  const game = createSession({ cardsById, decksById, rng: randomStream(seed), shuffleRng: randomStream(seed ^ 0x9e3779b9),
+    schedule: fn => queue.push(fn), render(s) { state = s; audit.observe(s); } });
+  try {
+    game.start();
+    while (!state.matchResult) {
+      action = 'select next action';
+      requireState(++operations <= MAX_OPERATIONS, `Watchdog: exceeded ${MAX_OPERATIONS} operations without a result`);
+      // A human input is offered only after queued engine work has caught up.
+      // This avoids treating an intermediate render as an invitation to act.
+      if (queue.length) {
+        action = 'queued engine callback';
+        queue.shift()();
+      } else {
+        const next = playerAction(state, game, cardsById, policyRng);
+        requireState(next, 'Stall: no queued engine work and no eligible Player decision');
+        action = next.label;
+        requireState(next.fn(), `Stall: engine rejected ${action}`);
+      }
+      recent.push(action);
+      if (recent.length > 8) recent.shift();
+      audit.observe(state);
+      if (operations % 24 === 0) yield { round: state.round, operations };
+    }
+    const final = state.matchResult;
+    action = 'drain queued callbacks and reject actions after result';
+    const snapshot = JSON.stringify(state);
+    while (queue.length) {
+      requireState(++operations <= MAX_OPERATIONS, 'Watchdog: post-result callbacks did not drain');
+      queue.shift()();
+    }
+    requireState(!game.roll() && !game.end() && !game.requestConcession() && JSON.stringify(state) === snapshot,
+      'Completed match accepted another action or changed after the result');
+    return { seed, winner: final.winner, reason: final.reason, finalRound: final.finalRound,
+      completedRounds: audit.completedRounds, power: [final.participants.player.totalPower, final.participants.rival.totalPower],
+      stats: audit.stats, operations, failure: null };
+  } catch (error) {
+    return { seed, operations, stats: audit.stats, failure: `${error.message}\nStep: ${action} · Round ${state?.round ?? '—'} · ${state?.activeParticipant ?? 'no actor'} · ${state?.phase ?? 'no phase'} · queued ${queue.length}`,
+      trace: [...recent, ...state?.log.slice(-10).map(e => `R${e.round} ${e.text}`) ?? []] };
+  } finally { game.stop(); }
+}

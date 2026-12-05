@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals · Rival evaluator checks</title><link rel="stylesheet" href="./verification.css">
+</head>
+<body><main>
+  <h1>Rival evaluator checks</h1>
+  <p><a href="./verification.html">Verification runner</a> · <a href="./index.html">Play</a></p>
+  <p id="summary">Loading fixtures…</p><ol id="results"></ol>
+  <h2 id="manual">1280×720 Play checklist</h2>
+  <ol>
+    <li>Play with Fast Rival off. Check that the Rival takes one board action at most and hands the turn back after movement, trade or settlement.</li>
+    <li>Enable Fast Rival; confirm movement accelerates without changing the dice, payments, or player controls.</li>
+    <li>When Rival invades a human territory, wait at the equipment prompt: nothing should select an item for you. Choose equipment or Pass. Wait on the completed result with the transcript closed: the result should stay open and Rival should not advance until you click Continue. Repeat with Fast Rival on.</li>
+    <li>Restart during a Rival move or battle. Verify the old turn or result cannot advance the new match.</li>
+  </ol>
+  <script type="module" src="./rival-checks.js"></script>
+</main></body></html>

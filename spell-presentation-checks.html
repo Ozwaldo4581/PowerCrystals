@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Spell presentation checks</title>
+  <link rel="stylesheet" href="./verification.css">
+  <link rel="stylesheet" href="./hands-view.css">
+  <link rel="stylesheet" href="./card-viewer.css">
+  <link rel="stylesheet" href="./summon-view.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Spell cast presentation</h1>
+      <p>Controlled playback for all eight foundation spells with both casters. Fixtures seed cards directly because the fixed Rival deck does not contain every spell.</p>
+      <p id="summary" role="status">Not run — loading fixtures…</p>
+      <ol id="results"></ol>
+    </header>
+    <section id="manual">
+      <h2>Live Play checklist</h2>
+      <p>At 1280×720 and 1920×1080, choose a spell and target, then confirm. Check that the picker closes, the full card is centered and readable over the dimmed board, and the correct target pulses as the effect appears. Escape and board input should not interrupt playback. Check that Shatter returns to Spell controls and other spells proceed to Roll.</p>
+      <p>Watch a Rival cast while the Player hand is displayed. Check the panel origin, target and hand selection, then repeat with Fast Rival and reduced motion. Use the <a href="./verification.html">full regression runner</a> for the deterministic checks.</p>
+    </section>
+  </main>
+  <script type="module" src="./spell-presentation-checks.js"></script>
+</body>
+</html>

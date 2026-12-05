@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Card Collection checks</title>
+  <link rel="stylesheet" href="./verification.css">
+  <link rel="stylesheet" href="./deck-view.css">
+  <link rel="stylesheet" href="./hands-view.css">
+  <link rel="stylesheet" href="./card-viewer.css">
+  <link rel="stylesheet" href="./collection-view.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Card Collection</h1>
+      <p>Checks the shipped Card Collection modal against in-memory profiles. A final check opens it from the real title screen and compares it with the saved browser-local profile without modifying that profile.</p>
+      <p id="summary" role="status">Not run — loading fixtures…</p>
+      <ol id="results"></ol>
+    </header>
+    <section id="manual">
+      <h2>Live checklist</h2>
+      <p>At 1280×720 and 1920×1080, open Card Collection from the title, Match Menu, How to Play and a match result. The modal should keep a fixed size, with the card grid and Saved Decks scrolling internally. Check filters, quantity badges, the enlarged viewer and arrow-key browsing. Edit and Create New Deck open the Deck Editor (see the deck editor suite).</p>
+    </section>
+  </main>
+  <script type="module" src="./collection-checks.js"></script>
+</body>
+</html>

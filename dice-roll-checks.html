@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Dice roll checks</title>
+  <link rel="stylesheet" href="./verification.css">
+  <link rel="stylesheet" href="./dice-roll-view.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Dice roll presentation</h1>
+      <p>Runs the production session and dice dialog with controlled rolls and timers.</p>
+      <p id="summary" role="status">Not run — loading fixtures…</p>
+      <ol id="results"></ol>
+    </header>
+    <section id="manual">
+      <h2>Live Play checklist</h2>
+      <p>At 1280×720 and 1920×1080, check that Player and Rival rolls open centered, equally sized navy dialogs with the right accent and spell copy. With a roll in flight, try clicking the board and pressing Tab and Escape: the board should stay inert. Check that the final number pulses before the dialog closes and the piece moves.</p>
+      <p>Repeat with Fast Rival on (Rival only should speed up), then with your system or browser set to reduced motion (both should show a static result). Use <a href="./verification.html">Run All Tests</a> for the full regression runner.</p>
+    </section>
+  </main>
+  <script type="module" src="./dice-roll-checks.js"></script>
+</body>
+</html>

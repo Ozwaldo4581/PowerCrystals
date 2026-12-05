@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Match Layout Checks</title>
+  <link rel="stylesheet" href="./verification.css">
+  <style>iframe { position: fixed; top: 0; left: -10000px; border: 0; }</style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Landscape match layout</h1>
+      <p>Runs the live interface at 1280×720 and 1920×1080 with a fixed opening roll.</p>
+      <p id="summary" role="status">Loading match fixtures…</p>
+      <ol id="results"></ol>
+    </header>
+    <section>
+      <h2>Live acceptance</h2>
+      <ol>
+        <li>At each size, compare the Spell phase with the approved layout: the crystal sits above the gold title, with a centered Turn Controls panel below. All five rows, the prompt, and both spell buttons should fit without scrolling. Longer prompts may wrap and grow the panel without moving the board or sidebar.</li>
+        <li>Select vacant, owned, and command-ready land, Exchange, and cards of each type. Selection alone should not move the board, Turn Controls, participant panels, Inspector, or hand. Scroll the Inspector if its content exceeds its space.</li>
+        <li>Switch to Rival’s hand, open Player Details, and close with Close or Escape. Rival’s hand and the Inspector selection should persist. Try opening Details during movement and on a pending summon, overflow discard, or mandatory liquidation; close and finish the original decision.</li>
+        <li>Advance through draw, spell, movement, landing, combat, and debt. Compare the first six card slots with and without a seventh overflow card. Make sure item/spell Select, Confirm discard, and Sell Assets controls remain reachable.</li>
+      </ol>
+      <p><a href="./index.html">Play Match</a> · <a href="./inspection-checks.html">Card viewer checks</a> · <a href="./verification.html">Regression suites</a></p>
+    </section>
+  </main>
+  <script type="module" src="./layout-checks.js"></script>
+</body>
+</html>

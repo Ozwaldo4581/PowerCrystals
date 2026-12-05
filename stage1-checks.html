@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Stage 1 development checks</title>
+  <style>body { background: #141922; color: #edf2f9; font: 16px/1.6 system-ui; max-width: 850px; margin: 32px auto; padding: 0 20px; } .pass {color:#98e5aa} .fail {color:#ff9e97}</style>
+</head>
+<body>
+  <h1>Stage 1 development checks</h1>
+  <p>Deterministic rules, session scheduling and DOM rendering. This page is not part of ordinary Play.</p>
+  <p id="summary" role="status">Running…</p>
+  <ol id="results"></ol>
+  <p>Manual: open the normal game at 1280×720, click Play, inspect Base for two crystals, finish several turns, then scroll the log and click a territory. Verify the board and controls stay put and the older log entries remain in view.</p>
+  <script type="module" src="./stage1-checks.js"></script>
+</body>
+</html>

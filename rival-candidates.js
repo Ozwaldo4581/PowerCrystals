@@ -1,0 +1,90 @@
+import { canDiscard, canEndTurn, canUseSpellPhase, checkSpell, previewSpell, checkSummon, checkInvasion,
+  getLandingDecision, checkCommandSite, previewTerritoryCommand, creatureNeighbors, previewLiquidation,
+  canTradeAtExchange, previewExchange, previewDebtShareSale } from './rules.js';
+import { checkEquipment } from './equipment.js';
+import { SHARE_ELEMENTS, MAX_SHARE_PURCHASE } from './shares.js';
+
+export const R = 'rival', P = 'player';
+
+export function loadouts(participant, fighter, cards, unique = false) {
+  const options = [null], seen = new Set();
+  for (const { instanceId, cardId } of participant.hand) {
+    if (unique && seen.has(cardId)) continue;
+    const check = checkEquipment(participant, fighter.cardId, instanceId, cards);
+    if (check.ok) { options.push(check.equipment); seen.add(cardId); }
+  }
+  return options;
+}
+
+// The same check/preview entry points used by the human UI. Optional actions
+// start with Pass (or mandatory toll), which also wins ties.
+export function* candidates(s, kind, cards, { economy, reserve }) {
+  const r = s.participants[R];
+  if (kind === 'discard') {
+    const drawId = s.pendingDiscard?.drawId;
+    for (const copy of r.hand) if (canDiscard(s, R, copy.instanceId, drawId)) yield { type: kind, ...copy };
+  } else if (kind === 'spell' && canUseSpellPhase(s, R)) {
+    yield { type: 'pass' };
+    for (const { instanceId } of r.hand) {
+      const spell = checkSpell(s, R, instanceId, cards);
+      if (!spell.ok) continue;
+      for (const { id: targetId } of spell.targets) {
+        const quote = previewSpell(s, R, instanceId, targetId, cards);
+        if (quote.ok) yield { type: kind, instanceId, targetId, quote };
+      }
+    }
+  } else if (kind === 'landing') {
+    const decision = getLandingDecision(s, R);
+    if (!decision.ok) return;
+    yield { type: 'toll', toll: decision.toll };
+    for (const { instanceId } of r.hand) {
+      const check = checkInvasion(s, R, instanceId, cards);
+      if (check.ok) yield { type: 'invade', instanceId, battle: check.encounter };
+    }
+  } else if (kind === 'board' && canEndTurn(s, R)) {
+    yield { type: 'pass' };
+    if (s.boardActionUsed) return;
+    for (const { instanceId } of r.hand) if (checkSummon(s, R, instanceId, cards).ok) yield { type: 'summon', instanceId };
+    for (const spaceId of s.commandSpaces) {
+      const site = checkCommandSite(s, R, spaceId);
+      if (!site.ok) continue;
+      const commands = [];
+      for (let target = site.territory.level + 1; target <= 5; target++) commands.push({ kind: 'improve', spaceId, target });
+      for (const target of SHARE_ELEMENTS) commands.push({ kind: 'terrain', spaceId, target });
+      for (const copy of r.hand) if (cards[copy.cardId]?.kind === 'creature') commands.push({ kind: 'exchange', spaceId, target: copy.instanceId });
+      for (const target of creatureNeighbors(spaceId)) for (const kind of ['move', 'activate']) commands.push({ kind, spaceId, target });
+      for (const command of commands) {
+        const quote = previewTerritoryCommand(s, R, command, cards);
+        if (quote.ok) yield { type: 'command', command, quote };
+      }
+    }
+  } else if (kind === 'exchange' && canTradeAtExchange(s, R, s.exchangeVisit)) {
+    yield { type: 'pass' };
+    for (const element of SHARE_ELEMENTS) {
+      const { price } = economy.market[element], own = r.shares[element], opp = s.participants[P].shares[element];
+      const max = Math.min(MAX_SHARE_PURCHASE, Math.floor(r.crystals / price));
+      for (let quantity = 1; quantity <= max; quantity++) {
+        const trade = { kind: 'buy', element, quantity };
+        const quote = previewExchange(s, R, s.exchangeVisit, trade);
+        if (quote.ok) yield { type: kind, trade, quote };
+      }
+      // Bounded sale breakpoints: reserve, lead preservation/loss, and endpoints.
+      const need = (reserve - r.crystals) / price;
+      for (const quantity of new Set([1, own, own - opp - 1, own - opp, Math.floor(need), Math.ceil(need)])) {
+        const trade = { kind: 'sell', element, quantity };
+        const quote = previewExchange(s, R, s.exchangeVisit, trade);
+        if (quote.ok) yield { type: kind, trade, quote };
+      }
+    }
+  } else if (kind === 'debt' && s.tollObligation?.debtor === R) {
+    for (const spaceId of Object.keys(s.territories).map(Number)) {
+      const quote = previewLiquidation(s, R, spaceId);
+      if (quote.ok) yield { type: kind, quote };
+    }
+    for (const element of SHARE_ELEMENTS) {
+      const quantity = Math.min(r.shares[element], Math.ceil(s.tollObligation.remaining / economy.market[element].price));
+      const quote = previewDebtShareSale(s, R, element, quantity);
+      if (quote.ok) yield { type: kind, quote };
+    }
+  }
+}

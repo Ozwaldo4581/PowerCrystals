@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power Crystals — Victory reward checks</title>
+  <link rel="stylesheet" href="./verification.css">
+  <link rel="stylesheet" href="./deck-view.css">
+  <link rel="stylesheet" href="./hands-view.css">
+  <link rel="stylesheet" href="./card-viewer.css">
+  <link rel="stylesheet" href="./collection-view.css">
+  <link rel="stylesheet" href="./deck-editor.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">POWER CRYSTALS / DEVELOPMENT CHECKS</p>
+      <h1>Victory Rewards</h1>
+      <p>Checks reward eligibility, uniform nine-card packs, duplicate accumulation, persistence, exactly-once grants per match ID and the Victory Rewards modal. Uses in-memory storage only.</p>
+      <p id="summary" role="status">Not run — loading fixtures…</p>
+      <ol id="results"></ol>
+    </header>
+    <section id="manual">
+      <h2>Live checklist</h2>
+      <p>Win a match: Victory Rewards shows nine cards, then Continue opens the result options. Refresh the page and confirm the owned quantities in Card Collection rose by exactly nine and stay there. Lose, draw or concede and confirm that no rewards are given.</p>
+    </section>
+  </main>
+  <script type="module" src="./reward-checks.js"></script>
+</body>
+</html>

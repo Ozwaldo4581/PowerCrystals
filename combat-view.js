@@ -1,0 +1,398 @@
+import { cardNode as node } from './card-detail.js';
+import { checkInvasion, getLandingDecision } from './rules.js';
+import { ABILITY, hasAbility, INITIATIVE, INVASION, combatEffectText } from './combat.js';
+import { checkEquipment } from './equipment.js';
+
+const initiativeName = rank => rank === INITIATIVE.FIRST ? 'First strike (+1)' :
+  rank === INITIATIVE.LAST ? 'Last strike (−1)' : 'Ordinary (0)';
+const equipmentEffects = item => item.assist ? `Combat ATK +${item.attack} · Temporary HP +${item.health}` :
+  [item.attack && `Combat ATK +${item.attack}`,
+  item.health && `Temporary HP +${item.health}`, item.firstStrike && 'First strike',
+  item.scrollAttack != null && `Scroll ${item.scrollAttack} (×1.5 vs ${item.scrollCriticalAffinities.join(' or ')}) · Ignores terrain HP`].filter(Boolean).join(' · ');
+const abilityLabels = [
+  [ABILITY.PHYSICAL_IMMUNITY, 'Physical immunity vs attackers with Max HP ≤ 30'],
+  [ABILITY.PHYSICAL_REDUCTION, 'Incoming physical damage halved (round down)'],
+  [ABILITY.REGENERATES, 'Regenerates persistent HP after combat if alive'],
+  [ABILITY.CREATURE_ASSIST, 'Creature assist: a creature can fill the equipment slot'],
+];
+
+const outcomeTitle = { captured: 'Territory Captured', retreat: 'Defender Holds', defended: 'Invader Defeated', vacant: 'Both Defeated' };
+const roles = ['invader', 'defender'];
+const roleName = role => role === 'invader' ? 'Invader' : 'Defender';
+const eventTitle = { equipment_reveal: 'Equipment Reveal', prepare: 'Combat Stats Prepared', survival: 'Survival Result',
+  regeneration: 'Regeneration', settlement: 'Territory Settlement', landing_toll: 'Landing Toll' };
+
+function battleLocation(battle) {
+  const destination = `Space ${battle.spaceId} · ${battle.terrain} · Level ${battle.level}`;
+  if (battle.kind !== INVASION.MOVEMENT) return destination;
+  const source = battle.activationCost ? `Activated movement invasion · ${battle.activationCost} C paid` : 'Movement invasion';
+  return `${source} · Space ${battle.originId} → ${destination}`;
+}
+
+export function createCombatView(dialog, session, cardsById, {
+  schedule = setTimeout, cancel = clearTimeout, reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+  fastRival = () => false, sfx = () => {},
+} = {}) {
+  // Combat audio: voiced once per battle, in sync with presentation frames. Replays,
+  // result review and manual dismissal stay silent.
+  const voiced = new WeakSet();
+  let wasCombat = false;
+  const hasEquipment = fighters => roles.some(role => fighters[role]?.equipment);
+  function strikeCues(event, run) {
+    sfx(event.damageType === 'scroll' ? 'combat_scroll' : event.criticalHit ? 'combat_critical' : 'combat_attack');
+    const follow = event.defeated ? 'card_destroy' : event.immunity || event.reduction ? 'combat_block' :
+      event.dealt > 0 ? 'combat_damage' : null;
+    if (follow) schedule(() => { if (playback === run) sfx(follow); }, 200);
+  }
+  function settlementCue(outcome) {
+    sfx(outcome === 'captured' ? 'territory_claim' : outcome === 'vacant' ? 'territory_loss' : 'combat_defend');
+  }
+  function eventCue(event, run) {
+    switch (event.type) {
+      case 'equipment_reveal': if (hasEquipment(event.fighters)) sfx('equipment_reveal'); break;
+      case 'strike': strikeCues(event, run); break;
+      case 'regeneration': sfx('combat_regenerate'); break;
+      case 'settlement': settlementCue(event.outcome); break;
+      case 'landing_toll': if (event.paid > 0 || event.amount > 0) sfx('crystal_loss'); break;
+    }
+  }
+  // Reduced-motion / fast Rival: no frames, so voice only the decisive moments.
+  function summaryCues(record) {
+    const settlement = record.events.find(event => event.type === 'settlement');
+    const destroyed = record.events.some(event => event.type === 'strike' && event.defeated);
+    if (destroyed) sfx('card_destroy');
+    if (settlement) schedule(() => settlementCue(settlement.outcome), destroyed ? 260 : 0);
+  }
+  const title = dialog.querySelector('#combat-title');
+  const body = dialog.querySelector('.combat-body');
+  const controls = dialog.querySelector('.combat-controls');
+  let current = null;
+  let cancelPreview = null;
+  const cardName = id => cardsById[id]?.name ?? id;
+  const actorName = id => id === 'player' ? 'Player' : 'Rival';
+
+  function button(label, action, primary = false) {
+    const el = node('button', label, `deck-control${primary ? ' combat-primary' : ''}`);
+    el.type = 'button';
+    el.onclick = action;
+    controls.append(el);
+    return el;
+  }
+
+  function screen(heading) {
+    title.textContent = heading;
+    body.replaceChildren();
+    controls.replaceChildren();
+    cancelPreview = null;
+  }
+
+  function healthBar(label, kind, value, max, text) {
+    const row = node('div', undefined, `combat-pool ${kind}`);
+    const header = node('div', undefined, 'combat-pool-label');
+    header.append(node('span', label), node('strong', text));
+    const bar = node('progress');
+    bar.max = Math.max(1, max);
+    bar.value = value;
+    bar.setAttribute('aria-hidden', 'true');
+    row.append(header, bar);
+    return row;
+  }
+
+  function fighterCard(role, fighter, { revealed, prepared, health, hit }) {
+    const card = node('article', undefined, `combat-fighter ${role}${hit ? ' combat-hit' : ''}`);
+    const identity = node('header', undefined, 'combat-identity');
+    const portrait = node('div', undefined, 'combat-portrait');
+    portrait.dataset.affinity = fighter.affinity;
+    portrait.setAttribute('aria-hidden', 'true');
+    // One reusable crest, tinted by affinity. No individual character art.
+    portrait.innerHTML = '<svg viewBox="0 0 48 48" focusable="false"><path d="M24 2 43 13v21L24 46 5 34V13Z" fill="none" stroke="currentColor" opacity=".45"/><path d="m12 12 7 5h10l7-5-2 17-5 7H19l-5-7Z" fill="currentColor"/><path d="m17 23 5 2-4 2zm14 0-5 2 4 2z" fill="#172334"/><path d="m24 28 3 4h-6Z" fill="#172334"/></svg>';
+    const name = node('div');
+    name.append(node('span', `${roleName(role)} · ${actorName(fighter.controller)}`, 'combat-tag'),
+      node('h3', cardName(fighter.cardId)), node('span', `${fighter.affinity} affinity`, 'combat-affinity'));
+    identity.append(portrait, name);
+    card.append(identity);
+    const item = revealed ? fighter.equipment : null;
+    const stats = node('dl', undefined, 'combat-stats');
+    const strikeStat = prepared && item?.scrollAttack != null ? ['Base scroll damage', item.scrollAttack] :
+      ['Combat ATK', prepared ? fighter.combatAttack : '—'];
+    for (const [label, value] of [['Permanent ATK', fighter.permanentAttack], ['Adjacency ATK', `+${fighter.adjacencyAttack}`],
+      ['Terrain HP bonus', `+${fighter.terrainBonusHealth}`], strikeStat]) {
+      const stat = node('div');
+      stat.append(node('dt', label), node('dd', value));
+      stats.append(stat);
+    }
+    const itemId = item?.cardId ?? item?.instance?.cardId;
+    card.append(stats, node('p', revealed ? (item ? `${item.assist ? 'Creature assist: ' : ''}${cardName(itemId)} · ${item.cost} C · ${equipmentEffects(item)}` : 'Equipment: Pass · 0 C') : 'Equipment: Not revealed', 'combat-loadout'));
+    if (prepared) {
+      const sources = [fighter.intrinsicFirstStrike && cardName(fighter.cardId), item?.firstStrike && cardName(itemId)].filter(Boolean);
+      const rank = `Initiative: ${initiativeName(fighter.initiative)}${sources.length ? ` · ${sources.join(' + ')}` : ''}`;
+      card.append(node('p', rank, 'combat-modifiers'));
+      if (fighter.intrinsicAttack) card.append(node('p', `Invasion bonus: +${fighter.intrinsicAttack} combat ATK`, 'combat-modifiers'));
+    }
+    for (const [ability, label] of abilityLabels) {
+      if (hasAbility(fighter.cardId, ability)) card.append(node('p', label, 'combat-modifiers'));
+    }
+    const persistent = health?.exposedBaseHealth ?? fighter.permanentCurrentHealth;
+    const temporary = prepared ? (health?.temporaryBonusHealth ?? fighter.temporaryBonusHealth) : 0;
+    const terrain = health?.terrainBonusHealth ?? fighter.terrainBonusHealth;
+    const pools = node('div', undefined, 'combat-pools');
+    pools.append(healthBar('Persistent Health', 'persistent', persistent, fighter.permanentMaxHealth, `${persistent} / ${fighter.permanentMaxHealth}`),
+      healthBar(item?.assist ? 'Assist Health' : 'Equipment Health', 'temporary', temporary, fighter.temporaryBonusHealth ?? 0, prepared ? temporary : '—'),
+      healthBar('Terrain Health', 'terrain', terrain, fighter.terrainBonusHealth, terrain));
+    card.append(pools);
+    if (health?.alive === false) {
+      card.classList.add('combat-defeated');
+      name.append(node('span', ' · Defeated', 'combat-affinity'));
+    }
+    return card;
+  }
+
+  function matchup(fighters, { revealed = false, prepared = revealed, health, target } = {}) {
+    const row = node('div', undefined, 'combat-matchup');
+    for (const role of roles) row.append(fighterCard(role, fighters[role], { revealed, prepared, health: health?.[role], hit: target === role }));
+    body.append(row);
+  }
+
+  function showDecision(state, decision) {
+    screen('Enemy territory');
+    const { territory, owner, landing, toll } = decision;
+    const def = territory.creature, id = def.instance.cardId;
+    body.append(node('p', `Space ${landing.spaceId} · ${territory.element} · Level ${territory.level} · ${actorName(owner)} owns this land`, 'combat-context'),
+      node('p', `${cardName(id)} · ${cardsById[id]?.element ?? 'Neutral'} · Permanent ATK ${def.attack} · HP ${def.health}/${def.maxHealth}`),
+      node('p', `Current toll: ${toll} crystals. Paying it does not use your board action.`));
+    const label = node('label', 'Invading creature');
+    const picker = node('select', undefined, 'deck-control');
+    picker.add(new Option('Choose a creature…', ''));
+    const choices = state.participants.player.hand.map(copy => ({ copy, quote: checkInvasion(state, 'player', copy.instanceId, cardsById) }));
+    const legal = choices.filter(({ quote }) => quote.ok);
+    for (const { copy, quote } of choices) {
+      if (cardsById[copy.cardId]?.kind !== 'creature') continue;
+      const option = new Option(`${cardName(copy.cardId)} · ${quote.ok ? `${quote.encounter.cost} C` : quote.reason}`, copy.instanceId);
+      option.disabled = !quote.ok;
+      picker.add(option);
+    }
+    label.append(picker);
+    body.append(label);
+    if (!legal.length) {
+      picker.disabled = true;
+      const reasons = [...new Set(choices.filter(({ copy }) => cardsById[copy.cardId]?.kind === 'creature').map(({ quote }) => quote.reason))];
+      body.append(node('p', `Invasion unavailable: ${reasons.length ? reasons.join(' ') : 'No creature cards in your hand.'}`, 'combat-notice'));
+    }
+    button(`Pay Toll · ${toll} C`, () => session.payToll(landing));
+    const invade = button('Invade', () => {
+      const quote = session.previewInvasion(picker.value);
+      if (quote.ok) showPreview(state, decision, quote);
+    }, true);
+    invade.disabled = true;
+    picker.onchange = () => { invade.disabled = !picker.value; };
+    return legal.length ? picker : controls.children[1];
+  }
+
+  function showPreview(state, decision, quote) {
+    screen('Confirm invasion');
+    const { encounter } = quote;
+    body.append(node('p', `Space ${encounter.spaceId} · ${encounter.terrain} · Level ${encounter.level} · Deployment cost ${encounter.cost} crystals`, 'combat-context'));
+    matchup(encounter);
+    body.append(node('p', `This uses your board action. Both sides choose equipment after you commit. If ${actorName(decision.owner)} holds the territory, you still owe the landing toll.`, 'combat-notice'));
+    cancelPreview = () => { session.cancelInvasion(); showDecision(state, decision)?.focus(); };
+    button('Cancel', cancelPreview).focus();
+    button(`Confirm invasion · ${encounter.cost} C`, () => {
+      if (!session.confirmInvasion(quote)) showDecision(state, decision)?.focus();
+    }, true);
+  }
+
+  function showEquipment(state, decision) {
+    const { battle, role, actor } = decision;
+    const human = actor === 'player';
+    screen(human ? (role === 'defender' ? 'Defend your territory' : 'Equip your invader') : 'Rival is choosing equipment…');
+    body.append(node('p', battleLocation(battle), 'combat-context'));
+    matchup(battle);
+    body.append(node('p', 'Both choices stay hidden until both sides commit. No second choice is allowed.', 'combat-notice'));
+    if (!human) return null;
+
+    const player = state.participants.player;
+    body.append(node('h3', `Your private choice · ${player.crystals} C available`, 'equipment-heading'));
+    if (hasAbility(battle[role].cardId, ABILITY.CREATURE_ASSIST)) {
+      body.append(node('p', 'Choose one item, one creature assist, or Pass. A support adds its printed Attack and Max Health, not its abilities.', 'combat-notice'));
+    }
+    if (!player.hand.length) body.append(node('p', 'Your hand is empty. Choose Pass to continue.'));
+    const grid = node('div', undefined, 'equipment-grid');
+    const feedback = node('p', '', 'combat-notice');
+    feedback.setAttribute('role', 'status');
+    const commit = itemId => {
+      if (!session.chooseEquipment(decision, itemId)) feedback.textContent = 'This choice is no longer available.';
+    };
+    player.hand.forEach((copy, index) => {
+      const card = cardsById[copy.cardId];
+      const legal = checkEquipment(player, battle[role].cardId, copy.instanceId, cardsById);
+      const entry = node('article', undefined, 'equipment-option');
+      const details = node('details');
+      const benefit = legal.equipment;
+      const category = benefit?.assist ? 'Creature assist' : (card.itemType ?? (card.kind === 'creature' ? 'Creature' : 'Spell'));
+      details.append(node('summary', `${card.name} · ${category} · ${card.costCrystals} C`),
+        node('p', `Hand slot ${index + 1} · ${card.printedText || 'No printed ability.'}`));
+      if (card.kind === 'creature') details.append(node('p', `${card.element} · ATK ${card.attack} · HP ${card.health}/${card.maxHealth} · Forbidden equipment: ${card.forbiddenEquipment.join(', ') || 'None'}`));
+      const use = node('button', benefit?.assist ? `Assist with ${card.name}` : `Equip ${card.name}`, 'deck-control');
+      use.type = 'button';
+      use.disabled = !legal.ok;
+      use.onclick = () => commit(copy.instanceId);
+      const effect = benefit ? equipmentEffects(benefit) : legal.reason;
+      entry.append(details, node('p', effect, legal.ok ? 'equipment-benefit' : 'combat-notice'));
+      if (legal.ok) entry.append(use);
+      grid.append(entry);
+    });
+    body.append(grid, feedback);
+    return button('Pass · 0 C', () => commit(null), true);
+  }
+
+  let playback = 0, timer;
+  function stopPlayback() {
+    playback++;
+    if (timer !== undefined) cancel(timer);
+    timer = undefined;
+  }
+
+  function settlementText(event) {
+    const occupant = event.occupant;
+    return `Level ${event.level} · ${event.terrain} · Final occupant: ${occupant ?
+      `${cardName(occupant.cardId)} (${actorName(event.owner)}) at ${occupant.health}/${occupant.maxHealth} persistent Health` : 'None — territory is vacant'}.`;
+  }
+
+  function tollText(event) {
+    if (!event) return 'No landing toll.';
+    const detail = event.status === 'pending' ? `${event.paid} C paid; ${event.remaining} C still owed. Liquidation required.` :
+      event.status === 'bankruptcy' ? `${event.paid} C paid; ${event.forgiven} C forgiven. Bankruptcy recovery at Base.` : 'Paid in full.';
+    return `Landing toll: ${event.amount} C. ${detail}`;
+  }
+
+  function eventHeading(event) {
+    return event.type === 'strike' ? `${roleName(event.role)} ${event.damageType === 'scroll' ? 'Scroll' : 'Physical'} Strike` : eventTitle[event.type];
+  }
+
+  function eventText(event, record) {
+    const { fighters } = record;
+    switch (event.type) {
+      case 'equipment_reveal': {
+        const assists = roles.flatMap(role => {
+          const item = fighters[role].equipment;
+          return item?.assist ? [`${roleName(role)} assist: ${cardName(item.cardId)} (${equipmentEffects(item)}).`] : [];
+        });
+        return ['Both equipment choices are revealed together and costs are paid.', ...assists].join(' ');
+      }
+      case 'prepare': {
+        const [first, second] = event.attackOrder;
+        return `${roleName(first)} strikes first: ${initiativeName(fighters[first].initiative)} vs ${initiativeName(fighters[second].initiative)}. ` +
+          (fighters[first].initiative === fighters[second].initiative ? 'Ties favor the invader. ' : '') +
+          'Each combatant can strike once, only if still alive.';
+      }
+      case 'strike':
+      case 'regeneration': return combatEffectText(event, fighters, true);
+      case 'survival': {
+        const status = roles.map(role => {
+          const hp = event.health[role];
+          return `${roleName(role)}: ${hp.alive ? `${hp.exposedBaseHealth}/${fighters[role].permanentMaxHealth} persistent Health` : 'defeated'}`;
+        }).join(' · ');
+        const strikes = record.events.filter(e => e.type === 'strike');
+        const noReply = strikes.length === 1 && strikes[0].defeated ? ` ${roleName(strikes[0].target)} was defeated before striking.` : '';
+        return `${outcomeTitle[event.outcome]}. ${status}.${noReply}`;
+      }
+      case 'settlement': return settlementText(event);
+      case 'landing_toll': return tollText(event);
+    }
+  }
+
+  function showReveal(encounter) {
+    screen('Equipment Reveal');
+    body.append(node('p', battleLocation(encounter), 'combat-context'));
+    matchup(encounter, { revealed: true, prepared: false });
+    body.append(node('p', 'Both choices are locked and revealed together.'));
+  }
+
+  function showResult(result, focus = true) {
+    if (current !== result) return;
+    stopPlayback();
+    const { record } = result;
+    const settlement = record.events.find(event => event.type === 'settlement');
+    const toll = record.events.find(event => event.type === 'landing_toll');
+    screen(outcomeTitle[settlement.outcome]);
+    body.append(node('p', battleLocation(result.encounter), 'combat-context'));
+    matchup(record.fighters, { revealed: true, health: settlement.health });
+    const panel = node('section', undefined, 'combat-result');
+    const [first, second] = record.events.find(event => event.type === 'prepare').attackOrder;
+    const tied = record.fighters[first].initiative === record.fighters[second].initiative;
+    panel.append(node('p', result.summary, 'combat-outcome'), node('p', settlementText(settlement)),
+      node('p', `${roleName(first)} had initiative${tied ? ' (ties favor the invader)' : ''}.`));
+    if (settlement.returned) panel.append(node('p', settlement.returned === 'hand' ?
+      'Both survived. The defender holds; the invader returns to hand as a fresh card at printed stats.' :
+      'Both survived. The defender holds; the fresh return card goes to spent because the hand is full.'));
+    if (record.kind === INVASION.MOVEMENT) panel.append(node('p', `Origin space ${record.originId} remains vacant at Level 1.`));
+    const costs = roles.map(role => `${roleName(role)} ${record.fighters[role].equipment?.cost ?? 0} C`).join(' · ');
+    const activation = record.activationCost ? `Activation: ${record.activationCost} C · ` : '';
+    panel.append(node('p', `${activation}Deployment: ${record.deploymentCost} C · Equipment: ${costs}. Selected items and supports are spent.`),
+      node('p', 'Combat bonuses apply only to this battle. Temporary protection is removed; remaining persistent Health is kept after any regeneration.'),
+      node('p', tollText(toll), 'combat-context'));
+    const details = node('details', undefined, 'combat-transcript');
+    details.append(node('summary', 'Inspect battle events'));
+    const list = node('ol', undefined, 'combat-strikes');
+    for (const event of record.events) list.append(node('li', `${eventHeading(event)} — ${eventText(event, record)}`));
+    details.append(list);
+    body.append(panel, details);
+    button('Replay presentation', () => playResult(result));
+    const next = button('Continue', () => session.continueCombat(result), true);
+    body.scrollTop = 0;
+    if (focus) next.focus({ preventScroll: true });
+    return next;
+  }
+
+  function playResult(result, index = 0, voice = false) {
+    if (current !== result) return;
+    stopPlayback();
+    const run = playback;
+    const { record } = result;
+    screen('Battle sequence');
+    const skip = button('Skip to result', () => { if (playback === run) showResult(result); }, true);
+    const update = node('p', '', 'combat-step');
+    update.setAttribute('role', 'status');
+    function frame(i) {
+      if (playback !== run || current !== result) return;
+      const event = record.events[i];
+      if (!event) { showResult(result); return; }
+      body.replaceChildren(node('p', battleLocation(result.encounter), 'combat-context'));
+      matchup(record.fighters, { revealed: true, prepared: event.type !== 'equipment_reveal', health: event.health, target: event.target });
+      body.append(update);
+      update.textContent = `${i + 1}/${record.events.length} · ${eventHeading(event)} — ${eventText(event, record)}`;
+      if (voice) eventCue(event, run);
+      timer = schedule(() => frame(i + 1), event.type === 'strike' ? 950 : 650);
+    }
+    frame(index);
+    if (dialog.open) skip.focus({ preventScroll: true });
+    return skip;
+  }
+
+  dialog.addEventListener('cancel', event => { event.preventDefault(); cancelPreview?.(); });
+  return { render(state) {
+    const { combatResult: result, combatEncounter, equipmentDecision } = state;
+    const decision = getLandingDecision(state, 'player');
+    const key = result ?? combatEncounter ?? equipmentDecision ?? (decision.ok ? decision.landing : null);
+    const isCombat = Boolean(result || combatEncounter || equipmentDecision);
+    const opening = isCombat && !wasCombat;
+    wasCombat = isCombat;
+    if (key === current) return;
+    const alreadyRevealed = result && current === result.encounter;
+    stopPlayback();
+    current = key;
+    if (!key) { if (dialog.open) dialog.close(); return; }
+    dialog.dataset.sfx = isCombat ? 'none' : ''; // combat_start replaces the generic modal chime
+    if (opening) sfx('combat_start');
+    const voice = Boolean(result) && !voiced.has(result);
+    if (voice) voiced.add(result);
+    const skipPlayback = reducedMotion || (result?.encounter.invader.controller === 'rival' && fastRival());
+    if (voice && skipPlayback) schedule(() => summaryCues(result.record), opening ? 450 : 0);
+    if (combatEncounter && !result && hasEquipment(combatEncounter)) schedule(() => sfx('equipment_reveal'), opening ? 450 : 0);
+    const focus = result ? (skipPlayback ? showResult(result, false) : playResult(result, alreadyRevealed ? 1 : 0, voice)) :
+      combatEncounter ? showReveal(combatEncounter) : equipmentDecision ? showEquipment(state, equipmentDecision) : showDecision(state, decision);
+    if (!dialog.open) dialog.showModal();
+    (equipmentDecision ? title : (focus ?? title)).focus({ preventScroll: true });
+    body.scrollTop = dialog.scrollTop = 0;
+  } };
+}
