@@ -1,6 +1,7 @@
 import { ABILITY, combatEffectSuppressed, combatSuppressionSource, effectiveCreatureAbility } from './combat-abilities.js';
 import { combatRoles, opposingRole } from './combat-events.js';
-import { enteringCombatStatus } from './status-rule-gates.js';
+import { captureCreatureIdentity, golemFusionTargetId, transformCombatCreature } from './creature-transformations.js';
+import { creatureCardUseReason, enteringCombatStatus } from './status-rule-gates.js';
 
 const empty = Object.freeze([]);
 const categoryOf = item => item?.category ?? (item?.assist || item?.equipmentCreature ? 'Supporting creature' : undefined);
@@ -113,6 +114,27 @@ export function resolveBeforeCombat(battle, loadout) {
         if (!originalStillEquipped[role] || equipment[role]?.instance.instanceId !== item.instance.instanceId) break;
         equipmentConflict(role, { kind: 'equipment', ...item.instance }, effect);
       }
+    }
+    // Fusion is a permanent change by the host. Evaluate its supporting copy
+    // after the original sources have had their ordered equipment opportunities.
+    for (const role of combatRoles) {
+      const item = equipment[role];
+      if (!item?.assist || item.equipmentCreature) continue;
+      const fighter = effectFighter(role);
+      const result = golemFusionTargetId(fighter.cardId, item.instance?.cardId);
+      const statusId = battle.setupSnapshot?.participants[fighter.controller]?.statusId;
+      if (!result || !effectiveCreatureAbility(fighter, ABILITY.CREATURE_ASSIST) ||
+        creatureCardUseReason({ status: { id: statusId } })) continue;
+      const identity = fighter.identity ?? captureCreatureIdentity(battle.cardDefinitions?.[fighter.cardId]);
+      const change = transformCombatCreature({ ...fighter, identity }, battle.cardDefinitions?.[result], {
+        role, spaceId: battle.spaceId, phase: 'before_combat', sourceCardId: fighter.cardId,
+      });
+      if (!change) continue;
+      consume(role, 'fusion');
+      fighters[role] = change.fighter;
+      events.push(Object.freeze({ ...change.event, equipment: equipmentIdentity(item),
+        equipmentSlots: Object.freeze({ invader: equipmentIdentity(equipment.invader), defender: equipmentIdentity(equipment.defender) }),
+      }));
     }
   }
   return Object.freeze({ suppression, fighters: Object.freeze(fighters), originalEquipment,

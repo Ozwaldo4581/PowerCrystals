@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { CARD_USE, quoteCardCost } from '../card-costs.js';
 import { checkEquipment } from '../equipment.js';
 import { validateFixedDecks } from '../fixed-decks.js';
 import { expandRecipe } from '../opening-deal.js';
@@ -24,9 +25,14 @@ const scholar = equipmentConflictCards.find(card => card.id === 'card_178');
 const temporaryForms = JSON.parse(readFileSync(new URL('../assets/power-crystals-expansion-m.json', import.meta.url))).cards;
 const copycat = temporaryForms.find(card => card.id === 'card_13');
 const ghoul = temporaryForms.find(card => card.id === 'card_176');
+const entryCards = JSON.parse(readFileSync(new URL('../assets/power-crystals-expansion-f.json', import.meta.url))).cards;
+const titheStone = entryCards.find(card => card.id === 'card_26');
+const permanentForms = JSON.parse(readFileSync(new URL('../assets/power-crystals-generated.json', import.meta.url))).cards;
+const evolutionCards = JSON.parse(readFileSync(new URL('../assets/power-crystals-expansion-n.json', import.meta.url))).cards;
 const cards = { ...fixedDecks.cardsById, [creatureId]: creature, [fireLily.id]: fireLily,
   [ferryman.id]: ferryman, [iceBeast.id]: iceBeast, [giftImp.id]: giftImp, [scholar.id]: scholar,
-  [copycat.id]: copycat, [ghoul.id]: ghoul };
+  [copycat.id]: copycat, [ghoul.id]: ghoul, [titheStone.id]: titheStone,
+  ...Object.fromEntries([...permanentForms, ...evolutionCards].map(card => [card.id, card])) };
 const target = 2;
 const ids = copies => copies.map(copy => copy.instanceId);
 
@@ -74,6 +80,84 @@ function fixture(actor, action, incomingId = creatureId) {
     return summonCreature(state, actor, incoming.instanceId, cards, discardInstanceIds);
   };
   return { state, participant, opponent, incoming, first, chosen, last, enemyCard, outgoing, command, quote, commit };
+}
+
+for (const actor of ['player', 'rival']) {
+  for (const action of ['summon', 'invade', 'exchange']) {
+    test(`${actor} ${action} commits Reaper's printed discard and Bone Guardian, Quake Beast and Sword Maiden ownership`, () => {
+      const reaper = fixture(actor, action, 'card_73');
+      assert.equal(reaper.quote().discardCount, 1);
+      assert.equal(reaper.commit().ok, false);
+      assert.equal(reaper.commit(ids([reaper.chosen])).ok, true);
+      assert.equal(reaper.participant.crystals, 160);
+      assert.deepEqual(reaper.participant.spent, [reaper.chosen]);
+
+      for (const [cardId, land, element] of [['card_151', 3, 'Earth'], ['card_180', 3, 'Earth'], ['card_229', 4, 'Air']]) {
+        const { state, opponent, participant, quote, commit, incoming } = fixture(actor, action, cardId);
+        if (cardId === 'card_151') {
+          assert.match(quote().reason, /Water/);
+          state.territories[target].element = 'Fire';
+        }
+        place(state, land, opponent);
+        assert.match(quote().reason, new RegExp(`Requires owned terrain: ${element}`));
+        assert.equal(commit().ok, false);
+        assert.ok(participant.hand.includes(incoming));
+        state.territories[land].owner = actor;
+        assert.equal(commit().ok, true);
+        assert.equal(participant.crystals, 200 - cards[cardId].costCrystals);
+        if (cardId === 'card_229' && action !== 'invade') assert.equal(state.territories[target].status.id, 'life-ward');
+      }
+    });
+
+    test(`${actor} ${action} uses the printed costs and deployment requirements of permanent generated copies`, () => {
+      for (const cardId of ['card_23_1', 'card_6_1', 'card_76_1', 'card_229_1']) {
+        const { state, opponent, participant, quote, commit, incoming, chosen } = fixture(actor, action, cardId);
+        participant.crystals = 1000;
+        if (cardId === 'card_76_1' || cardId === 'card_229_1') {
+          const [first, second] = cardId === 'card_76_1' ? [1, 5] : [4, 9];
+          place(state, first, actor);
+          place(state, second, opponent);
+          assert.match(quote().reason, /Requires owned terrain/);
+          assert.equal(commit().ok, false);
+          place(state, second, actor);
+          assert.equal(quote().cost, 250);
+          assert.equal(commit().ok, true);
+        } else {
+          assert.equal(quote().discardCount, 1);
+          assert.equal(commit().ok, false);
+          assert.equal(commit(ids([chosen])).ok, true);
+          assert.deepEqual(participant.spent, [chosen]);
+        }
+        const deployed = action === 'invade' ? state.equipmentDecision.battle.invader : state.territories[target].creature;
+        assert.equal(deployed.instance, incoming);
+        assert.equal(participant.crystals, 1000 - cards[cardId].costCrystals);
+      }
+    });
+  }
+
+  test(`${actor} can exchange a generated occupant into hand and use it as support without its deployment requirements`, () => {
+    for (const cardId of ['card_23_1', 'card_6_1', 'card_76_1', 'card_229_1']) {
+      const { state, commit, participant } = fixture(actor, 'exchange', 'card_19');
+      const original = place(state, target, actor, cardId);
+      participant.crystals = 1000;
+      assert.equal(commit().ok, true);
+      assert.equal(participant.hand.at(-1), original);
+      const support = checkEquipment(participant, 'card_23', original.instanceId, cards, state);
+      assert.equal(support.ok, true, support.reason);
+      assert.equal(support.equipment.assist, true);
+      assert.equal(support.equipment.cost, cards[cardId].costCrystals);
+    }
+  });
+
+  test(`${actor} pays each permanent generated form's printed Tithe Stone price for ordinary card use`, () => {
+    const state = createInitialState();
+    place(state, 1, actor, titheStone.id);
+    for (const [cardId, expected] of [['card_23_1', 400], ['card_6_1', 500], ['card_76_1', 500], ['card_229_1', 500]]) {
+      const card = cards[cardId];
+      assert.equal(quoteCardCost(state, actor, card, cards, CARD_USE.DEPLOYMENT).cost, expected);
+      assert.equal(quoteCardCost(state, actor, card, cards, CARD_USE.EQUIPMENT).cost, expected);
+    }
+  });
 }
 
 for (const action of ['summon', 'invade', 'exchange']) {

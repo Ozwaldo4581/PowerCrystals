@@ -5,9 +5,10 @@ import { MAP, SPACE_TYPES } from './config.js';
 import { CHAIN_ELEMENTS, deriveEconomy, ownedTerrainCount } from './economy.js';
 import { expandRecipe } from './opening-deal.js';
 import { creatureTerrainReason } from './creature-movement.js';
+import { transformBoardCreature } from './creature-transformations.js';
 import { returnSpentToDrawPile } from './direct-hand-effects.js';
 import { changePermanentStat, trainPermanentStats } from './permanent-stats.js';
-import { clearStatus } from './shared-status.js';
+import { clearStatus, statusDefinition } from './shared-status.js';
 import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
 import { boardEffectDamage, territoryLevelChangeReason, territoryTransformationReason } from './status-rule-gates.js';
 
@@ -224,6 +225,11 @@ function leadingTerrainChoices(state, owner) {
 function describeChange(change) {
   const { kind, before, after, id } = change;
   if (kind === 'swap-creature') return `Space ${id} receives ${change.creatureName} with its current stats`;
+  if (kind === 'transform') {
+    const statusName = statusDefinition(before.status?.id)?.name;
+    const status = statusName ? ` and clears ${statusName}` : '';
+    return `${change.sourceName} becomes ${change.creatureName} on Space ${id} (Attack ${after.attack}, Health ${after.health}/${after.maxHealth})${status}`;
+  }
   if (kind === 'destroy') return `Space ${id} creature destroyed`;
   if (kind === 'release') return `Release Space ${id} for ${change.proceeds} C and move its creature to spent cards`;
   if (kind === 'return') {
@@ -297,6 +303,28 @@ function quoteCreatureSwaps(context, lands) {
   }));
 }
 
+function quoteTransformationTargets(context, lands, cardsById) {
+  const { state, playerId, spell, ops } = context;
+  const result = cardsById?.[spell.resultCardId];
+  if (result?.kind !== 'creature' || result.id !== spell.resultCardId) return [];
+  const evolvesSelf = spell.scope === 'caster';
+  const candidates = evolvesSelf ? lands.filter(land =>
+    land.id === ops?.sourceSpaceId && land.owner === playerId && land.instance === ops.instance) :
+    lands.filter(land => land.instance?.cardId === spell.targetCardId);
+  return candidates.flatMap(land => {
+    const { id, owner, creature, status, level, element, instance, definition } = land;
+    if (!owner || !definition || !(creature?.health > 0)) return [];
+    if (!evolvesSelf && blocked(context, land, BOARD_PROTECTION.SELECTION)) return [];
+    const { attack, health, maxHealth } = creature;
+    const change = { id, owner, instance, kind: 'transform', sourceName: definition.name, creatureName: result.name,
+      before: { cardId: instance.cardId, attack, health, maxHealth, status, level, element },
+      after: { cardId: result.id, attack: result.attack, health: result.health, maxHealth: result.maxHealth } };
+    return [quoteTarget(evolvesSelf ? 'self' : id, describeLand(state, land), boardTarget(id), [change], {
+      controller: owner, instance, previousStatus: status,
+    })];
+  });
+}
+
 function quotePlacementTargets(context, lands, cardsById) {
   const { state, playerId, spell } = context;
   const placementDefinition = cardsById?.[spell.cardId];
@@ -333,6 +361,7 @@ export function boardSpellTargets(state, playerId, spell, cardsById, ops) {
   if (spell.operation === 'trade') return quoteTradeTargets(context, lands);
   if (spell.operation === 'swap-creatures') return quoteCreatureSwaps(context, lands);
   if (spell.operation === 'place') return quotePlacementTargets(context, lands, cardsById);
+  if (spell.operation === 'transform') return quoteTransformationTargets(context, lands, cardsById);
 
   let eligible = lands.filter(land => matchesSpell(context, land));
   if (spell.highest && eligible.length) {
@@ -417,6 +446,18 @@ function placeFromSpell(state, playerId, spell, target, ops) {
 export function applyBoardSpell(state, playerId, spell, target, ops) {
   if (spell.operation === 'place') return placeFromSpell(state, playerId, spell, target, ops);
   const context = { state, playerId, spell, ops, protectedLands: new Map() };
+  if (spell.operation === 'transform') {
+    const lands = landsInOrder(state, ops.cardsById).filter(land => land.id === target.destination.id);
+    const [fresh] = quoteTransformationTargets(context, lands, ops.cardsById);
+    if (!fresh || fresh.signature !== target.signature || fresh.instance !== target.instance) {
+      return { ok: false, reason: 'The creature or territory changed before transformation.' };
+    }
+    const transformation = transformBoardCreature(state, fresh.destination.id, ops.cardsById[spell.resultCardId], {
+      kind: 'activated-ability', actor: playerId, cardId: ops.instance.cardId,
+      instanceId: ops.instance.instanceId, spaceId: ops.sourceSpaceId,
+    });
+    return { ok: true, summary: fresh.summary, changes: fresh.changes, transformation };
+  }
   if (spell.operation === 'swap-creatures') {
     const [first, second] = landsInOrder(state, ops.cardsById).filter(land => target.changes.some(change => change.id === land.id));
     const fresh = quoteCreatureSwap(context, first, second);

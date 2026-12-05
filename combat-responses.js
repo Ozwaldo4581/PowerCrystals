@@ -82,6 +82,9 @@ function absorption(attacker, target) {
 }
 
 function partialPhysicalResponse(target) {
+  if (effectiveCreatureAbility(target, ABILITY.PHYSICAL_HALF_REFLECTION)) {
+    return response('half-reflection', creatureSource(target), physicalMatch);
+  }
   if (target.equipment?.physicalHalfReflection) return response('half-reflection', equipmentSource(target), physicalMatch);
   if (effectiveCreatureAbility(target, ABILITY.PHYSICAL_REDUCTION)) return response('reduction', creatureSource(target), physicalMatch);
   if (target.equipment?.physicalReduction) return response('reduction', equipmentSource(target), physicalMatch);

@@ -3,6 +3,14 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34C C3 — Increment 11 permanent evolution and Golem fusion
+
+C3 starts from merged PR #16 at `9fe23b91bba6c46a054ce019066b648149eeb094`. Thirteen ordinary creatures bring the catalog to **438 cards** with 225 creatures, 72 items and 141 spells, and 163 Common, 144 Uncommon and 131 Rare cards. Twin Golem, Titan Golem, Flame Dragon and Sword Queen join Reed Stalker in match-only availability. [Activation and availability](docs/INCREMENT_11_COMPLETION.md#c3-ordinary-activation) · [Coverage](docs/catalog/implementation-coverage.json)
+
+The permanent transformation operation handles ten named self evolutions, Bone Guardian's targeted Skeleton Guard transformation, three Golem fusion paths and Flame Dragon's surviving reversion. Fusion reads the eligible current assist after the original equipment opportunities and consumes that copy at its committed price. Combat keeps the entering definition and recorded terrain qualification through later form changes. Returned generated copies use their documented hand-use costs and prerequisites. [Rules](docs/RULES_OVERRIDES.md#permanent-evolution-and-golem-fusion) · [C3 completion report](docs/INCREMENT_11_COMPLETION.md#second-review--c3)
+
+Catalog validation, the Vite production build and all **1,799 deterministic tests** passed. Chromium passed 524 regression, 23 layout, 68 inspection, four deployment and 74 layered combat checks, with the same 18 regression and three layout failures as merged C1–C2. The reconstructed 102 carried smoke groups and 24 new standalone checks passed on C3. All 200 fixed-recipe and 48 obligation replays matched. The two 240-match expansion batches audited 6,216 battles and exercised all 13 new ordinary cards for both participants. [C3 verification](docs/INCREMENT_11_COMPLETION.md#c3-verification)
+
 ## Prompt 34C C1–C2 — Increment 11 typed identities and temporary forms
 
 C1–C2 starts from merged PR #15 at `0326c3de72a01e43f43e174d278a2ba58da4acdc`. Copycat, Ghoul, Shape Belt and Beast Form bring the ordinary catalog to **425 cards**, with 212 creatures, 72 items and 141 spells, and 157 Common, 141 Uncommon and 127 Rare cards. Shape Belt creates the temporary match-only Reed Stalker. Fire Lily continues to be available for explicit Rival recipes. [Activation and availability](docs/INCREMENT_11_COMPLETION.md#ordinary-activation) · [Coverage](docs/catalog/implementation-coverage.json)

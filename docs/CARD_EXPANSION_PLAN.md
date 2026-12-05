@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–9 and releases B1–B5 of Increment 10 are implemented. B1 extends ordered combat events. B2 adds ordered defensive responses and Timed Bounty. B3 adds cross-phase statuses and effect-free combat. B4 adds ordered equipment conflicts. B5 adds resumable combat-time controller choices. Increment 11 C1–C2 introduces typed combat identities and temporary forms, bringing the ordinary catalog to 425 cards. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 report](INCREMENT_10_COMPLETION.md#b5-resumable-combat-time-controller-choices) · [Increment 11 report](INCREMENT_11_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
+Increments 1–9 and releases B1–B5 of Increment 10 are implemented. B1 extends ordered combat events. B2 adds ordered defensive responses and Timed Bounty. B3 adds cross-phase statuses and effect-free combat. B4 adds ordered equipment conflicts. B5 adds resumable combat-time controller choices. Increment 11 C1–C2 introduces typed combat identities and temporary forms. C3 implements named permanent evolution and Golem fusion, bringing the ordinary catalog to 438 cards. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 report](INCREMENT_10_COMPLETION.md#b5-resumable-combat-time-controller-choices) · [Increment 11 report](INCREMENT_11_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -335,7 +335,7 @@ B1 activates 23 candidates from the ordered-event group, Headsman and Banshee fr
 
 ### 11. Implement typed forms and replacement
 
-C1–C2 implements temporary creature, player and equipment transformations on the typed identity lifecycle. Copycat, Ghoul, Beast Form and Shape Belt are active, and Shape Belt has the named match-only Reed Stalker path. C3–C6 retain permanent evolution, fusion, Hit and spell transformations, defeat replacement and finite lookup work. [C1–C2 activation](INCREMENT_11_COMPLETION.md#ordinary-activation) · [Remaining roster](INCREMENT_11_COMPLETION.md#remaining-increment-11-work)
+C1–C2 implements temporary creature, player and equipment transformations on the typed identity lifecycle. C3 adds named evolutions, permanent preparation fusion and four permanent match-only forms. C4 covers permanent Hit and spell transformations, C5 covers defeat replacement, and C6 covers finite lookups. [C1–C2 activation](INCREMENT_11_COMPLETION.md#ordinary-activation) · [C3 activation](INCREMENT_11_COMPLETION.md#c3-ordinary-activation) · [Remaining roster](INCREMENT_11_COMPLETION.md#c3-remaining-dependencies)
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
@@ -343,14 +343,14 @@ C1–C2 implements temporary creature, player and equipment transformations on t
 | Named form generation and defeat replacements | 4 | 3 | High / High | Permanent and temporary transformations, Ordered equipment conflicts and permission checks, Ordered hit, death, victory and after-combat events |
 | Bounded named transformation lookups | 2 | 2 | Medium / Medium | Permanent and temporary transformations |
 
-**Permanent and temporary transformations.** Combat tracks entering and permanent definitions, the current form and effective affinity independently. C1–C2 establishes the temporary form order and cleanup. C3 and C4 add permanent evolution, combat and spell callers. Retain or clear status and stats as specified by the effect. [Combat preparation](../combat-preparation.js) · [Combat settlement](../combat.js) · [Deployment rules](../rules.js)
+**Permanent and temporary transformations.** Combat tracks entering and permanent definitions, the current form and effective affinity independently. C1–C2 establishes the temporary form order and cleanup. C3 handles permanent activation, fusion and surviving Flame Dragon reversion. C4 adds ordered Hit changes and permanent spell transformations. [Combat preparation](../combat-preparation.js) · [Combat settlement](../combat.js) · [Deployment rules](../rules.js)
 
 - Test nested form ordering and nonrecursive Copycat snapshots.
 - Check suppressed injury, permanent death, every exit and no accidental entry trigger.
 - Verify permanent transformations ignore deployment-only requirements where specified.
 - Reuse the B5 event continuation for documented form or affinity choices. Give each decision the authoritative entering, current and permanent identities its ruling needs. Verify the retained defeated-affinity snapshot before processing any replacement. [B5 continuation](INCREMENT_10_COMPLETION.md#b5-mechanics)
 
-**Named form generation and defeat replacements.** Register explicitly supported generated forms by their named path. Add Golem fusion and ordered revival/return, preserving permanent generated identity and temporary reversion. Resolve one replacement with Bone Brooch priority and prevent recursion. [playable-catalog.js](../playable-catalog.js) · [opening-deal.js](../opening-deal.js) `expandRecipe` · [combat.js](../combat.js) `settleCombat`
+**Named form generation and defeat replacements.** C3 completes all five generated definitions and their named paths. Permanent generated forms retain their definition through hand returns and temporary combat cleanup. C5 adds ordered revival and return at confirmed defeat, with one replacement per defeated creature and Bone Brooch priority. [Playable catalog](../playable-catalog.js) · [Opening deal](../opening-deal.js) · [Combat settlement](../combat.js)
 
 - Test all five generated ID paths, exact known source IDs, fusion consumes assist once and no entry trigger.
 - Check defeat replacement, full-hand return, counters and both starting-deck exclusions.

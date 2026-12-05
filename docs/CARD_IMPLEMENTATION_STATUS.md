@@ -1,6 +1,6 @@
 # Card implementation status
 
-This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules and the playable catalog through Prompt 34C C1–C2. The repository establishes current behavior. GDD v1.2 supplies the expansion rules and specific rulings, including rules that govern combinations of cards. The tier measures the work needed before a card can be enabled. Availability determines how a supported card can enter play. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
+This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules and the playable catalog through Prompt 34C C3. The repository establishes current behavior. GDD v1.2 supplies the expansion rules and specific rulings, including rules that govern combinations of cards. The tier measures the work needed before a card can be enabled. Availability determines how a supported card can enter play. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
 
 | Tier | Release criterion |
 | --- | --- |
@@ -17,17 +17,21 @@ Simple numerical effects with explicit new timing are classified by that timing.
 
 | Tier | Creatures | Items | Spells | Ordinary | Rival-only Special | Generated | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Existing | 214 | 72 | 141 | 425 | 1 | 1 | 427 |
+| Existing | 231 | 72 | 141 | 438 | 1 | 5 | 444 |
 | Tier A | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Tier B | 0 | 0 | 2 | 0 | 2 | 0 | 2 |
 | Tier C | 0 | 0 | 1 | 0 | 1 | 0 | 1 |
-| Tier D | 6 | 0 | 2 | 2 | 4 | 2 | 8 |
-| Tier E | 33 | 6 | 10 | 44 | 3 | 2 | 49 |
+| Tier D | 4 | 0 | 2 | 2 | 4 | 0 | 6 |
+| Tier E | 18 | 6 | 10 | 31 | 3 | 0 | 34 |
 | **Total** | **253** | **78** | **156** | **471** | **11** | **5** | **487** |
 
-**Prompt 34C C1–C2 enables four additional ordinary cards.** The active ordinary catalog contains **425 cards** across 212 creatures, 72 items and 141 spells. The live rarity totals are 157 Common, 141 Uncommon and 127 Rare. Both original 50-card recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [Increment 11 report](INCREMENT_11_COMPLETION.md#ordinary-activation)
+**Prompt 34C C3 enables 13 additional ordinary creatures.** The active ordinary catalog contains **438 cards** across 225 creatures, 72 items and 141 spells. The live rarity totals are 163 Common, 144 Uncommon and 131 Rare. Four permanent generated forms join Reed Stalker in match-only availability. Both original 50-card recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [Increment 11 report](INCREMENT_11_COMPLETION.md#second-review--c3)
 
-Cart Ride and Nudge require spell-driven combat and spell-phase continuation. Permanent transformation callers, defeat replacements and private deck inspection retain their scheduled work. [Remaining work](INCREMENT_11_COMPLETION.md#remaining-increment-11-work) · [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
+Cart Ride and Nudge require spell-driven combat and spell-phase continuation. Permanent Hit transformations, defeat replacements and private deck inspection retain their scheduled work. [Remaining work](INCREMENT_11_COMPLETION.md#c3-remaining-dependencies) · [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
+
+## Prompt 34C C3 activation
+
+Earth Golem and Sky Golem fuse into Twin Golem, which fuses with an eligible Beast Golem assist into Titan Golem. C3 adds ten named self evolutions and Bone Guardian's targeted transformation of Skeleton Guard. Flame Dragon can return to the underlying permanent Dragonling through its surviving After combat effect. Sword Maiden adds Life Ward on normal placement and creates Sword Queen through its named activation. The full release roster lists each candidate's stable ID, secondary abilities and printed deployment requirements. [C3 ordinary activation](INCREMENT_11_COMPLETION.md#c3-ordinary-activation) · [Permanent evolution and Golem fusion](RULES_OVERRIDES.md#permanent-evolution-and-golem-fusion)
 
 ## Prompt 34C C1–C2 activation
 

@@ -91,7 +91,8 @@ function guard(t, id, cards, s, globals) {
   const form = cards[playerCombatFormId(status?.id)];
   const stats = effectFree ? { attack: c.attack, health: c.health } : guardedStats(c, t.status, status, durationWeight(s, owner, status), form);
   if (!effectFree && globals.has('combat-modifier')) {
-    const deployedFighter = { ...def, ...fighter, instanceId: c.instance.instanceId };
+    const deployedFighter = { ...def, ...fighter, instanceId: c.instance.instanceId,
+      currentBaseAttack: form?.attack ?? c.attack };
     for (const { cardId } of combatModifierSources(s, deployedFighter, 'defender')) {
       for (const { changes, value } of deployedCombatModifier(cardId).modifiers) {
         for (const stat of Object.keys(changes)) stats[stat] = Math.max(0, stats[stat] + value);
@@ -103,7 +104,7 @@ function guard(t, id, cards, s, globals) {
   const aid = creatureNeighbors(id).filter(i => territoryOwner(s, i) === owner).length;
   const ability = !effectFree && (globals.has('defending-first-strike') ||
     (!combatEffectSuppressed(effectContext, 'creature') && [ABILITY.FIRST_STRIKE, ABILITY.PHYSICAL_IMMUNITY, ABILITY.PHYSICAL_REDUCTION,
-      ABILITY.CREATURE_ASSIST, ABILITY.REGENERATES].some(a => hasAbility(c.instance.cardId, a))));
+      ABILITY.PHYSICAL_HALF_REFLECTION, ABILITY.CREATURE_ASSIST, ABILITY.REGENERATES].some(a => hasAbility(c.instance.cardId, a))));
   const target = { state: s, target: id, kind: 'creature', channel: 'spell' };
   const protectedTarget = !checkStatusTarget(target).ok;
   const protectedHealth = Boolean(territoryProtectionReason(s, id, 'damage'));
@@ -592,6 +593,27 @@ function equipmentRecovery(destination, handSize) {
   return destination === 'hand' && handSize < HAND_LIMIT ? W.cardUse : 0;
 }
 
+function transformedRetreatValue(state, battle, fight, committedEquipment, hands, cards, economy) {
+  const { invader, defender } = fight;
+  if (!invader.alive || !defender.alive || invader.instance.cardId === battle.invader.cardId) return 0;
+  const { controller } = invader;
+  const returnedEquipment = equipmentReturnDestination(invader) === 'hand' ? invader.equipment.instance : null;
+  if (hands.size(controller) + Number(Boolean(returnedEquipment)) >= HAND_LIMIT) return 0;
+
+  const participant = state.participants[controller];
+  const spent = committedEquipment[controller];
+  const hand = participant.hand.filter(copy => copy.instanceId !== spent?.instance.instanceId);
+  if (returnedEquipment) hand.push(returnedEquipment);
+  function value(copy) {
+    const projected = { ...state, participants: { ...state.participants, [controller]: {
+      ...participant, crystals: participant.crystals - (spent?.cost ?? 0), hand: [...hand, copy],
+    } } };
+    return cardValue(projected, controller, copy, cards, economy);
+  }
+  // The ordinary retreat credit is already counted. Price the identity that actually reaches hand.
+  return directionFor(controller) * (value(invader.instance) - value(battle.invader.instance));
+}
+
 // Build a matrix using only public legal replies. Redundant opposing copies are
 // equivalent; our own exact instances are all checked. Cache shape by outcome
 // and persistent Health, before charging the contemplated equipment.
@@ -658,7 +680,7 @@ export function equipmentPlan(s, battle, role, cards) {
             const withoutChange = { ...priced, marketAdjustments: s.marketAdjustments, participants: granted };
             dividendChange = combatDividendValue(priced, pricedEconomy.market) - combatDividendValue(withoutChange, deriveShareMarket(withoutChange));
           }
-          shapes.set(key, { value: boardValue(priced, pricedEconomy, cards) + quickFollowUpValue(after, econ, cards) + dividendChange, economy: econ,
+          shapes.set(key, { value: boardValue(priced, pricedEconomy, cards) + quickFollowUpValue(after, econ, cards) + dividendChange, economy: econ, after,
             toll: battle.kind === INVASION.LANDING && fight.defender.alive ? landingToll(after, fight.invader.controller, battle.spaceId, econ) : 0 });
         }
         const shape = shapes.get(key);
@@ -668,6 +690,7 @@ export function equipmentPlan(s, battle, role, cards) {
         const recoveredEquipment = equipmentRecovery(destination, hands.size(R));
         const returnedItem = recoveredEquipment > 0 && destination === 'hand';
         const recovery = retreat && hands.size(R) + Number(returnedItem) < HAND_LIMIT ? W.cardUse : 0;
+        const transformedRecovery = transformedRetreatValue(shape.after, battle, fight, committedEquipment, hands, cards, shape.economy);
         const itemRecovery = recoveredEquipment - W.rivalDenial * equipmentRecovery(equipmentReturnDestination(fight[enemyRole]), hands.size(P));
         const rivalFunded = rivalCash - cost;
         const equipmentCost = cost * (1 + W.cashUse) - liquidity(rivalFunded) + liquidity(rivalCash) + equipmentValue;
@@ -696,7 +719,7 @@ export function equipmentPlan(s, battle, role, cards) {
           const funded = { ...s, participants: { ...gains, [P]: { ...gains[P], crystals: playerCash - (reply?.cost ?? 0) } } };
           settlementEffect = cashAfterToll(funded, shape.toll, shape.economy, R, P) - cashAfterToll(funded, previous, economy(), R, P);
         }
-        return shape.value - loss + recovery + itemRecovery + hands.score + settlementEffect - equipmentCost;
+        return shape.value - loss + recovery + transformedRecovery + itemRecovery + hands.score + settlementEffect - equipmentCost;
       }
       let expected = 0;
       const controllerChoiceReached = Symbol('forecast requires a controller choice');

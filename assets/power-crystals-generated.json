@@ -18,6 +18,88 @@
         "ownedTerrains": [],
         "discardCount": 1
       }
+    },
+    {
+      "id": "card_23_1",
+      "name": "Twin Golem",
+      "kind": "creature",
+      "rarity": "Special",
+      "costCrystals": 200,
+      "printedText": "First strike / Creature assist / Damage immunity: Scroll attacks. / Transforms into Titan Golem if Beast Golem is used as Creature assist.",
+      "element": "Neutral",
+      "attack": 50,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_6_1",
+      "name": "Titan Golem",
+      "kind": "creature",
+      "rarity": "Special",
+      "costCrystals": 250,
+      "printedText": "First strike / Cannot be targeted by spells or activated abilities. / Damage immunity: Scroll attacks.",
+      "element": "Neutral",
+      "attack": 80,
+      "health": 80,
+      "maxHealth": 80,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_76_1",
+      "name": "Flame Dragon",
+      "kind": "creature",
+      "rarity": "Special",
+      "costCrystals": 250,
+      "printedText": "First strike / Combat modifier: Attack+10 to Attack=60 or more creatures. / After combat: Evolves into Dragonling.",
+      "element": "Fire",
+      "attack": 70,
+      "health": 70,
+      "maxHealth": 70,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire",
+          "Fire"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_229_1",
+      "name": "Sword Queen",
+      "kind": "creature",
+      "rarity": "Special",
+      "costCrystals": 250,
+      "printedText": "First strike / Creature assist / Cannot be damaged by spells or activated abilities.",
+      "element": "Air",
+      "attack": 40,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air",
+          "Air"
+        ],
+        "discardCount": 0
+      }
     }
   ]
 }

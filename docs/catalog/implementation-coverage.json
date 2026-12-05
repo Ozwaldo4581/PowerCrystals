@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through the temporary transformations of Increment 11 C1/C2. Active IDs distinguish current playability from later work and source holds.",
+  "scope": "Live card coverage through the permanent evolution and named generation of Increment 11 C3. Active IDs distinguish current playability from later work and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "0326c3de72a01e43f43e174d278a2ba58da4acdc (merged PR #15, Increment 10 B5)",
+    "implementationBase": "9fe23b91bba6c46a054ce019066b648149eeb094 (merged PR #16, Increment 11 C1–C2)",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
@@ -21,6 +21,7 @@
     "expansionLDefinitions": "../../assets/power-crystals-expansion-l.json",
     "rivalOnlyDefinitions": "../../assets/power-crystals-rival-only.json",
     "expansionMDefinitions": "../../assets/power-crystals-expansion-m.json",
+    "expansionNDefinitions": "../../assets/power-crystals-expansion-n.json",
     "generatedDefinitions": "../../assets/power-crystals-generated.json"
   },
   "tierLabels": {
@@ -33,14 +34,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 425,
+    "currentlyPlayable": 438,
     "byTier": {
-      "Existing": 427,
+      "Existing": 444,
       "A": 0,
       "B": 2,
       "C": 1,
-      "D": 8,
-      "E": 49
+      "D": 6,
+      "E": 34
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -61,25 +62,29 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 393,
+      "ordinaryActivated": 406,
       "ordinaryRemaining": 0,
-      "remainingTechnicalCandidates": 9
+      "remainingTechnicalCandidates": 7
     },
     "playableByKind": {
-      "creature": 212,
+      "creature": 225,
       "item": 72,
       "spell": 141
     },
     "playableByRarity": {
-      "Common": 157,
-      "Uncommon": 141,
-      "Rare": 127
+      "Common": 163,
+      "Uncommon": 144,
+      "Rare": 131
     },
     "registeredRivalOnlyCardIds": [
       "card_240"
     ],
     "registeredGeneratedCardIds": [
-      "card_293_1"
+      "card_293_1",
+      "card_23_1",
+      "card_6_1",
+      "card_76_1",
+      "card_229_1"
     ]
   },
   "increments": [
@@ -1190,41 +1195,40 @@
         "card_13",
         "card_176",
         "card_293",
-        "card_413"
-      ],
-      "activatedGeneratedCardIds": [
-        "card_293_1"
-      ],
-      "deferredOrdinaryCardIds": [
-        "card_14",
+        "card_413",
         "card_23",
         "card_51",
         "card_73",
         "card_76",
         "card_107",
-        "card_132",
         "card_133",
-        "card_136",
         "card_151",
         "card_152",
-        "card_155",
         "card_180",
         "card_181",
         "card_227",
         "card_229",
-        "card_230",
+        "card_230"
+      ],
+      "activatedGeneratedCardIds": [
+        "card_293_1",
+        "card_23_1",
+        "card_6_1",
+        "card_76_1",
+        "card_229_1"
+      ],
+      "deferredOrdinaryCardIds": [
+        "card_14",
+        "card_132",
+        "card_136",
+        "card_155",
         "card_249",
         "card_295",
         "card_302",
         "card_444",
         "card_475"
       ],
-      "deferredGeneratedCardIds": [
-        "card_23_1",
-        "card_6_1",
-        "card_76_1",
-        "card_229_1"
-      ]
+      "deferredGeneratedCardIds": []
     },
     {
       "increment": 12,
@@ -5228,9 +5232,11 @@
         "rules.js#checkDeployment",
         "combat-preparation.js#prepareCombatants",
         "combat-stat-abilities.js",
-        "status-spell-effects.js"
+        "status-spell-effects.js",
+        "creature-transformations.js",
+        "activated-abilities.js"
       ],
-      "requiredChanges": "Track entering, current combat and permanent definitions independently. Implement evolution, temporary equipment/creature/status forms, permanent mutation, named copy and restoration rules. Retain or clear status and stats by the documented branch.",
+      "requiredChanges": "Named evolution and temporary forms share entering, current combat and permanent definitions. Add permanent Hit and spell transformations and their controller choices at the documented event boundaries.",
       "verification": [
         "Test nested form ordering and nonrecursive Copycat snapshots",
         "Check suppressed injury, permanent death, every exit and no accidental entry trigger",
@@ -5302,7 +5308,18 @@
         "card_13",
         "card_176",
         "card_293",
-        "card_413"
+        "card_413",
+        "card_73",
+        "card_76",
+        "card_107",
+        "card_133",
+        "card_151",
+        "card_152",
+        "card_180",
+        "card_181",
+        "card_227",
+        "card_229",
+        "card_230"
       ]
     },
     "generated-forms": {
@@ -5312,9 +5329,12 @@
       "currentSupport": [
         "playable-catalog.js",
         "opening-deal.js#expandRecipe",
-        "combat.js#settleCombat"
+        "combat.js#settleCombat",
+        "creature-transformations.js",
+        "combat-preparation.js",
+        "combat-followups.js"
       ],
-      "requiredChanges": "Register explicitly supported generated forms by their named path. Add Golem fusion and ordered revival/return, preserving permanent generated identity and temporary reversion. Resolve one replacement with Bone Brooch priority and prevent recursion.",
+      "requiredChanges": "Named permanent forms and ordered Golem fusion are implemented. Add ordered combat-defeat replacements with Bone Brooch priority and a single replacement per combatant.",
       "verification": [
         "Test all five generated ID paths, exact known source IDs, fusion consumes assist once and no entry trigger",
         "Check defeat replacement, full-hand return, counters and both starting-deck exclusions"
@@ -5326,9 +5346,15 @@
       ],
       "increment": 11,
       "affectedCardIds": [
+        "card_6",
         "card_23",
         "card_51",
         "card_23_1",
+        "card_6_1",
+        "card_76",
+        "card_76_1",
+        "card_229",
+        "card_229_1",
         "card_293",
         "card_293_1",
         "card_295"
@@ -5339,9 +5365,16 @@
         "card_295"
       ],
       "initialCandidateIds": [],
-      "activatedOrdinaryCardIds": [],
+      "activatedOrdinaryCardIds": [
+        "card_23",
+        "card_51"
+      ],
       "activatedGeneratedCardIds": [
-        "card_293_1"
+        "card_293_1",
+        "card_23_1",
+        "card_6_1",
+        "card_76_1",
+        "card_229_1"
       ]
     },
     "fixed-form-pools": {
@@ -5766,7 +5799,8 @@
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Cannot be targeted by spells or activated abilities. / Damage immunity: Scroll attacks."
+        "Cannot be targeted by spells or activated abilities. / Damage immunity: Scroll attacks.",
+        "A current eligible copy used as Creature assist for Twin Golem is consumed by its named fusion."
       ],
       "missingRequirements": [],
       "implementationGroups": [
@@ -5775,7 +5809,9 @@
         "state-guards"
       ],
       "recommendedGroup": null,
-      "targetDependencies": [],
+      "targetDependencies": [
+        "card_6_1"
+      ],
       "technicalIncrement": 5,
       "initialExpansionCandidate": false,
       "proposedOrdinaryIncrement": 5,
@@ -6338,23 +6374,20 @@
       "name": "Earth Golem",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Creature assist uses printed stats and ignores deployment prerequisites.",
-        "Existing item category restrictions for Scroll."
+        "Creature assist, Scroll equipment restriction and immunity to numerical and status-only scroll attacks.",
+        "Fuse with a current eligible Sky Golem assist into Twin Golem during preparation. Consume that assist without its ordinary temporary bonus."
       ],
-      "missingRequirements": [
-        "Add scroll immunity.",
-        "If equipped with Sky Golem (card_51) as Creature assist, consume the assist and permanently fuse into Twin Golem (card_23_1) at the documented phase, preserving territory/controller and using the generated-form policy."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
@@ -6362,14 +6395,21 @@
         "form-transitions",
         "generated-forms"
       ],
-      "recommendedGroup": "generated-forms",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_51",
         "card_23_1"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "generated-forms",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_24",
@@ -7324,36 +7364,41 @@
       "name": "Sky Golem",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike and Creature assist.",
-        "Existing item category restrictions for Scroll."
+        "First strike, Creature assist and Scroll equipment restriction.",
+        "Fuse with a current eligible Earth Golem assist into Twin Golem during preparation. Consume that assist without its ordinary temporary bonus."
       ],
-      "missingRequirements": [
-        "If equipped with Earth Golem (card_23) as Creature assist, consume the assist and permanently fuse into generated Twin Golem (card_23_1). Verify proper preparation timing, new form stats, retained territory/controller and generated policy."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "equipment-conflicts",
         "form-transitions",
         "generated-forms"
       ],
-      "recommendedGroup": "generated-forms",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_23",
         "card_23_1"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "generated-forms",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_52",
@@ -7605,10 +7650,10 @@
       "name": "Twin Golem",
       "kind": "creature",
       "rarity": "Special",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "generated",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": false,
         "playerDeckWhenEnabled": false,
         "rivalStartingDeckWhenEnabled": false,
@@ -7625,14 +7670,11 @@
         "earliestNamedCreationIncrement": 11
       },
       "supportedAbilities": [
-        "First strike and Creature assist.",
-        "Existing item category restrictions for Scroll."
+        "First strike, Creature assist and immunity to numerical and status-only scroll attacks. Scroll equipment prohibited.",
+        "Fuse an Earth Golem with Sky Golem assist, or a Sky Golem with Earth Golem assist. Fuse Twin Golem with Beast Golem assist into Titan Golem.",
+        "A returned Twin Golem requires one additional discard for ordinary hand deployment. Named fusion and supporting use waive the discard."
       ],
-      "missingRequirements": [
-        "Require a verified generated-only fusion input from Earth Golem with Sky Golem (or vice versa), then support fresh stats and scroll immunity.",
-        "Fuse into Titan Golem (card_6_1) when assisted by Beast Golem (card_6), consuming the assist and preserving the named-generation availability boundary.",
-        "Choose and commit 1 other hand card(s) with the crystal cost on summon, landing invasion, and hand exchange. Preview the actual sacrifice; Creature assist ignores the deployment discard."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
@@ -7641,24 +7683,31 @@
         "form-transitions",
         "generated-forms"
       ],
-      "recommendedGroup": "generated-forms",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_6",
         "card_6_1"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": null
+      "proposedOrdinaryIncrement": null,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "generated-forms",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_6_1",
       "name": "Titan Golem",
       "kind": "creature",
       "rarity": "Special",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "generated",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": false,
         "playerDeckWhenEnabled": false,
         "rivalStartingDeckWhenEnabled": false,
@@ -7675,25 +7724,29 @@
         "earliestNamedCreationIncrement": 11
       },
       "supportedAbilities": [
-        "First strike and existing damage response structure.",
-        "Existing item category restrictions for Scroll."
+        "First strike and immunity to numerical and status-only scroll attacks. Scroll equipment prohibited. Immune to creature targeting by spells and activated abilities.",
+        "A Twin Golem with an eligible Beast Golem assist generates Titan Golem. Ordinary hand deployment after return requires one additional discard. Named fusion and supporting use waive the discard."
       ],
-      "missingRequirements": [
-        "Add full single-target spell/activation exclusion and immunity to scroll payloads. Apply the printed discard only on future permitted hand use, never as a transformation cost.",
-        "Choose and commit 1 other hand card(s) with the crystal cost on summon, landing invasion, and hand exchange. Preview the actual sacrifice; Creature assist ignores the deployment discard."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "attack-payloads",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Its fielded abilities require no transformation handler. Titan Golem’s separate availability depends on the named Twin Golem fusion.",
       "technicalIncrement": 5,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": null
+      "proposedOrdinaryIncrement": null,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "generated-forms",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_293_1",
@@ -8253,35 +8306,40 @@
       "name": "Reaper",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Weapon."
+        "Weapons prohibited. Ordinary hand deployment requires one additional discard.",
+        "Evolve into Tomb Guard for 50 C."
       ],
-      "missingRequirements": [
-        "For 50 C, permanently evolve Reaper into Tomb Guard (card_171). Preserve territory, controller, level and terrain, clear old status and use new printed stats without treating evolution as deployment or destruction.",
-        "Deployment prerequisite: discard 1 other hand card. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "command-targets",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_171"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_74",
@@ -8362,35 +8420,40 @@
       "name": "Dragonling",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Scroll."
+        "Scroll equipment prohibited. Immune to numerical and status-only scroll attacks.",
+        "Evolve into Flame Dragon for 120 C."
       ],
-      "missingRequirements": [
-        "For 120 C, permanently evolve into generated Flame Dragon (card_76_1) at printed stats, retaining the territory and clearing status; enable its named path only with its reversion fully supported.",
-        "Extend immunity to all incoming numerical and status-only scroll attacks, leaving ordinary physical damage unaffected."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads",
         "command-targets",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_76_1"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_77",
@@ -9337,10 +9400,10 @@
       "name": "Flame Dragon",
       "kind": "creature",
       "rarity": "Special",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "generated",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": false,
         "playerDeckWhenEnabled": false,
         "rivalStartingDeckWhenEnabled": false,
@@ -9356,13 +9419,11 @@
         "earliestNamedCreationIncrement": 11
       },
       "supportedAbilities": [
-        "First strike (+1 intrinsic initiative)."
+        "First strike. Each deployed Flame Dragon gives other eligible battle creatures with at least 60 current-form base Attack +10 Attack.",
+        "Dragonling evolves into Flame Dragon for 120 C. Eligible surviving After combat resolution permanently restores Dragonling at printed stats.",
+        "Ordinary hand deployment after return requires two distinct owned Fire territories. Named evolution and supporting use waive this prerequisite."
       ],
-      "missingRequirements": [
-        "While deployed, give +10 Attack to other qualifying battle creatures with current-form base Attack ≥60 at setup.",
-        "If Flame Dragon survives into its After combat effect, permanently revert to Dragonling (card_76) at printed stats as a named evolution; do not create a death, entry Status or Quick action.",
-        "Deployment prerequisite: own at least 2 distinct ordinary Fire territories. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -9370,14 +9431,21 @@
         "standalone-combat-events",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_76"
       ],
       "notes": "Generated permanent form from the named Dragonling activation only; the listed Fire ownership requirement is not charged by evolution.",
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": null
+      "proposedOrdinaryIncrement": null,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "generated-forms",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_104",
@@ -9495,36 +9563,40 @@
       "name": "Sea Horn",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing free physical immunity response; generalize its source predicate from the Water Wisp Max Health threshold.",
-        "Forbidden equipment categories: Scroll."
+        "Scroll equipment prohibited. Negate physical attacks from Earth or Air opponents, including a qualifying dual affinity.",
+        "Evolve into Mist Drake for 30 C."
       ],
-      "missingRequirements": [
-        "Free physical immunity against Earth-or-Air-affinity foes, including a qualifying dual affinity once.",
-        "For 30 C, permanently evolve into Mist Drake (card_133), at its printed stats with cleared old status. No deployment gates or entry triggers apply to the named evolution."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "command-targets",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_133"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_108",
@@ -10419,36 +10491,40 @@
       "name": "Mist Drake",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing free physical immunity response; generalize its source predicate from the Water Wisp Max Health threshold.",
-        "Forbidden equipment categories: Scroll."
+        "Scroll equipment prohibited. Negate physical attacks from Fire or Water opponents, including a qualifying dual affinity.",
+        "Evolve into Sea Horn for 30 C."
       ],
-      "missingRequirements": [
-        "Free physical immunity against Fire-or-Water-affinity foes, including a qualifying dual affinity once.",
-        "For 30 C, permanently evolve into Sea Horn (card_107), at its printed stats and with cleared old status. The named evolution ignores deployment gates and does not trigger entry."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "command-targets",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_107"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_134",
@@ -11064,68 +11140,80 @@
       "name": "Bone Guardian",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Regenerates"
+        "Regenerates. Normal hand deployment requires one owned Earth territory and prohibits Water land.",
+        "Transform a selected eligible deployed Skeleton Guard into Bone Guardian for 60 C, retaining its controller and territory."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory. Preserve the separate Creature assist rules.",
-        "Activated ability for 60 C: permanently transform a target Skeleton Guard (card_50) into Bone Guardian (card_151), restoring printed permanent stats and clearing status without placement or death hooks."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "command-targets",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_50"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_152",
       "name": "Root Soldiers",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "At setup add 5 Attack per deployed Earth creature.",
-        "Activated ability for 50 C: permanently evolve the user into Mud Golem (card_170)."
+      "supportedAbilities": [
+        "Gain 5 Attack per deployed Earth creature on the preparation snapshot.",
+        "Evolve into Mud Golem for 50 C."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "command-targets",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_170"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_153",
@@ -12087,21 +12175,21 @@
       "name": "Quake Beast",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory. Preserve the separate Creature assist rules.",
-        "Activated ability for 120 C: permanently evolve into Moss Giant (card_153).",
-        "On confirmed combat defeat reduce the reserved combat territory one level, respecting bounds and protections before final toll."
+      "supportedAbilities": [
+        "Scroll equipment prohibited. Ordinary hand deployment requires one owned Earth territory.",
+        "Evolve into Moss Giant for 120 C.",
+        "Confirmed combat defeat lowers the reserved combat land one level within level bounds and protections."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -12110,46 +12198,60 @@
         "level-event-effects",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_153"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_181",
       "name": "Thorn Lizard",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "For a matching physical attack, return floor(damage/2) as a terminal reflection; defender receives the rest and numerical scrolls are excluded.",
-        "Activated ability for 80 C: permanently evolve into Quake Beast (card_180)."
+      "supportedAbilities": [
+        "Armor and Scroll equipment prohibited. Reflect half of physical incoming damage rounded down, with the remaining packet on the defender.",
+        "Evolve into Quake Beast for 80 C."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "command-targets",
         "attack-responses",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_180"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_182",
@@ -13728,31 +13830,38 @@
       "name": "Bog Sprite",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Activated ability for 80 C: permanently evolve into Marsh Troll (card_123), resetting to its printed stats and clearing status without new entry triggers."
+      "supportedAbilities": [
+        "Evolve into Marsh Troll for 80 C."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "command-targets",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_123"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_228",
@@ -13795,23 +13904,20 @@
       "name": "Sword Maiden",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike",
-        "The normal-entry Status hook and Life Ward already exist."
+        "First strike. Normal entry applies Life Ward. Ordinary hand deployment requires one owned Air territory.",
+        "Evolve into Sword Queen for 100 C."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory. Preserve the separate Creature assist rules.",
-        "Activated ability for 100 C: permanently evolve into generated Sword Queen (card_229_1)."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -13821,46 +13927,60 @@
         "entry-actions",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_229_1"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_230",
       "name": "Wind Sprite",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Negate physical attacks from opponents with current-form Max Health ≥40.",
-        "Activated ability for 100 C: permanently evolve into Thunderbird (card_203)."
+      "supportedAbilities": [
+        "Negate physical attacks from opponents with at least 40 current-form Max Health.",
+        "Evolve into Thunderbird for 100 C."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "command-targets",
         "form-transitions"
       ],
-      "recommendedGroup": "form-transitions",
+      "recommendedGroup": null,
       "targetDependencies": [
         "card_203"
       ],
       "technicalIncrement": 11,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 11
+      "proposedOrdinaryIncrement": 11,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "form-transitions",
+        "auditTier": "E",
+        "auditIncrement": 11
+      }
     },
     {
       "id": "card_231",
@@ -14145,10 +14265,10 @@
       "name": "Sword Queen",
       "kind": "creature",
       "rarity": "Special",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "generated",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": false,
         "playerDeckWhenEnabled": false,
         "rivalStartingDeckWhenEnabled": false,
@@ -14164,24 +14284,28 @@
         "earliestNamedCreationIncrement": 11
       },
       "supportedAbilities": [
-        "First strike",
-        "Creature assist"
+        "First strike and Creature assist. Immune to spell and activated-ability damage.",
+        "Sword Maiden evolves into Sword Queen for 100 C. Ordinary hand deployment after return requires two distinct owned Air territories. Named evolution and supporting use waive this prerequisite."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 2 Air territories. Preserve the separate Creature assist rules.",
-        "Prevent spell and activated-ability damage, including area damage, without blocking healing or explicit destruction. Apply its two-Air-land requirement only to relevant from-hand deployment; named generation follows transformation rules."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "notes": "Technically supported by first-wave effects. Available solely through Sword Maiden’s verified permanent evolution.",
+      "notes": "Match-only permanent form from Sword Maiden’s named evolution.",
       "technicalIncrement": 5,
       "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": null
+      "proposedOrdinaryIncrement": null,
+      "activation": {
+        "release": "Prompt 34C C3",
+        "increment": 11,
+        "mechanicGroup": "generated-forms",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_239",
