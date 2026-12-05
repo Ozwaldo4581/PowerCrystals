@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_132",
+      "name": "Gorgon",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Hit effect: Transforms opponent into Stone Figure.",
+      "element": "Water",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_136",
+      "name": "Elder Mimic",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 50,
+      "printedText": "Activated ability (60 C): Evolves into creature with highest Max Health currently in play.",
+      "element": "Water",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_155",
+      "name": "Basilisk",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Hit effect: Transforms opponent into Stone Wall.",
+      "element": "Earth",
+      "attack": 30,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_249",
+      "name": "Statue Tome",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 10,
+      "printedText": "Hit effect: Transforms opponent into Stone Figure. / After combat: Equipped creature is transformed into Stone Figure.",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_302",
+      "name": "Rat Charm",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 50,
+      "printedText": "Hit effect: Transforms opponent into Rat.",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_444",
+      "name": "Petrify",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 150,
+      "printedText": "Transforms all creatures in target area with Max Health of 30 and under into Stone Figures.",
+      "spellType": "Multi-target instant",
+      "spellRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    }
+  ]
+}

@@ -27,6 +27,7 @@ const equipmentConflictAdditions = validateExpansionCards(await readJson('../ass
 const combatChoiceAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-l.json'));
 const temporaryFormAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-m.json'));
 const permanentFormAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-n.json'));
+const orderedTransformationAdditions = validateExpansionCards(await readJson('../assets/power-crystals-expansion-o.json'));
 const rivalOnly = validateRivalOnlyCards(await readJson('../assets/power-crystals-rival-only.json'));
 const generated = validateGeneratedCards(await readJson('../assets/power-crystals-generated.json'));
 const priorAdditions = [...earlierAdditions, ...layeredAdditions];
@@ -39,7 +40,8 @@ const beforeEquipmentConflicts = [...beforeCrossPhase, ...crossPhaseAdditions];
 const beforeCombatChoices = [...beforeEquipmentConflicts, ...equipmentConflictAdditions];
 const beforeTemporaryForms = [...beforeCombatChoices, ...combatChoiceAdditions];
 const beforePermanentForms = [...beforeTemporaryForms, ...temporaryFormAdditions];
-const additions = [...beforePermanentForms, ...permanentFormAdditions];
+const beforeOrderedTransformations = [...beforePermanentForms, ...permanentFormAdditions];
+const additions = [...beforeOrderedTransformations, ...orderedTransformationAdditions];
 const catalog = createPlayableCatalog(fixed, { ordinary: additions, rivalOnly, generated });
 const { deckCardsById, rewardCardIds, decksById } = catalog;
 const original = createProfile(decksById, 0);
@@ -59,6 +61,8 @@ test('The runtime keeps foundation definitions, fixed recipes, and prior reward 
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeCombatChoices.length), beforeCombatChoices.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeTemporaryForms.length), beforeTemporaryForms.map(({ id }) => id));
   assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforePermanentForms.length), beforePermanentForms.map(({ id }) => id));
+  assert.deepEqual(rewardCardIds.slice(base.length, base.length + beforeOrderedTransformations.length), beforeOrderedTransformations.map(({ id }) => id));
+  assert.deepEqual(rewardCardIds.slice(-orderedTransformationAdditions.length), orderedTransformationAdditions.map(({ id }) => id));
   for (const id of base) assert.equal(catalog.cardsById[id], fixed.cardsById[id]);
   assert.equal(rewardCardIds.length, base.length + additions.length);
   assert.deepEqual(rewardCardIds, Object.keys(deckCardsById));

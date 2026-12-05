@@ -710,6 +710,70 @@ function run(cardsById, markup) {
       equal(JSON.stringify(h.state), committed, 'Flame Dragon replay leaves the original committed record untouched');
     });
   });
+
+  check('Permanent Hit playback preserves pre-Hit identity and shows each reset before the reply', () => {
+    battle({ invaderId: 'card_132', invaderItem: 'card_302', defenderId: 'card_16', defenderItem: 'card_296',
+      defenderStats: { attack: 70, health: 1, maxHealth: 80 }, defenderStatus: ['poison', 'card_416'] }, h => {
+      const record = h.resolve(h.prepare());
+      const frames = [];
+      h.drainFrames(step => {
+        if (step.includes('Strike') || step.includes('Permanent Hit Transformation')) {
+          frames.push([step, h.text('.defender h3'), h.text('.defender .persistent strong'), h.text('.defender .combat-loadout')]);
+        }
+      });
+      equal(frames.map(([, form, hp]) => [form, hp]), [['Mercenary', '0 / 80'], ['Stone Figure', '50 / 50'],
+        ['Rat', '10 / 10'], ['Rat', '10 / 10']], 'the opening strike, each reset and the defender reply are chronological');
+      assert(frames[0][0].includes('Mercenary reached zero Health') && frames[1][0].includes('Poison was cleared') &&
+        frames[2][0].includes('Stone Figure into Rat') && frames[3][0].includes('Rat') &&
+        frames.every(([, , , loadout]) => loadout.includes('Grey Cloak')), 'playback reports provisional zero, cleared status and retained gear');
+      equal([h.tile.creature.instance.cardId, h.tile.creature.health, h.state.battleHistory[0]], ['card_18', 10, record],
+        'settlement keeps the last transformation on the board');
+      const committed = JSON.stringify(h.state);
+      h.button('Replay presentation').click();
+      h.drainFrames();
+      equal(JSON.stringify(h.state), committed, 'replay never repeats transformation, Health, equipment or payments');
+      h.button('Continue').click();
+      assert(!h.dialog.open, 'the player retains manual result acknowledgment');
+    });
+  });
+
+  check('Statue Tome playback separates the physical Hit from the surviving wearer reset', () => {
+    battle({ invaderId: 'card_18', defenderId: 'card_129', defenderItem: 'card_249',
+      defenderStats: { attack: 60, health: 31, maxHealth: 75 } }, h => {
+      const record = h.resolve(h.prepare());
+      const transformations = [];
+      h.drainFrames(step => {
+        if (step.includes('Transformation')) transformations.push([step, h.text('.invader h3'), h.text('.defender h3'),
+          h.text('.defender .persistent strong')]);
+      });
+      equal(transformations.map(frame => frame.slice(1)), [['Stone Figure', 'Lizard Guard', '11 / 75'],
+        ['Stone Figure', 'Stone Figure', '50 / 50']], 'the opponent changes first and the wearer resets after surviving');
+      assert(transformations[0][0].includes('Permanent Hit Transformation') && transformations[1][0].includes('Wearer Transformation'),
+        'separate headings identify the two abilities');
+      assert(h.text('.defender').includes('Fought as Lizard Guard') && h.button('Continue'), 'result retains the form that fought');
+      equal([h.tile.creature.instance.cardId, h.tile.creature.attack, h.tile.creature.health, h.tile.creature.maxHealth,
+        record.events.find(event => event.type === 'settlement').returnedCopy.cardId],
+      ['card_52', 0, 50, 50, 'card_52'], 'both legal committed transformations persist through settlement');
+    });
+  });
+
+  check('A temporary form stays in the Hit playback until combat exits to the new permanent form', () => {
+    battle({ invaderId: 'card_132', defenderId: 'card_13' }, h => {
+      const record = h.resolve(h.prepare());
+      const frames = [];
+      h.drainFrames(step => {
+        if (step.includes('Permanent Hit Transformation') || step.includes('Temporary Form Ends')) {
+          frames.push([step, h.text('.defender h3')]);
+        }
+      });
+      equal(frames.map(([, name]) => name), ['Gorgon', 'Gorgon', 'Stone Figure'], 'current form and permanent identity update on their respective frames');
+      assert(frames[0][0].includes('Copycat into Stone Figure') && frames.at(-1)[0].includes('Gorgon reverted to Stone Figure'),
+        'the transcript names the transformed underlying creature and its restored definition');
+      equal([h.tile.creature.instance.cardId, h.tile.creature.health,
+        record.events.find(event => event.type === 'settlement').returnedCopy.cardId], ['card_52', 50, 'card_52'],
+      'both permanent resets survive cleanup');
+    });
+  });
 }
 
 Promise.all([loadPlayableCatalog(), fetch('./index.html').then(response => {

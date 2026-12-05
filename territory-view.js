@@ -55,7 +55,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     discardPicker?.remove();
     discardPicker = null;
     const { state, id, options } = selection;
-    const option = options[Number(target.value)];
+    const option = target.value === '' ? undefined : options[Number(target.value)];
     if (!option) {
       session.cancelCommand();
       quote = null;
@@ -77,7 +77,8 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
   function renderQuote(option) {
     const { id, state, options } = selection;
     const activated = kind.value === 'activate';
-    const boardTargets = option => option?.destinations ?? (option?.destination ? [option.destination] : []);
+    const boardTargets = option => option?.reference ? [{ kind: 'territory', id: option.reference.spaceId }] :
+      option?.destinations ?? (option?.destination ? [option.destination] : []);
     showTargets(options.filter(option => option.ok !== false).flatMap(boardTargets), quote?.ok ? boardTargets(option) : []);
     confirm.disabled = !quote?.ok || quote.awaitingDiscards;
     confirm.textContent = quote?.battle ? 'Confirm movement invasion' : activated && quote?.ok ? `Activate · ${quote.cost} C` : 'Confirm command';
@@ -201,15 +202,27 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     const site = checkCommandSite(state, 'player', id, kind.value);
     if (!site.ok) selection.empty = site.reason;
     selection.blocked = '';
+    let needsChoice = false;
     if (kind.value === 'activate') {
       const choice = checkActivatedAbility(state, 'player', id, cardsById);
       if (!choice.ok) selection.empty = choice.reason;
       else selection.blocked = [...new Set(choice.blockedTargets.map(target => target.reason))].join(' ');
+      if (choice.decision) {
+        label.textContent = 'Creature to copy';
+        needsChoice = choice.decision.options.length > 1;
+        if (needsChoice) selection.empty = 'Choose a creature tied for highest Max Health.';
+      }
     }
     target.replaceChildren(...options.map(({ text }, i) => new Option(text, String(i))));
+    if (needsChoice) {
+      const prompt = new Option('Choose a creature', '');
+      prompt.disabled = true;
+      target.prepend(prompt);
+      target.value = '';
+    }
     if (!options.length) target.add(new Option('No choices available', ''));
     target.disabled = !options.length;
-    if (kind.value === 'activate' || state.quickAction) {
+    if (!needsChoice && (kind.value === 'activate' || state.quickAction)) {
       const legal = options.findIndex(option => previewTerritoryCommand(state, 'player',
         { kind: kind.value, spaceId: id, target: option.value }, cardsById).ok);
       if (legal >= 0) target.selectedIndex = legal;

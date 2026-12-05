@@ -183,7 +183,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   }
 
   function commitRivalCommand(choice, onDone) {
-    const expected = choice.command.kind === 'exchange' ? choice.quote : undefined;
+    const expected = choice.command.kind === 'exchange' || choice.quote?.activationChoice ? choice.quote : undefined;
     const committed = executeTerritoryCommand(state, 'rival', choice.command, cardsById, { ...drawOptions, expected });
     if (!committed.ok) return false;
     if (committed.battle) return startCombat(committed, onDone);

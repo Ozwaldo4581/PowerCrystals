@@ -60,6 +60,7 @@ export const BOARD_SPELLS = Object.freeze({
   card_436: board('attack', 'area', { delta: 10, cap: 100 }),
   card_437: board('swap-creatures', 'owned-creature-pair', { returnsToDeck: true }),
   card_441: board('train', 'area', { maxHealth: 40, maxMaxHealth: 30, requiresStatus: true }),
+  card_444: board('transform', 'area', { resultCardId: 'card_52', maxMaxHealth: 30 }),
   card_445: areaDamage(20, { requiresActivation: true }),
   card_448: board('train', 'opposing-creature', { attackDelta: -10, maxHealthDelta: -10 }),
   card_451: board('terrain', 'territory', { terrain: 'Water' }),
@@ -303,24 +304,59 @@ function quoteCreatureSwaps(context, lands) {
   }));
 }
 
+function quoteTransformation(land, result) {
+  const { id, owner, creature, status, level, element, instance, definition } = land;
+  if (!owner || !definition || !(creature?.health > 0)) return null;
+  const { attack, health, maxHealth } = creature;
+  return { id, owner, instance, kind: 'transform', sourceName: definition.name, creatureName: result.name,
+    before: { cardId: instance.cardId, attack, health, maxHealth, status, level, element },
+    after: { cardId: result.id, attack: result.attack, health: result.health, maxHealth: result.maxHealth } };
+}
+
 function quoteTransformationTargets(context, lands, cardsById) {
   const { state, playerId, spell, ops } = context;
   const result = cardsById?.[spell.resultCardId];
   if (result?.kind !== 'creature' || result.id !== spell.resultCardId) return [];
+  if (spell.scope === 'area') {
+    // Replacing an identity resets its printed stats. Area transformations bypass single-target selection.
+    const changes = lands.filter(land => matchesSpell(context, land)).map(land => quoteTransformation(land, result)).filter(Boolean);
+    return [quoteTarget('area', MAP.name, participantTarget(playerId), changes, { destinations: changes.map(({ id }) => boardTarget(id)) })];
+  }
   const evolvesSelf = spell.scope === 'caster';
   const candidates = evolvesSelf ? lands.filter(land =>
     land.id === ops?.sourceSpaceId && land.owner === playerId && land.instance === ops.instance) :
     lands.filter(land => land.instance?.cardId === spell.targetCardId);
   return candidates.flatMap(land => {
-    const { id, owner, creature, status, level, element, instance, definition } = land;
-    if (!owner || !definition || !(creature?.health > 0)) return [];
+    const change = quoteTransformation(land, result);
+    if (!change) return [];
     if (!evolvesSelf && blocked(context, land, BOARD_PROTECTION.SELECTION)) return [];
-    const { attack, health, maxHealth } = creature;
-    const change = { id, owner, instance, kind: 'transform', sourceName: definition.name, creatureName: result.name,
-      before: { cardId: instance.cardId, attack, health, maxHealth, status, level, element },
-      after: { cardId: result.id, attack: result.attack, health: result.health, maxHealth: result.maxHealth } };
+    const { id, owner, instance, status } = land;
     return [quoteTarget(evolvesSelf ? 'self' : id, describeLand(state, land), boardTarget(id), [change], {
       controller: owner, instance, previousStatus: status,
+    })];
+  });
+}
+
+function quoteHighestHealthCopyTargets(context, lands) {
+  const { state, playerId, ops } = context;
+  const deployed = lands.filter(land => land.owner && land.creature?.health > 0);
+  const caster = deployed.find(land => land.id === ops?.sourceSpaceId && land.owner === playerId && land.instance === ops.instance);
+  if (!caster) return [];
+  const highest = Math.max(...deployed.map(land => land.creature.maxHealth));
+  return deployed.flatMap(land => {
+    if (land.creature.maxHealth !== highest || land.definition?.kind !== 'creature' || land.definition.id !== land.instance.cardId) return [];
+    // The choice reads a public permanent definition. Only the caster receives the effect.
+    const reference = Object.freeze({ spaceId: land.id, controller: land.owner,
+      instanceId: land.instance.instanceId, cardId: land.instance.cardId, maxHealth: highest });
+    const label = `Space ${land.id} · ${land.definition.name} · ${playerName(state, land.owner)} · Max Health ${highest}`;
+    const change = quoteTransformation(caster, land.definition);
+    if (!change) return [];
+    const { status, ...before } = change.before;
+    const statusKey = status && [status.id, status.sourceCardId, status.appliedBy, status.round, status.phase,
+      status.expiry?.kind, status.expiry?.participant, status.expiry?.round, status.expiry?.phase];
+    const commitKey = JSON.stringify([reference, before, statusKey, change.after]);
+    return [quoteTarget(reference.instanceId, label, boardTarget(caster.id), [change], {
+      controller: caster.owner, instance: caster.instance, reference, commitKey, signature: commitKey,
     })];
   });
 }
@@ -361,6 +397,7 @@ export function boardSpellTargets(state, playerId, spell, cardsById, ops) {
   if (spell.operation === 'trade') return quoteTradeTargets(context, lands);
   if (spell.operation === 'swap-creatures') return quoteCreatureSwaps(context, lands);
   if (spell.operation === 'place') return quotePlacementTargets(context, lands, cardsById);
+  if (spell.highestPermanentMaxHealth) return quoteHighestHealthCopyTargets(context, lands);
   if (spell.operation === 'transform') return quoteTransformationTargets(context, lands, cardsById);
 
   let eligible = lands.filter(land => matchesSpell(context, land));
@@ -447,14 +484,25 @@ export function applyBoardSpell(state, playerId, spell, target, ops) {
   if (spell.operation === 'place') return placeFromSpell(state, playerId, spell, target, ops);
   const context = { state, playerId, spell, ops, protectedLands: new Map() };
   if (spell.operation === 'transform') {
-    const lands = landsInOrder(state, ops.cardsById).filter(land => land.id === target.destination.id);
-    const [fresh] = quoteTransformationTargets(context, lands, ops.cardsById);
+    const lands = landsInOrder(state, ops.cardsById);
+    const isArea = spell.scope === 'area';
+    const targets = spell.highestPermanentMaxHealth ? quoteHighestHealthCopyTargets(context, lands) :
+      quoteTransformationTargets(context, isArea ? lands : lands.filter(land => land.id === target.destination.id), ops.cardsById);
+    const fresh = targets.find(option => option.id === target.id);
     if (!fresh || fresh.signature !== target.signature || fresh.instance !== target.instance) {
       return { ok: false, reason: 'The creature or territory changed before transformation.' };
     }
-    const transformation = transformBoardCreature(state, fresh.destination.id, ops.cardsById[spell.resultCardId], {
+    const { reference } = fresh;
+    const definition = ops.cardsById[reference?.cardId ?? spell.resultCardId];
+    if (isArea) {
+      const source = { kind: 'spell', actor: playerId, cardId: ops.instance.cardId, instanceId: ops.instance.instanceId };
+      // Apply the full ordered snapshot before any changed definition can affect eligibility.
+      const transformations = fresh.changes.map(({ id }) => transformBoardCreature(state, id, definition, source));
+      return { ok: true, summary: fresh.summary, changes: fresh.changes, transformations: Object.freeze(transformations) };
+    }
+    const transformation = transformBoardCreature(state, fresh.destination.id, definition, {
       kind: 'activated-ability', actor: playerId, cardId: ops.instance.cardId,
-      instanceId: ops.instance.instanceId, spaceId: ops.sourceSpaceId,
+      instanceId: ops.instance.instanceId, spaceId: ops.sourceSpaceId, ...(reference && { reference }),
     });
     return { ok: true, summary: fresh.summary, changes: fresh.changes, transformation };
   }

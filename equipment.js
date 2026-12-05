@@ -9,6 +9,7 @@ import { SHARE_ELEMENTS } from './shares.js';
 const elementalShield = affinity => Object.freeze([opponentAffinities(affinity), wearerAffinities(affinity)]);
 
 const EQUIPMENT_BONUSES = {
+  card_249: {},
   card_250: { attack: 20, terrainBypass: opponentAffinities('Fire', 'Water') },
   card_251: {},
   card_253: { attack: 20 },
@@ -51,6 +52,7 @@ const EQUIPMENT_BONUSES = {
   card_296: { affinityOverride: 'Neutral' },
   card_297: { scrollAttack: 50 },
   card_299: { health: 50 },
+  card_302: {},
   card_303: { firstStrike: true },
   card_304: { health: 40 },
   card_306: {},

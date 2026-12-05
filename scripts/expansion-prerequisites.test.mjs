@@ -29,9 +29,12 @@ const entryCards = JSON.parse(readFileSync(new URL('../assets/power-crystals-exp
 const titheStone = entryCards.find(card => card.id === 'card_26');
 const permanentForms = JSON.parse(readFileSync(new URL('../assets/power-crystals-generated.json', import.meta.url))).cards;
 const evolutionCards = JSON.parse(readFileSync(new URL('../assets/power-crystals-expansion-n.json', import.meta.url))).cards;
+const petrificationCards = JSON.parse(readFileSync(new URL('../assets/power-crystals-expansion-o.json', import.meta.url))).cards;
+const gorgon = petrificationCards.find(card => card.id === 'card_132');
+const basilisk = petrificationCards.find(card => card.id === 'card_155');
 const cards = { ...fixedDecks.cardsById, [creatureId]: creature, [fireLily.id]: fireLily,
   [ferryman.id]: ferryman, [iceBeast.id]: iceBeast, [giftImp.id]: giftImp, [scholar.id]: scholar,
-  [copycat.id]: copycat, [ghoul.id]: ghoul, [titheStone.id]: titheStone,
+  [copycat.id]: copycat, [ghoul.id]: ghoul, [titheStone.id]: titheStone, [gorgon.id]: gorgon, [basilisk.id]: basilisk,
   ...Object.fromEntries([...permanentForms, ...evolutionCards].map(card => [card.id, card])) };
 const target = 2;
 const ids = copies => copies.map(copy => copy.instanceId);
@@ -83,6 +86,60 @@ function fixture(actor, action, incomingId = creatureId) {
 }
 
 for (const actor of ['player', 'rival']) {
+  test(`${actor} Gorgon commits one additional discard on summon, landing invasion, and exchange`, () => {
+    for (const action of ['summon', 'invade', 'exchange']) {
+      const { state, participant, incoming, chosen, enemyCard, quote, commit } = fixture(actor, action, gorgon.id);
+      const before = structuredClone(state);
+      assert.equal(quote().discardCount, 1);
+      assert.equal(quote().cost, 50);
+      for (const invalid of [undefined, ids([incoming]), ids([enemyCard])]) assert.equal(commit(invalid).ok, false);
+      assert.deepEqual(state, before);
+      assert.equal(commit(ids([chosen])).ok, true);
+      assert.equal(participant.crystals, 150);
+      assert.deepEqual(participant.spent, [chosen]);
+      assert.equal(commit(ids([chosen])).ok, false);
+      assert.deepEqual(participant.spent, [chosen]);
+    }
+  });
+
+  test(`${actor} Basilisk requires owned Earth on summon, landing invasion, and exchange`, () => {
+    for (const action of ['summon', 'invade', 'exchange']) {
+      const { state, opponent, participant, incoming, quote, commit } = fixture(actor, action, basilisk.id);
+      place(state, 3, opponent);
+      const before = structuredClone(state);
+      assert.match(quote().reason, /Requires owned terrain: Earth/);
+      assert.equal(commit().ok, false);
+      assert.deepEqual(state, before);
+      state.territories[3].owner = actor;
+      assert.equal(quote().cost, 60);
+      assert.equal(commit().ok, true);
+      assert.equal(participant.crystals, 140);
+      assert(!participant.hand.includes(incoming));
+      assert.deepEqual(participant.spent, []);
+    }
+  });
+
+  test(`${actor} Basilisk bars Scroll equipment and both C4 Hit creatures bypass deployment requirements as assists`, () => {
+    const state = createInitialState();
+    const participant = state.participants[actor];
+    const [scroll, armor] = expandRecipe({ card_274: 1, card_286: 1 });
+    participant.hand = [scroll, armor];
+    assert.match(checkEquipment(participant, basilisk.id, scroll.instanceId, cards, state).reason, /Forbidden equipment category: Scroll/);
+    assert.equal(checkEquipment(participant, basilisk.id, armor.instanceId, cards, state).ok, true);
+    for (const card of [gorgon, basilisk]) {
+      participant.hand = expandRecipe({ [card.id]: 1 });
+      const quote = checkEquipment(participant, 'card_183', participant.hand[0].instanceId, cards, state);
+      assert(quote.ok, quote.reason);
+      assert.deepEqual([quote.equipment.assist, quote.equipment.cost, quote.equipment.attack, quote.equipment.health],
+        [true, card.costCrystals, card.attack, card.maxHealth]);
+    }
+    place(state, 1, actor, titheStone.id);
+    for (const [card, tithe] of [[gorgon, 75], [basilisk, 90]]) {
+      assert.equal(quoteCardCost(state, actor, card, cards, CARD_USE.DEPLOYMENT).cost, tithe);
+      assert.equal(quoteCardCost(state, actor, card, cards, CARD_USE.EQUIPMENT).cost, tithe);
+    }
+  });
+
   for (const action of ['summon', 'invade', 'exchange']) {
     test(`${actor} ${action} commits Reaper's printed discard and Bone Guardian, Quake Beast and Sword Maiden ownership`, () => {
       const reaper = fixture(actor, action, 'card_73');

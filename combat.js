@@ -119,6 +119,10 @@ const healthSnapshot = fighter => Object.freeze({
   alive: fighter.alive,
 });
 const healthFrame = fighters => Object.freeze(Object.fromEntries(roles.map(role => [role, healthSnapshot(fighters[role])])));
+const combatIdentityFrame = fighters => Object.freeze(Object.fromEntries(roles.map(role => {
+  const { cardId, cardName, affinities, affinity } = fighters[role];
+  return [role, Object.freeze({ cardId, cardName, affinities, affinity })];
+})));
 const tracksStatus = status => isParalyzed(status) || hasBareKnuckles(status) || status?.id === 'confusion';
 const statusFrame = fighters => Object.freeze(Object.fromEntries(roles.map(role => [role, enteringCombatStatus(fighters, role) ?? null])));
 const statFields = ['combatAttack', 'permanentAttack', 'permanentMaxHealth'];
@@ -209,7 +213,8 @@ function resolveStrike(fighters, role, attempt, attackCount, context) {
     physicalDamage: scroll ? null : outgoing, outgoing, ...(gentleChant && { gentleChant }), immunity, immunityMatch, absorbed,
     ...(response && { response }), ...(absorption && { absorption }), ...(paidImmunity && { paidImmunity }),
     reduction, receivedDamage, ...strikeDamage(target, receivedDamage, bypassesTerrain) };
-  const resolveHit = reserveSuccessfulHit(fighters, packet, context);
+  const noteTransformation = packet.defeated ? () => { packet.provisionalDefeat = true; } : undefined;
+  const resolveHit = reserveSuccessfulHit(fighters, packet, context, noteTransformation);
   if (packet.dealt > 0) commitDamage(target, packet.damage, bypassesTerrain);
   const reflector = reflects ? reflectionSource(target, response.source, packet.damageType, attempt) : null;
   if (reflects && !statusPayload) {
@@ -309,6 +314,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
   const shareChanges = [];
   const obligations = [];
   const regenerated = new Set();
+  const transformed = new Set();
   const attack = createAttackAccounting();
   const participants = encounter.setupSnapshot?.participants;
   const wallets = Object.fromEntries(roles.map(role => [role,
@@ -317,10 +323,12 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
   let committedShareGrants = 0;
   let effectFree = encounter.effectFree;
   let reportStatuses = roles.some(role => tracksStatus(initialStatuses[role]));
+  let reportCombatIdentities = false;
   const emit = event => {
     reportStatuses ||= event.clearedStatusId != null || Boolean(effectFree) || roles.some(role => tracksStatus(fighters[role].combatStatus));
     events.push(Object.freeze({ health: healthFrame(fighters), ...event, ...changedStatFrame(encounter, fighters),
-      ...(reportStatuses && { statuses: statusFrame(fighters) }) }));
+      ...(reportStatuses && { statuses: statusFrame(fighters) }),
+      ...(reportCombatIdentities && { combatIdentities: combatIdentityFrame(fighters) }) }));
   };
   function updateSuppression() {
     if (effectFree) return;
@@ -346,7 +354,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
     onDeath: (record, defeated) => {
       const { role, source, instance } = record;
       emit({ type: 'death_checkpoint', role, source,
-        ...(defeated.cardId !== defeated.permanentCardId && { defeated }) });
+        ...((transformed.has(role) || defeated.cardId !== defeated.permanentCardId) && { defeated }) });
       const beneficiary = opposingRole(role);
       const fighter = fighters[beneficiary];
       if (fighter.playerStatusId !== 'bounty' || source.actor !== fighter.controller || !instance?.instanceId ||
@@ -370,12 +378,21 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
     checkChance: percent => percent >= 100 || (percent > 0 && checkChance(percent)),
     explicitlyDestroyed: checkpoints.explicitlyDestroyed,
     defeat: (role, source, previousStats) => checkpoints.stage(role, source, previousStats, true),
-    transformCreature(role, cardId, sourceCardId) {
+    transformCreature(role, cardId, sourceCardId, { phase = 'after_combat', source, attempt, allowProvisional } = {}) {
+      if (checkpoints.explicitlyDestroyed(role)) return;
       const change = transformCombatCreature(fighters[role], encounter.cardDefinitions?.[cardId], {
-        role, spaceId: encounter.spaceId, phase: 'after_combat', sourceCardId,
+        role, spaceId: encounter.spaceId, phase, sourceCardId, source, attempt, allowProvisional,
       });
       if (!change) return;
       fighters[role] = change.fighter;
+      if (source) {
+        transformed.add(role);
+        reportCombatIdentities ||= change.event.combatDefinitionChanged;
+        if (phase === 'hit' && change.event.combatDefinitionChanged) {
+          const fighter = change.fighter;
+          fighter.attackCount = combatAttackCount(fighter.cardId, combatEquipmentForEffects(fighter));
+        }
+      }
       emit(change.event);
     },
     damageBase(role, amount, source) {
@@ -453,10 +470,12 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
   }
   yield* checkpoints.confirm();
   for (const role of attackOrder) {
-    const attacker = fighters[role];
-    const target = fighters[opposingRole(role)];
-    const attackCount = effectFree ? 1 : attacker.attackCount ?? combatAttackCount(attacker.cardId, combatEquipmentForEffects(attacker));
-    for (let attempt = 1; attempt <= attackCount && attacker.alive && target.alive; attempt++) {
+    const current = fighters[role];
+    const other = opposingRole(role);
+    const attackCount = effectFree ? 1 : current.attackCount ?? combatAttackCount(current.cardId, combatEquipmentForEffects(current));
+    for (let attempt = 1; attempt <= attackCount; attempt++) {
+      const attacker = fighters[role], target = fighters[other];
+      if (!attacker.alive || !target.alive) break;
       updateSuppression();
       const reason = effectFree && attempt > 1 ? 'effect-free' : combatAttackBlockReason(attacker);
       if (reason) {
@@ -475,7 +494,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
         ...strike.paidImmunity, trigger: { kind: 'combat-strike', role, target: strike.target, attempt } }));
       resolveHit?.();
       updateSuppression();
-      if (!target.alive && lethalStrikeSource) checkpoints.stage(strike.target, lethalStrikeSource, strike.previousStats);
+      if (!fighters[other].alive && lethalStrikeSource) checkpoints.stage(other, lethalStrikeSource, strike.previousStats);
       const lethalTerminal = strike.reflected?.defeated ? strike.reflected : strike.recoil;
       if (!attacker.alive && lethalTerminal?.defeated) checkpoints.stage(role, lethalTerminal.source, lethalTerminal.previousStats);
       yield* checkpoints.confirm();
@@ -552,6 +571,9 @@ function equipmentConflictText(event, fighters, cardNameById) {
 
 // The live log and replay describe resolved values, never recalculate outcomes.
 export function combatEffectText(event, fighters, includePools = false, cardNameById) {
+  if (event.combatIdentities) {
+    fighters = Object.fromEntries(roles.map(role => [role, { ...fighters[role], ...event.combatIdentities[role] }]));
+  }
   const actor = fighters[event.role];
   const sourceName = source => source?.name && source.name !== source.cardId ? source.name : cardNameById?.(source?.cardId) ?? source?.name;
   if (event.type === 'equipment_conflict') return equipmentConflictText(event, fighters, cardNameById);
@@ -653,7 +675,7 @@ export function combatEffectText(event, fighters, includePools = false, cardName
   return `${actor.cardName}${strike} → ${target.cardName}: ${outgoing} ${damageType} damage (${formula}).${protection}${bypass} ` +
     `${dealt} Health removed.${overkill ? ` ${overkill} overkill.` : ''}${pools}` +
     terminal(reflected, 'Reflection') + terminal(recoil, 'Confusion recoil') +
-    (defeated ? (reflected || recoil ? ` ${target.cardName} reached zero Health.` : ' Target defeated.') : '');
+    (defeated ? (reflected || recoil || event.provisionalDefeat ? ` ${target.cardName} reached zero Health.` : ' Target defeated.') : '');
 }
 
 function battleFighterSnapshots(encounter, loadout, entering = false) {
