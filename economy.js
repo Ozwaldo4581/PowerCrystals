@@ -1,5 +1,6 @@
 import { MAP, SPACE_TYPES } from './config.js';
 import { SHARE_ELEMENTS, deriveShareMarket, shareValue } from './shares.js';
+import { territoryTollMultiplier } from './status-rule-gates.js';
 
 export const CHAIN_ELEMENTS = SHARE_ELEMENTS;
 const CHAIN_TENTHS = [10, 15, 18, 20, 22];
@@ -44,10 +45,17 @@ export function deriveEconomy(state) {
     const unchainedValue = tile.baseValue * 2 ** (tile.level - 1);
     const value = Math.floor(unchainedValue * multiplierTenths / 10);
     const tollPercent = TOLL_PERCENT[tile.level - 1];
-    const toll = Math.floor(value * tollPercent / 100); // No additional toll multipliers are active.
+    const toll = Math.floor(value * tollPercent * territoryTollMultiplier(state, tile, owner) / 100);
     territories[id] = { owner, chainSize, multiplierTenths, unchainedValue, value, tollPercent, toll };
     totals.ownedValue += value;
     totals.totalPower += value;
   }
   return { participants, territories, market };
+}
+
+/** Actual amount due from this visitor, including participant-specific exemptions. */
+export function landingToll(state, visitor, spaceId, economy = deriveEconomy(state)) {
+  const land = economy.territories[spaceId];
+  if (!land || land.owner === visitor || state.participants[visitor]?.status?.id === 'truce') return 0;
+  return land.toll;
 }

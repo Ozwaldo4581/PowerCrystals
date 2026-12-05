@@ -1,0 +1,546 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_6",
+      "name": "Beast Golem",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Cannot be targeted by spells or activated abilities. / Damage immunity: Scroll attacks.",
+      "element": "Neutral",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_11",
+      "name": "Stone Giant",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 120,
+      "printedText": "Does not receive lap recovery. / Cannot be targeted by status effects or status activated abilities.",
+      "element": "Neutral",
+      "attack": 70,
+      "health": 70,
+      "maxHealth": 70,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor",
+        "Tool",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_17",
+      "name": "Gem Golem",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 0,
+      "printedText": "Defensive / Health and Max Health cannot be altered by spells or activated abilities. / Does not claim tolls.",
+      "element": "Neutral",
+      "attack": 20,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor",
+        "Tool",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_65",
+      "name": "Toll Imp",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Claims double the standard toll value. Returns to user's hand if destroyed by spell or activated ability.",
+      "element": "Fire",
+      "attack": 10,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor"
+      ]
+    },
+    {
+      "id": "card_68",
+      "name": "Ember Cat",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Cannot be targeted by spells or activated abilities. / Damage immunity: Attacks from creatures with Attack of 40 and up.",
+      "element": "Fire",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [
+        "Water"
+      ],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_88",
+      "name": "Hex Cat",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 70,
+      "printedText": "During combat: Attack & Health+20 if combat territory has an status effect upon it.",
+      "element": "Fire",
+      "attack": 30,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [
+        "Water"
+      ],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_93",
+      "name": "Flame Sylph",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Cannot be targeted by spells or activated abilities. / During combat: Attack & Health+20 when user's deck has 3 fewer remaining cards than opponent's deck.",
+      "element": "Fire",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_160",
+      "name": "Rune Beast",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 90,
+      "printedText": "During combat: Health-20 if combat territory has an status effect upon it.",
+      "element": "Earth",
+      "attack": 50,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_162",
+      "name": "Familiar",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Creature assist / Cannot be targeted by spells or activated abilities.",
+      "element": "Earth",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_173",
+      "name": "Wicker Doll",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "Creature assist / Health & Max Health cannot be altered by spells or activated abilities.",
+      "element": "Earth",
+      "attack": 20,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_220",
+      "name": "Winged Horse",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "First strike / Cannot be targeted by spells or activated abilities / Damage immunity: Scroll attacks.",
+      "element": "Air",
+      "attack": 30,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_234",
+      "name": "Tangleweed",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 30,
+      "printedText": "Defensive / Level of occupied land cannot be changed.",
+      "element": "Air",
+      "attack": 20,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_328",
+      "name": "Terrain Break",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Target creature cannot receive terrain bonus.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_335",
+      "name": "Toll Lock",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Target enemy player cannot claim tolls for 2 rounds.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_336",
+      "name": "War Chant",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "Player effect: Attack+20 for 4 rounds.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_342",
+      "name": "Purge Curse",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Removes status effect from target creature (territory). / Extra cast",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_351",
+      "name": "Land Lock",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 80,
+      "printedText": "Prevents changing of levels in any territories in the target area for 2 rounds.",
+      "spellType": "Multi-target status"
+    },
+    {
+      "id": "card_355",
+      "name": "Lift Curse",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 10,
+      "printedText": "Removes status effect from target player. / Returns to deck.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_358",
+      "name": "Land Freeze",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Level of target player's lands cannot be changed for 3 rounds.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_364",
+      "name": "Dismiss",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "Returns 1 creature with status effect and no summoning conditions to owner's hand.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_365",
+      "name": "Hand Stipend",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "Every round, target player gains (number of cards in hand x10) crystals. Effect ends when target reaches the base.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_373",
+      "name": "Half Toll",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Decreases target territory's toll value by 1/2.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_383",
+      "name": "Heavy Toll",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Raises target territory's toll value to 1.5x. / During combat: Health-10",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_385",
+      "name": "Curse Ward",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Target player's territories with status effects cannot be targeted by spells or activated abilities that apply status effects for 8 rounds.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_386",
+      "name": "Sanctum",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Target creature's Health and Max Health cannot be altered by spells or activated abilities. / Territory level cannot be lowered.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_395",
+      "name": "Battle Fervor",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "During combat, Attack & Health+30 to target creature. / Extra cast",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_397",
+      "name": "Fever",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "During combat, Attack & Health-20 to target creature. / Extra cast",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_400",
+      "name": "Truce",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "Target player is exempt from tolls but cannot invade enemy territories for 2 rounds.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_405",
+      "name": "Land Ward",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 80,
+      "printedText": "Target territory cannot be targeted by spells or activated abilities (except those that dispel status effects).",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_406",
+      "name": "Wild Form",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "During combat, target creature's Attack & Health= (random value between 10-70).",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_412",
+      "name": "Mass Life Ward",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "Adds Life Ward to all creatures in target area.",
+      "spellType": "Multi-target status"
+    },
+    {
+      "id": "card_414",
+      "name": "Terrain Bond",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Target creature receives terrain bonus from lands of any element. / Extra cast",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_419",
+      "name": "Safe Haven",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Target territory cannot be invaded. / Target territory's toll value becomes 0.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_421",
+      "name": "Life Ward",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 30,
+      "printedText": "Target creature's Health and Max Health cannot be altered by spells or activated abilities.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_428",
+      "name": "Curse Fire",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "Deals 20 damage to all creatures in territories with status effects.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_441",
+      "name": "Stout Heart",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Max Health=40 to all creatures with status effects and Max Health of 30 and under.",
+      "spellType": "Multi-target instant"
+    },
+    {
+      "id": "card_449",
+      "name": "Summon Ban",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Prevents target enemy player from using creature cards for 2 rounds.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_452",
+      "name": "Gentle Chant",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Player effect: Deals only 1/2 damage to all creatures for 3 rounds.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_455",
+      "name": "Death Bounty",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 10,
+      "printedText": "User gains (target creature's Max Health x5) crystals if target creature is destroyed by a spell or activated ability.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_469",
+      "name": "Guard Chant",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "Player effect: Health+20 for 4 rounds.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_471",
+      "name": "Bonus Share",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "For two rounds caster gains the other players' base bonus.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_472",
+      "name": "Lap Boost",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "User's next lap bonus is increased to 1.5x. Effect ends when user reaches the base.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_329",
+      "name": "Spell Guard",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Negates the next spell or activated ability that targets the chosen player (except those that dispel status effects).",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_357",
+      "name": "Toll Share",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "User gains 50% of tolls collected by other players until user reaches the base.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_382",
+      "name": "All Roll 1",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "All players' next die roll yields a 1.",
+      "spellType": "Multi-target status"
+    },
+    {
+      "id": "card_420",
+      "name": "Checkpoint Pass",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "User gets clearance from all checkpoints.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_439",
+      "name": "Far Command",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Adds Remote command to user for 2 rounds.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_461",
+      "name": "Quick Command",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "Adds Remote command to user until next round. / Returns to deck.",
+      "spellType": "Single-target status"
+    }
+  ]
+}

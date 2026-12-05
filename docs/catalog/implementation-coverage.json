@@ -1,15 +1,16 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through Prompt 33C. Active ID lists record implementation separately from planned increments and source holds.",
+  "scope": "Live card coverage through Prompt 33D. Active ID lists record implementation separately from planned increments and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "d28e702 with Prompt 33C direct board, economy and hand effects",
+    "implementationBase": "ffc1668 with Prompt 33D shared statuses and rule gates",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
-    "expansionCDefinitions": "../../assets/power-crystals-expansion-c.json"
+    "expansionCDefinitions": "../../assets/power-crystals-expansion-c.json",
+    "expansionDDefinitions": "../../assets/power-crystals-expansion-d.json"
   },
   "tierLabels": {
     "Existing": "Existing",
@@ -21,14 +22,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 222,
+    "currentlyPlayable": 270,
     "byTier": {
-      "Existing": 222,
+      "Existing": 270,
       "A": 0,
       "B": 2,
       "C": 1,
-      "D": 143,
-      "E": 119
+      "D": 97,
+      "E": 117
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -49,19 +50,19 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 190,
-      "ordinaryRemaining": 136,
-      "remainingTechnicalCandidates": 146
+      "ordinaryActivated": 238,
+      "ordinaryRemaining": 88,
+      "remainingTechnicalCandidates": 98
     },
     "playableByKind": {
-      "creature": 91,
+      "creature": 103,
       "item": 50,
-      "spell": 81
+      "spell": 117
     },
     "playableByRarity": {
-      "Common": 95,
-      "Uncommon": 70,
-      "Rare": 57
+      "Common": 115,
+      "Uncommon": 88,
+      "Rare": 67
     }
   },
   "increments": [
@@ -603,6 +604,65 @@
       "candidateNamedGeneratedCardIds": [],
       "earlierActivationCardIds": [
         "card_443"
+      ],
+      "activationStatus": "implemented",
+      "additionalOrdinaryCardIds": [
+        "card_329",
+        "card_357",
+        "card_382",
+        "card_420",
+        "card_439",
+        "card_461"
+      ],
+      "activatedOrdinaryCardIds": [
+        "card_6",
+        "card_11",
+        "card_17",
+        "card_65",
+        "card_68",
+        "card_88",
+        "card_93",
+        "card_160",
+        "card_162",
+        "card_173",
+        "card_220",
+        "card_234",
+        "card_328",
+        "card_335",
+        "card_336",
+        "card_342",
+        "card_351",
+        "card_355",
+        "card_358",
+        "card_364",
+        "card_365",
+        "card_373",
+        "card_383",
+        "card_385",
+        "card_386",
+        "card_395",
+        "card_397",
+        "card_400",
+        "card_405",
+        "card_406",
+        "card_412",
+        "card_414",
+        "card_419",
+        "card_421",
+        "card_428",
+        "card_441",
+        "card_449",
+        "card_452",
+        "card_455",
+        "card_469",
+        "card_471",
+        "card_472",
+        "card_329",
+        "card_357",
+        "card_382",
+        "card_420",
+        "card_439",
+        "card_461"
       ]
     },
     {
@@ -667,7 +727,13 @@
       "technicallySupportedRivalOnlyCardIds": [
         "card_241"
       ],
-      "candidateNamedGeneratedCardIds": []
+      "candidateNamedGeneratedCardIds": [],
+      "earlierActivationCardIds": [
+        "card_382",
+        "card_420",
+        "card_439",
+        "card_461"
+      ]
     },
     {
       "increment": 7,
@@ -771,7 +837,9 @@
       "earlierActivationCardIds": [
         "card_345",
         "card_354",
-        "card_417"
+        "card_417",
+        "card_329",
+        "card_357"
       ]
     },
     {
@@ -3375,9 +3443,12 @@
       "complexity": "Medium",
       "interactionRisk": "High",
       "currentSupport": [
+        "shared-status.js",
+        "status-spell-effects.js",
         "movement-status.js",
         "rules.js#enterPhase",
         "state.js",
+        "rival-public.js",
         "ui.js"
       ],
       "requiredChanges": "Generalize typed player and occupied-territory slots with replacement, public source and expiry. Add only the required round, next-roll, named Base or next-complete-turn semantics. Clear or preserve at the appropriate move, exchange, destruction and transfer boundaries.",
@@ -3464,7 +3535,8 @@
         "card_472",
         "card_476",
         "card_480",
-        "card_482"
+        "card_482",
+        "card_382"
       ],
       "incrementalOrdinaryCardIds": [
         "card_88",
@@ -3547,17 +3619,41 @@
         "card_476",
         "card_480"
       ],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_88",
+        "card_160",
+        "card_336",
+        "card_342",
+        "card_355",
+        "card_364",
+        "card_365",
+        "card_395",
+        "card_397",
+        "card_406",
+        "card_428",
+        "card_441",
+        "card_452",
+        "card_455",
+        "card_469",
+        "card_471",
+        "card_472",
+        "card_382",
+        "card_461"
+      ]
     },
     "state-guards": {
       "title": "Target, Health, toll, level and invasion gates",
       "complexity": "Medium",
       "interactionRisk": "High",
       "currentSupport": [
+        "status-protections.js",
+        "status-rule-gates.js",
         "rules.js#checkDeployment",
         "rules.js#checkInvasionBattle",
         "rules.js#planCommand",
-        "economy.js#deriveEconomy"
+        "economy.js",
+        "destruction.js",
+        "combat-preparation.js"
       ],
       "requiredChanges": "Apply bounded structural and status restrictions in shared target and mutation checks. Distinguish target denial, effect denial, damage-only protection and all Health-change protection. Evaluate level, toll and invasion gates wherever their covered actions enter play.",
       "verification": [
@@ -3619,7 +3715,10 @@
         "card_414",
         "card_419",
         "card_421",
-        "card_449"
+        "card_449",
+        "card_329",
+        "card_420",
+        "card_439"
       ],
       "incrementalOrdinaryCardIds": [
         "card_6",
@@ -3692,7 +3791,37 @@
         "card_421",
         "card_449"
       ],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_6",
+        "card_11",
+        "card_17",
+        "card_65",
+        "card_68",
+        "card_93",
+        "card_162",
+        "card_173",
+        "card_220",
+        "card_234",
+        "card_328",
+        "card_335",
+        "card_351",
+        "card_358",
+        "card_373",
+        "card_383",
+        "card_385",
+        "card_386",
+        "card_400",
+        "card_405",
+        "card_412",
+        "card_414",
+        "card_419",
+        "card_421",
+        "card_449",
+        "card_329",
+        "card_357",
+        "card_420",
+        "card_439"
+      ]
     },
     "movement-arrival": {
       "title": "Zero results and bounded transport",
@@ -5162,33 +5291,36 @@
       "name": "Beast Golem",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing damage response structure and defender scroll bypass accounting.",
-        "Existing item category restrictions for Scroll."
+        "Cannot be targeted by spells or activated abilities. / Damage immunity: Scroll attacks."
       ],
-      "missingRequirements": [
-        "Exclude this creature from single-target spell and activated ability selection without granting general area immunity.",
-        "Add immunity to numerical and status-only scroll attacks at the applicable payload response gate."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_7",
@@ -5333,33 +5465,36 @@
       "name": "Stone Giant",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Lap recovery already iterates owned deployed creatures and the four ordinary equipment restrictions are supported.",
-        "Existing item category restrictions for Weapon, Armor, Tool, Scroll."
+        "Does not receive lap recovery. / Cannot be targeted by status effects or status activated abilities."
       ],
-      "missingRequirements": [
-        "Exclude this creature from lap recovery.",
-        "Reject status-effect and status-activation targeting against this card. Keep this innate targeting restriction when Paralyzed; leave other Health-changing sources governed by their own rules."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_12",
@@ -5523,34 +5658,35 @@
       "name": "Gem Golem",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive and existing item restrictions.",
-        "Health changes from Heal and Force Bolt are identifiable in current spell resolution.",
-        "Toll amount is derived before previews and settlement.",
-        "Existing item category restrictions for Weapon, Armor, Tool, Scroll."
+        "Defensive / Health and Max Health cannot be altered by spells or activated abilities. / Does not claim tolls."
       ],
-      "missingRequirements": [
-        "Add Health/Max Health protection against spell and activation changes, including beneficial recovery but excluding combat damage, temporary stats and direct destruction.",
-        "Derive zero toll while this creature occupies the territory, including initial landing and post-combat settlement, without preventing invasion."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_18",
@@ -7267,32 +7403,36 @@
       "name": "Toll Imp",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Armor."
+        "Claims double the standard toll value. Returns to user's hand if destroyed by spell or activated ability."
       ],
-      "missingRequirements": [
-        "Double the standard toll while Toll Imp occupies the land; combine distinct factors before final rounding and honor toll prevention.",
-        "When a spell or activated ability destroys Toll Imp, return a fresh printed copy to its owner’s hand, discarding the incoming card if full. Ordinary combat death and voluntary release do not qualify."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "destruction-record",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_66",
@@ -7369,33 +7509,36 @@
       "name": "Ember Cat",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing free physical immunity response; generalize its source predicate from the Water Wisp Max Health threshold.",
-        "Forbidden deployment and movement terrain: Water."
+        "Cannot be targeted by spells or activated abilities. / Damage immunity: Attacks from creatures with Attack of 40 and up."
       ],
-      "missingRequirements": [
-        "Reject eligible single-target spells and activated abilities aimed at this creature, including friendly selections; keep area application distinct.",
-        "Free physical immunity against opponents with current-form base Attack ≥40 before temporary, item or adjacency modifications."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_69",
@@ -8027,31 +8170,36 @@
       "name": "Hex Cat",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden deployment and movement terrain: Water."
+        "During combat: Attack & Health+20 if combat territory has an status effect upon it."
       ],
-      "missingRequirements": [
-        "Add +20 Attack and Health if the reserved combat territory carries a status at setup. Check the territory slot as it exists for the fight, not the fighter’s own status on a vacated origin."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_89",
@@ -8189,32 +8337,37 @@
       "name": "Flame Sylph",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Reject eligible single-target spells and activated abilities aimed at this creature, including friendly selections; keep area application distinct.",
-        "Add +20 Attack and Health when the opposing remaining draw-pile count minus this controller’s count is at least three; expose counts only, never hidden deck order.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Fire territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
+      "supportedAbilities": [
+        "Cannot be targeted by spells or activated abilities. / During combat: Attack & Health+20 when user's deck has 3 fewer remaining cards than opponent's deck."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_94",
@@ -10470,31 +10623,37 @@
       "name": "Rune Beast",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory. Preserve the separate Creature assist rules.",
-        "Temporarily reduce combat Health by 20 when the reserved territory has a status. Apply suppression S and pre-strike death accounting rather than permanent damage."
+      "supportedAbilities": [
+        "During combat: Health-20 if combat territory has an status effect upon it."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_161",
@@ -10526,32 +10685,36 @@
       "name": "Familiar",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Creature assist"
+        "Creature assist / Cannot be targeted by spells or activated abilities."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory. Preserve the separate Creature assist rules.",
-        "Deny single-target spell and activated ability selection; area effects and ordinary movement remain possible."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_163",
@@ -10879,30 +11042,35 @@
       "name": "Wicker Doll",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Creature assist"
+        "Creature assist / Health & Max Health cannot be altered by spells or activated abilities."
       ],
-      "missingRequirements": [
-        "Prevent spells and activated abilities from altering current or Max Health, including recovery and area effects; combat damage, combat modifiers and explicit destruction are distinct."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_174",
@@ -12407,31 +12575,36 @@
       "name": "Winged Horse",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike"
+        "First strike / Cannot be targeted by spells or activated abilities / Damage immunity: Scroll attacks."
       ],
-      "missingRequirements": [
-        "Deny single-target spells and activated abilities selecting it. Block numerical and status-only scroll payloads; physical attacks and appropriately scoped spell effects remain possible."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_221",
@@ -12873,32 +13046,36 @@
       "name": "Tangleweed",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive"
+        "Defensive / Level of occupied land cannot be changed."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory. Preserve the separate Creature assist rules.",
-        "While Tangleweed occupies the land, prohibit both level increases and decreases through applicable command and effect paths. Preserve ordinary vacancy or loss reset and existing terrain bans."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_235",
@@ -15970,21 +16147,19 @@
       "name": "Terrain Break",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Terrain Health is determined once for the entering defender; territory changes already clear stored status on vacancy, movement and exchange."
+        "Target creature cannot receive terrain bonus."
       ],
-      "missingRequirements": [
-        "Apply a persistent territory status that denies terrain qualification at combat preparation, without changing the creature's affinity or terrain."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "affinities",
@@ -15992,42 +16167,55 @@
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_329",
       "name": "Spell Guard",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Movement statuses provide the single player slot and replacement; spell quote/commit revalidates selection."
+        "Negates the next spell or activated ability that targets the chosen player (except those that dispel status effects)."
       ],
-      "missingRequirements": [
-        "Apply a one-use player ward. Recognize eligible player-targeted spells and activated abilities, friendly or hostile, and consume only when it negates one; exclude explicit cleansing and area effects."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
-        "cost-modifiers"
+        "cost-modifiers",
+        "state-guards"
       ],
-      "recommendedGroup": "cost-modifiers",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 9,
+      "technicalIncrement": 5,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 9
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "E",
+        "auditIncrement": 9
+      }
     },
     {
       "id": "card_330",
@@ -16201,62 +16389,72 @@
       "name": "Toll Lock",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The player slot supports two-round expiry; toll entry already snapshots amount after final ownership."
+        "Target enemy player cannot claim tolls for 2 rounds."
       ],
-      "missingRequirements": [
-        "Apply an enemy-only two-round no-collection status; prevent tolls payable to that owner after an invasion or declined invasion without bypassing the rest of landing resolution."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_336",
       "name": "War Chant",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Timed player replacement and temporary combat Attack calculations already exist."
+        "Player effect: Attack+20 for 4 rounds."
       ],
-      "missingRequirements": [
-        "Extend player-duration parameters to four rounds and apply +20 temporary Attack to that player's combatant at the player-status layer without modifying permanent Attack."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_337",
@@ -16436,30 +16634,35 @@
       "name": "Purge Curse",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Shatter proves chained Extra cast; the engine already clears territory status on movement, exchange and vacancy."
+        "Removes status effect from target creature (territory). / Extra cast"
       ],
-      "missingRequirements": [
-        "Expose a targeted cleansing verb for an occupied territory's status; preserve permanent stat changes and the area status, exempt cleansing from Curse Ward, and retain Extra cast."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_343",
@@ -16727,32 +16930,37 @@
       "name": "Land Lock",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Phase-based expiry and territory improvement already exist."
+        "Prevents changing of levels in any territories in the target area for 2 rounds."
       ],
-      "missingRequirements": [
-        "Create the separate one-area status slot and two-round expiry. Block increases and decreases from every level-writing effect while active, while preserving ordinary vacancy resets and unrelated player or territory status slots."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_352",
@@ -16867,31 +17075,36 @@
       "name": "Lift Curse",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "A player slot and clearing already exist; draw-pile instances and game RNG injection exist."
+        "Removes status effect from target player. / Returns to deck."
       ],
-      "missingRequirements": [
-        "Cleanse the chosen player's status, including movement, without Spell Guard negation; return the actual spell instance to a uniformly chosen position among N+1 in its caster's current draw pile while keeping other order hidden and intact."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_356",
@@ -16931,64 +17144,74 @@
       "name": "Toll Share",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Toll obligations retain actual paid cash; Base entry and player status slot already exist."
+        "User gains 50% of tolls collected by other players until user reaches the base."
       ],
-      "missingRequirements": [
-        "Until the caster's next actual Base arrival, pay a separate bank credit equal to floor(50% of the opponent's actually collected toll), including partial payment on bankruptcy. Emit once from completed settlement without reducing the collector's proceeds."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "state-guards",
         "advanced-economy"
       ],
-      "recommendedGroup": "advanced-economy",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 9,
+      "technicalIncrement": 5,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 9
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "E",
+        "auditIncrement": 9
+      }
     },
     {
       "id": "card_358",
       "name": "Land Freeze",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Timed player status replacement and territory level quotes exist."
+        "Level of target player's lands cannot be changed for 3 rounds."
       ],
-      "missingRequirements": [
-        "Apply a three-round player status; reject level increases and decreases on their currently owned territories across effects and ordinary commands, without blocking the vacancy reset."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_359",
@@ -17166,62 +17389,72 @@
       "name": "Dismiss",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Movement and exchange reset origins and territory statuses; combat return logic already handles a full hand."
+        "Returns 1 creature with status effect and no summoning conditions to owner's hand."
       ],
-      "missingRequirements": [
-        "Select a status-bearing deployed creature with no ownership prerequisite or additional discard cost, return it at printed stats to its owner or discard on full hand, and reset its territory without recording a death. A printed crystal cost remains compatible with the target predicate."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_365",
       "name": "Hand Stipend",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Begin-turn Start occurs before normal draw; status replacement and Base arrival already exist."
+        "Every round, target player gains (number of cards in hand x10) crystals. Effect ends when target reaches the base."
       ],
-      "missingRequirements": [
-        "At the recipient's later turn starts, before drawing, pay 10 C per current hand card. Apply no immediate payment on cast; expire at the next actual Base arrival."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_366",
@@ -17467,31 +17700,36 @@
       "name": "Half Toll",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Toll is derived from territory value and a rate; live landing quotes freeze the amount."
+        "Decreases target territory's toll value by 1/2."
       ],
-      "missingRequirements": [
-        "Apply a persistent multiplier of 0.5 to the affected territory and floor only after combining applicable multipliers; continue to resolve zero-toll landings normally."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_374",
@@ -17773,63 +18011,74 @@
       "name": "All Roll 1",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Single-player next-roll replacement already supports forced 1."
+        "All players' next die roll yields a 1."
       ],
-      "missingRequirements": [
-        "Apply a separate fixed-1 next-roll status to each participant, replacing each prior status; consume independently on that participant's actual roll, without treating the application as a single-target spell."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "area-effects",
-        "movement-arrival"
+        "movement-arrival",
+        "status-slots"
       ],
-      "recommendedGroup": "movement-arrival",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "technicalIncrement": 5,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_383",
       "name": "Heavy Toll",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Live toll derivation and separated base, terrain and equipment Health support extending the calculation and pools."
+        "Raises target territory's toll value to 1.5x. / During combat: Health-10"
       ],
-      "missingRequirements": [
-        "Apply 1.5× toll and temporary Health−10 in combat from the single persistent status; track suppressed S so lost Health cannot absorb damage or save a dying combatant, but is restored once for a survivor."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_384",
@@ -17861,65 +18110,75 @@
       "name": "Curse Ward",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Timed player statuses and single-target board selection are supported separately."
+        "Target player's territories with status effects cannot be targeted by spells or activated abilities that apply status effects for 8 rounds."
       ],
-      "missingRequirements": [
-        "For eight rounds block selecting an already status-bearing territory of the recipient for a single-target status spell or activated ability; permit cleansing, instant damage and multi-target application. Apply the guard to player and Rival targeting/quotes."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Implement the specific single-target status-selection gate. Cleansing and multi-target application remain eligible.",
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_386",
       "name": "Sanctum",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Current Health, Max Health and level are separate board fields; spell/command previews revalidate premises."
+        "Target creature's Health and Max Health cannot be altered by spells or activated abilities. / Territory level cannot be lowered."
       ],
-      "missingRequirements": [
-        "Block direct spell and activated Health and Max Health changes including healing and atomic Swap Stats while allowing combat, temporary status changes and explicit destruction. Block only decreases of land level and permit normal vacancy resets."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Reuse Health/Max Health protection and the one-way level decrease guard. One territory slot carries both checks.",
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_387",
@@ -18151,10 +18410,10 @@
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Combat settlement records defeated participants; four-round expiry is a reusable extension of canonical phase timing."
+        "Shared scoped status clocks and confirmed lethal strike provenance cover the duration and directly attributed strike cases."
       ],
       "missingRequirements": [
-        "Pay 200 C to the affected player at each confirmed qualifying opposing combat death attributed to that player's combat source, once per death. Exclude assist use, retreat and hand-card destruction; track immediate deaths even if a later replacement or death changes final occupancy."
+        "Attribute eligible opposing pre-strike and later combat deaths to the responsible combat source. A lethal Fever or Heavy Toll setup currently records a combat-preparation death without a source controller. Verify attribution and one payout per death before enabling this status."
       ],
       "implementationGroups": [
         "register",
@@ -18174,31 +18433,36 @@
       "name": "Battle Fervor",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Combat already separates permanent Attack from combat Attack and temporary bonus Health; Shatter proves Extra cast."
+        "During combat, Attack & Health+30 to target creature. / Extra cast"
       ],
-      "missingRequirements": [
-        "Apply a persistent territory status with temporary +30 Attack and +30 Health in the creature-status layer, without increasing permanent Health or Attack; keep Extra cast."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_396",
@@ -18237,31 +18501,36 @@
       "name": "Fever",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Combat already derives Attack and tracks separate Health pools; Shatter proves Extra cast."
+        "During combat, Attack & Health-20 to target creature. / Extra cast"
       ],
-      "missingRequirements": [
-        "Apply persistent temporary minus 20 Attack with zero floor and minus 20 Health using suppressed Health tracking, including pre-attack B+T liveness and survivor restoration; retain Extra cast."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_398",
@@ -18339,31 +18608,36 @@
       "name": "Truce",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Two-round player status expiry, landing decisions and ordinary territorial invasion validation already exist."
+        "Target player is exempt from tolls but cannot invade enemy territories for 2 rounds."
       ],
-      "missingRequirements": [
-        "For two rounds waive the affected player's toll as debtor and forbid their enemy invasions. Centralize this gate for landing, creature movement and any added spell-driven invasion; continue eligible noninvasion board actions."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_401",
@@ -18500,63 +18774,73 @@
       "name": "Land Ward",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Occupied-territory spell target enumeration and stable preview recheck."
+        "Target territory cannot be targeted by spells or activated abilities (except those that dispel status effects)."
       ],
-      "missingRequirements": [
-        "Apply a persistent territory slot status. Add a common single-target territory and creature selection guard shared by spells and activated abilities. Allow explicit status cleansing and keep area effects legal."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_406",
       "name": "Wild Form",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Combat preparation has permanent Attack and Health and a separate temporary Health pool."
+        "During combat, target creature's Attack & Health= (random value between 10-70)."
       ],
-      "missingRequirements": [
-        "Carry a persistent territory slot status into combat. Sample one uniform value from 10 to 70 in steps of 10 only at committed preparation, and assign it to both Attack and the Health target before later modifiers. Implement suppressed Health and correct cleanup."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Pairs the common persistent territory slot with the planned bounded combat-setup assignment, shared random draw and B/S/T/L Health treatment.",
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_407",
@@ -18721,32 +19005,37 @@
       "name": "Mass Life Ward",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The existing status pattern provides one replacement slot; occupied territories are enumerable."
+        "Adds Life Ward to all creatures in target area."
       ],
-      "missingRequirements": [
-        "Apply persistent Life Ward separately to each eligible occupied territory in Crystal Circuit. Prevent direct spell or activated Health and Max Health changes, including healing, while allowing combat and ordinary status replacement."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "area-effects",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_413",
@@ -18786,33 +19075,38 @@
       "name": "Terrain Bond",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defender terrain qualification is fixed at combat entry. Shatter already preserves Spell phase for Extra cast."
+        "Target creature receives terrain bonus from lands of any element. / Extra cast"
       ],
-      "missingRequirements": [
-        "Apply a persistent replacement territory status and grant the defender matching-terrain Health on every terrain element, preserving actual affinity and ownership predicates. Parameterize Extra cast."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "affinities",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "The target is an occupied ordinary board space, which may have Neutral or multi-element terrain; special board spaces cannot host creatures.",
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_415",
@@ -18947,92 +19241,108 @@
       "name": "Safe Haven",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Landing and movement invasion have legal decision checks; derived toll is a central quote."
+        "Target territory cannot be invaded. / Target territory's toll value becomes 0."
       ],
-      "missingRequirements": [
-        "Apply persistent Safe Haven and expose a shared guard for landing, movement and any later spell invasion. Zero the final toll without changing ownership, value or unrelated landing effects."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_420",
       "name": "Checkpoint Pass",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Both checkpoint markers already gate lap qualification."
+        "User gets clearance from all checkpoints."
       ],
-      "missingRequirements": [
-        "Add a caster-only spell effect that sets both clearance markers without assuming checkpoint passage. Preserve normal future arrival and Base payout; passage-only income is untouched."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
-        "movement-arrival"
+        "movement-arrival",
+        "state-guards"
       ],
-      "recommendedGroup": "movement-arrival",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "technicalIncrement": 5,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_421",
       "name": "Life Ward",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Spell Health changes already distinguish current Health from maximum and combat separately resolves damage."
+        "Target creature's Health and Max Health cannot be altered by spells or activated abilities."
       ],
-      "missingRequirements": [
-        "Apply persistent Life Ward. Route Heal, Force Bolt and additional spell/activated Health or Max Health mutations through a common protection check. Leave Attack-only changes, explicit destruction and temporary combat effects outside this protection."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_422",
@@ -19234,32 +19544,37 @@
       "name": "Curse Fire",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Force Bolt handles persistent damage and vacancy cleanup on one occupied territory."
+        "Deals 20 damage to all creatures in territories with status effects."
       ],
-      "missingRequirements": [
-        "Batch 20 damage for the initial set of occupied territories with an active territory status in ascending space order. Respect mass-target protection semantics and account for multiple deaths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "single-spell-effects",
         "area-effects",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_429",
@@ -19612,31 +19927,37 @@
       "name": "Far Command",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The player status clock handles two rounds; normal command eligibility enumerates owned territories."
+        "Adds Remote command to user for 2 rounds."
       ],
-      "missingRequirements": [
-        "Apply Remote command to the caster for two rounds. Let command quotes and Rival candidate generation target all owned lands while preserving one action, existing costs and ordinary locks."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "status-slots",
-        "command-targets"
+        "command-targets",
+        "state-guards"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "technicalIncrement": 5,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_440",
@@ -19680,32 +20001,37 @@
       "name": "Stout Heart",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Occupied territories expose permanent Max Health and support persistent Health changes."
+        "Max Health=40 to all creatures with status effects and Max Health of 30 and under."
       ],
-      "missingRequirements": [
-        "Snapshot status-bearing creatures with Max Health≤30. Set Max Health to 40 and increase current Health by the actual increase under Addendum B8. Apply direct Health-change protection to each target."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "area-effects",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_442",
@@ -19949,32 +20275,37 @@
       "name": "Summon Ban",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The player status clock already supports two-round expiry. Deployment and assist have authoritative legal checks."
+        "Prevents target enemy player from using creature cards for 2 rounds."
       ],
-      "missingRequirements": [
-        "Apply Summon Ban to an enemy and forbid using creature cards from hand, including summon, landing invasion, exchange and Creature assist. Preserve actions by already-deployed creatures where no card is used."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "status-slots",
         "state-guards"
       ],
-      "recommendedGroup": "state-guards",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "state-guards",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_450",
@@ -20048,31 +20379,36 @@
       "name": "Gentle Chant",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The player slot expiry is supported and combat computes an outgoing packet before defensive responses."
+        "Player effect: Deals only 1/2 damage to all creatures for 3 rounds."
       ],
-      "missingRequirements": [
-        "Add timed Gentle Chant for three rounds and floor outgoing combat damage after multiplying by 0.5 before incoming responses. Use its combat scope from Addendum B4, including numerical scroll packets."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_453",
@@ -20140,32 +20476,37 @@
       "name": "Death Bounty",
       "kind": "spell",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Force Bolt records attributed spell deaths and the engine supports bank wallet gains."
+        "User gains (target creature's Max Health x5) crystals if target creature is destroyed by a spell or activated ability."
       ],
-      "missingRequirements": [
-        "Apply Death Bounty with its recorded caster. In the centralized board-death helper, pay 5 C × the creature’s last permanent Max Health for a spell or activated-ability kill only, before closing the destroyed territory. Remove with status removal and do not pay for combat, vacancy without destruction or replacement."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects",
         "destruction-record",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_456",
@@ -20349,32 +20690,37 @@
       "name": "Quick Command",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Normal commands already enumerate/cost owned territories, and the player slot carries expiry metadata."
+        "Adds Remote command to user until next round. / Returns to deck."
       ],
-      "missingRequirements": [
-        "Apply Remote command through the caster’s next complete turn. Add recipient-end timing and return the actual spell instance into a uniformly chosen N+1 insertion position without revealing it. Preserve one-command limit and ordinary locks."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "hand-effects",
         "status-slots",
         "command-targets"
       ],
-      "recommendedGroup": "command-targets",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 6,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 6
+      "technicalIncrement": 5,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 6
+      }
     },
     {
       "id": "card_462",
@@ -20618,31 +20964,36 @@
       "name": "Guard Chant",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The player status clock already supports four rounds, and combat builds a separate temporary Health pool."
+        "Player effect: Health+20 for 4 rounds."
       ],
-      "missingRequirements": [
-        "Apply Guard Chant in the player layer to supply temporary Health +20 to its participating creatures while active. Keep the bonus out of permanent Health and Max Health."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_470",
@@ -20685,62 +21036,72 @@
       "name": "Bonus Share",
       "kind": "spell",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing lap payment computes the base, territory and dividend components from available state."
+        "For two rounds caster gains the other players' base bonus."
       ],
-      "missingRequirements": [
-        "Give the caster a two-round replacement player status; when the other participant earns a qualifying base bonus, pay the holder one additional bank copy of that component only. Preserve the arriving player’s payout and prevent recursive copied income."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_472",
       "name": "Lap Boost",
       "kind": "spell",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Normal Base arrival already computes the complete qualified lap payout and has one ordered income-to-victory path."
+        "User's next lap bonus is increased to 1.5x. Effect ends when user reaches the base."
       ],
-      "missingRequirements": [
-        "Apply Lap Boost in the player slot, multiply the next qualifying lap payout by 1.5 with downward rounding, and consume on the next actual Base arrival or passage whether qualified or not. Respect own-turn and forced relocation timing."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects",
         "status-slots"
       ],
-      "recommendedGroup": "status-slots",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 5,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 5
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 5,
+      "activation": {
+        "release": "Prompt 33D",
+        "increment": 5,
+        "mechanicGroup": "status-slots",
+        "auditTier": "D",
+        "auditIncrement": 5
+      }
     },
     {
       "id": "card_473",

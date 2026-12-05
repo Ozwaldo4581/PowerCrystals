@@ -414,7 +414,7 @@ function setupSession({ cardsById, decksById }) {
     panel.querySelector('.participant-details').addEventListener('click', event => {
       event.stopPropagation();
       if (!currentState || participantDialog.open) return;
-      const info = renderParticipantDetails(participantDialog, currentState, id);
+      const info = renderParticipantDetails(participantDialog, currentState, id, cardsById);
       if (openPausedModal(participantDialog)) info.scrollTop = 0;
     });
   }

@@ -16,6 +16,7 @@ const randomTens = Object.freeze([10, 20, 30, 40, 50, 60, 70]);
 const randomStat = measure('random', { outcomes: randomTens, label: 'Uniform temporary stat roll from 10 to 70 in steps of 10' });
 const randomHealth = measure('random', { outcomes: Object.freeze([true, false]), label: '50% chance of Health = 30' });
 const destructionValue = measure('destructionCount', { factor: 5 });
+const statusOnBattlefield = measure('statusOnBattlefield');
 
 const creatureStats = {
   card_39: [attack(30, poor), health(-30, poor)],
@@ -25,7 +26,9 @@ const creatureStats = {
   card_64: [both(30, measure('opponentAssisted'))],
   card_67: [both(-30, measure('atLeastTerritories', { count: 5 }))],
   card_87: [both(measure('cardCount', { cardId: 'card_87', factor: 10 }))],
+  card_88: [both(20, statusOnBattlefield)],
   card_90: [setBoth(hand)],
+  card_93: [both(20, measure('drawPileDeficit', { minimum: 3 }))],
   card_102: [both(20, poor)],
   card_106: [setHealth(destructionValue)],
   card_109: [both(round)],
@@ -36,6 +39,7 @@ const creatureStats = {
   card_146: [setHealth(countTerrains(['Water'], 20))],
   card_147: [health(30)],
   card_159: [setAttack(50, measure('role', { role: 'defender' }))],
+  card_160: [health(-20, statusOnBattlefield)],
   card_170: [health(countAffinity('Earth', 5))],
   card_174: [setHealth(30, randomHealth)],
   card_191: [both(-20, measure('atLeastRound', { round: 25 }))],
@@ -47,6 +51,15 @@ const creatureStats = {
   card_233: [attack(30), health(-10)],
   card_245: [setBoth(countTerrains(['Fire', 'Earth'], 15))],
   card_246: [setBoth(countTerrains(['Water', 'Air'], 15))],
+};
+
+const combatStatusStats = {
+  'battle-fervor': [both(30)],
+  fever: [both(-20)],
+  'guard-chant': [health(20)],
+  'heavy-toll': [health(-10)],
+  'war-chant': [attack(20)],
+  'wild-form': [setBoth(randomStat)],
 };
 
 const itemStats = {
@@ -74,9 +87,10 @@ const auras = {
   card_153: { affinities: ['Fire', 'Earth'], modifiers: [health(10)] },
 };
 
-for (const modifiers of [...Object.values(creatureStats), ...Object.values(itemStats)]) Object.freeze(modifiers);
+for (const modifiers of [...Object.values(creatureStats), ...Object.values(itemStats), ...Object.values(combatStatusStats)]) Object.freeze(modifiers);
 
 export const creatureStatModifiers = cardId => creatureStats[cardId];
 export const equipmentStatModifiers = cardId => itemStats[cardId];
+export const combatStatusModifiers = statusId => combatStatusStats[statusId];
 export const deployedCombatModifier = cardId => auras[cardId];
 export const hasCombatPreparation = cardId => Object.hasOwn(creatureStats, cardId) || Object.hasOwn(auras, cardId);

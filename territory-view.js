@@ -5,6 +5,7 @@ import { ABILITY, hasAbility, LIVING_FLAME_ACTIVATION_COST } from './combat.js';
 import { cardNode as node } from './card-detail.js';
 import { checkEquipment } from './equipment.js';
 import { createDeploymentDiscardPicker } from './deployment-cost-view.js';
+import { statusDefinition } from './shared-status.js';
 
 export function territoryCommandOptions(state, id, cardsById) {
   const tile = state.territories[id];
@@ -80,6 +81,10 @@ export function createTerritoryView(dialog, session, cardsById, inspector) {
     }
     const { before, after, cost, description, battle } = quote;
     const activated = kind.value === 'activate';
+    if (activated || kind.value === 'move' || kind.value === 'exchange') {
+      const status = statusDefinition(selection.state.territories[id].status?.id);
+      if (status) details.append(node('p', `${status.name} will clear when the creature ${kind.value === 'exchange' ? 'returns to your hand' : 'moves'}.`, 'command-reason'));
+    }
     if (activated && !battle) {
       const origin = selection.state.territories[id];
       const destination = selection.state.territories[option.value];

@@ -1,0 +1,201 @@
+import { MAP } from './config.js';
+
+function fixedRoll(number, rounds) {
+  return { name: `Roll ${number}`, classification: 'movement', scope: 'player',
+    effect: `${rounds ? 'Each roll is' : 'Next roll is'} exactly ${number}.`,
+    results: Object.freeze([number]), rounds, duration: rounds ? 'phase' : 'next-roll' };
+}
+
+function player(name, classification, effect, rounds, duration = rounds ? 'phase' : 'persistent') {
+  return { name, classification, scope: 'player', effect, duration, rounds };
+}
+
+function territory(name, classification, effect, duration = 'persistent') {
+  return { name, classification, scope: 'territory', effect, duration };
+}
+
+const definitions = {
+  sprint: { ...player('Sprint', 'movement', 'Each roll is 6–8, equally likely.', 2), results: Object.freeze([6, 7, 8]) },
+  drag: { ...player('Drag', 'movement', 'Each roll is 1–3, equally likely.', 2), results: Object.freeze([1, 2, 3]) },
+  'roll-one': fixedRoll(1),
+  'roll-two': fixedRoll(2),
+  'roll-three': fixedRoll(3),
+  'roll-five': fixedRoll(5, 2),
+  'roll-six': fixedRoll(6),
+  'roll-eight': fixedRoll(8),
+  'spell-guard': player('Spell Guard', 'protection', 'Negates the next single-target spell or activated ability except status cleansing.', undefined, 'negated-target-effect'),
+  'toll-lock': player('Toll Lock', 'economy', 'Cannot collect tolls.', 2),
+  'war-chant': player('War Chant', 'combat', 'Your creatures gain 20 Attack in combat.', 4),
+  'toll-share': player('Toll Share', 'economy', 'The bank pays you half of each toll the other player actually collects.', undefined, 'until-base'),
+  'land-freeze': player('Land Freeze', 'protection', 'Your territories cannot increase or decrease in level.', 3),
+  'hand-stipend': player('Hand Stipend', 'economy', 'Gain 10 C per card in your hand at turn start, before drawing.', undefined, 'until-base'),
+  'curse-ward': player('Curse Ward', 'protection', 'Single-target effects cannot apply a status to your already status-bearing territories.', 8),
+  truce: player('Truce', 'restriction', 'You pay no tolls and cannot invade enemy territories.', 2),
+  'summon-ban': player('Summon Ban', 'restriction', 'You cannot use creature cards, including creature assists.', 2),
+  'gentle-chant': player('Gentle Chant', 'combat', 'Your creatures deal half damage in combat.', 3),
+  'far-command': player('Remote command', 'restriction', 'Your normal command may target any owned territory.', 2),
+  'quick-command': player('Remote command', 'restriction', 'Your normal command may target any owned territory.', undefined, 'next-complete-turn'),
+  'guard-chant': player('Guard Chant', 'combat', 'Your creatures gain 20 Health in combat.', 4),
+  'bonus-share': player('Bonus Share', 'economy', 'The bank copies the other player’s qualifying Base bonus to you.', 2),
+  'lap-boost': player('Lap Boost', 'economy', 'Your next Base arrival pays 1.5 times the bonus if you qualify for one.', undefined, 'until-base'),
+  'terrain-break': territory('Terrain Break', 'combat', 'The creature receives no terrain Health bonus in combat.'),
+  'half-toll': territory('Half Toll', 'economy', 'The territory collects half its usual toll.'),
+  'heavy-toll': territory('Heavy Toll', 'economy', 'The territory collects 1.5 times its usual toll. The creature loses 10 Health in combat.'),
+  sanctum: territory('Sanctum', 'protection', 'Spells and activated abilities cannot change Health or Max Health. The territory cannot decrease in level.'),
+  'battle-fervor': territory('Battle Fervor', 'combat', 'The creature gains 30 Attack and 30 Health in combat.'),
+  fever: territory('Fever', 'combat', 'The creature loses 20 Attack and 20 Health in combat.'),
+  'land-ward': territory('Land Ward', 'protection', 'Single-target spells and activated abilities cannot select this territory except to cleanse statuses.'),
+  'wild-form': territory('Wild Form', 'combat', 'Combat Attack and Health start at the same randomly chosen multiple of 10 from 10 to 70.'),
+  'terrain-bond': territory('Terrain Bond', 'combat', 'The creature receives terrain Health on every terrain.'),
+  'safe-haven': territory('Safe Haven', 'restriction', 'This territory cannot be invaded and collects no toll.'),
+  'life-ward': territory('Life Ward', 'protection', 'Spells and activated abilities cannot change Health or Max Health.'),
+  'death-bounty': territory('Death Bounty', 'economy', 'If a spell or activated ability destroys this creature, the caster of Death Bounty gains 5 C per point of its permanent Max Health.', 'spell-destruction'),
+  'land-lock': { name: 'Land Lock', classification: 'restriction', scope: 'area', duration: 'phase', rounds: 2,
+    effect: 'Territories in Crystal Circuit cannot increase or decrease in level.' },
+};
+
+for (const [id, definition] of Object.entries(definitions)) Object.freeze(Object.assign(definition, { id }));
+Object.freeze(definitions);
+
+export function statusDefinition(id) {
+  return Object.hasOwn(definitions, id) ? definitions[id] : null;
+}
+
+function nextCompleteTurnRound(state, target) {
+  const current = state.turnOrder.indexOf(state.activeParticipant);
+  return state.round + Number(state.turnOrder.indexOf(target) <= current);
+}
+
+export function makeStatus(id, sourceCardId, target, appliedBy, state) {
+  const definition = statusDefinition(id);
+  if (!definition) throw new Error(`Unknown status: ${id}`);
+  const { round, phase } = state;
+  let expiry = { kind: definition.duration };
+  if (definition.duration === 'phase') {
+    expiry = { kind: 'phase', round: round + definition.rounds, phase, participant: state.activeParticipant ?? appliedBy };
+  } else if (definition.duration === 'next-complete-turn') {
+    expiry = { kind: definition.duration, round: nextCompleteTurnRound(state, target), participant: target };
+  }
+  return Object.freeze({ id, sourceCardId, target, appliedBy, round, phase, expiry: Object.freeze(expiry) });
+}
+
+export function statusDeadline(status, participants) {
+  const { expiry } = status;
+  const recipient = participants[expiry.participant]?.name ?? expiry.participant;
+  switch (expiry.kind) {
+    case 'phase': return `Expires before ${recipient}’s Round ${expiry.round} ${expiry.phase}`;
+    case 'next-roll': return 'Consumed on next roll';
+    case 'until-base': return 'Expires at the next Base arrival';
+    case 'next-complete-turn': return `Expires at the end of ${recipient}’s Round ${expiry.round} turn`;
+    case 'negated-target-effect': return 'Consumed when it negates an eligible effect';
+    case 'spell-destruction': return 'Consumed when a spell or activated ability destroys the creature';
+    default: return 'Persists until removed or replaced';
+  }
+}
+
+const beforeOrAtMove = new Set(['Start', 'Draw', 'Spell', 'Move']);
+
+/** Read the status at a projected roll without advancing the match or consuming the slot. */
+export function statusAtProjectedRoll(state, participant, status = state.participants[participant].status, offset = 0) {
+  const expiry = status?.expiry;
+  if (!expiry) return status;
+  if (expiry.kind === 'next-roll') return offset && status.target === participant ? null : status;
+  const rollIndex = state.turnOrder.indexOf(participant);
+  const expiryIndex = state.turnOrder.indexOf(expiry.participant);
+  const rollRound = state.round + Number(rollIndex < state.turnIndex) + offset;
+  const expiredEarlier = expiry.round < rollRound || (expiry.round === rollRound && expiryIndex < rollIndex);
+  if (expiry.kind === 'next-complete-turn') return expiredEarlier ? null : status;
+  if (expiry.kind !== 'phase') return status;
+  const expiresBeforeRolling = expiry.round === rollRound && expiryIndex === rollIndex && beforeOrAtMove.has(expiry.phase);
+  return expiredEarlier || expiresBeforeRolling ? null : status;
+}
+
+function statusSlot(state, scope, target) {
+  switch (scope) {
+    case 'player': return [state.participants[target], 'status'];
+    case 'territory': return [state.territories[target], 'status'];
+    case 'area': return [state.areaStatuses, target];
+    default: throw new Error(`Unknown status scope: ${scope}`);
+  }
+}
+
+function subjectLabel(state, scope, target) {
+  if (scope === 'player') return state.participants[target].name;
+  return scope === 'territory' ? `Space ${target}` : MAP.name;
+}
+
+function logStatus(state, kind, text) {
+  state.log.push({ round: state.round, text, kind });
+}
+
+function alreadyLoggedByMovement(status) {
+  return statusDefinition(status.id)?.classification === 'movement' && status.sourceCardId !== 'card_382';
+}
+
+export function applyStatus(state, status) {
+  const definition = statusDefinition(status.id);
+  const { scope, name } = definition;
+  const { target } = status;
+  const [slot, key] = statusSlot(state, scope, target);
+  if (!slot || (scope === 'territory' && !slot.creature)) return false;
+  const previous = statusDefinition(slot[key]?.id);
+  const subject = subjectLabel(state, scope, target);
+  slot[key] = status;
+  if (previous) {
+    logStatus(state, 'status', `${subject}'s ${previous.name} was replaced by ${name}.`);
+  } else if (!alreadyLoggedByMovement(status)) {
+    logStatus(state, 'status-applied', `${name} applied to ${subject}.`);
+  }
+  return true;
+}
+
+export function clearStatus(state, scope, target, reason = '') {
+  const [slot, key] = statusSlot(state, scope, target);
+  if (!slot?.[key]) return null;
+  const status = slot[key];
+  if (scope === 'player') slot[key] = null;
+  else delete slot[key];
+  if (reason && statusDefinition(status.id)) {
+    logStatus(state, 'status', `${subjectLabel(state, scope, target)}'s ${statusDefinition(status.id).name} was cleared ${reason}.`);
+  }
+  return status;
+}
+
+export function consumeStatus(state, scope, target, event, reason = '') {
+  const [slot, key] = statusSlot(state, scope, target);
+  if (slot?.[key]?.expiry?.kind !== event) return false;
+  const status = clearStatus(state, scope, target);
+  const { name } = statusDefinition(status.id);
+  if (!alreadyLoggedByMovement(status)) {
+    logStatus(state, 'status-consumed', `${name} was consumed on ${subjectLabel(state, scope, target)}${reason ? ` ${reason}` : ''}.`);
+  }
+  return true;
+}
+
+function expireStatuses(state, matches, timing) {
+  const slots = [
+    ...Object.entries(state.participants).map(([id, participant]) => ['player', id, participant.status]),
+    ...Object.entries(state.territories).map(([id, territory]) => ['territory', id, territory.status]),
+    ...Object.entries(state.areaStatuses ?? {}).map(([id, status]) => ['area', id, status]),
+  ];
+  for (const [scope, target, status] of slots) {
+    if (!matches(status?.expiry)) continue;
+    const { name } = statusDefinition(status.id);
+    clearStatus(state, scope, target);
+    logStatus(state, 'status', `${name} expired on ${subjectLabel(state, scope, target)} ${timing}.`);
+  }
+}
+
+export function expirePhaseStatuses(state, phase) {
+  const { activeParticipant, round } = state;
+  const actor = state.participants[activeParticipant]?.name;
+  expireStatuses(state, expiry => expiry?.kind === 'phase' && expiry.participant === activeParticipant &&
+    expiry.round === round && expiry.phase === phase, `before ${actor}'s Round ${round} ${phase} phase`);
+}
+
+export function finishStatusTurn(state) {
+  const { activeParticipant, round } = state;
+  const actor = state.participants[activeParticipant].name;
+  expireStatuses(state, expiry => expiry?.kind === 'next-complete-turn' && expiry.participant === activeParticipant &&
+    expiry.round === round, `after ${actor}'s Round ${round} turn`);
+}

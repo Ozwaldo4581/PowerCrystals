@@ -6,7 +6,8 @@ function copyStatus(status) {
   if (!status) return status;
   const { id, sourceCardId, target, appliedBy, round, phase, expiry } = status;
   return { id, sourceCardId, target, appliedBy, round, phase, expiry: expiry && {
-    kind: expiry.kind, participant: expiry.participant, round: expiry.round, phase: expiry.phase,
+    kind: expiry.kind, ...(expiry.participant !== undefined && { participant: expiry.participant }),
+    ...(expiry.round !== undefined && { round: expiry.round }), ...(expiry.phase !== undefined && { phase: expiry.phase }),
   } };
 }
 
@@ -16,9 +17,10 @@ export function publicBattle(battle) {
     ({ controller, cardId, cardName, instanceId, instance: copyCard(instance), affinity,
       ...(affinities && { affinities: [...affinities] }), permanentAttack,
       permanentCurrentHealth, permanentMaxHealth, adjacencyAttack, terrainBonusHealth });
-  const { kind, spaceId, level, terrain, cost, activationCost, originId, landing, setupSnapshot } = battle;
+  const { kind, spaceId, level, terrain, cost, activationCost, originId, landing, setupSnapshot, territoryStatus } = battle;
   return { kind, spaceId, level, terrain, cost, activationCost, originId, landing: copyLanding(landing),
     invader: fighter(battle.invader), defender: fighter(battle.defender),
+    ...(territoryStatus && { territoryStatus: { id: territoryStatus.id, sourceCardId: territoryStatus.sourceCardId } }),
     ...(setupSnapshot && { setupSnapshot }) };
 }
 const copyLanding = landing => landing && { id: landing.id, visitor: landing.visitor, spaceId: landing.spaceId };
@@ -30,6 +32,7 @@ export function rivalPublicState(state) {
     round, phase, activeParticipant, turnIndex, turnOrder: [...turnOrder], hasRolled, boardActionUsed,
     destructionCount: state.destructionCount ?? state.creatureDeaths.length,
     marketAdjustments: { ...state.marketAdjustments },
+    areaStatuses: Object.fromEntries(Object.entries(state.areaStatuses ?? {}).map(([id, status]) => [id, copyStatus(status)])),
     commandSpaces: [...commandSpaces], pendingDiscard: pendingDiscard && {
       actor: pendingDiscard.actor, drawId: pendingDiscard.drawId, resumePhase: pendingDiscard.resumePhase,
     },
@@ -55,6 +58,7 @@ export function rivalPublicState(state) {
 // never call draw, live movement stepping, equip commitment or combat settlement.
 export function forkPublic(state) {
   return { ...state, log: [], creatureDeaths: [], destructionHistory: [], marketAdjustments: { ...state.marketAdjustments }, commandSpaces: [...state.commandSpaces],
+    areaStatuses: { ...state.areaStatuses },
     territories: Object.fromEntries(Object.entries(state.territories).map(([id, tile]) => [id,
       { ...tile, creature: tile.creature && { ...tile.creature } }])),
     participants: Object.fromEntries(Object.entries(state.participants).map(([id, p]) => [id,

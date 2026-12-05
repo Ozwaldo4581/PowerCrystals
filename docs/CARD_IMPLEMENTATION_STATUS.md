@@ -1,6 +1,6 @@
 # Card implementation status
 
-This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules and the playable catalog through Prompt 33C. The repository establishes current behavior. GDD v1.2 supplies the expansion rules and specific rulings, including rules that govern combinations of cards. The tier measures the work needed before a card can be enabled. Availability separately determines how a supported card can enter play. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
+This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules and the playable catalog through Prompt 33D. The repository establishes current behavior. GDD v1.2 supplies the expansion rules and specific rulings, including rules that govern combinations of cards. The tier measures the work needed before a card can be enabled. Availability separately determines how a supported card can enter play. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
 
 | Tier | Release criterion |
 | --- | --- |
@@ -17,25 +17,84 @@ Simple numerical effects with explicit new timing are classified by that timing.
 
 | Tier | Creatures | Items | Spells | Ordinary | Rival-only Special | Generated | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Existing | 91 | 50 | 81 | 222 | 0 | 0 | 222 |
+| Existing | 103 | 50 | 117 | 270 | 0 | 0 | 270 |
 | Tier A | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Tier B | 0 | 0 | 2 | 0 | 2 | 0 | 2 |
 | Tier C | 0 | 0 | 1 | 0 | 1 | 0 | 1 |
-| Tier D | 85 | 3 | 55 | 136 | 4 | 3 | 143 |
-| Tier E | 77 | 25 | 17 | 113 | 4 | 2 | 119 |
+| Tier D | 73 | 3 | 21 | 90 | 4 | 3 | 97 |
+| Tier E | 77 | 25 | 15 | 111 | 4 | 2 | 117 |
 | **Total** | **253** | **78** | **156** | **471** | **11** | **5** | **487** |
 
-**Prompt 33C enabled 66 ordinary cards**, bringing the live catalog to **222 cards** across 91 creatures, 50 items and 81 spells. The live rarity totals are 95 Common, 70 Uncommon and 57 Rare. Both original 50-copy recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [Expansion plan](CARD_EXPANSION_PLAN.md)
+**Prompt 33D enabled 48 ordinary cards**, bringing the live catalog to **270 cards** across 103 creatures, 50 items and 117 spells. The live rarity totals are 115 Common, 88 Uncommon and 67 Rare. Both original 50-copy recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [Expansion plan](CARD_EXPANSION_PLAN.md)
 
-The 60 planned additions and 6 additional unlocks contain 4 creatures, 2 items and 60 spells. The additions include 14 Common, 25 Uncommon and 27 Rare cards.
+The original Increment 5 list projected 43 new cards. Curse Tax (`card_443`) shipped during Increment 4. This release enables the 42 remaining planned cards and six more. The additions comprise 12 creatures and 36 spells, with 20 Common, 18 Uncommon and 10 Rare. [Increment 5 roster](#prompt-33d-activation)
 
-Moved forward into Increment 4 · Centaur Archer (`card_196`) · False Summons (`card_340`) · Share Tax (`card_345`) · Market Tax (`card_354`) · Crystal Curse (`card_417`) · Curse Tax (`card_443`).
+Coal Golem and Pyre Hound remain on source hold. Timed Bounty needs combat-source attribution for confirmed pre-strike defeats, including Health suppression from hostile statuses. Roll 0 needs complete zero-movement arrival and forecasting. Bedrock Stone needs the deployed global-source rules. Poison, Death Sentence and similar statuses need ordered combat events. Normal-entry Status, Quick action, transformations, private deck inspection and advanced combat triggers remain scheduled. Special entries and generated forms retain separate availability. [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
 
-Coal Golem and Pyre Hound remain on source hold. Roll 0 needs the scheduled arrival and forecasting work. Bounty still needs scoped combat-win status timing. Hidden draw-pile inspection, added territory statuses and advanced combat triggers stay in their scheduled increments. Special entries and generated forms retain separate availability. [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
+## Prompt 33D activation
+
+| Shared mechanics group | New ordinary cards |
+| --- | ---: |
+| Scoped status slots and clocks | 19 |
+| Target, Health, toll, level, invasion and action gates | 29 |
+| **Total** | **48** |
+
+| ID | Card | Kind | Rarity | Shared mechanics group | Route |
+| --- | --- | --- | --- | --- | --- |
+| `card_6` | Beast Golem | Creature | Rare | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_11` | Stone Giant | Creature | Rare | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_17` | Gem Golem | Creature | Common | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_65` | Toll Imp | Creature | Common | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_68` | Ember Cat | Creature | Uncommon | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_88` | Hex Cat | Creature | Common | Scoped status slots and clocks | Planned |
+| `card_93` | Flame Sylph | Creature | Uncommon | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_160` | Rune Beast | Creature | Rare | Scoped status slots and clocks | Planned |
+| `card_162` | Familiar | Creature | Uncommon | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_173` | Wicker Doll | Creature | Rare | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_220` | Winged Horse | Creature | Common | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_234` | Tangleweed | Creature | Uncommon | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_328` | Terrain Break | Spell | Uncommon | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_329` | Spell Guard | Spell | Uncommon | Target, Health, toll, level, invasion and action gates | Additional |
+| `card_335` | Toll Lock | Spell | Uncommon | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_336` | War Chant | Spell | Common | Scoped status slots and clocks | Planned |
+| `card_342` | Purge Curse | Spell | Common | Scoped status slots and clocks | Planned |
+| `card_351` | Land Lock | Spell | Rare | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_355` | Lift Curse | Spell | Common | Scoped status slots and clocks | Planned |
+| `card_357` | Toll Share | Spell | Common | Target, Health, toll, level, invasion and action gates | Additional |
+| `card_358` | Land Freeze | Spell | Uncommon | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_364` | Dismiss | Spell | Rare | Scoped status slots and clocks | Planned |
+| `card_365` | Hand Stipend | Spell | Common | Scoped status slots and clocks | Planned |
+| `card_373` | Half Toll | Spell | Common | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_382` | All Roll 1 | Spell | Uncommon | Scoped status slots and clocks | Additional |
+| `card_383` | Heavy Toll | Spell | Common | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_385` | Curse Ward | Spell | Uncommon | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_386` | Sanctum | Spell | Rare | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_395` | Battle Fervor | Spell | Common | Scoped status slots and clocks | Planned |
+| `card_397` | Fever | Spell | Common | Scoped status slots and clocks | Planned |
+| `card_400` | Truce | Spell | Common | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_405` | Land Ward | Spell | Common | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_406` | Wild Form | Spell | Common | Scoped status slots and clocks | Planned |
+| `card_412` | Mass Life Ward | Spell | Rare | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_414` | Terrain Bond | Spell | Common | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_419` | Safe Haven | Spell | Uncommon | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_420` | Checkpoint Pass | Spell | Uncommon | Target, Health, toll, level, invasion and action gates | Additional |
+| `card_421` | Life Ward | Spell | Uncommon | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_428` | Curse Fire | Spell | Rare | Scoped status slots and clocks | Planned |
+| `card_439` | Far Command | Spell | Uncommon | Target, Health, toll, level, invasion and action gates | Additional |
+| `card_441` | Stout Heart | Spell | Uncommon | Scoped status slots and clocks | Planned |
+| `card_449` | Summon Ban | Spell | Uncommon | Target, Health, toll, level, invasion and action gates | Planned |
+| `card_452` | Gentle Chant | Spell | Uncommon | Scoped status slots and clocks | Planned |
+| `card_455` | Death Bounty | Spell | Uncommon | Scoped status slots and clocks | Planned |
+| `card_461` | Quick Command | Spell | Common | Scoped status slots and clocks | Additional |
+| `card_469` | Guard Chant | Spell | Common | Scoped status slots and clocks | Planned |
+| `card_471` | Bonus Share | Spell | Rare | Scoped status slots and clocks | Planned |
+| `card_472` | Lap Boost | Spell | Common | Scoped status slots and clocks | Planned |
+
+Spell Guard intercepts a single eligible effect after payment. Toll Share credits actual toll settlement, including partial payments. All Roll 1 applies two independent next-roll statuses. Checkpoint Pass marks both clearances for the next qualifying Base arrival. Far Command and Quick Command extend the reach of the existing command. Quick Command lasts through the caster’s next complete turn and returns its copy to the draw pile. Death Bounty pays its original caster on qualifying spell or activated-ability destruction.
 
 ## Newly enabled cards
 
-Each card is counted once under the group that completes its support. Its other dependencies are listed in the coverage JSON.
+Prompt 33C enabled 66 ordinary cards, including 4 creatures, 2 items and 60 spells. Its 60 planned additions and six early releases brought the catalog to 222. Each card is counted once under its final mechanics group. [Prompt 33C verification](../PROJECT_NOTES.md#prompt-33c--direct-board-economy-and-hand-effects)
 
 | Shared mechanics group | New ordinary cards |
 | --- | ---: |
@@ -198,7 +257,7 @@ Each card is counted once under the group that completes its support. Its other 
 
 | Area | Implemented support | Changes needed for wider coverage |
 | --- | --- | --- |
-| Definition and loading | The validated fixed source supplies 32 definitions and two 50-card recipes. Three verified runtime assets add 190 ordinary definitions. The playable registry supplies the merged match, deck and reward data. | Validate an explicit master-to-runtime projection, including affinity sets, typed costs, restrictions, and any required handler registrations. Keep Addendum C text as presentation, with stable IDs joining to executable bindings. [Fixed source](../fixed-decks.js) · [Playable registry](../playable-catalog.js) |
+| Definition and loading | The validated fixed source supplies 32 definitions and two 50-card recipes. Four verified runtime assets add 238 ordinary definitions. The playable registry supplies the merged match, deck and reward data. | Validate an explicit master-to-runtime projection, including affinity sets, typed costs, restrictions, and any required handler registrations. Keep Addendum C text as presentation, with stable IDs joining to executable bindings. [Fixed source](../fixed-decks.js) · [Playable registry](../playable-catalog.js) |
 | Deployment and invasion | Summon, landing invasion and hand exchange share crystal, owned-terrain, destination and chosen-discard validation. Landing invasion separately checks Defensive. Movement invasion and Creature assist use their own existing permissions. | Later card cost modifiers and deployment waivers can reuse the shared quote and commit paths. Keep movement and assist costs distinct from hand deployment. [Pay and deploy](../rules.js) · [Rival candidates](../rival-candidates.js) |
 | Combat preparation | Preparation applies layered stat assignments and bonuses to permanent values. Snapshots cover setup counts, equipment commitments, reserved terrain and deployed auras. Reusable predicates distinguish exact sets, any affinity, role and permanent stats. | Later status, equipment conflict and transformation work must preserve the recorded entry terrain and documented preparation order. [Combat](../combat.js) |
 | Health pools | Combat distinguishes exposed base Health B, suppressed S, temporary T and terrain L. Persistent survivors retain B+S up to permanent Max Health. Physical attacks normally consume L, T then B. Numerical scrolls and terrain bypass skip L. | Later permanent Health changes and temporary forms must preserve the same pool accounting and written cleanup order. [Combat](../combat.js) · [GDD Health rules](Power_Crystals_GDD_v1_2.md#health-during-combat-and-afterward) |

@@ -50,14 +50,24 @@ Run `node scripts/simulate-expansion-b.mjs 20270701 120` for the Increment 3 com
 
 Run `node scripts/simulate-expansion-c.mjs 20270701 240` to exercise the Increment 4 additions in six test-only recipes. The simulator records deployments, equipment use and spell resolutions separately for the Player and Rival.
 
+Run `node scripts/simulate-expansion-d.mjs 20270701 240` to exercise the 48 Increment 5 additions. The test recipes rotate across both participants. [Increment 5 roster](docs/CARD_IMPLEMENTATION_STATUS.md#prompt-33d-activation)
+
 Use a separate browser profile or a different local origin when checking saved progress, rewards, or audio settings. The baseline results and outstanding checks are recorded in the [M02 project notes](./PROJECT_NOTES.md#m02--post-migration-verification).
+
+## Status effects
+
+Participant **Details** and the territory **Inspector** show the active status, its source, and when it expires or is consumed. Each participant and occupied territory has one status slot. A new status replaces its predecessor, and the spell preview shows that replacement. Land Lock occupies a separate slot for Crystal Circuit. Purge Curse and Lift Curse clear the selected status.
+
+Land Ward blocks individual targeting and allows explicit cleansing. Spell Guard keeps a participant selectable and negates one eligible effect after its caster pays. A protected territory may still be affected by an area spell. Direct Health protection and combat damage follow separate rules.
+
+Truce, Safe Haven and Toll Lock affect landing choices and tolls. Far Command and Quick Command let you use your normal territory command on any land you currently own. Costs, invasion restrictions and the turn’s board-action limit still apply. [Status rules](docs/Power_Crystals_GDD_v1_2.md#b4-status-definitions-and-all-status-spells)
 
 ## Architecture
 
 | Area | Source |
 | --- | --- |
 | Entry point and presentation | `index.html` and `main.js` initialize the game. `ui.js` and view modules render the board, cards, dialogs, and animations. `game.css` loads the styles in cascade order, and `match-layout.css` handles desktop and mobile match layouts. |
-| Game logic | `config.js` defines the board and constants. `state.js` creates match state, `rules.js` applies legal transitions, and `session.js` coordinates turns and presentation. The Rival evaluator uses the public state assembled by `rival-public.js`. |
+| Game logic | `config.js` defines the board and constants. `state.js` creates match state, `rules.js` applies legal transitions, and `session.js` coordinates turns and presentation. `shared-status.js` supplies status metadata and clocks. The Rival evaluator uses the public state assembled by `rival-public.js` and the same rule gates as live actions. |
 | Cards and decks | `Power_Crystals_Fixed_Decks.json` holds the foundation definitions and original Starter and Rival recipes. `playable-catalog.js` supplies the enabled cards and ordinary reward and deckbuilding pools. `match-deck.js` resolves the saved Player deck for a new match. The complete design catalog is under [`docs/catalog/`](docs/catalog/README.md). |
 | Profile and audio | `profile.js` handles stored progress. `audio-registry.js` defines the local soundtrack and synthesized cues, and `audio.js` applies saved settings and unlocks playback after the first gesture. See [Audio Asset Reference](./AUDIO_ASSETS.md). |
 | Verification | `verification.js` runs the fixture pages. `match-simulation.js` and `simulation-audit.js` drive and check seeded matches. |

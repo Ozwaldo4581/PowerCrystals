@@ -1,14 +1,18 @@
 import { CONFIG, MAP } from './config.js';
-import { deriveEconomy, territoryOwner } from './economy.js';
+import { deriveEconomy, landingToll, territoryOwner } from './economy.js';
 import { qualifyingShareDividend } from './shares.js';
 import { movementRule } from './movement-status.js';
 import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
 import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatSetupOutcomes,
   equipmentReturnDestination, prepareCombat, resolveCombat } from './combat.js';
-import { PHASES, checkSummon, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors, traverse, processArrival } from './rules.js';
+import { PHASES, checkSummon, commandSpacesFor, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors, traverse, processArrival } from './rules.js';
 import { forkPublic } from './rival-public.js';
 import { candidates, loadouts, R, P } from './rival-candidates.js';
 import { quoteCardUseRequirements } from './card-use-requirements.js';
+import { statusAtProjectedRoll as statusAtRoll, statusDefinition } from './shared-status.js';
+import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
+import { creatureCardUseReason, invasionBlockReason, territoryLevelChangeReason, tollShareCredit } from './status-rule-gates.js';
+import { combatStatusModifiers } from './combat-stat-abilities.js';
 
 // Crystal-equivalent tuning, not legal restrictions or additional rules.
 export const RIVAL_WEIGHTS = Object.freeze({
@@ -39,84 +43,152 @@ function objective(power, position) {
   return W.objective * clamp01((power - CONFIG.victoryTarget + W.objectiveBand) / W.objectiveBand) /
     (1 + baseDistance(position) / W.objectiveDistance);
 }
-function statusAtRoll(s, pid, status = s.participants[pid].status, offset = 0) {
-  const expiry = status?.expiry;
-  if (!expiry) return status;
-  if (expiry.kind === 'next-roll') return offset ? null : status;
-  const targetIndex = s.turnOrder.indexOf(pid), expiryIndex = s.turnOrder.indexOf(expiry.participant);
-  const rollRound = s.round + Number(targetIndex < s.turnIndex) + offset;
-  return expiry.round < rollRound || (expiry.round === rollRound && expiryIndex <= targetIndex) ? null : status;
+function durationWeight(s, pid, status) {
+  if (!status?.expiry || !['phase', 'next-complete-turn'].includes(status.expiry.kind)) return 1;
+  const turns = [0, 1, 2, 3].filter(offset => statusAtRoll(s, pid, status, offset)).length;
+  return 0.25 + 0.1875 * turns;
+}
+
+function guardedStats(c, territoryStatus, playerStatus, weight) {
+  const stats = { attack: c.attack, health: c.health };
+  for (const [status, duration] of [[territoryStatus, 1], [playerStatus, weight]]) {
+    for (const { changes, value } of combatStatusModifiers(status?.id) ?? []) {
+      const average = typeof value === 'number' ? value : mean(value.outcomes);
+      for (const [stat, operation] of Object.entries(changes)) {
+        stats[stat] += duration * (operation === 'set' ? average - stats[stat] : average);
+      }
+    }
+  }
+  if (playerStatus?.id === 'gentle-chant') stats.attack *= 1 - 0.5 * weight;
+  return { attack: Math.max(0, stats.attack), health: Math.max(0, stats.health) };
 }
 
 function guard(t, id, cards, s) {
   const { creature: c, element, level, owner } = t, def = cards[c.instance.cardId];
-  const terrainHealth = defenderTerrainHealth(def, element, level);
+  const terrainHealth = defenderTerrainHealth(def, element, level, t.status);
+  const status = s.participants[owner].status;
+  const { attack, health } = guardedStats(c, t.status, status, durationWeight(s, owner, status));
   const aid = creatureNeighbors(id).filter(i => territoryOwner(s, i) === owner).length;
   const ability = [ABILITY.FIRST_STRIKE, ABILITY.PHYSICAL_IMMUNITY, ABILITY.PHYSICAL_REDUCTION,
     ABILITY.CREATURE_ASSIST, ABILITY.REGENERATES].some(a => hasAbility(c.instance.cardId, a));
-  const guardStrength = c.health + c.attack * W.strengthAttack + terrainHealth + (ability ? W.abilityGuard : 0) + aid * W.strengthNeighbor;
-  return { strength: guardStrength, bonus: W.defenderHealth * c.health + W.guardAttack * c.attack +
+  const target = { state: s, target: id, kind: 'creature', channel: 'spell' };
+  const protectedTarget = !checkStatusTarget(target).ok;
+  const protectedHealth = Boolean(territoryProtectionReason(s, id, 'damage'));
+  const protection = (protectedTarget ? 12 : 0) + (protectedHealth ? 8 : 0) +
+    (!checkStatusTarget({ ...target, appliesStatus: true }).ok && !protectedTarget ? 5 : 0);
+  const guardStrength = health + attack * W.strengthAttack + terrainHealth + (ability ? W.abilityGuard : 0) + aid * W.strengthNeighbor;
+  return { strength: guardStrength, bonus: W.defenderHealth * health + W.guardAttack * attack + protection +
     (terrainHealth ? W.defenseAffinity : 0) + (ability ? W.abilityGuard : 0) };
 }
+
+function playerStatusValue(s, pid, economy, cards) {
+  const p = s.participants[pid], status = p.status, enemy = s.participants[other(pid)];
+  const definition = statusDefinition(status?.id);
+  if (!definition || definition.classification === 'movement' || definition.classification === 'combat') return 0;
+  const ownTerritories = Object.values(economy.territories).filter(t => t.owner === pid);
+  const enemyTerritories = Object.values(economy.territories).filter(t => t.owner === enemy.id);
+  const availableCreatures = p.hand.filter(copy => cards[copy.cardId]?.kind === 'creature').length;
+  const weight = durationWeight(s, pid, status);
+  switch (status.id) {
+    case 'spell-guard': return 28;
+    case 'truce': return weight * (Math.min(70, enemyTerritories.reduce((sum, t) => sum + t.toll, 0) / 9) - 5 * availableCreatures);
+    case 'summon-ban': return -weight * Math.min(80, 24 * availableCreatures + 4 * ownTerritories.length);
+    case 'hand-stipend': return (p.position === 0 ? 24 : baseDistance(p.position)) * p.hand.length * 1.9;
+    case 'bonus-share': return weight * (enemy.checkpoints.A && enemy.checkpoints.B ? 125 : 25) /
+      (1 + baseDistance(enemy.position) / 8);
+    case 'lap-boost': return (p.checkpoints.A && p.checkpoints.B ? 120 : 25) / (1 + baseDistance(p.position) / 12);
+    case 'toll-share': return enemyTerritories.reduce((sum, t) => sum + t.toll, 0) / 7;
+    case 'far-command':
+    case 'quick-command': return weight * 17 * Math.min(3, commandSpacesFor(s, pid).length);
+    default: return 0;
+  }
+}
+
 function boardValue(s, econ, cards) {
   const { rival: r, player: p } = econ.participants;
   let total = r.totalPower - W.rivalDenial * p.totalPower + liquidity(r.wallet) + W.cashUse * r.wallet +
-    objective(r.totalPower, s.participants[R].position) - objective(p.totalPower, s.participants[P].position);
+    objective(r.totalPower, s.participants[R].position) - objective(p.totalPower, s.participants[P].position) +
+    playerStatusValue(s, R, econ, cards) - W.rivalDenial * playerStatusValue(s, P, econ, cards);
   for (const [key, land] of Object.entries(econ.territories)) {
     const id = Number(key), { strength, bonus } = guard(s.territories[id], id, cards, s);
     const enemy = s.participants[other(land.owner)];
     const steps = (id - enemy.position + MAP.spaces.length) % MAP.spaces.length;
-    const exposed = movementRule(statusAtRoll(s, enemy.id)?.id).results.includes(steps) ||
-      creatureNeighbors(id).some(i => territoryOwner(s, i) === enemy.id);
+    const canInvade = !invasionBlockReason(s, enemy.id, id);
+    const canDeploy = !creatureCardUseReason(enemy);
+    const exposed = canInvade && ((canDeploy && movementRule(statusAtRoll(s, enemy.id)?.id).results.includes(steps)) ||
+      creatureNeighbors(id).some(i => territoryOwner(s, i) === enemy.id));
     // A durability proxy for long-term exposure, not a second combat system.
-    const risk = W.territoryRisk * (exposed ? W.exposedRisk : W.quietRisk) * clamp01((W.guardReference - strength) / W.guardBand);
-    const asset = W.futureLapLand + bonus + land.toll * W.tollReturn - land.value * risk;
+    const risk = W.territoryRisk * (exposed ? W.exposedRisk : W.quietRisk) * clamp01((W.guardReference - strength) / W.guardBand) * (canInvade ? 1 : .4);
+    const freeze = s.participants[land.owner].status;
+    const lock = s.areaStatuses?.['land-lock'] ?? (freeze?.id === 'land-freeze' ? freeze : null);
+    const growth = s.territories[id].level < 5 && territoryLevelChangeReason(s, id, 1) ? 17 * durationWeight(s, land.owner, lock) : 0;
+    const asset = W.futureLapLand + bonus + land.toll * W.tollReturn - land.value * risk - growth;
     total += land.owner === R ? asset : -W.rivalDenial * asset;
+    const status = s.territories[id].status;
+    if (status?.id === 'death-bounty') {
+      const stake = s.territories[id].creature.maxHealth * (exposed ? 1 : .5);
+      total += status.appliedBy === R ? stake : -W.rivalDenial * stake;
+    }
   }
   return total;
 }
 
-function cashAfterToll(s, amount, economy) {
+function cashAfterToll(s, amount, economy, creditor) {
   const wallet = s.participants[R].crystals;
   const shortfall = Math.max(0, amount - wallet);
   const assets = economy.participants[R].ownedValue + economy.participants[R].shareValue;
+  const credit = creditor && tollShareCredit(s, creditor, shortfall > assets ? 0 : amount);
   // Value the transfer itself plus illiquidity and the potential loss of assets.
   return -amount * (1 + W.rivalDenial) + liquidity(wallet - amount) - liquidity(wallet) - W.cashUse * amount -
-    shortfall * W.debtShortfall - (shortfall > assets ? W.bankruptcy : 0);
+    shortfall * W.debtShortfall - (shortfall > assets ? W.bankruptcy : 0) + (credit?.recipient === R ? credit.amount : 0);
 }
 
-function routeScore(s, pid, steps, cards, economy) {
+function routeScore(s, pid, steps, cards, economy, rollStatus, offset = 0) {
   const simulated = forkPublic(s), p = simulated.participants[pid], before = p.crystals;
+  const opponent = simulated.participants[other(pid)], opponentBefore = opponent.crystals;
   const path = traverse(p.position, steps), end = path.at(-1);
-  const land = simulated.territories[end], quote = economy.territories[end];
+  const land = simulated.territories[end];
+  if (rollStatus !== undefined) p.status = rollStatus;
+  const opponentStatus = statusAtRoll(s, pid, opponent.status, offset);
+  const tollMayChange = opponent.status?.id === 'toll-lock' && !opponentStatus;
+  opponent.status = opponentStatus;
+  for (const [id, status] of Object.entries(simulated.areaStatuses)) {
+    if (!statusAtRoll(s, pid, status, offset)) delete simulated.areaStatuses[id];
+  }
   for (const id of path) processArrival(simulated, pid, id);
-  const toll = quote?.owner === other(pid) ? quote.toll : 0;
-  const balance = p.crystals - toll;
+  const routeEconomy = tollMayChange ? deriveEconomy(simulated) : economy;
+  const quote = routeEconomy.territories[end];
+  const toll = landingToll(simulated, pid, end, routeEconomy);
+  const credit = quote?.owner && tollShareCredit(simulated, quote.owner, toll);
+  const balance = p.crystals - toll + (credit?.recipient === pid ? credit.amount : 0);
   p.position = end;
-  const landing = { ...simulated, activeParticipant: pid, phase: PHASES.LANDING, boardActionUsed: false,
+  const landing = { ...simulated, activeParticipant: pid, phase: PHASES.LANDING, boardActionUsed: false, commandSpaces: path,
     movement: null, combatResult: false, tollObligation: null };
   const claim = land && !land.creature && p.hand.some(copy => checkSummon(landing, pid, copy.instanceId, cards).ok);
   const global = ['base', 'checkpointA', 'checkpointB'].includes(MAP.spaces[end].type);
-  const access = (global ? Object.keys(economy.territories).map(Number) : path).filter(id => {
+  const access = (global ? Object.keys(economy.territories).map(Number) : commandSpacesFor(landing, pid)).filter(id => {
     const t = simulated.territories[id];
-    return t?.owner === pid && ((t.level < 5 && balance >= 100 * 2 ** (t.level - 1)) ||
+    return t?.owner === pid && ((t.level < 5 && balance >= 100 * 2 ** (t.level - 1) && !territoryLevelChangeReason(simulated, id, 1)) ||
       (!hasAbility(t.creature.instance.cardId, ABILITY.DEFENSIVE) && creatureNeighbors(id).some(n => simulated.territories[n] && !simulated.territories[n].creature)));
   }).length;
   const assets = economy.participants[pid].ownedValue + economy.participants[pid].shareValue;
-  const score = balance - before - toll * W.rivalDenial - W.debtShortfall * Math.max(-balance, 0) -
+  const score = balance - before - (toll + opponent.crystals - opponentBefore) * W.rivalDenial - W.debtShortfall * Math.max(-balance, 0) -
     (-balance > assets ? W.bankruptcy : 0) + (Number(p.checkpoints.A) + Number(p.checkpoints.B)) * W.checkpoint + steps * W.progress +
     Number(Boolean(claim)) * W.vacancy + W.commandAccess * Math.min(3, access) + objective(assets + balance, end);
   p.crystals = Math.max(0, balance);
-  return { score, simulated };
+  return { score, simulated, economy: routeEconomy };
 }
 
 function routeExpectation(s, pid, status, cards, econ, duration) {
-  const results = movementRule(statusAtRoll(s, pid, status ?? null)?.id).results;
-  const second = movementRule(statusAtRoll(s, pid, status ?? null, 1)?.id).results;
+  const firstStatus = statusAtRoll(s, pid, status ?? null);
+  const secondStatus = statusAtRoll(s, pid, status ?? null, 1);
+  const results = movementRule(firstStatus?.id).results;
+  const second = movementRule(secondStatus?.id).results;
   return mean(results.map(steps => {
-    const { score, simulated } = routeScore(s, pid, steps, cards, econ);
+    const { score, simulated, economy } = routeScore(s, pid, steps, cards, econ, firstStatus);
     if (duration < 2) return score;
-    return score + W.secondRoll * mean(second.map(n => routeScore(simulated, pid, n, cards, econ).score));
+    const remains = secondStatus?.expiry?.kind === 'until-base' && !simulated.participants[pid].status ? null : secondStatus;
+    return score + W.secondRoll * mean(second.map(n => routeScore(simulated, pid, n, cards, economy, remains, 1).score));
   }));
 }
 
@@ -131,32 +203,36 @@ function cardValue(s, pid, copy, cards, econ) {
   if (def.kind === 'creature') {
     const deployment = quoteCardUseRequirements(def.summonRequirements, p.hand, copy,
       element => econ.participants[pid].chains[element] ?? 0);
-    const deployable = deployment.ok && Object.values(s.territories).some(t => !t.creature && !def.forbiddenTerrains.includes(t.element));
+    const allowed = !creatureCardUseReason(p);
+    const deployable = allowed && deployment.ok && Object.values(s.territories).some(t => !t.creature && !def.forbiddenTerrains.includes(t.element));
     value = H.creatureBase + H.creatureAttack * def.attack + H.creatureHealth * def.health +
       (deployable ? H.expansion : 0) - H.creatureCost * def.costCrystals;
-    if (deployment.ok && enemy.length && !hasAbility(def.id, ABILITY.DEFENSIVE)) value += H.invasion;
+    if (allowed && deployment.ok && enemy.some(([id]) => !invasionBlockReason(s, pid, Number(id))) && !hasAbility(def.id, ABILITY.DEFENSIVE)) value += H.invasion;
   } else if (def.kind === 'item') {
     const suitable = handDef => handDef && !handDef.forbiddenEquipment.includes(def.itemType);
     const defense = own.some(([id]) => suitable(cards[s.territories[id].creature.instance.cardId]));
-    const offense = enemy.length && p.hand.some(c => cards[c.cardId]?.kind === 'creature' &&
+    const offense = !creatureCardUseReason(p) && enemy.some(([id]) => !invasionBlockReason(s, pid, Number(id))) && p.hand.some(c => cards[c.cardId]?.kind === 'creature' &&
       !hasAbility(c.cardId, ABILITY.DEFENSIVE) && suitable(cards[c.cardId]));
     value = H.itemBase + Number(defense) * H.itemDefense + Number(Boolean(offense)) * H.itemOffense + (def.costCrystals === 0 ? H.freeItem : 0);
   } else {
     const spell = spellEffect(def.id);
     switch (spell?.effect) {
       case 'lap': value = H.lapBase + Math.min(H.maxLapBonus, p.lapsCompleted * H.lapPerRound); break;
-      case 'heal': value = H.heal + (own.some(([id]) => s.territories[id].creature.health < s.territories[id].creature.maxHealth) ? H.injured : 0); break;
+      case 'heal': value = H.heal + (own.some(([id]) => s.territories[id].creature.health < s.territories[id].creature.maxHealth &&
+        checkStatusTarget({ state: s, target: id, kind: 'creature' }).ok && !territoryProtectionReason(s, id, 'healing')) ? H.injured : 0); break;
       case 'destroy':
       case 'bolt': {
         const lethal = enemy.some(([id]) => {
           const { instance, health } = s.territories[id].creature;
-          return spellCanTargetAffinity(spell, cards[instance.cardId]) && (spell.effect === 'destroy' || health <= spell.amount);
+          return spellCanTargetAffinity(spell, cards[instance.cardId]) && checkStatusTarget({ state: s, target: id, kind: 'creature' }).ok &&
+            (spell.effect === 'destroy' || (health <= spell.amount && !territoryProtectionReason(s, id, 'damage')));
         });
         value = H.bolt + (lethal ? H.lethal : 0);
         break;
       }
       case 'shatter': value = H.shatter + (s.participants[other(pid)].hand.some(c => cards[c.cardId]?.kind !== 'creature') ? H.shatterTarget : 0); break;
       case 'movement-status': value = H.movement + (p.checkpoints.A || p.checkpoints.B ? H.movementProgress : 0) - H.movementCost * def.costCrystals; break;
+      case 'status': value = 17 + (statusDefinition(spell.applyStatusId)?.classification === 'movement' ? 8 : 0); break;
       default: value = H.fallback;
     }
   }
@@ -165,30 +241,38 @@ function cardValue(s, pid, copy, cards, econ) {
   return value * (affordable ? 1 : H.unaffordable) / (1 + H.repeat * (repeats - 1)) + (alternatives === 1 && def.kind === 'creature' ? H.lastCreature : 0);
 }
 
-function spellScore(s, action, ctx) {
-  const { economy, cards, baseline, routes } = ctx, { quote: q } = action;
-  if (q.spell.family) {
-    const outcomes = q.target.vacantSpaceIds ?? [undefined];
-    return mean(outcomes.map(spaceId => directSpellScore(s, action, ctx, spaceId)));
-  }
-  const after = forkPublic(s);
-  commitSpell(after, R, action.instanceId, action.targetId, cards);
-  let benefit = boardValue(after, deriveEconomy(after), cards) - baseline - W.cardUse;
-  if (q.effect === 'shatter') benefit += W.shatterDenial * cardValue(s, P, q.target.instance, cards, economy);
-  if ((q.effect === 'bolt' || q.effect === 'destroy') && q.target.after === 0) {
-    benefit += W.lostCreature * (q.target.controller === R ? -1 : W.rivalDenial);
-  }
-  if (q.status) {
-    const pid = q.target.id, old = statusAtRoll(s, pid), status = q.status;
-    const duration = old?.expiry?.kind === 'phase' || status.expiry.kind === 'phase' ? 2 : 1;
+function movementChangeScore(s, after, ctx) {
+  const { economy, cards, routes } = ctx;
+  let value = 0;
+  for (const pid of [R, P]) {
+    const old = statusAtRoll(s, pid), status = after.participants[pid].status;
+    if (s.participants[pid].status === status || ![old, status].some(effect => statusDefinition(effect?.id)?.classification === 'movement')) continue;
+    const duration = old?.expiry?.kind === 'phase' || status?.expiry?.kind === 'phase' ? 2 : 1;
     function estimate(effect) {
       const key = `${pid}/${statusAtRoll(s, pid, effect ?? null)?.id}/${statusAtRoll(s, pid, effect ?? null, 1)?.id}/${duration}`;
       if (!routes.has(key)) routes.set(key, routeExpectation(s, pid, effect, cards, economy, duration));
       return routes.get(key);
     }
-    benefit += (pid === R ? 1 : -W.rivalDenial) * (estimate(status) - estimate(old));
+    value += (pid === R ? 1 : -W.rivalDenial) * (estimate(status) - estimate(old));
   }
-  return benefit;
+  return value;
+}
+
+function spellScore(s, action, ctx) {
+  const { economy, cards, baseline } = ctx, { quote: q } = action;
+  if (q.spell.family) {
+    const outcomes = q.target.vacantSpaceIds ?? [undefined];
+    return mean(outcomes.map(spaceId => directSpellScore(s, action, ctx, spaceId)));
+  }
+  const after = forkPublic(s);
+  const resolution = commitSpell(after, R, action.instanceId, action.targetId, cards);
+  if (!resolution.ok) return -Infinity;
+  let benefit = boardValue(after, deriveEconomy(after), cards) - baseline - W.cardUse;
+  if (!q.negated && q.effect === 'shatter') benefit += W.shatterDenial * cardValue(s, P, q.target.instance, cards, economy);
+  if (!q.negated && (q.effect === 'bolt' || q.effect === 'destroy') && q.target.after === 0) {
+    benefit += W.lostCreature * (q.target.controller === R ? -1 : W.rivalDenial);
+  }
+  return benefit + movementChangeScore(s, after, ctx);
 }
 
 function directSpellScore(state, action, ctx, projectSpaceId) {
@@ -210,7 +294,13 @@ function directSpellScore(state, action, ctx, projectSpaceId) {
       removed.reduce((sum, copy) => sum + cardValue(state, id, copy, cards, economy), 0));
   }
   const result = resolution.effectResult;
-  if (quote.spell.family === 'hand') {
+  if (quote.spell.operation === 'checkpoint-pass' && !quote.negated) {
+    const projected = forkPublic(state);
+    projected.participants[R].checkpoints = after.participants[R].checkpoints;
+    const status = state.participants[R].status;
+    value += routeExpectation(projected, R, status, cards, economy, 2) - routeExpectation(state, R, status, cards, economy, 2);
+  }
+  if (quote.spell.family === 'hand' && !quote.negated) {
     const owner = quote.target.controller ?? quote.target.destination.id;
     const recipient = after.participants[owner];
     const direction = owner === R ? 1 : -W.rivalDenial;
@@ -225,7 +315,7 @@ function directSpellScore(state, action, ctx, projectSpaceId) {
     const expectedLoss = Math.min(amount, assets.ownedValue + assets.shareValue);
     value += (debtor === R ? -1 : W.rivalDenial) * expectedLoss;
   }
-  return value;
+  return value + movementChangeScore(state, after, ctx);
 }
 
 // Build a matrix using only public legal replies. Redundant opposing copies are
@@ -250,18 +340,18 @@ export function equipmentPlan(s, battle, role, cards) {
       for (const { setupRolls, probability } of combatSetupOutcomes(battle, loadout)) {
         const fight = resolveCombat(prepareCombat(battle, loadout, { setupRolls }));
         const tile = combatTerritory(s.territories[battle.spaceId], fight);
-        const key = `${tile.owner}/${tile.creature?.health}/${tile.creature?.maxHealth}/${tile.creature?.attack}`;
+        const key = `${tile.owner}/${tile.creature?.health}/${tile.creature?.maxHealth}/${tile.creature?.attack}/${tile.status?.id}`;
         if (!shapes.has(key)) {
           const after = { ...s, territories: { ...s.territories, [battle.spaceId]: tile } };
           const econ = deriveEconomy(after);
           shapes.set(key, { value: boardValue(after, econ, cards), economy: econ,
-            toll: battle.kind === INVASION.LANDING && role === 'invader' && fight.defender.alive ? econ.territories[battle.spaceId].toll : 0 });
+            toll: battle.kind === INVASION.LANDING && role === 'invader' && fight.defender.alive ? landingToll(after, R, battle.spaceId, econ) : 0 });
         }
         const shape = shapes.get(key);
         const loss = Number(!fight[role].alive) * W.lostCreature - Number(!fight[enemyRole].alive) * W.lostCreature * W.rivalDenial;
         const retreat = role === 'invader' && fight.invader.alive && fight.defender.alive;
         const recovery = retreat && s.participants[R].hand.length - Number(Boolean(equipment)) < 6 ? W.cardUse : 0;
-        const tollEffect = shape.toll ? cashAfterToll(funded, shape.toll, shape.economy) : 0;
+        const tollEffect = shape.toll ? cashAfterToll(funded, shape.toll, shape.economy, battle.defender.controller) : 0;
         const retained = equipmentReturnDestination(fight[role]);
         const itemRecovery = retained === 'hand' ? W.cardUse : retained === 'deck' ? W.cardUse / 2 : 0;
         expected += probability * (shape.value - loss + recovery + itemRecovery + tollEffect - equipmentCost);
@@ -295,6 +385,7 @@ function debtScore(s, q, ctx) {
     const tile = after.territories[q.spaceId];
     assetLoss = W.lostCreature + W.futureLapLand + ctx.economy.territories[q.spaceId].toll * W.tollReturn + q.collateralLoss;
     Object.assign(tile, { owner: null, creature: null, level: CONFIG.territoryStartLevel });
+    delete tile.status;
   }
   const nextEconomy = deriveEconomy(after);
   const { ownedValue, shareValue } = nextEconomy.participants[R];
@@ -311,7 +402,7 @@ function score(s, a, ctx) {
     case 'pass': return 0;
     case 'discard': return -cardValue(s, R, a, cards, economy);
     case 'spell': return spellScore(s, a, ctx);
-    case 'toll': return cashAfterToll(s, a.toll, economy);
+    case 'toll': return cashAfterToll(s, a.toll, economy, s.territories[s.lastLanding?.spaceId]?.owner);
     case 'invade': {
       const after = forkPublic(s), r = after.participants[R];
       const removed = new Set([a.instanceId, ...(a.discardInstanceIds ?? [])]);
@@ -352,7 +443,7 @@ export function* evaluateRival(s, kind, cards = {}, filter = () => true) {
   const economy = deriveEconomy(s);
   const r = s.participants[R];
   const end = s.movement?.path.at(-1) ?? r.position;
-  const toll = id => economy.territories[id]?.owner === P ? economy.territories[id].toll : 0;
+  const toll = id => landingToll(s, R, id, economy);
   const future = movementRule(statusAtRoll(s, R)?.id).results.map(steps => toll(traverse(end, steps).at(-1)));
   const ctx = { cards, economy, baseline: boardValue(s, economy, cards), routes: new Map(),
     discardValue: copy => cardValue(s, R, copy, cards, economy),

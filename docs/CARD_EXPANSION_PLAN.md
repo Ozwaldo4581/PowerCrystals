@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–4 are implemented. The live catalog contains 222 ordinary cards. Increment 4 enabled 60 of its remaining planned cards and 6 additional cards. Continue with Increment 5 for scoped statuses and rule gates. See the implementation status for exact activated IDs and outstanding source holds. [Engine audit](CARD_IMPLEMENTATION_STATUS.md) · [Machine-readable card coverage and affected IDs](catalog/implementation-coverage.json)
+Increments 1–5 are implemented. The live catalog contains 270 ordinary cards. Increment 5 enabled 42 remaining planned cards and six additional cards. Curse Tax, the 43rd original candidate, shipped in Increment 4. Continue with Increment 6 for movement, arrival and command options. [Engine audit](CARD_IMPLEMENTATION_STATUS.md) · [Machine-readable card coverage and affected IDs](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–4 are implemented. The live catalog contains 222 ordinary cards. 
 
 ## Recommended increments
 
-The first four counts are ordinary card activations. Later counts are estimates that assume preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
+The first five counts are ordinary card activations. Later counts are estimates that assume preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -19,11 +19,11 @@ The first four counts are ordinary card activations. Later counts are estimates 
 | 2 | Parameterize existing effects and finish play costs ✓ | 37 | 3 Rival-only, reserved |
 | 3 | Expand deterministic combat preparation and attacks ✓ | 70 | 1 Rival-only, reserved |
 | 4 | Expand direct board, economy and hand effects ✓ | 66 | 2 Rival-only, reserved |
-| 5 | Add shared statuses and rule gates | 42 | — |
-| 6 | Expand move, arrival and command options | 46 | 1 Rival-only |
+| 5 | Add shared statuses and rule gates ✓ | 48 | — |
+| 6 | Expand move, arrival and command options | 42 | 1 Rival-only |
 | 7 | Wire entry actions, global gates and price rules | 24 | — |
 | 8 | Complete bounded combat follow-ups | 22 | — |
-| 9 | Generalize economy obligations and the card-cost lifecycle | 4 | — |
+| 9 | Generalize economy obligations and the card-cost lifecycle | 2 | — |
 | 10 | Extend the ordered combat event pipeline | 62 | 2 Rival-only |
 | 11 | Implement typed forms and replacement | 26 | 5 named forms |
 | 12 | Extend hand, deck and conditional action systems | 13 (1 source hold) | 2 Rival-only |
@@ -178,7 +178,7 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 - Verify each named target is supported and ordinary.
 - Confirm exact randomness over legal destinations and unchanged collection.
 
-**Shared destruction count and simple provenance.** Record one destruction per eligible board creature or committed combatant. Preserve the history while maintaining a separately resettable shared counter. Record the permanent identity, source, controller, position and pre-death stats. Ash Tribute uses the resettable count. The timed Bounty status will use combat-source attribution when its event and status dependencies are enabled. [destruction.js](../destruction.js) · [combat.js](../combat.js) `settleCombat` · [rules.js](../rules.js) `commitSpell`
+**Shared destruction count and simple provenance.** Record one destruction per eligible board creature or committed combatant. Preserve the history while maintaining a separately resettable shared counter. Record the permanent identity, source, controller, position and pre-death stats. Ash Tribute uses the resettable count. Death Bounty uses spell or activation provenance. Timed Bounty still requires attributable combat sources for eligible pre-strike defeats, including hostile status suppression. [destruction.js](../destruction.js) · [combat.js](../combat.js) `settleCombat` · [rules.js](../rules.js) `commitSpell`
 
 - Exercise shared count reset and pre- versus post-death stats.
 - Cover simultaneous ordering and deploy/assist/hand/voluntary-release exclusions.
@@ -186,18 +186,18 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 
 ### 5. Add shared statuses and rule gates
 
-| Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
+| Shared mechanic | Needed by in the audit | Activated | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
-| Scoped status slots and clocks | 74 | 17 | Medium / High | Single-target spell parameters |
-| Target, Health, toll, level and invasion gates | 48 | 25 | Medium / High | Scoped status slots and clocks, Permanent board stats and ordinary land effects, Deployment prerequisites and chosen discards |
+| Scoped status slots and clocks | 74 | 19 | Medium / High | Single-target spell parameters |
+| Target, Health, toll, level, invasion and action gates | 48 | 29 | Medium / High | Scoped status slots and clocks, Permanent board stats and ordinary land effects, Deployment prerequisites and chosen discards |
 
-**Scoped status slots and clocks.** Generalize typed player and occupied-territory slots with replacement, public source and expiry. Add only the required round, next-roll, named Base or next-complete-turn semantics. Clear or preserve at the appropriate move, exchange, destruction and transfer boundaries. [movement-status.js](../movement-status.js) · [rules.js](../rules.js) `enterPhase` · [state.js](../state.js) · [ui.js](../ui.js)
+**Scoped status slots and clocks.** A shared lifecycle manages one player slot, one occupied-territory slot, and the independent Crystal Circuit lock. Round expiry uses the applying turn's phase. Next-roll, Base, next-complete-turn and event expiration use their own boundaries. Named cleansing, movement, exchange, destruction and ownership transfer use the same slots. [Status lifecycle](../shared-status.js) · [Spell registry](../status-spell-effects.js) · [Rival public state](../rival-public.js) · [Game presentation](../ui.js)
 
 - Check phase timing under both turn orders and status replacement.
 - Check entry, move, exchange, transfer and consuming trigger.
 - Verify preview, status labels and Rival public projection.
 
-**Target, Health, toll, level and invasion gates.** Apply bounded structural and status restrictions in shared target and mutation checks. Distinguish target denial, effect denial, damage-only protection and all Health-change protection. Evaluate level, toll and invasion gates wherever their covered actions enter play. [rules.js](../rules.js) `checkDeployment` · [rules.js](../rules.js) `checkInvasionBattle` · [rules.js](../rules.js) `planCommand` · [economy.js](../economy.js) `deriveEconomy`
+**Target, Health, toll, level, invasion and action gates.** Target legality, automatic effect negation, typed Health mutation, level changes, invasion, deployment and equipment checks share the authoritative rule paths. The settlement pipeline quotes tolls after combat and credits Toll Share once. Remote command expands the normal command’s reach and uses the normal action limit. Checkpoint Pass sets the existing clearance markers for the next qualifying Base arrival. [Target and Health protections](../status-protections.js) · [Rule gates](../status-rule-gates.js) · [Economy](../economy.js) · [Destruction](../destruction.js) · [Complete activation roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33d-activation)
 
 - Cross-check single versus area targeting, explicit cleansing and multi-component changes.
 - Test movement/hand invasion, collateral life changes, replacement and toll rounding.
@@ -207,9 +207,9 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
-| Zero results and bounded transport | 15 | 12 | Medium / High | Fixed positive dice and roll duration, Single-target spell parameters |
+| Zero results and bounded transport | 15 | 10 | Medium / High | Fixed positive dice and roll duration, Single-target spell parameters |
 | Direction changes and bounded stops | 3 | 1 | Medium / Medium | Zero results and bounded transport, Scoped status slots and clocks |
-| Reusable targeted activations and remote commands | 62 | 25 | Medium / Medium | Permanent board stats and ordinary land effects, Scoped status slots and clocks, Target, Health, toll, level and invasion gates |
+| Reusable targeted activations and remote commands | 62 | 23 | Medium / Medium | Permanent board stats and ordinary land effects, Scoped status slots and clocks, Target, Health, toll, level and invasion gates |
 | Bounded creature movement ranges | 11 | 8 | Medium / High | Reusable targeted activations and remote commands, Zero results and bounded transport |
 
 **Zero results and bounded transport.** Unify current-space, route, and simple transport arrival plans. Resolve each destination once, keep forced other-turn relocation separate, and use circle distance with explicit nearest ties. Skip a roll only when the card says so and keep the established Exchange access override. [rules.js](../rules.js) `commitRoll` · [rules.js](../rules.js) `stepMovement` · [rules.js](../rules.js) `processArrival` · [session.js](../session.js)
@@ -224,7 +224,7 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 - Verify modifier expiration and movement animation use the committed route.
 - Check Rival forecast of both directions and fixed results.
 
-**Reusable targeted activations and remote commands.** Register card-specific command costs and target kinds, reusing the bounded board, hand, movement status and economy effects. Drive options and effective command reach from a shared quote. Retain ownership, once-per-command timing and exact cash payment. [rules.js](../rules.js) `planCommand` · [territory-view.js](../territory-view.js) `territoryCommandOptions` · [rival-candidates.js](../rival-candidates.js)
+**Reusable targeted activations and remote commands.** Build on the remote eligibility shipped in Increment 5. Register card-specific command costs and target kinds, reusing the bounded board, hand, movement status and economy effects. Drive options and effective command reach from a shared quote. Retain ownership, once-per-command timing and exact cash payment. [rules.js](../rules.js) `planCommand` · [territory-view.js](../territory-view.js) `territoryCommandOptions` · [rival-candidates.js](../rival-candidates.js)
 
 - Test ownership, same-turn action count, stale selection, empty target set and pass/cancel.
 - Test both participants and command-specific render feedback.
@@ -277,8 +277,8 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
-| General debt, creditor and settlement events | 8 | 2 | High / High | Bank income, bounded theft and existing share operations, Shared destruction count and simple provenance |
-| Extended card-cost and automatic protection ordering | 5 | 2 | Medium / High | Base-expiring price and narrow global cost modifiers, Target, Health, toll, level and invasion gates |
+| General debt, creditor and settlement events | 8 | 1 | High / High | Bank income, bounded theft and existing share operations, Shared destruction count and simple provenance |
+| Extended card-cost and automatic protection ordering | 5 | 1 | Medium / High | Base-expiring price and narrow global cost modifiers, Target, Health, toll, level and invasion gates |
 
 **General debt, creditor and settlement events.** Generalize pending debt from a landing toll to explicit creditors or the bank, including area losses, combat immunity debt and post-combat compulsory effects. Queue simultaneous obligations, retain continuations and expose both to matched Rival and Player liquidations. [rules.js](../rules.js) `settleDebtCash` · [rules.js](../rules.js) `previewLiquidation` · [rules.js](../rules.js) `previewDebtShareSale` · [shares.js](../shares.js)
 
@@ -421,7 +421,7 @@ Established landing-only Exchange access, the 5,000-point victory threshold, cur
 
 ## Complete Tier A–D list
 
-This is the original 322-card ordinary plan and all 10 entries with separate availability. Increments 1–4 are active apart from the marked holds. Additional Increment 4 activations are recorded in the implementation status and coverage JSON. Mender, Goblin Chief, Watch Stone, Grave Lily and Soul Eater appear under their original planned increments below and are already active in the Increment 3 release. A dagger marks a source hold.
+This is the original 322-card ordinary plan and all 10 entries with separate availability. Increments 1–5 are active apart from the marked holds. Early releases retain their original row below when they were part of the original Tier A–D audit. A dagger marks a source hold. [Actual activation history](CARD_IMPLEMENTATION_STATUS.md)
 
 ### Increment 1 — Register direct additions
 
@@ -629,6 +629,8 @@ The table records the original candidates. Grave Lily and Soul Eater were enable
 | `card_479` | Draw Two | D | Spell |
 
 ### Increment 5 — Add shared statuses and rule gates
+
+The original list includes Curse Tax, which shipped in Increment 4. Spell Guard, Toll Share, All Roll 1, Checkpoint Pass, Far Command and Quick Command moved forward into this release. [Actual activation roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33d-activation)
 
 | ID | Card | Tier | Kind |
 | --- | --- | --- | --- |

@@ -14,6 +14,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   let state;
   let spells = [];
   let targets = [];
+  let blockedNotes = '';
   let quote = null;
   let discardInstanceIds;
   const option = (label, value) => new Option(label, value);
@@ -32,7 +33,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     quote = preview;
     const cost = quote.discards.length ? ` Cost includes ${quote.discards.length} discard(s).` : '';
     note.textContent = `Target: ${quote.target.label}. ${quote.summary}${cost} ${quote.extraCast
-      ? 'Extra cast: cast again or pass.' : 'This ends your Spell phase.'}`;
+      ? 'Extra cast: cast again or pass.' : 'This ends your Spell phase.'}${blockedNotes}`;
     confirm.textContent = `Confirm cast · ${quote.cost} C`;
     confirm.disabled = false;
   }
@@ -45,6 +46,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     targetField.hidden = true;
     targetInput.replaceChildren(option('Choose a target…', ''));
     targets = [];
+    blockedNotes = '';
     const spell = selectedCard();
     note.textContent = 'Choose a spell to see its targets and cost.';
     if (!spell) return;
@@ -55,9 +57,11 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
       return;
     }
     targets = choice.targets;
+    const restricted = [...new Set((choice.blockedTargets ?? []).map(target => target.reason))];
+    if (restricted.length) blockedNotes = ` Some targets are unavailable. ${restricted.join(' ')}`;
     targetField.hidden = false;
     targets.forEach((target, i) => targetInput.add(option(target.label, String(i))));
-    note.textContent = 'Choose the target to preview the effect.';
+    note.textContent = `Choose the target to preview the effect.${blockedNotes}`;
     if (targets.length === 1) {
       targetInput.selectedIndex = 1;
       refreshQuote();
@@ -106,7 +110,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   pass.onclick = () => { if (session.passSpell()) roll.focus(); };
   cardInput.onchange = refreshCard;
   targetInput.onchange = () => {
-    note.textContent = 'Choose the target to preview the effect.';
+    note.textContent = `Choose the target to preview the effect.${blockedNotes}`;
     refreshQuote();
   };
   confirm.onclick = () => {

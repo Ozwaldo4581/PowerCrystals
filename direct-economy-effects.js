@@ -12,6 +12,7 @@ export const ECONOMY_SPELLS = Object.freeze({
   card_376: economy('player-share', 'sell-holdings'),
   card_398: economy('caster', 'destruction-income', { amount: 20 }),
   card_417: economy('opposing-player', 'fixed-loss', { amount: 100 }),
+  card_420: economy('caster', 'checkpoint-pass'),
   card_426: economy('area', 'share-prices', { numerator: 70, denominator: 100 }),
   card_443: economy('area', 'status-tax', { numerator: 30, denominator: 100 }),
 });
@@ -74,6 +75,13 @@ export function previewEconomySpell(state, actor, spell, target, { cost = 0 } = 
       return plan(`Gain ${amount} C from ${count} creature destructions and reset the shared count.`,
         { gains: [{ playerId: actor, amount }], destructionCount: count, resetDestructions: true });
     }
+    case 'checkpoint-pass': {
+      const before = { ...state.participants[actor].checkpoints };
+      const after = { A: true, B: true };
+      const summary = before.A && before.B ? 'Both checkpoints are already cleared.' :
+        'Clear both checkpoints. Checkpoint income still requires actual passage.';
+      return plan(summary, { checkpointPass: { playerId: actor, before, after } });
+    }
     case 'share-tax':
       return compulsoryPlan(state, affected.map(player => loss(player.id, shareQuantity(player.shares) * spell.amount)));
     case 'fixed-loss':
@@ -110,6 +118,10 @@ export function applyEconomySpell(state, actor, spell, target, { mandatoryLosses
     const { playerId, element, amount } = effect.sale;
     state.participants[playerId].shares[element] = 0;
     grantCrystals(state, playerId, amount);
+  }
+  if (effect.checkpointPass) {
+    const { playerId, after } = effect.checkpointPass;
+    Object.assign(state.participants[playerId].checkpoints, after);
   }
   for (const { playerId, amount } of effect.gains ?? []) grantCrystals(state, playerId, amount);
   if (effect.resetDestructions) resetDestructionCount(state);
