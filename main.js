@@ -1,6 +1,6 @@
 import { PHASES, canRoll, canEndTurn, canDiscard, checkSummon, checkSummonSite, canUseSpellPhase } from './rules.js';
 import { createSession } from './session.js';
-import { loadFixedDecks } from './fixed-decks.js';
+import { loadPlayableCatalog } from './playable-catalog.js';
 import { createHandsView } from './hands-view.js';
 import { createCardViewer } from './card-viewer.js';
 import { createTerritoryView } from './territory-view.js';
@@ -8,6 +8,7 @@ import { createLiquidationView } from './liquidation-view.js';
 import { createCombatView } from './combat-view.js';
 import { createDiceRollView } from './dice-roll-view.js';
 import { createSummonView } from './summon-view.js';
+import { createSummonCostView } from './deployment-cost-view.js';
 import { createSpellView } from './spell-view.js';
 import { createExchangeView } from './exchange-view.js';
 import { renderBoard, renderParticipantPanels, renderParticipantDetails, renderStaticStatus, renderMenuTurn, renderInspector, renderTurn, renderLog, renderMatchResult } from './ui.js';
@@ -35,7 +36,7 @@ document.addEventListener('dragstart', event => event.preventDefault(), { captur
 // Hidden local profile: created once and never overwritten. Matches read only a frozen copy of the selected deck's recipe.
 let playerProfile = null;
 let profilePersisted = false;
-const profileReady = loadFixedDecks()
+const profileReady = loadPlayableCatalog()
   .then(({ decksById }) => {
     const result = initializeProfile(decksById);
     playerProfile = result.profile;
@@ -67,14 +68,16 @@ const profileAccess = {
 // One deck editor shared by Card Collection and Select Deck.
 let sharedEditor = null;
 async function getEditor() {
-  sharedEditor ??= createDeckEditor((await loadFixedDecks()).cardsById, { ...profileAccess,
+  sharedEditor ??= createDeckEditor(await loadDeckCards(), { ...profileAccess,
     onSaved: () => { audio.playSfx('deck_save'); profileChanged(); } });
   return sharedEditor;
 }
+const loadDeckCards = async () => (await loadPlayableCatalog()).deckCardsById;
 const collectionView = createCollectionView(collectionDialog, {
-  ...profileAccess, getEditor, loadCards: async () => (await loadFixedDecks()).cardsById,
+  ...profileAccess, getEditor, loadCards: loadDeckCards,
 });
-const deckSelectView = createDeckSelectView({ ...profileAccess, getEditor, onChange: () => { audio.playSfx('deck_select'); profileChanged(); } });
+const deckSelectView = createDeckSelectView({ ...profileAccess, getEditor, loadDeckCards,
+  onChange: () => { audio.playSfx('deck_select'); profileChanged(); } });
 const currentDeckName = document.getElementById('current-deck-name');
 async function renderCurrentDeck() {
   try {
@@ -85,7 +88,7 @@ async function renderCurrentDeck() {
 function profileChanged() {
   renderCurrentDeck();
   // Clear a "can't start" explanation once the selected deck is playable again.
-  if (matchCardsById && !deckProblemActions.hidden && resolveSelectedDeck(readProfileNow(), matchCardsById).ok) {
+  if (playableCatalog && !deckProblemActions.hidden && resolveSelectedDeck(readProfileNow(), playableCatalog.deckCardsById).ok) {
     hideDeckProblem();
     startMessage.hidden = true;
   }
@@ -123,6 +126,7 @@ const discardNote = document.getElementById('discard-note');
 const summonPanel = document.getElementById('summon-panel');
 const summonBtn = document.getElementById('summon-btn');
 const summonNote = document.getElementById('summon-note');
+const summonCostView = createSummonCostView(document.getElementById('summon-cost-dialog'));
 
 function confirmHandAction(state, instanceId, confirm) {
   // Keep the session's existing confirmation guard without changing match state on inspection.
@@ -142,13 +146,21 @@ function renderSummon(state, cardsById, site, legalIds, selectedId) {
   const quote = checkSummon(state, 'player', selectedId, cardsById);
   summonBtn.textContent = quote.ok ? `Summon · ${quote.definition.costCrystals} C` : 'Summon';
   if (quote.ok) {
-    const extra = quote.discards.map(copy => cardsById[copy.cardId].name).join(', ');
-    summonNote.textContent = `${quote.definition.name} claims space ${site.spaceId} (${site.territory.element}).${extra ? ` Also discard: ${extra}.` : ''}`;
+    const extra = quote.discardCount;
+    summonNote.textContent = `${quote.definition.name} claims space ${site.spaceId} (${site.territory.element}).` +
+      (extra ? ` Discard ${extra} other hand ${extra === 1 ? 'card' : 'cards'}.` : '');
+    if (extra) summonBtn.textContent += ` + ${extra} discard${extra === 1 ? '' : 's'}`;
     summonBtn.hidden = false;
     summonBtn.disabled = false;
     summonBtn.onclick = () => {
-      inspectorScroll.focus({ preventScroll: true });
-      confirmHandAction(state, selectedId, () => session.summon(selectedId, site.spaceId));
+      const confirm = ids => confirmHandAction(state, selectedId, () => session.summon(selectedId, site.spaceId, ids));
+      if (extra) {
+        summonCostView.open(quote, state.participants.player.hand, cardsById,
+          ids => checkSummon(state, 'player', selectedId, cardsById, ids), confirm);
+      } else {
+        inspectorScroll.focus({ preventScroll: true });
+        confirm();
+      }
     };
   } else {
     summonNote.textContent = selectedId ? quote.reason : legalIds.size
@@ -264,7 +276,7 @@ rollBtn.addEventListener('click', () => session?.roll());
 endBtn.addEventListener('click', () => session?.end());
 
 // ---- Selected deck → match deck ----
-let matchCardsById = null;
+let playableCatalog = null;
 const deckProblemActions = document.getElementById('deck-problem-actions');
 const deckProblemEdit = document.getElementById('deck-problem-edit');
 function readProfileNow() {
@@ -285,7 +297,7 @@ function showDeckProblem(result) {
 }
 /** Validate the selected deck and start a fresh match with a copy of it. Synchronous once loaded. */
 function startMatch() {
-  const result = resolveSelectedDeck(readProfileNow(), matchCardsById);
+  const result = resolveSelectedDeck(readProfileNow(), playableCatalog.deckCardsById);
   if (!result.ok) {
     // Never initialize a match from an invalid deck; return to the title with an explanation.
     session?.stop();
@@ -312,7 +324,7 @@ function claimVictoryReward(matchId) {
     rewardClaims.set(matchId, (async () => {
       const latest = readProfileNow();
       if (!latest) throw new Error('No player profile is available.');
-      const result = grantVictoryReward(latest, matchId, rollRewardCards(Object.keys(matchCardsById)));
+      const result = grantVictoryReward(latest, matchId, rollRewardCards(playableCatalog.rewardCardIds));
       if (result.granted) {
         await profileAccess.persistProfile(result.profile);
         profileChanged();
@@ -340,10 +352,9 @@ playBtn.addEventListener('click', async () => {
   hideDeckProblem();
   try {
     await profileReady;
-    const reference = await loadFixedDecks();
-    matchCardsById = reference.cardsById;
+    playableCatalog = await loadPlayableCatalog();
     if (!readProfileNow()) throw new Error('No player profile is available.');
-    if (!session) setupSession(reference);
+    if (!session) setupSession(playableCatalog);
   } catch (error) {
     startMessage.textContent = `Could not start the match. Select Play Match to retry. ${error.message}`;
     startMessage.hidden = false;
@@ -358,7 +369,7 @@ playBtn.addEventListener('click', async () => {
     const dialog = document.getElementById(id);
     if (dialog.open) dialog.close();
   }
-  const check = resolveSelectedDeck(readProfileNow(), matchCardsById);
+  const check = resolveSelectedDeck(readProfileNow(), playableCatalog.deckCardsById);
   if (!check.ok) { showDeckProblem(check); return; }
   titleScreen.hidden = true;
   gameScreen.hidden = false;
@@ -446,6 +457,7 @@ function setupSession({ cardsById, decksById }) {
     if (fresh || state.matchResult) {
       inspectedCopy = null;
       cardViewer.reset();
+      summonCostView.reset();
     }
     if (concessionToken && concessionToken.matchId !== matchId) {
       concessionToken = null;

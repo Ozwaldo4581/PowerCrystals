@@ -4,6 +4,7 @@ import { checkCommandSite, creatureNeighbors, previewTerritoryCommand } from './
 import { ABILITY, hasAbility, LIVING_FLAME_ACTIVATION_COST } from './combat.js';
 import { cardNode as node } from './card-detail.js';
 import { checkEquipment } from './equipment.js';
+import { createDeploymentDiscardPicker } from './deployment-cost-view.js';
 
 export function territoryCommandOptions(state, id, cardsById) {
   const tile = state.territories[id];
@@ -34,23 +35,43 @@ export function createTerritoryView(dialog, session, cardsById, inspector) {
   const confirm = dialog.querySelector('#command-confirm');
   let selection = null;
   let quote = null;
+  let discardPicker = null;
 
   function close() {
     session.cancelCommand();
     selection = quote = null;
+    discardPicker?.remove();
+    discardPicker = null;
     if (dialog.open) dialog.close();
   }
 
   function preview() {
     if (!selection) return;
-    const { id, options } = selection;
+    discardPicker?.remove();
+    discardPicker = null;
+    const { state, id, options } = selection;
     const option = options[Number(target.value)];
-    if (option) quote = session.previewCommand({ kind: kind.value, spaceId: id, target: option.value });
-    else {
+    if (!option) {
       session.cancelCommand();
       quote = null;
+      renderQuote(option);
+      return;
     }
-    confirm.disabled = !quote?.ok;
+    const command = { kind: kind.value, spaceId: id, target: option.value };
+    function update(discardInstanceIds) {
+      quote = session.previewCommand({ ...command, discardInstanceIds });
+      renderQuote(option);
+    }
+    update();
+    if (quote?.ok && quote.discardCount) {
+      discardPicker = createDeploymentDiscardPicker(quote, state.participants.player.hand, cardsById, update);
+      details.before(discardPicker);
+    }
+  }
+
+  function renderQuote(option) {
+    const { id } = selection;
+    confirm.disabled = !quote?.ok || quote.awaitingDiscards;
     confirm.textContent = quote?.battle ? 'Confirm movement invasion' : 'Confirm command';
     details.replaceChildren();
     if (!quote?.ok) {
@@ -160,7 +181,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector) {
   dialog.querySelector('#command-cancel').addEventListener('click', close);
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   confirm.addEventListener('click', () => {
-    if (!quote?.ok) return;
+    if (!quote?.ok || quote.awaitingDiscards) return;
     const invasion = Boolean(quote.battle);
     if (session.confirmCommand(quote)) {
       if (!invasion) inspector.focus({ preventScroll: true });

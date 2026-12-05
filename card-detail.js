@@ -1,5 +1,5 @@
-import { INSTANT_SPELLS } from './rules.js';
-import { MOVEMENT_SPELLS, movementRule } from './movement-status.js';
+import { movementRule } from './movement-status.js';
+import { spellEffect, spellTargetLabel } from './spell-effects.js';
 
 export const KIND_LABEL = { creature: 'Creature', item: 'Item', spell: 'Spell' };
 
@@ -24,8 +24,8 @@ export function renderCardDetail(detail, card, contextFields = []) {
     if (discardCount) fields.push(['Summon discard cost', discardCount]);
   } else if (card.kind === 'item') {
     fields.push(['Item type', card.itemType]);
-  } else fields.push(['Spell type', card.spellType], ['Availability', (INSTANT_SPELLS[card.id] || MOVEMENT_SPELLS[card.id])
-    ? 'Playable during your Spell phase from your hand, if legal.' : 'Not part of the foundation spell rules.']);
+  } else fields.push(['Spell type', card.spellType], ['Availability', spellEffect(card.id)
+    ? 'Playable during your Spell phase from your hand, if legal.' : 'This spell does not have a registered effect.']);
 
   const stats = cardNode('dl', undefined, 'card-stats');
   for (const [label, value] of fields) stats.append(cardNode('dt', label), cardNode('dd', value));
@@ -33,13 +33,6 @@ export function renderCardDetail(detail, card, contextFields = []) {
     cardNode('h4', 'Printed rules text'), cardNode('p', card.printedText === '' ? 'No printed rules text.' : card.printedText, 'printed-text'));
   detail.scrollTop = 0;
 }
-
-const INSTANT_TARGETS = {
-  shatter: 'One item or spell in the opposing hand',
-  heal: 'Any deployed creature (either side)',
-  bolt: 'One opposing deployed creature',
-  lap: 'Caster only',
-};
 
 export function renderHandCardDetail(detail, card, owner, slot) {
   const left = [];
@@ -56,15 +49,15 @@ export function renderHandCardDetail(detail, card, owner, slot) {
     left.push(['Equipment category', card.itemType], ['Use', 'During combat; spent after battle']);
     right.push(['Restrictions', 'Combatant must allow this equipment category']);
   } else {
-    const movement = MOVEMENT_SPELLS[card.id];
-    const target = movement ? 'Either participant' : INSTANT_TARGETS[INSTANT_SPELLS[card.id]];
+    const spell = spellEffect(card.id);
+    const target = spellTargetLabel(spell);
     left.push(['Spell classification', card.spellType]);
     if (target) {
       left.push(['Cast window', 'Your Spell phase, before movement']);
       right.push(['Target', target]);
-    } else left.push(['Availability', 'Not part of the foundation spell rules']);
-    if (movement) {
-      const { rounds } = movementRule(movement);
+    } else left.push(['Availability', 'This spell does not have a registered effect']);
+    if (spell?.statusId) {
+      const { rounds } = movementRule(spell.statusId);
       right.push(['Duration', rounds ? `Until the caster’s Spell phase ${rounds} rounds later` : 'Until the target’s next committed roll']);
     }
   }

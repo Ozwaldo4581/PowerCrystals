@@ -18,8 +18,11 @@ export function loadouts(participant, fighter, cards, unique = false) {
 
 // The same check/preview entry points used by the human UI. Optional actions
 // start with Pass (or mandatory toll), which also wins ties.
-export function* candidates(s, kind, cards, { economy, reserve }) {
+export function* candidates(s, kind, cards, { economy, reserve, discardValue = () => 0 }) {
   const r = s.participants[R];
+  const chooseDiscards = quote => quote.awaitingDiscards ? [...quote.discardOptions]
+    .sort((left, right) => discardValue(left) - discardValue(right))
+    .slice(0, quote.discardCount).map(copy => copy.instanceId) : undefined;
   if (kind === 'discard') {
     const drawId = s.pendingDiscard?.drawId;
     for (const copy of r.hand) if (canDiscard(s, R, copy.instanceId, drawId)) yield { type: kind, ...copy };
@@ -39,12 +42,18 @@ export function* candidates(s, kind, cards, { economy, reserve }) {
     yield { type: 'toll', toll: decision.toll };
     for (const { instanceId } of r.hand) {
       const check = checkInvasion(s, R, instanceId, cards);
-      if (check.ok) yield { type: 'invade', instanceId, battle: check.encounter };
+      if (!check.ok) continue;
+      const discardInstanceIds = chooseDiscards(check);
+      const quote = discardInstanceIds ? checkInvasion(s, R, instanceId, cards, discardInstanceIds) : check;
+      if (quote.ok) yield { type: 'invade', instanceId, discardInstanceIds, battle: quote.encounter };
     }
   } else if (kind === 'board' && canEndTurn(s, R)) {
     yield { type: 'pass' };
     if (s.boardActionUsed) return;
-    for (const { instanceId } of r.hand) if (checkSummon(s, R, instanceId, cards).ok) yield { type: 'summon', instanceId };
+    for (const { instanceId } of r.hand) {
+      const check = checkSummon(s, R, instanceId, cards);
+      if (check.ok) yield { type: 'summon', instanceId, discardInstanceIds: chooseDiscards(check) };
+    }
     for (const spaceId of s.commandSpaces) {
       const site = checkCommandSite(s, R, spaceId);
       if (!site.ok) continue;
@@ -54,7 +63,11 @@ export function* candidates(s, kind, cards, { economy, reserve }) {
       for (const copy of r.hand) if (cards[copy.cardId]?.kind === 'creature') commands.push({ kind: 'exchange', spaceId, target: copy.instanceId });
       for (const target of creatureNeighbors(spaceId)) for (const kind of ['move', 'activate']) commands.push({ kind, spaceId, target });
       for (const command of commands) {
-        const quote = previewTerritoryCommand(s, R, command, cards);
+        let quote = previewTerritoryCommand(s, R, command, cards);
+        if (quote.ok && quote.awaitingDiscards) {
+          command.discardInstanceIds = chooseDiscards(quote);
+          quote = previewTerritoryCommand(s, R, command, cards);
+        }
         if (quote.ok) yield { type: 'command', command, quote };
       }
     }

@@ -21,6 +21,11 @@ function randomStream(seed) {
   };
 }
 
+function deploymentDiscards(quote) {
+  if (!quote.awaitingDiscards) return undefined;
+  return quote.discardOptions.slice(0, quote.discardCount).map(copy => copy.instanceId);
+}
+
 function playerAction(s, game, cards, rng) {
   const pick = values => values[Math.floor(rng() * values.length)];
   const { hand, crystals, shares, position } = s.participants.player;
@@ -63,9 +68,13 @@ function playerAction(s, game, cards, rng) {
   }
   if (s.phase === PHASES.MOVE && !s.movement && !s.hasRolled) return run('roll Player die', game.roll);
   if (s.phase === PHASES.LANDING_DECISION) {
-    const invaders = hand.filter(c => checkInvasion(s, PLAYER, c.instanceId, cards).ok);
-    return invaders.length && rng() < .72 ? run('commit Player landing invasion', () => game.confirmInvasion(game.previewInvasion(pick(invaders).instanceId))) :
-      run('pay Player landing toll', () => game.payToll(s.lastLanding));
+    const invaders = hand.map(copy => ({ copy, quote: checkInvasion(s, PLAYER, copy.instanceId, cards) }))
+      .filter(({ quote }) => quote.ok);
+    if (invaders.length && rng() < .72) return run('commit Player landing invasion', () => {
+      const { copy, quote } = pick(invaders);
+      return game.confirmInvasion(game.previewInvasion(copy.instanceId, deploymentDiscards(quote)));
+    });
+    return run('pay Player landing toll', () => game.payToll(s.lastLanding));
   }
   if (s.phase === PHASES.PENDING_DEBT && s.tollObligation?.debtor === PLAYER) {
     const market = deriveShareMarket(s);
@@ -78,10 +87,12 @@ function playerAction(s, game, cards, rng) {
   }
   if (s.phase !== PHASES.LANDING || s.movement) return;
   if (!s.boardActionUsed) {
-    const summon = pick(hand.filter(c => checkSummon(s, PLAYER, c.instanceId, cards).ok));
+    const summon = pick(hand.map(copy => ({ copy, quote: checkSummon(s, PLAYER, copy.instanceId, cards) }))
+      .filter(({ quote }) => quote.ok));
     if (summon) return run('summon Player creature', () => {
-      game.inspectCard(summon.instanceId);
-      return game.summon(summon.instanceId, position);
+      const { copy, quote } = summon;
+      game.inspectCard(copy.instanceId);
+      return game.summon(copy.instanceId, position, deploymentDiscards(quote));
     });
     const commands = s.commandSpaces.flatMap(spaceId => [{ kind: 'improve', spaceId, target: s.territories[spaceId].level + 1 },
       ...creatureNeighbors(spaceId).flatMap(target => ['move', 'activate'].map(kind => ({ kind, spaceId, target })))])
@@ -96,12 +107,16 @@ function playerAction(s, game, cards, rng) {
 }
 
 // Yield to the browser regularly without changing the order of engine callbacks.
-export function* simulateMatch(seed, { cardsById, decksById }) {
+export function* simulateMatch(seed, { cardsById, decksById }, observe) {
   const audit = createMatchAudit(cardsById), queue = [], recent = [];
   const policyRng = randomStream(seed ^ 0x3c6ef372);
   let state, operations = 0, action = 'start match';
   const game = createSession({ cardsById, decksById, rng: randomStream(seed), shuffleRng: randomStream(seed ^ 0x9e3779b9),
-    schedule: fn => queue.push(fn), render(s) { state = s; audit.observe(s); } });
+    schedule: fn => queue.push(fn), render(s) {
+      state = s;
+      audit.observe(s);
+      observe?.(s);
+    } });
   try {
     game.start();
     while (!state.matchResult) {

@@ -141,6 +141,10 @@ body { touch-action: none; font-family: 'Rajdhani', system-ui, sans-serif; color
 .command-lands :is(th, td) { border-top: 1px solid #374459; padding: 2px 4px; text-align: right; }
 .command-lands :is(th, td):first-child { text-align: left; }
 .command-reason { color: #ffb1a4; }
+.deployment-discards { display: grid; gap: .35em; min-inline-size: 0; margin: .75em 0; padding: .55em; border: 1px solid #62718a; border-radius: 8px; }
+.deployment-discards label { display: flex; align-items: baseline; gap: .45em; }
+.deployment-discards input { flex-shrink: 0; }
+.deployment-discards p { margin: 0; }
 .command-chain { color: #b1bed1; }
 .command-buttons { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 #command-confirm:not(:disabled) { background: #9fe2c5; color: #101820; }

@@ -2,11 +2,13 @@
 import { MAP, SPACE_TYPES, CONFIG, nextSpaceId } from './config.js';
 import { buildDrawPile } from './opening-deal.js';
 import { CHAIN_ELEMENTS, deriveEconomy, ownedTerritoryCount, territoryOwner } from './economy.js';
-import { deriveShareMarket, qualifyingShareDividend, quoteShareTrade } from './shares.js';
+import { deriveShareMarket, qualifyingShareDividend, quoteShareTrade, shareValue } from './shares.js';
 import { ABILITY, INVASION, hasAbility, creatureNeighbors, describeLandingCombat, describeMovementCombat,
   prepareCombat, resolveCombat, settleCombat, recordBattle, combatEffectText, LIVING_FLAME_ACTIVATION_COST } from './combat.js';
 import { checkEquipment } from './equipment.js';
-import { MOVEMENT_SPELLS, movementRule, makeMovementStatus, statusDeadline } from './movement-status.js';
+import { quoteCardUseRequirements } from './card-use-requirements.js';
+import { movementRule, makeMovementStatus, statusDeadline } from './movement-status.js';
+import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
 
 export { ownedTerritoryCount, creatureNeighbors };
 export const HAND_LIMIT = 6;
@@ -259,37 +261,33 @@ export function payLandingToll(state, actor, landing, drawOptions) {
   return { ok: true, ...chargeLandingToll(state, landing, drawOptions) };
 }
 
-function checkInvasionBattle(state, actor, instanceId, cardsById) {
+function checkInvasionBattle(state, actor, instanceId, cardsById, discardInstanceIds) {
   const decision = getLandingDecision(state, actor);
   if (!decision.ok) return decision;
   if (state.boardActionUsed) return reject('Your board action has already been used.');
-  const { hand, crystals } = state.participants[actor];
-  const instance = hand.find(copy => copy.instanceId === instanceId);
-  if (!instance) return reject('Select a creature from your own hand.');
-  const definition = cardsById?.[instance.cardId];
-  if (definition?.kind !== 'creature') return reject('Only creatures can invade.');
-  if (hasAbility(instance.cardId, ABILITY.DEFENSIVE)) return reject(`${definition.name} is Defensive and cannot invade.`);
-  if (definition.forbiddenTerrains.includes(decision.territory.element)) return reject(`${definition.name} cannot occupy ${decision.territory.element} terrain.`);
-  if (crystals < definition.costCrystals) return reject(`Requires ${definition.costCrystals} crystals; you have ${crystals}.`);
-  return { ok: true, battle: describeLandingCombat(state, decision.landing, instance, definition, cardsById) };
-}
-
-export function checkInvasion(state, actor, instanceId, cardsById) {
-  const quote = checkInvasionBattle(state, actor, instanceId, cardsById);
-  return quote.ok ? { ok: true, encounter: prepareCombat(quote.battle) } : quote;
-}
-
-export function commitInvasion(state, actor, landing, instanceId, cardsById) {
-  if (state.lastLanding !== landing) return reject('That landing decision is no longer current.');
-  const quote = checkInvasionBattle(state, actor, instanceId, cardsById);
+  const quote = checkDeployment(state, actor, decision, instanceId, cardsById, discardInstanceIds, true);
   if (!quote.ok) return quote;
+  const battle = describeLandingCombat(state, decision.landing, quote.instance, quote.definition, cardsById);
+  return { ...quote, battle };
+}
+
+export function checkInvasion(state, actor, instanceId, cardsById, discardInstanceIds) {
+  const quote = checkInvasionBattle(state, actor, instanceId, cardsById, discardInstanceIds);
+  if (!quote.ok) return quote;
+  const { battle, discardCount, discardOptions, discards, awaitingDiscards } = quote;
+  return { ok: true, encounter: prepareCombat(battle), discardCount, discardOptions, discards, awaitingDiscards };
+}
+
+export function commitInvasion(state, actor, landing, instanceId, cardsById, discardInstanceIds) {
+  if (state.lastLanding !== landing) return reject('That landing decision is no longer current.');
+  const quote = checkInvasionBattle(state, actor, instanceId, cardsById, discardInstanceIds);
+  if (!quote.ok) return quote;
+  if (quote.awaitingDiscards) return reject('Choose the required cards to discard before invading.');
   const { battle } = quote;
   const player = state.participants[actor];
-  player.crystals -= battle.cost;
-  player.hand.splice(player.hand.indexOf(battle.invader.instance), 1);
-  if (state.selectedInstanceId === instanceId) state.selectedInstanceId = null;
+  payDeployment(state, actor, quote);
   state.boardActionUsed = true;
-  log(state, `${player.name} invaded space ${battle.spaceId} with ${cardsById[battle.invader.cardId].name} for ${battle.cost} crystals.`, 'combat');
+  log(state, `${player.name} invaded space ${battle.spaceId} with ${quote.definition.name} for ${battle.cost} crystals${discardSummary(quote)}.`, 'combat');
   return beginEquipment(state, battle);
 }
 
@@ -461,14 +459,6 @@ function finishDraw(state) {
   enterPhase(state, PHASES.SPELL);
 }
 
-// A live Spell phase is one allowance. Extra cast leaves that allowance open;
-// all other resolutions (including Pass) advance irreversibly to Move.
-export const INSTANT_SPELLS = Object.freeze({
-  card_347: 'shatter', card_349: 'heal', card_409: 'bolt', card_410: 'lap',
-});
-const BOLT_DAMAGE = 20;
-const BONUS_PER_LAP = 50;
-
 export function canUseSpellPhase(state, actor) {
   return Object.hasOwn(state.participants, actor) && state.activeParticipant === actor && state.phase === PHASES.SPELL &&
     !state.pendingDiscard && !state.hasRolled && !state.movement && !state.combatResult && state.tollObligation?.status !== 'pending';
@@ -481,10 +471,32 @@ export function passSpell(state, actor) {
   return { ok: true };
 }
 
-function spellTargets(state, actor, effect, cardsById) {
+function spellWalletChange(state, actor, target, spell, cost) {
+  const casterAfterCost = state.participants[actor].crystals - cost;
+  let measured;
+  switch (spell.measure) {
+    case 'crystals': measured = target.crystals; break;
+    case 'share-value': measured = shareValue(target.shares, deriveShareMarket(state)); break;
+    case 'owned-land-count': measured = ownedTerritoryCount(state, target.id); break;
+    case 'highest-owned-level': measured = Object.entries(state.territories).reduce((highest, [id, tile]) =>
+      territoryOwner(state, id) === target.id ? Math.max(highest, tile.level) : highest, 0); break;
+  }
+  const amount = Math.floor(measured * spell.numerator / spell.denominator);
+  const transfer = spell.change === 'transfer' ? Math.min(amount, target.crystals) : 0;
+  const casterAfter = spell.change === 'set' ? amount : casterAfterCost + (spell.change === 'transfer' ? transfer : amount);
+  return { casterAfterCost, casterAfter, transfer, targetAfter: target.crystals - transfer, targetBefore: target.crystals };
+}
+
+function spellTargets(state, actor, spell, cardsById, cost) {
+  const { effect, scope } = spell;
   const caster = state.participants[actor];
   if (effect === 'movement-status') return Object.values(state.participants).map(p => ({ id: p.id, label: p.name, previousStatus: p.status }));
-  if (effect === 'lap') return [{ id: actor, label: caster.name, gain: caster.lapsCompleted * BONUS_PER_LAP }];
+  if (effect === 'lap') return [{ id: actor, label: caster.name, gain: caster.lapsCompleted * spell.amount }];
+  if (effect === 'wallet') {
+    const targets = scope === 'caster' ? [caster] : Object.values(state.participants);
+    return targets.filter(p => scope !== 'opposing-player' || p.id !== actor)
+      .map(p => ({ id: p.id, label: p.name, wallet: spellWalletChange(state, actor, p, spell, cost) }));
+  }
   if (effect === 'shatter') {
     const opponent = Object.values(state.participants).find(p => p.id !== actor);
     return opponent.hand.flatMap((instance, index) => {
@@ -497,10 +509,11 @@ function spellTargets(state, actor, effect, cardsById) {
   return Object.entries(state.territories).flatMap(([key, tile]) => {
     const spaceId = Number(key);
     const controller = territoryOwner(state, spaceId);
-    if (!controller || (effect === 'bolt' && controller === actor)) return [];
+    if (!controller || (scope === 'opposing-creature' && controller === actor)) return [];
     const { instance, health, maxHealth } = tile.creature;
     const definition = cardsById[instance.cardId];
-    const after = effect === 'heal' ? maxHealth : Math.max(0, health - BOLT_DAMAGE);
+    if (!spellCanTargetAffinity(spell, definition)) return [];
+    const after = effect === 'heal' ? maxHealth : effect === 'destroy' ? 0 : Math.max(0, health - spell.amount);
     return [{ id: spaceId, controller, instance, definition, health, maxHealth, after,
       label: `Space ${spaceId} · ${name(state, controller)} · ${definition?.name ?? instance.cardId} (${health}/${maxHealth} HP)` }];
   });
@@ -512,14 +525,34 @@ export function checkSpell(state, actor, instanceId, cardsById) {
   const instance = caster.hand.find(card => card.instanceId === instanceId);
   const definition = cardsById?.[instance?.cardId];
   if (definition?.kind !== 'spell') return reject('Choose a spell from your hand.');
-  const statusId = MOVEMENT_SPELLS[definition.id];
-  const effect = statusId ? 'movement-status' : INSTANT_SPELLS[definition.id];
-  if (!effect) return reject('Not a foundation spell.');
+  const spell = spellEffect(definition.id);
+  if (!spell) return reject('This spell does not have a registered effect.');
   const cost = definition.costCrystals;
   if (caster.crystals < cost) return reject(`Requires ${cost} C; only ${caster.crystals} C available.`);
-  const targets = spellTargets(state, actor, effect, cardsById);
+  const targets = spellTargets(state, actor, spell, cardsById, cost);
   if (!targets.length) return reject('No legal target.');
-  return { ok: true, instance, definition, effect, statusId, cost, targets, extraCast: effect === 'shatter' };
+  return { ok: true, instance, definition, spell, effect: spell.effect, statusId: spell.statusId, cost, targets, extraCast: Boolean(spell.extraCast) };
+}
+
+const vacantSpellTerritory = 'Destroy the creature and reset its territory to vacant Level 1, preserving terrain.';
+
+function spellSummary(state, actor, spell, status, target) {
+  const health = `${target.health}/${target.maxHealth} → ${target.after}/${target.maxHealth} HP`;
+  switch (spell.effect) {
+    case 'shatter': return 'Destroy this non-creature hand card and send that copy to spent.';
+    case 'heal': return `Restore persistent Health: ${health}.`;
+    case 'bolt': return `Deal ${spell.amount} persistent damage: ${health}.${target.after === 0 ? ` ${vacantSpellTerritory}` : ''}`;
+    case 'destroy': return vacantSpellTerritory;
+    case 'movement-status': return `${movementRule(status.id).effect} ${statusDeadline(status, state.participants)}.${target.previousStatus?.expiry ? ` Replaces ${movementRule(target.previousStatus.id).name}.` : ''}`;
+    case 'lap': return `Gain ${target.gain} C from the bank (${state.participants[actor].lapsCompleted} completed laps × ${spell.amount} C).`;
+    case 'wallet': {
+      const { casterAfterCost, casterAfter, transfer, targetAfter, targetBefore } = target.wallet;
+      const casterBalance = `Caster wallet after payment: ${casterAfterCost} → ${casterAfter} C.`;
+      if (spell.change === 'transfer') return `Steal ${transfer} C (${target.label} wallet: ${targetBefore} → ${targetAfter} C). ${casterBalance}`;
+      if (spell.change === 'set') return `Set the caster’s balance to ${casterAfter} C (${target.label} has ${targetBefore} C). ${casterBalance}`;
+      return `Gain ${casterAfter - casterAfterCost} C from the bank. ${casterBalance}`;
+    }
+  }
 }
 
 export function previewSpell(state, actor, instanceId, targetId, cardsById) {
@@ -527,15 +560,13 @@ export function previewSpell(state, actor, instanceId, targetId, cardsById) {
   if (!choice.ok) return choice;
   const target = choice.targets.find(option => option.id === targetId);
   if (!target) return reject('Choose a legal target for this spell.');
-  const { effect, definition, statusId, extraCast, cost, instance } = choice;
+  const { effect, definition, spell, statusId, extraCast, cost, instance } = choice;
   const status = statusId ? makeMovementStatus(statusId, definition.id, target.id, actor, state.round, state.phase) : null;
-  const health = `${target.health}/${target.maxHealth} → ${target.after}/${target.maxHealth} HP`;
-  const summary = effect === 'shatter' ? 'Destroy this non-creature hand card and send that copy to spent.' :
-    effect === 'heal' ? `Restore persistent Health: ${health}.` :
-    effect === 'bolt' ? `Deal 20 persistent damage: ${health}.${target.after === 0 ? ' Destroy the creature and reset its territory to vacant Level 1, preserving terrain.' : ''}` :
-    status ? `${movementRule(status.id).effect} ${statusDeadline(status, state.participants)}.${target.previousStatus?.expiry ? ` Replaces ${movementRule(target.previousStatus.id).name}.` : ''}` :
-    `Gain ${target.gain} C from the bank (${state.participants[actor].lapsCompleted} completed laps × 50 C).`;
-  return { ok: true, instance, definition, effect, status, extraCast, cost, target, summary };
+  const summary = spellSummary(state, actor, spell, status, target);
+  const destination = status ? { kind: 'token', id: target.id } :
+    target.controller && effect !== 'shatter' ? { kind: 'territory', id: target.id } :
+    { kind: 'participant', id: target.controller ?? target.id };
+  return { ok: true, instance, definition, effect, status, extraCast, cost, target, summary, destination };
 }
 
 export function commitSpell(state, actor, instanceId, targetId, cardsById, expected) {
@@ -557,23 +588,27 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
     spendHandCard(state.participants[target.controller], target.instance);
   } else if (effect === 'lap') {
     caster.crystals += target.gain;
+  } else if (effect === 'wallet') {
+    caster.crystals = target.wallet.casterAfter;
+    if (target.wallet.transfer) state.participants[target.id].crystals = target.wallet.targetAfter;
   } else if (status) {
     state.participants[target.id].status = status;
     if (target.previousStatus?.expiry) log(state, `${target.label}'s ${movementRule(target.previousStatus.id).name} was replaced by ${definition.name}.`, 'status');
   } else {
     const tile = state.territories[target.id];
     tile.creature.health = target.after;
-    if (effect === 'bolt' && target.after === 0) {
+    if ((effect === 'bolt' || effect === 'destroy') && target.after === 0) {
       state.creatureDeaths.push({ controller: target.controller, instance: target.instance, kind: 'spell', spellId: definition.id, spaceId: target.id });
       Object.assign(tile, { owner: null, creature: null, level: CONFIG.territoryStartLevel });
       delete tile.status;
       state.commandSpaces = state.commandSpaces.filter(id => id !== target.id);
     }
   }
+  // Each extra cast leaves one spell allowance open, including when chained.
   if (!extraCast) enterPhase(state, PHASES.MOVE);
   log(state, `${caster.name} cast ${definition.name} for ${cost} C → ${target.label}. ${summary}${extraCast ? ' Extra cast available.' : ''}`, 'spell');
-  if (effect === 'bolt' && target.after === 0) {
-    log(state, `${name(state, target.controller)} lost a creature to Force Bolt at space ${target.id}.`, 'destroy');
+  if ((effect === 'bolt' || effect === 'destroy') && target.after === 0) {
+    log(state, `${name(state, target.controller)} lost a creature to ${definition.name} at space ${target.id}.`, 'destroy');
   }
   return quote;
 }
@@ -632,50 +667,51 @@ export function checkSummonSite(state, actor) {
 }
 
 /** Validate and quote the whole action without changing the hand, wallet, or board. */
-export function checkSummon(state, actor, instanceId, cardsById) {
+export function checkSummon(state, actor, instanceId, cardsById, discardInstanceIds) {
   const site = checkSummonSite(state, actor);
   if (!site.ok) return site;
-  return checkDeployment(state, actor, site, instanceId, cardsById);
+  return checkDeployment(state, actor, site, instanceId, cardsById, discardInstanceIds);
 }
 
-function checkDeployment(state, actor, site, instanceId, cardsById) {
+function checkDeployment(state, actor, site, instanceId, cardsById, discardInstanceIds, invading = false) {
   const participant = state.participants[actor];
   const instance = participant.hand.find(card => card.instanceId === instanceId);
   if (!instance) return { ok: false, reason: 'Select a creature from your own hand.' };
   const definition = cardsById?.[instance.cardId];
-  if (definition?.kind !== 'creature') return { ok: false, reason: 'Only creatures can be deployed.' };
+  if (definition?.kind !== 'creature') return reject(invading ? 'Only creatures can invade.' : 'Only creatures can be deployed.');
+  if (invading && hasAbility(instance.cardId, ABILITY.DEFENSIVE)) return reject(`${definition.name} is Defensive and cannot invade.`);
   if (definition.forbiddenTerrains.includes(site.territory.element)) {
     return { ok: false, reason: `${definition.name} cannot occupy ${site.territory.element} terrain.` };
   }
   if (participant.crystals < definition.costCrystals) {
     return { ok: false, reason: `Requires ${definition.costCrystals} crystals; you have ${participant.crystals}.` };
   }
-  const { ownedTerrains = [], discardCount = 0 } = definition.summonRequirements ?? {};
-  const available = Object.entries(state.territories)
-    .filter(([id]) => territoryOwner(state, id) === actor).map(([, tile]) => tile.element);
-  for (const element of ownedTerrains) {
-    const index = available.indexOf(element);
-    if (index === -1) return { ok: false, reason: `Requires owned terrain: ${ownedTerrains.join(', ')}.` };
-    available.splice(index, 1);
-  }
-  // The fixed decks require no summoning discards. If a definition does, quote
-  // the first eligible hand slots so the player sees exactly what will be spent.
-  const discards = participant.hand.filter(card => card !== instance).slice(0, discardCount);
-  if (discards.length !== discardCount) {
-    return { ok: false, reason: `Requires discarding ${discardCount} other hand card(s).` };
-  }
-  return { ...site, instance, definition, discards };
+  const ownedTerrainCount = element => Object.entries(state.territories)
+    .filter(([id, tile]) => tile.element === element && territoryOwner(state, id) === actor).length;
+  const quote = quoteCardUseRequirements(definition.summonRequirements, participant.hand, instance, ownedTerrainCount, discardInstanceIds);
+  return quote.ok ? { ...site, ...quote, instance, definition } : quote;
 }
 
-export function summonCreature(state, actor, instanceId, cardsById) {
-  const result = checkSummon(state, actor, instanceId, cardsById);
-  if (!result.ok) return result;
-  const { instance, definition, territory, spaceId, discards } = result;
+function payDeployment(state, actor, { instance, definition, discards }) {
   const participant = state.participants[actor];
   const removed = new Set([instance, ...discards]);
   participant.crystals -= definition.costCrystals;
   participant.hand = participant.hand.filter(card => !removed.has(card));
   participant.spent.push(...discards);
+  if (instance.instanceId === state.selectedInstanceId || discards.some(copy => copy.instanceId === state.selectedInstanceId)) {
+    state.selectedInstanceId = null;
+  }
+}
+
+const discardSummary = ({ discards }) => discards.length ? ` and discarded ${discards.length} card(s)` : '';
+
+export function summonCreature(state, actor, instanceId, cardsById, discardInstanceIds) {
+  const result = checkSummon(state, actor, instanceId, cardsById, discardInstanceIds);
+  if (!result.ok) return result;
+  if (result.awaitingDiscards) return reject('Choose the required cards to discard before summoning.');
+  const { instance, definition, territory, spaceId } = result;
+  const participant = state.participants[actor];
+  payDeployment(state, actor, result);
   territory.owner = actor;
   territory.level = CONFIG.territoryStartLevel;
   territory.creature = deployAtPrintedStats(instance, definition);
@@ -683,11 +719,8 @@ export function summonCreature(state, actor, instanceId, cardsById) {
   if (actor === 'player') {
     state.selectedSpaceId = spaceId;
     state.selectedInstanceId = null;
-  } else if (state.selectedInstanceId === instanceId || discards.some(card => card.instanceId === state.selectedInstanceId)) {
-    state.selectedInstanceId = null;
   }
-  const extra = discards.length ? ` and discarded ${discards.length} card(s)` : '';
-  log(state, `${participant.name} summoned ${definition.name} on space ${spaceId} (${territory.element}) for ${definition.costCrystals} crystals${extra}.`, 'summon');
+  log(state, `${participant.name} summoned ${definition.name} on space ${spaceId} (${territory.element}) for ${definition.costCrystals} crystals${discardSummary(result)}.`, 'summon');
   return { ok: true };
 }
 
@@ -734,7 +767,7 @@ function planCommand(state, actor, command, cardsById) {
       description = `changed space ${spaceId} from ${element} to ${target}`;
       break;
     case 'exchange': {
-      exchange = checkDeployment(state, actor, site, target, cardsById);
+      exchange = checkDeployment(state, actor, site, target, cardsById, command.discardInstanceIds);
       if (!exchange.ok) return exchange;
       const { instance, definition } = exchange;
       cost = definition.costCrystals;
@@ -789,6 +822,10 @@ export function previewTerritoryCommand(state, actor, command, cardsById) {
     [actor]: { ...state.participants[actor], crystals: state.participants[actor].crystals - plan.cost },
   } };
   const quote = { ok: true, cost: plan.cost, description: plan.description, before: deriveEconomy(state), after: deriveEconomy(projected) };
+  if (plan.exchange) {
+    const { discardCount, discardOptions, discards, awaitingDiscards } = plan.exchange;
+    Object.assign(quote, { discardCount, discardOptions, discards, awaitingDiscards });
+  }
   if (plan.invasion) {
     const { originId, spaceId, creature } = plan.invasion;
     quote.battle = describeMovementCombat(projected, originId, spaceId, actor, creature, cardsById, plan.cost);
@@ -802,23 +839,20 @@ export function previewTerritoryCommand(state, actor, command, cardsById) {
 export function executeTerritoryCommand(state, actor, command, cardsById) {
   const plan = planCommand(state, actor, command, cardsById);
   if (!plan.ok) return plan;
+  if (plan.exchange?.awaitingDiscards) return reject('Choose the required cards to discard before exchanging creatures.');
   const participant = state.participants[actor];
   if (plan.exchange) {
-    const { instance, discards } = plan.exchange;
     const outgoing = state.territories[command.spaceId].creature.instance;
-    participant.hand = participant.hand.filter(card => card !== instance && !discards.includes(card));
-    participant.spent.push(...discards);
+    payDeployment(state, actor, plan.exchange);
     // The instance stores identity only. Dropping its board wrapper discards
     // injuries, permanent stat changes and any creature status.
     participant.hand.push(outgoing);
-    if (state.selectedInstanceId === instance.instanceId || discards.some(card => card.instanceId === state.selectedInstanceId)) state.selectedInstanceId = null;
-  }
+  } else participant.crystals -= plan.cost;
   for (const [id, change] of Object.entries(plan.changes)) {
     const tile = state.territories[id];
     Object.assign(tile, change);
     if (command.kind === 'move' || command.kind === 'activate' || command.kind === 'exchange') delete tile.status;
   }
-  participant.crystals -= plan.cost;
   state.boardActionUsed = true;
   if (command.kind === 'activate' || plan.invasion) {
     state.commandSpaces = state.commandSpaces.filter(id => id !== command.spaceId);
@@ -830,7 +864,7 @@ export function executeTerritoryCommand(state, actor, command, cardsById) {
     log(state, `${participant.name} ${plan.description}${payment}. The origin is vacant; no summon cost.`, 'combat');
     return beginEquipment(state, battle);
   }
-  log(state, `${participant.name} ${plan.description} for ${plan.cost} crystals.`, 'command');
+  log(state, `${participant.name} ${plan.description} for ${plan.cost} crystals${plan.exchange ? discardSummary(plan.exchange) : ''}.`, 'command');
   return { ok: true };
 }
 

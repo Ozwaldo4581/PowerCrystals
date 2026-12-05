@@ -20,7 +20,7 @@ export function summarizeCollection(profile, cardsById) {
     distinctOwned: entries.length,
     decks: Object.values(profile.decks).map(deck => ({
       id: deck.id, name: deck.name, total: sum(deck.cards), selected: deck.id === profile.selectedDeckId,
-      legal: validateDeck(deck, profile.collection).valid,
+      legal: validateDeck(deck, profile.collection, cardsById).valid,
     })),
   };
 }

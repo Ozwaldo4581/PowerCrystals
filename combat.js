@@ -1,19 +1,10 @@
 import { CONFIG, MAP, nextSpaceId } from './config.js';
 import { CHAIN_ELEMENTS, territoryOwner } from './economy.js';
 import { expandRecipe } from './opening-deal.js';
+import { ABILITY, getCreatureAbility, hasAbility, matchingCombatPredicate, combatMatchText } from './combat-abilities.js';
 
-export const ABILITY = Object.freeze({ DEFENSIVE: 'defensive', FIRST_STRIKE: 'first_strike',
-  INVASION_ATTACK: 'invasion_attack', CRITICAL_HIT: 'critical_hit', PHYSICAL_IMMUNITY: 'physical_immunity',
-  PHYSICAL_REDUCTION: 'physical_reduction', REGENERATES: 'regenerates', CREATURE_ASSIST: 'creature_assist',
-  ACTIVATED_MOVE: 'activated_move' });
+export { ABILITY, getCreatureAbility, hasAbility };
 export const LIVING_FLAME_ACTIVATION_COST = 30;
-const abilitiesByCard = {
-  card_72: [ABILITY.DEFENSIVE, ABILITY.ACTIVATED_MOVE], card_189: [ABILITY.DEFENSIVE], card_18: [ABILITY.FIRST_STRIKE],
-  card_94: [ABILITY.INVASION_ATTACK], card_195: [ABILITY.CRITICAL_HIT],
-  card_108: [ABILITY.PHYSICAL_IMMUNITY], card_79: [ABILITY.PHYSICAL_REDUCTION], card_50: [ABILITY.REGENERATES],
-  card_183: [ABILITY.CREATURE_ASSIST], card_193: [ABILITY.CREATURE_ASSIST],
-};
-export const hasAbility = (cardId, ability) => abilitiesByCard[cardId]?.includes(ability) ?? false;
 export const INITIATIVE = Object.freeze({ LAST: -1, ORDINARY: 0, FIRST: 1 });
 
 export function creatureNeighbors(spaceId) {
@@ -63,7 +54,7 @@ function describeCombat(state, context, actor, creature, definition, cardsById) 
 export function prepareCombat(battle, { invader = null, defender = null } = {}) {
   function combatant(role, equipment) {
     const fighter = battle[role];
-    const intrinsicAttack = role === 'invader' && hasAbility(fighter.cardId, ABILITY.INVASION_ATTACK) ? 20 : 0;
+    const intrinsicAttack = role === 'invader' ? (getCreatureAbility(fighter.cardId, ABILITY.INVASION_ATTACK) ?? 0) : 0;
     const intrinsicFirstStrike = hasAbility(fighter.cardId, ABILITY.FIRST_STRIKE);
     const equipmentAttack = equipment?.attack ?? 0;
     const combatAttack = Math.max(0, fighter.permanentAttack + intrinsicAttack + equipmentAttack + fighter.adjacencyAttack);
@@ -115,23 +106,33 @@ export function resolveCombat(encounter) {
     const scrollAttack = attacker.equipment?.scrollAttack ?? null;
     const scroll = scrollAttack !== null;
     const scrollCriticalHit = scroll && Boolean(attacker.equipment.scrollCriticalAffinities?.includes(target.affinity));
-    const criticalHit = !scroll && hasAbility(attacker.cardId, ABILITY.CRITICAL_HIT) && target.permanentMaxHealth <= 30;
+    const critical = scroll ? null : matchingCombatPredicate([
+      getCreatureAbility(attacker.cardId, ABILITY.CRITICAL_HIT), attacker.equipment?.physicalCritical,
+    ], attacker, target);
+    const criticalHit = Boolean(critical);
     const attack = attacker.combatAttack;
     const outgoing = Math.floor((scroll ? scrollAttack : attack) * (criticalHit || scrollCriticalHit ? 1.5 : 1));
-    const immunity = !scroll && hasAbility(target.cardId, ABILITY.PHYSICAL_IMMUNITY) && attacker.permanentMaxHealth <= 30;
-    const reduction = !scroll && !immunity && hasAbility(target.cardId, ABILITY.PHYSICAL_REDUCTION);
+    const immune = scroll ? null : matchingCombatPredicate([
+      getCreatureAbility(target.cardId, ABILITY.PHYSICAL_IMMUNITY), ...(target.equipment?.physicalImmunity ?? []),
+    ], target, attacker);
+    const immunity = Boolean(immune);
+    const reduction = !scroll && !immunity &&
+      (hasAbility(target.cardId, ABILITY.PHYSICAL_REDUCTION) || Boolean(target.equipment?.physicalReduction));
     const receivedDamage = immunity ? 0 : reduction ? Math.floor(outgoing / 2) : outgoing;
     const damage = applyDamage(target, receivedDamage, scroll);
     const dealt = Object.values(damage).reduce((sum, value) => sum + value, 0);
-    strikes.push(Object.freeze({ role, target: other, attack, criticalHit, scrollAttack, scrollCriticalHit,
+    strikes.push(Object.freeze({ role, target: other, attack, criticalHit,
+      criticalMatch: critical ? combatMatchText(critical, attacker, target) : null, scrollAttack, scrollCriticalHit,
       damageType: scroll ? 'scroll' : 'physical', physicalDamage: scroll ? null : outgoing,
-      outgoing, immunity, reduction, receivedDamage, overkill: receivedDamage - dealt, dealt, damage: Object.freeze(damage),
+      outgoing, immunity, immunityMatch: immune ? combatMatchText(immune, target, attacker) : null,
+      reduction, receivedDamage, overkill: receivedDamage - dealt, dealt, damage: Object.freeze(damage),
       defeated: !target.alive, health: healthFrame(fighters) }));
   }
   const regeneration = [];
   for (const role of roles) {
     const fighter = fighters[role];
-    if (!fighter.alive || !hasAbility(fighter.cardId, ABILITY.REGENERATES)) continue;
+    const regenerates = getCreatureAbility(fighter.cardId, ABILITY.REGENERATES);
+    if (!fighter.alive || !regenerates || (regenerates.exceptTerrain && regenerates.exceptTerrain === encounter.terrain)) continue;
     const from = fighter.exposedBaseHealth, to = fighter.permanentMaxHealth;
     if (from >= to) continue;
     fighter.exposedBaseHealth = to;
@@ -149,12 +150,12 @@ export function combatEffectText(event, fighters, includePools = false) {
     return `${actor.cardName} regenerated after the strikes: ${event.from} → ${event.to} persistent Health.`;
   }
   const target = fighters[event.target];
-  const { damageType, attack, criticalHit, scrollCriticalHit, scrollAttack, outgoing, immunity,
+  const { damageType, attack, criticalHit, criticalMatch, scrollCriticalHit, scrollAttack, outgoing, immunity, immunityMatch,
     reduction, receivedDamage, dealt, overkill, damage, defeated } = event;
   const scroll = damageType === 'scroll';
   const formula = scroll ? (scrollCriticalHit ? `Scroll Critical Hit vs ${target.affinity}: ${scrollAttack} × 1.5 = ${outgoing}` : `base ${scrollAttack}`) :
-    (criticalHit ? `Critical Hit vs ${target.permanentMaxHealth} Max HP: ATK ${attack} × 1.5, rounded down to ${outgoing}` : `ATK ${attack}`);
-  const response = immunity ? ` Physical immunity vs ${actor.permanentMaxHealth} Max HP: ${outgoing} → 0.` :
+    (criticalHit ? `Critical Hit ${criticalMatch}: ATK ${attack} × 1.5, rounded down to ${outgoing}` : `ATK ${attack}`);
+  const response = immunity ? ` Physical immunity ${immunityMatch}: ${outgoing} → 0.` :
     reduction ? ` Physical damage reduction: floor(${outgoing} ÷ 2) = ${receivedDamage}.` : '';
   const pools = includePools ? ` ${scroll ? 'Terrain bypassed' : `${damage.terrainBonusHealth} absorbed by terrain`}, ` +
     `${damage.temporaryBonusHealth} absorbed by equipment, ${damage.exposedBaseHealth} lost from persistent Health.` : '';
@@ -168,7 +169,9 @@ export function recordBattle(encounter, fight, settlement, tile, payment) {
     const { instance, equipment, ...fighter } = encounter[role];
     const item = equipment && Object.freeze({ cardId: equipment.instance.cardId, instanceId: equipment.instance.instanceId,
       cost: equipment.cost, attack: equipment.attack, health: equipment.health, assist: Boolean(equipment.assist), firstStrike: Boolean(equipment.firstStrike),
-      scrollAttack: equipment.scrollAttack, scrollCriticalAffinities: equipment.scrollCriticalAffinities });
+      scrollAttack: equipment.scrollAttack, scrollCriticalAffinities: equipment.scrollCriticalAffinities,
+      physicalCritical: equipment.physicalCritical, physicalImmunity: equipment.physicalImmunity,
+      physicalReduction: equipment.physicalReduction });
     return [role, Object.freeze({ ...fighter, equipment: item })];
   })));
   const health = healthFrame(encounter);

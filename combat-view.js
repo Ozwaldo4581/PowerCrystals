@@ -1,20 +1,40 @@
 import { cardNode as node } from './card-detail.js';
 import { checkInvasion, getLandingDecision } from './rules.js';
-import { ABILITY, hasAbility, INITIATIVE, INVASION, combatEffectText } from './combat.js';
+import { ABILITY, getCreatureAbility, hasAbility, INITIATIVE, INVASION, combatEffectText } from './combat.js';
+import { combatPredicateText } from './combat-abilities.js';
 import { checkEquipment } from './equipment.js';
+import { createDeploymentDiscardPicker } from './deployment-cost-view.js';
 
 const initiativeName = rank => rank === INITIATIVE.FIRST ? 'First strike (+1)' :
   rank === INITIATIVE.LAST ? 'Last strike (−1)' : 'Ordinary (0)';
-const equipmentEffects = item => item.assist ? `Combat ATK +${item.attack} · Temporary HP +${item.health}` :
-  [item.attack && `Combat ATK +${item.attack}`,
-  item.health && `Temporary HP +${item.health}`, item.firstStrike && 'First strike',
-  item.scrollAttack != null && `Scroll ${item.scrollAttack} (×1.5 vs ${item.scrollCriticalAffinities.join(' or ')}) · Ignores terrain HP`].filter(Boolean).join(' · ');
-const abilityLabels = [
-  [ABILITY.PHYSICAL_IMMUNITY, 'Physical immunity vs attackers with Max HP ≤ 30'],
-  [ABILITY.PHYSICAL_REDUCTION, 'Incoming physical damage halved (round down)'],
-  [ABILITY.REGENERATES, 'Regenerates persistent HP after combat if alive'],
-  [ABILITY.CREATURE_ASSIST, 'Creature assist: a creature can fill the equipment slot'],
-];
+function equipmentEffects(item) {
+  if (item.assist) return `Combat ATK +${item.attack} · Temporary HP +${item.health}`;
+  const criticalAffinities = item.scrollCriticalAffinities?.join(' or ');
+  const scrollCritical = criticalAffinities ? ` (×1.5 vs ${criticalAffinities})` : '';
+  return [
+    item.attack && `Combat ATK +${item.attack}`,
+    item.health && `Temporary HP +${item.health}`,
+    item.firstStrike && 'First strike',
+    item.scrollAttack != null && `Scroll ${item.scrollAttack}${scrollCritical} · Ignores terrain HP`,
+    item.physicalCritical && `Physical Critical Hit if ${combatPredicateText(item.physicalCritical)}`,
+    item.physicalImmunity && `Physical immunity if ${item.physicalImmunity.map(combatPredicateText).join(' or ')}`,
+    item.physicalReduction && 'Incoming physical damage halved (round down)',
+  ].filter(Boolean).join(' · ');
+}
+
+function creatureEffects(cardId) {
+  const critical = getCreatureAbility(cardId, ABILITY.CRITICAL_HIT);
+  const immunity = getCreatureAbility(cardId, ABILITY.PHYSICAL_IMMUNITY);
+  const regenerates = getCreatureAbility(cardId, ABILITY.REGENERATES);
+  const regenerationTerrain = regenerates?.exceptTerrain ? ` outside ${regenerates.exceptTerrain} territory` : '';
+  return [
+    critical && `Physical Critical Hit if ${combatPredicateText(critical)}`,
+    immunity && `Physical immunity if ${combatPredicateText(immunity)}`,
+    hasAbility(cardId, ABILITY.PHYSICAL_REDUCTION) && 'Incoming physical damage halved (round down)',
+    regenerates && `Regenerates persistent HP after combat if alive${regenerationTerrain}`,
+    hasAbility(cardId, ABILITY.CREATURE_ASSIST) && 'Creature assist: a creature can fill the equipment slot',
+  ].filter(Boolean);
+}
 
 const outcomeTitle = { captured: 'Territory Captured', retreat: 'Defender Holds', defended: 'Invader Defeated', vacant: 'Both Defeated' };
 const roles = ['invader', 'defender'];
@@ -129,8 +149,8 @@ export function createCombatView(dialog, session, cardsById, {
       card.append(node('p', rank, 'combat-modifiers'));
       if (fighter.intrinsicAttack) card.append(node('p', `Invasion bonus: +${fighter.intrinsicAttack} combat ATK`, 'combat-modifiers'));
     }
-    for (const [ability, label] of abilityLabels) {
-      if (hasAbility(fighter.cardId, ability)) card.append(node('p', label, 'combat-modifiers'));
+    for (const label of creatureEffects(fighter.cardId)) {
+      card.append(node('p', label, 'combat-modifiers'));
     }
     const persistent = health?.exposedBaseHealth ?? fighter.permanentCurrentHealth;
     const temporary = prepared ? (health?.temporaryBonusHealth ?? fighter.temporaryBonusHealth) : 0;
@@ -153,7 +173,7 @@ export function createCombatView(dialog, session, cardsById, {
     body.append(row);
   }
 
-  function showDecision(state, decision) {
+  function showDecision(state, decision, reason) {
     screen('Enemy territory');
     const { territory, owner, landing, toll } = decision;
     const def = territory.creature, id = def.instance.cardId;
@@ -167,7 +187,8 @@ export function createCombatView(dialog, session, cardsById, {
     const legal = choices.filter(({ quote }) => quote.ok);
     for (const { copy, quote } of choices) {
       if (cardsById[copy.cardId]?.kind !== 'creature') continue;
-      const option = new Option(`${cardName(copy.cardId)} · ${quote.ok ? `${quote.encounter.cost} C` : quote.reason}`, copy.instanceId);
+      const extra = quote.discardCount ? ` + ${quote.discardCount} discard${quote.discardCount === 1 ? '' : 's'}` : '';
+      const option = new Option(`${cardName(copy.cardId)} · ${quote.ok ? `${quote.encounter.cost} C${extra}` : quote.reason}`, copy.instanceId);
       option.disabled = !quote.ok;
       picker.add(option);
     }
@@ -178,10 +199,14 @@ export function createCombatView(dialog, session, cardsById, {
       const reasons = [...new Set(choices.filter(({ copy }) => cardsById[copy.cardId]?.kind === 'creature').map(({ quote }) => quote.reason))];
       body.append(node('p', `Invasion unavailable: ${reasons.length ? reasons.join(' ') : 'No creature cards in your hand.'}`, 'combat-notice'));
     }
+    const feedback = node('div', reason ?? '', 'combat-notice');
+    feedback.setAttribute('role', 'status');
+    body.append(feedback);
     button(`Pay Toll · ${toll} C`, () => session.payToll(landing));
     const invade = button('Invade', () => {
       const quote = session.previewInvasion(picker.value);
       if (quote.ok) showPreview(state, decision, quote);
+      else feedback.textContent = quote.reason;
     }, true);
     invade.disabled = true;
     picker.onchange = () => { invade.disabled = !picker.value; };
@@ -194,11 +219,26 @@ export function createCombatView(dialog, session, cardsById, {
     body.append(node('p', `Space ${encounter.spaceId} · ${encounter.terrain} · Level ${encounter.level} · Deployment cost ${encounter.cost} crystals`, 'combat-context'));
     matchup(encounter);
     body.append(node('p', `This uses your board action. Both sides choose equipment after you commit. If ${actorName(decision.owner)} holds the territory, you still owe the landing toll.`, 'combat-notice'));
+    let approval = quote.awaitingDiscards ? null : quote;
+    const feedback = node('div', '', 'combat-notice');
+    feedback.setAttribute('role', 'status');
+    const picker = createDeploymentDiscardPicker(quote, state.participants.player.hand, cardsById, ids => {
+      if (!ids) session.cancelInvasion();
+      const next = ids && session.previewInvasion(encounter.invader.instanceId, ids);
+      approval = next?.ok && !next.awaitingDiscards ? next : null;
+      confirm.disabled = !approval;
+      feedback.textContent = next?.reason ?? '';
+    });
+    if (picker) body.append(picker, feedback);
     cancelPreview = () => { session.cancelInvasion(); showDecision(state, decision)?.focus(); };
-    button('Cancel', cancelPreview).focus();
-    button(`Confirm invasion · ${encounter.cost} C`, () => {
-      if (!session.confirmInvasion(quote)) showDecision(state, decision)?.focus();
+    const cancel = button('Cancel', cancelPreview);
+    const confirm = button(`Confirm invasion · ${encounter.cost} C`, () => {
+      if (approval && !session.confirmInvasion(approval)) {
+        showDecision(state, decision, 'That invasion is no longer available. Review the creature and costs again.')?.focus();
+      }
     }, true);
+    confirm.disabled = !approval;
+    (picker?.querySelector('input') ?? cancel).focus();
   }
 
   function showEquipment(state, decision) {

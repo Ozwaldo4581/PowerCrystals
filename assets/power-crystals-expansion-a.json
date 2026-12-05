@@ -1,0 +1,638 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_129",
+      "name": "Lizard Guard",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 70,
+      "printedText": "First strike",
+      "element": "Water",
+      "attack": 30,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_156",
+      "name": "Bone Dragon",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 100,
+      "printedText": "",
+      "element": "Earth",
+      "attack": 40,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [
+        "Air"
+      ],
+      "forbiddenEquipment": [
+        "Armor"
+      ]
+    },
+    {
+      "id": "card_205",
+      "name": "Griffin",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 90,
+      "printedText": "",
+      "element": "Air",
+      "attack": 50,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [
+        "Earth"
+      ],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_206",
+      "name": "Cliff Harpy",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "First strike",
+      "element": "Air",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_254",
+      "name": "War Axe",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "Attack+40",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_260",
+      "name": "Trebuchet",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 90,
+      "printedText": "Attack+30 / Health+30",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_262",
+      "name": "Greatsword",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "Attack+50",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_266",
+      "name": "Arbalest",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Attack+30 / Health+20",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_271",
+      "name": "Swift Rapier",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "First strike / Attack+30",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_277",
+      "name": "Frost Scroll",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "Scroll Attack: Attack=30 / Scroll Critical Hit: Fire Earth",
+      "itemType": "Scroll"
+    },
+    {
+      "id": "card_280",
+      "name": "Spear",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Attack+20 / Health+20",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_287",
+      "name": "War Bow",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "Attack+20 / Health+30",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_294",
+      "name": "Flail",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Attack+30 / Health+10",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_297",
+      "name": "Sunfire Scroll",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 120,
+      "printedText": "Scroll Attack: Attack=50",
+      "itemType": "Scroll"
+    },
+    {
+      "id": "card_299",
+      "name": "Plate Armor",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "Health+50",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_304",
+      "name": "Scale Coat",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "Health+40",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_322",
+      "name": "Forked Spear",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Attack+40 / Health+10",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_40",
+      "name": "Templar",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 80,
+      "printedText": "Critical Hit: Water+Earth / Damage immunity: Fire+Air",
+      "element": "Neutral",
+      "attack": 40,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_56",
+      "name": "Thunder Lizard",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 80,
+      "printedText": "",
+      "element": "Neutral",
+      "attack": 50,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor",
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_57",
+      "name": "Prism Wall",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 30,
+      "printedText": "Defensive / Damage immunity: Fire+Water+Earth+Air",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_78",
+      "name": "Flame Giant",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 100,
+      "printedText": "Critical Hit: Water",
+      "element": "Fire",
+      "attack": 50,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_80",
+      "name": "Duelist",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Critical Hit: Fire+Water+Earth+Air",
+      "element": "Fire",
+      "attack": 50,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor",
+        "Tool",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_122",
+      "name": "Quicksand Slime",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Damage immunity: Fire+Earth",
+      "element": "Water",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_123",
+      "name": "Marsh Troll",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 110,
+      "printedText": "Critical Hit: Creatures with Attack of 20 and under.",
+      "element": "Water",
+      "attack": 50,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_125",
+      "name": "Marsh Hydra",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 90,
+      "printedText": "Regenerates: Except when on Fire land.",
+      "element": "Water",
+      "attack": 40,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_142",
+      "name": "Tide Giant",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 110,
+      "printedText": "Critical Hit: Fire",
+      "element": "Water",
+      "attack": 40,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_190",
+      "name": "Boarfolk",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 80,
+      "printedText": "During combat: Attack+30 when invading.",
+      "element": "Earth",
+      "attack": 20,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_208",
+      "name": "Giant Hunter",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 90,
+      "printedText": "Critical Hit: Creatures with Max Health of 50 and up.",
+      "element": "Air",
+      "attack": 50,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_219",
+      "name": "Holy Knight",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 90,
+      "printedText": "Critical Hit: Neutral / Regenerates",
+      "element": "Air",
+      "attack": 50,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [
+        "Earth"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_259",
+      "name": "Dueling Shield",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "Damage immunity: Attacks from creatures with Attack of 30 and under.",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_272",
+      "name": "Stone Shield",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 25,
+      "printedText": "Damage immunity: Earth / Negates all non-scroll attack damage when equipped by an Earth creature.",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_273",
+      "name": "Flame Shield",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 25,
+      "printedText": "Damage immunity: Fire / Negates all non-scroll attack damage when equipped by a Fire creature.",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_284",
+      "name": "Giant Shield",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Damage immunity: Attacks from creatures with Attack of 40 and up.",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_291",
+      "name": "Lava Shield",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Health+20 / Damage immunity: Fire Earth",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_292",
+      "name": "Lava Hammer",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Attack+20 / Critical Hit: When equipped creature is Fire or Earth",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_315",
+      "name": "Squall Shield",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Health+20 / Damage immunity: Water Air",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_316",
+      "name": "Squall Spear",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Attack+20 / Critical Hit: When equipped creature is Water or Air",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_321",
+      "name": "Heavy Shield",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Damage reduction: 1/2 of damage received (excludes scroll attacks).",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_324",
+      "name": "Giant Slayer",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "Attack+30 / Critical Hit: Creatures with Max Health of 40 and up.",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_325",
+      "name": "Tide Shield",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 25,
+      "printedText": "Damage immunity: Water / Negates all non-scroll attack damage when equipped by a Water creature.",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_326",
+      "name": "Gale Shield",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 25,
+      "printedText": "Damage immunity: Air / Negates all non-scroll attack damage when equipped by an Air creature.",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_333",
+      "name": "Null Ray",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Destroys target Neutral creature.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_356",
+      "name": "Crystal Drain",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "User steals 30% of target enemy player's crystals.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_359",
+      "name": "Mirror Wealth",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Sets user's crystals to 50% of target enemy player's crystals.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_366",
+      "name": "Land Bounty",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 80,
+      "printedText": "User gains (own highest-level territory's level x100) crystals.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_372",
+      "name": "Roll 5",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "Target player's die roll yields a 5 for 2 rounds.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_378",
+      "name": "Ice Shard",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Deals 30 damage to target Fire or Earth creature.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_381",
+      "name": "Share Bounty",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "Caster gains 15% of the total value of target player's elemental shares in crystals.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_390",
+      "name": "Roll 2",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 10,
+      "printedText": "Target player's next die roll yields a 2.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_391",
+      "name": "Roll 3",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 10,
+      "printedText": "Target player's next die roll yields a 3.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_393",
+      "name": "Roll 8",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 30,
+      "printedText": "Target player's next die roll yields an 8.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_404",
+      "name": "Land Levy",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 20,
+      "printedText": "User steals (number of target's possessed territories x20) crystals from target enemy player.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_474",
+      "name": "Scald",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Deals 30 damage to target Water or Air creature.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_481",
+      "name": "Spark",
+      "kind": "spell",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "Deals 10 damage to target creature. / Extra cast",
+      "spellType": "Single-target instant"
+    }
+  ]
+}

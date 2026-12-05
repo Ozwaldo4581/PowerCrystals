@@ -7,17 +7,15 @@ export const PLAYER_DECK_KEY = 'starter_fire_earth'; // slot read by opening-dea
 export const RIVAL_DECK_KEY = 'rival_fixed';
 
 /** Pure check of the selected deck. Returns { ok, deck, problems }. */
-export function resolveSelectedDeck(profile, cardsById) {
+export function resolveSelectedDeck(profile, deckCardsById) {
   const deck = profile?.decks?.[profile?.selectedDeckId];
   if (!deck) return { ok: false, deck: null, problems: ['Your selected deck no longer exists. Choose another deck.'] };
   const problems = [];
-  const result = validateDeck(deck, profile.collection);
+  const result = validateDeck(deck, profile.collection, deckCardsById);
   for (const issue of result.issues) {
     if (issue.type === 'size') problems.push(`It has ${issue.total} cards; a match deck needs exactly ${DECK_SIZE}.`);
-    else problems.push(`${cardsById[issue.cardId]?.name ?? issue.cardId}: ${issue.inDeck} in the deck, but you own ${issue.owned}.`);
-  }
-  for (const cardId of Object.keys(deck.cards)) {
-    if (!cardsById[cardId]) problems.push(`${cardId} is not a card in this version of the game.`);
+    else if (issue.type === 'unavailable') problems.push(`${issue.cardId} is unavailable for starting decks.`);
+    else problems.push(`${deckCardsById[issue.cardId]?.name ?? issue.cardId}: ${issue.inDeck} in the deck, but you own ${issue.owned}.`);
   }
   if (problems.length) return { ok: false, deck, problems };
   return { ok: true, deck: Object.freeze({ id: deck.id, name: deck.name, recipe: Object.freeze({ ...deck.cards }) }), problems };

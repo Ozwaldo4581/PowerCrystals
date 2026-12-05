@@ -35,10 +35,15 @@ Start the development server or preview the production build, then open these pa
 | [`verification.html`](./verification.html) | Select **Run All Tests** for the 32 deterministic suites. Each fixture link also opens its own page with results and any live checklist. |
 | [`layout-checks.html`](./layout-checks.html) | Runs match layout checks at 1280×720 and 1920×1080, with a separate live checklist. |
 | [`inspection-checks.html`](./inspection-checks.html) | Runs in-game inspection and card viewer checks at the same desktop sizes, with a separate live checklist. |
+| [`deployment-cost-checks.html`](./deployment-cost-checks.html) | Exercises the exact discard picker in summon, landing invasion and hand exchange. |
 
 On `verification.html`, use **Seeded match simulation** to play through the production rules and Rival with a seeded Player policy. Choose a start seed and match count, then select **Run Simulation**. The default is ten matches starting at seed `20270701`. Replay a reported seed by setting the count to one.
 
 The verification runner also links to the manual liquidation, Exchange, and match-ending checks. The independent catalog comparison on `stage2-checks.html` requires the original approved catalog JSON supplied by the tester.
+
+Run `npm run validate:catalog` to verify the design catalog, reference IDs, and current playable definitions and recipes. Run `npm run test:expansion` for deterministic coverage of expanded abilities, prerequisites, acquisition and saved decks. [Design references](docs/README.md)
+
+Run `node scripts/simulate-expansion-a.mjs 20270701 100` to exercise the Prompt 33A additions in two test-only 50-card recipes. The simulator alternates recipes between the Player and Rival and reports which additions each participant draws and plays.
 
 Use a separate browser profile or a different local origin when checking saved progress, rewards, or audio settings. The baseline results and outstanding checks are recorded in the [M02 project notes](./PROJECT_NOTES.md#m02--post-migration-verification).
 
@@ -48,7 +53,7 @@ Use a separate browser profile or a different local origin when checking saved p
 | --- | --- |
 | Entry point and presentation | `index.html` and `main.js` initialize the game. `ui.js` and view modules render the board, cards, dialogs, and animations. `game.css` loads the styles in cascade order, and `match-layout.css` handles desktop and mobile match layouts. |
 | Game logic | `config.js` defines the board and constants. `state.js` creates match state, `rules.js` applies legal transitions, and `session.js` coordinates turns and presentation. The Rival evaluator uses the public state assembled by `rival-public.js`. |
-| Cards and decks | `Power_Crystals_Fixed_Decks.json` holds the implemented 32-card catalog and approved Starter and Rival recipes. `fixed-decks.js` loads and validates them. `match-deck.js` resolves the saved Player deck for a new match. |
+| Cards and decks | `Power_Crystals_Fixed_Decks.json` holds the foundation definitions and original Starter and Rival recipes. `playable-catalog.js` supplies the enabled cards and ordinary reward and deckbuilding pools. `match-deck.js` resolves the saved Player deck for a new match. The complete design catalog is under [`docs/catalog/`](docs/catalog/README.md). |
 | Profile and audio | `profile.js` handles stored progress. `audio-registry.js` defines the local soundtrack and synthesized cues, and `audio.js` applies saved settings and unlocks playback after the first gesture. See [Audio Asset Reference](./AUDIO_ASSETS.md). |
 | Verification | `verification.js` runs the fixture pages. `match-simulation.js` and `simulation-audit.js` drive and check seeded matches. |
 
