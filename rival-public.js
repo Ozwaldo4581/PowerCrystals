@@ -27,7 +27,7 @@ const copyLanding = landing => landing && { id: landing.id, visitor: landing.vis
 
 export function rivalPublicState(state) {
   const { round, phase, activeParticipant, turnIndex, turnOrder, hasRolled, boardActionUsed, commandSpaces,
-    pendingDiscard, lastLanding, tollObligation, movement, exchangeVisit, equipmentDecision } = state;
+    pendingDiscard, lastLanding, tollObligation, movement, exchangeVisit, equipmentDecision, quickAction } = state;
   return {
     round, phase, activeParticipant, turnIndex, turnOrder: [...turnOrder], hasRolled, boardActionUsed,
     destructionCount: state.destructionCount ?? state.creatureDeaths.length,
@@ -36,6 +36,7 @@ export function rivalPublicState(state) {
     commandSpaces: [...commandSpaces], pendingDiscard: pendingDiscard && {
       actor: pendingDiscard.actor, drawId: pendingDiscard.drawId, resumePhase: pendingDiscard.resumePhase,
     },
+    ...(quickAction && { quickAction: { actor: quickAction.actor, spaceId: quickAction.spaceId, instanceId: quickAction.instanceId } }),
     lastLanding: copyLanding(lastLanding), tollObligation: tollObligation && { ...tollObligation },
     movement: movement && { participant: movement.participant, index: movement.index, path: [...movement.path],
       kind: movement.kind, value: movement.value, direction: movement.direction,

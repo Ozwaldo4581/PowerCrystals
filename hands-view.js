@@ -1,5 +1,7 @@
 import { cardNode as node, KIND_LABEL, renderHandCardDetail } from './card-detail.js';
 import { renderCardFace } from './card-face.js';
+import { handCardUse, quoteCardCost } from './card-costs.js';
+import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
 
 export function createHandsView(container, inspector, costLabel) {
   const title = container.querySelector('#hands-title');
@@ -7,6 +9,7 @@ export function createHandsView(container, inspector, costLabel) {
   const grid = node('div', undefined, 'hand-cards');
   container.append(grid);
   let signature, inspected;
+  const priceNote = node('p', undefined, 'hint');
   let buttons = [];
 
   return {
@@ -70,7 +73,7 @@ export function createHandsView(container, inspector, costLabel) {
       }
     },
 
-    inspect(hands, cardsById, selectedId) {
+    inspect(hands, cardsById, selectedId, state) {
       const owner = hands.find(p => p.hand.some(copy => copy.instanceId === selectedId));
       if (!owner) {
         if (costLabel) costLabel.hidden = true;
@@ -79,14 +82,20 @@ export function createHandsView(container, inspector, costLabel) {
       }
       const index = owner.hand.findIndex(copy => copy.instanceId === selectedId);
       const key = `${owner.id}:${selectedId}:${index}`;
+      const card = cardsById[owner.hand[index].cardId];
       if (inspected !== key) {
-        const card = cardsById[owner.hand[index].cardId];
         renderHandCardDetail(inspector, card, owner.name, index + 1);
-        if (costLabel) {
-          costLabel.textContent = `Cost ${card.costCrystals} crystals`;
-          costLabel.hidden = false;
-        }
         inspected = key;
+      }
+      if (costLabel) {
+        const price = state && quoteCardCost(state, owner.id, card, cardsById, handCardUse(card.kind));
+        const modifiers = cardPriceExplanation(price);
+        costLabel.textContent = modifiers ? cardPriceLabel(price, card.costCrystals) : `Cost ${card.costCrystals} crystals`;
+        costLabel.hidden = false;
+        if (modifiers) {
+          priceNote.textContent = modifiers;
+          inspector.append(priceNote);
+        } else priceNote.remove();
       }
       return true;
     },

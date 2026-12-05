@@ -1,0 +1,380 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_8",
+      "name": "Bounty Stone",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Defensive / Global effect: All players draw two cards when drawing instead of one.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_9",
+      "name": "Ward Stone",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Defensive / Global effect: Damage to all creatures from spells and activated abilities is reduced by 10.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_10",
+      "name": "Brass Owl",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 10,
+      "printedText": "Quick action / Activated ability (30 C): Target player can choose movement direction next turn.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor"
+      ]
+    },
+    {
+      "id": "card_15",
+      "name": "Silence Stone",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Defensive / Global effect: All creatures cannot use activated abilities.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_20",
+      "name": "Gate Stone",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Defensive / Global effect: Requirements for summoning creatures other than crystal cost are ignored.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_25",
+      "name": "Stride Stone",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Defensive / Global effect: Die yields only 4-6 when rolled normally.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_26",
+      "name": "Tithe Stone",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Defensive / Global effect: Uncommon cards require 1.5x crystals to use. Rare and Special cards require double.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_27",
+      "name": "Bedrock Stone",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Defensive / Global effect: All territories are prevented from undergoing land transformation via spells or activated abilities and are immune to effects that lower land levels.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_28",
+      "name": "Anchor Stone",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Defensive / Global effect: Disables Move and Exchange commands.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_62",
+      "name": "Raider",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 90,
+      "printedText": "Quick action",
+      "element": "Fire",
+      "attack": 50,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_77",
+      "name": "Spark Fairy",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Quick action / Activated ability (60 C): Attack+20 to target creature (up to a maximum of 100).",
+      "element": "Fire",
+      "attack": 20,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_101",
+      "name": "Land Broker",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Quick action / Activated ability (0 C): Releases target territory from user's control and reverts it to crystals.",
+      "element": "Fire",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_127",
+      "name": "Snake Witch",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 70,
+      "printedText": "Status: Long March / Activated ability (40 C): Attack-20 to target creature.",
+      "element": "Water",
+      "attack": 30,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_130",
+      "name": "Dreamkeeper",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Status: Land Ward / During combat: Health+20 if combat territory has no status effect upon it.",
+      "element": "Water",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_140",
+      "name": "Salt Witch",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Status: Heavy Toll",
+      "element": "Water",
+      "attack": 40,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_165",
+      "name": "Wayfarer",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "Quick action / Activated ability (50 C): Adds Remote command to user until next round.",
+      "element": "Earth",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_167",
+      "name": "Sleepy Sloth",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Quick action / Activated ability (40 C): Adds Roll 1 to target player.",
+      "element": "Earth",
+      "attack": 20,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_169",
+      "name": "Healer Fungus",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Quick action / Activated ability (40 C): Max Health+10 to target creature (up to a maximum of 100).",
+      "element": "Earth",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_177",
+      "name": "Shellback",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 70,
+      "printedText": "Quick action / Activated ability (40 C): Adds Safe Haven to itself.",
+      "element": "Earth",
+      "attack": 40,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_179",
+      "name": "Earth Shaper",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "Quick action / Activated ability (80 C): Transforms target territory in user's possession to an Earth land.",
+      "element": "Earth",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [
+        "Air"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_192",
+      "name": "Toll Badger",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 80,
+      "printedText": "Quick action / Toll value for occupied territory becomes 1.5x.",
+      "element": "Earth",
+      "attack": 30,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_200",
+      "name": "Snare Beetle",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "Defensive / Status: Snare",
+      "element": "Air",
+      "attack": 10,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_344",
+      "name": "Free Summons",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 50,
+      "printedText": "User can summon creatures for no crystal cost if creatures of higher cost are already in play. Lasts until user reaches the base.",
+      "spellType": "Single-target status"
+    },
+    {
+      "id": "card_476",
+      "name": "Double Cost",
+      "kind": "spell",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Target enemy player's creature and item cards cost twice as many crystals until target reaches the base.",
+      "spellType": "Single-target status"
+    }
+  ]
+}

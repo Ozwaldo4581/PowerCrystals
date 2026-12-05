@@ -1,4 +1,5 @@
 import { makeStatus, statusDefinition } from './shared-status.js';
+import { hasGlobalEffect } from './deployed-effects.js';
 
 export { statusDeadline } from './shared-status.js';
 
@@ -10,11 +11,19 @@ export const MOVEMENT_SPELLS = Object.freeze({
 });
 
 const normalRoll = Object.freeze({ id: 'normal', name: 'Normal die', results: Object.freeze([1, 2, 3, 4, 5, 6]) });
+const strideRoll = Object.freeze({ id: 'stride', name: 'Stride Stone', results: Object.freeze([4, 5, 6]) });
 
 export function movementRule(id) {
+  if (id === strideRoll.id) return strideRoll;
   const status = statusDefinition(id);
   if (status?.results) return status;
   return status?.routeDirection ? { ...status, results: normalRoll.results } : normalRoll;
+}
+
+export function movementRollRule(state, actor, status = state.participants[actor].status) {
+  const rule = movementRule(status?.id);
+  if (statusDefinition(status?.id)?.results || !hasGlobalEffect(state, 'stride')) return rule;
+  return strideRoll;
 }
 
 const directions = Object.freeze(['clockwise', 'counterclockwise']);

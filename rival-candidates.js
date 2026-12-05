@@ -7,14 +7,41 @@ import { SHARE_ELEMENTS, MAX_SHARE_PURCHASE } from './shares.js';
 
 export const R = 'rival', P = 'player';
 
-export function loadouts(participant, fighter, cards, unique = false) {
+export function loadouts(participant, fighter, cards, unique = false, state) {
   const options = [null], seen = new Set();
   for (const { instanceId, cardId } of participant.hand) {
     if (unique && seen.has(cardId)) continue;
-    const check = checkEquipment(participant, fighter.cardId, instanceId, cards);
+    const check = checkEquipment(participant, fighter.cardId, instanceId, cards, state);
     if (check.ok) { options.push(check.equipment); seen.add(cardId); }
   }
   return options;
+}
+
+export function* commandCandidates(s, actor, cards, chooseDiscards, quick) {
+  for (const spaceId of commandSpacesFor(s, actor)) {
+    const site = checkCommandSite(s, actor, spaceId);
+    if (!site.ok) continue;
+    const commands = [];
+    for (let target = site.territory.level + 1; target <= 5; target++) commands.push({ kind: 'improve', spaceId, target });
+    for (const target of SHARE_ELEMENTS) commands.push({ kind: 'terrain', spaceId, target });
+    if (!quick) for (const copy of s.participants[actor].hand) {
+      if (cards[copy.cardId]?.kind === 'creature') commands.push({ kind: 'exchange', spaceId, target: copy.instanceId });
+    }
+    for (const { id: target, ok } of creatureMovementTargets(s, actor, spaceId, cards)) {
+      if (ok) commands.push({ kind: 'move', spaceId, target });
+    }
+    for (const { id: target, ok } of activatedAbilityOptions(s, actor, spaceId, cards)) {
+      if (ok !== false) commands.push({ kind: 'activate', spaceId, target });
+    }
+    for (const command of commands) {
+      let quote = previewTerritoryCommand(s, actor, command, cards);
+      if (quote.ok && quote.awaitingDiscards) {
+        command.discardInstanceIds = chooseDiscards(quote);
+        quote = previewTerritoryCommand(s, actor, command, cards);
+      }
+      if (quote.ok) yield { type: 'command', command, quote };
+    }
+  }
 }
 
 // The same check/preview entry points used by the human UI. Optional actions
@@ -51,37 +78,20 @@ export function* candidates(s, kind, cards, { economy, reserve, discardValue = (
       if (!check.ok) continue;
       const discardInstanceIds = chooseDiscards(check);
       const quote = discardInstanceIds ? checkInvasion(s, R, instanceId, cards, discardInstanceIds) : check;
-      if (quote.ok) yield { type: 'invade', instanceId, discardInstanceIds, battle: quote.encounter };
+      if (quote.ok) yield { type: 'invade', instanceId, discardInstanceIds, battle: quote.encounter, quote };
     }
-  } else if (kind === 'board' && canEndTurn(s, R)) {
+  } else if ((kind === 'board' && canEndTurn(s, R)) || (kind === 'quick' && s.quickAction?.actor === R)) {
+    const quick = kind === 'quick';
     yield { type: 'pass' };
-    if (s.boardActionUsed) return;
-    for (const { instanceId } of r.hand) {
+    if (!quick && s.boardActionUsed) return;
+    if (!quick) for (const { instanceId } of r.hand) {
       const check = checkSummon(s, R, instanceId, cards);
-      if (check.ok) yield { type: 'summon', instanceId, discardInstanceIds: chooseDiscards(check) };
+      if (!check.ok) continue;
+      const discardInstanceIds = chooseDiscards(check);
+      const quote = discardInstanceIds ? checkSummon(s, R, instanceId, cards, discardInstanceIds) : check;
+      if (quote.ok) yield { type: 'summon', instanceId, discardInstanceIds, quote };
     }
-    for (const spaceId of commandSpacesFor(s, R)) {
-      const site = checkCommandSite(s, R, spaceId);
-      if (!site.ok) continue;
-      const commands = [];
-      for (let target = site.territory.level + 1; target <= 5; target++) commands.push({ kind: 'improve', spaceId, target });
-      for (const target of SHARE_ELEMENTS) commands.push({ kind: 'terrain', spaceId, target });
-      for (const copy of r.hand) if (cards[copy.cardId]?.kind === 'creature') commands.push({ kind: 'exchange', spaceId, target: copy.instanceId });
-      for (const { id: target, ok } of creatureMovementTargets(s, R, spaceId, cards)) {
-        if (ok) commands.push({ kind: 'move', spaceId, target });
-      }
-      for (const { id: target, ok } of activatedAbilityOptions(s, R, spaceId, cards)) {
-        if (ok !== false) commands.push({ kind: 'activate', spaceId, target });
-      }
-      for (const command of commands) {
-        let quote = previewTerritoryCommand(s, R, command, cards);
-        if (quote.ok && quote.awaitingDiscards) {
-          command.discardInstanceIds = chooseDiscards(quote);
-          quote = previewTerritoryCommand(s, R, command, cards);
-        }
-        if (quote.ok) yield { type: 'command', command, quote };
-      }
-    }
+    yield* commandCandidates(s, R, cards, chooseDiscards, quick);
   } else if (kind === 'exchange' && canTradeAtExchange(s, R, s.exchangeVisit)) {
     yield { type: 'pass' };
     for (const element of SHARE_ELEMENTS) {

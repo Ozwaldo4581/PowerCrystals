@@ -5,7 +5,7 @@ import { chooseTurnOrder, commitRoll, chooseMovementDirection, stepMovement, end
   previewTerritoryCommand, executeTerritoryCommand, previewLiquidation, liquidateTerritory,
   payLandingToll, checkInvasion, commitInvasion, commitEquipment, completeInvasion, acknowledgeCombat,
   canUseSpellPhase, passSpell, previewSpell, commitSpell, committableSpellTarget, previewExchange, commitExchange,
-  previewDebtShareSale, liquidateShares, concedeMatch, devSkipToVictory } from './rules.js';
+  previewDebtShareSale, liquidateShares, concedeMatch, devSkipToVictory, declineQuickAction } from './rules.js';
 import { evaluateRival, pickRival } from './rival-evaluator.js';
 import { rivalPublicState } from './rival-public.js';
 
@@ -35,6 +35,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   let resumeAfterCombat = null;
   let resumeAfterExchange;
   let resumeAfterPlayerLanding;
+  let resumeAfterPlayerQuick;
   let resumeAfterPlayerDebt;
   let resumeAfterPlayerDraw;
   const drawOptions = { decksById, shuffleRng, rng };
@@ -112,9 +113,10 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     if (decision?.actor === 'rival') {
       later(() => {
         if (state.equipmentDecision !== decision) return;
-        const itemId = decide('equipment')?.instanceId ?? null;
-        const committed = commitEquipment(state, 'rival', decision, itemId, cardsById, rng);
-        if (committed.ok) advanceEquipment(committed.encounter);
+        const choice = decide('equipment');
+        const expected = choice && Object.hasOwn(choice, 'equipment') ? { ok: true, equipment: choice.equipment } : undefined;
+        const committed = commitEquipment(state, 'rival', decision, choice?.instanceId ?? null, cardsById, rng, expected);
+        if (committed.ok || state.equipmentDecision !== decision) advanceEquipment(committed.encounter);
       }, RIVAL_THINK_MS);
     } else if (encounter) {
       later(() => {
@@ -138,9 +140,9 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     if (endTurn(state, 'rival', drawOptions).ok) afterTurnChange();
   }
 
-  function commitSummon(actor, instanceId, onDone, discardInstanceIds) {
-    if (!summonCreature(state, actor, instanceId, cardsById, discardInstanceIds).ok) return false;
-    if (!summonView) { onDone(); return true; }
+  function commitSummon(actor, instanceId, onDone, discardInstanceIds, expected) {
+    if (!summonCreature(state, actor, instanceId, cardsById, discardInstanceIds, expected).ok) return false;
+    if (!summonView) { finishEntry(onDone); return true; }
 
     // Commit once, but keep the previous board and hand DOM for the flight.
     const { name, position: spaceId } = state.participants[actor];
@@ -148,25 +150,50 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     cardPresentationPending = true;
     summonView.play(Object.freeze({ actor, name, instanceId, spaceId, definition: cardsById[cardId] }), guardWork(() => {
       cardPresentationPending = false;
-      onDone();
+      finishEntry(onDone);
     }));
     return true;
   }
 
   function rivalBoardAction() {
     plan('board', choice => {
-      if (choice?.type === 'summon' && commitSummon('rival', choice.instanceId, finishRivalTurn, choice.discardInstanceIds)) return;
-      if (choice?.type === 'command') {
-        const committed = executeTerritoryCommand(state, 'rival', choice.command, cardsById, drawOptions);
-        if (committed.battle && startCombat(committed, finishRivalTurn)) return;
-        if (committed.ok) { finishCommand(committed, finishRivalTurn); return; }
-      }
+      if (choice?.type === 'summon' && commitSummon('rival', choice.instanceId, finishRivalTurn, choice.discardInstanceIds, choice.quote)) return;
+      if (choice?.type === 'command' && commitRivalCommand(choice, finishRivalTurn)) return;
       finishRivalTurn();
     });
   }
 
+  function commitRivalCommand(choice, onDone) {
+    const expected = choice.command.kind === 'exchange' ? choice.quote : undefined;
+    const committed = executeTerritoryCommand(state, 'rival', choice.command, cardsById, { ...drawOptions, expected });
+    if (!committed.ok) return false;
+    if (committed.battle) return startCombat(committed, onDone);
+    finishCommand(committed, onDone);
+    return true;
+  }
+
+  function finishEntry(onDone, rendered = false) {
+    const decision = state.quickAction;
+    if (!decision) { onDone?.(); return; }
+    if (decision.actor === 'player') resumeAfterPlayerQuick = { decision, onDone };
+    if (!rendered) render(state);
+    if (decision.actor === 'player') return;
+    later(() => plan('quick', choice => {
+      if (state.quickAction !== decision) return;
+      if (choice?.type === 'command' && commitRivalCommand(choice, onDone)) return;
+      if (declineQuickAction(state, 'rival', decision).ok) onDone?.();
+    }), RIVAL_THINK_MS);
+  }
+
+  function takeQuickContinuation(decision) {
+    if (!decision || resumeAfterPlayerQuick?.decision !== decision) return;
+    const { onDone } = resumeAfterPlayerQuick;
+    resumeAfterPlayerQuick = undefined;
+    return onDone;
+  }
+
   function finishCommand(result, onDone) {
-    const resume = () => continueAfterDiscards(onDone ?? (() => render(state)));
+    const resume = () => continueAfterDiscards(() => finishEntry(onDone ?? (() => render(state))));
     if (state.matchResult || result.blocked || result.turnEnded) finishLanding(result, resume);
     else resume();
   }
@@ -209,7 +236,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     }
     const choice = decide('landing');
     if (choice?.type === 'invade' && startCombat(commitInvasion(state, 'rival', landing, choice.instanceId, cardsById,
-      choice.discardInstanceIds), onDone)) return;
+      choice.discardInstanceIds, choice.quote), onDone)) return;
     const payment = payLandingToll(state, 'rival', landing, drawOptions);
     if (payment.ok) finishLanding(payment, onDone);
   }
@@ -336,6 +363,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     resumeAfterCombat = null;
     resumeAfterExchange = undefined;
     resumeAfterPlayerLanding = undefined;
+    resumeAfterPlayerQuick = undefined;
     resumeAfterPlayerDebt = undefined;
   }
 
@@ -491,9 +519,9 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       afterTurnChange();
       return true;
     },
-    summon(instanceId, spaceId, discardInstanceIds) {
+    summon(instanceId, spaceId, discardInstanceIds, expected) {
       if (!state || tokenPulse || cardPresentationPending || state.selectedInstanceId !== instanceId || state.participants.player.position !== spaceId) return false;
-      return commitSummon('player', instanceId, () => render(state), discardInstanceIds);
+      return commitSummon('player', instanceId, () => render(state), discardInstanceIds, expected);
     },
     previewCommand(command) {
       pendingCommand = null;
@@ -509,15 +537,25 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     cancelCommand() {
       pendingCommand = null;
     },
+    declineQuickAction(decision = state?.quickAction) {
+      if (!state || tokenPulse || cardPresentationPending || !declineQuickAction(state, 'player', decision).ok) return false;
+      pendingCommand = null;
+      const onDone = takeQuickContinuation(decision);
+      if (onDone) onDone();
+      else render(state);
+      return true;
+    },
     confirmCommand(quote) {
       if (tokenPulse || cardPresentationPending || !pendingCommand || pendingCommand.quote !== quote) return false;
       const { request } = pendingCommand;
       pendingCommand = null;
       if (state.selectedSpaceId !== request.spaceId) return false;
+      const decision = state.quickAction;
       const committed = executeTerritoryCommand(state, 'player', request, cardsById, { ...drawOptions, expected: quote });
       if (!committed.ok) return false;
-      if (committed.battle) return startCombat(committed);
-      finishCommand(committed);
+      const onDone = takeQuickContinuation(decision);
+      if (committed.battle) return startCombat(committed, onDone);
+      finishCommand(committed, onDone);
       return true;
     },
     payToll(landing) {
@@ -547,24 +585,24 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       if (tokenPulse || !pendingInvasion || pendingInvasion.quote !== quote) return false;
       const { landing, instanceId, discardInstanceIds } = pendingInvasion;
       pendingInvasion = null;
-      const committed = commitInvasion(state, 'player', landing, instanceId, cardsById, discardInstanceIds);
+      const committed = commitInvasion(state, 'player', landing, instanceId, cardsById, discardInstanceIds, quote);
       if (!committed.ok) return false;
       const onDone = resumeAfterPlayerLanding;
       resumeAfterPlayerLanding = undefined;
       return startCombat(committed, onDone);
     },
-    chooseEquipment(decision, instanceId) {
+    chooseEquipment(decision, instanceId, expected) {
       if (!state) return false;
-      const committed = commitEquipment(state, 'player', decision, instanceId, cardsById, rng);
-      if (!committed.ok) return false;
-      advanceEquipment(committed.encounter);
-      return true;
+      const wasCurrent = state.equipmentDecision === decision;
+      const committed = commitEquipment(state, 'player', decision, instanceId, cardsById, rng, expected);
+      if (committed.ok || (wasCurrent && state.equipmentDecision !== decision)) advanceEquipment(committed.encounter);
+      return committed.ok;
     },
     continueCombat(result) {
       if (!resumeAfterCombat || !acknowledgeCombat(state, result)) return false;
       const { settled, onDone } = resumeAfterCombat;
       resumeAfterCombat = null;
-      finishLanding(settled, onDone);
+      finishLanding(settled, () => continueAfterDiscards(() => finishEntry(onDone, true)));
       return true;
     },
     previewRelease(spaceId) {

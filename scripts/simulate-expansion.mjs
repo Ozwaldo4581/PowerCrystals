@@ -10,15 +10,16 @@ const loadExpansion = wave => validateExpansionCards(readJson(`../assets/power-c
 
 // Assign every new ID to one recipe per kind. Fill the remaining slots with
 // earlier cards, and verify each template independently of the shipped decks.
-function createRecipe(index, recipeCount, additions, fillerCards, copiesByKind) {
+function createRecipe(index, recipeCount, additions, fillerCards, copiesByKind, additionCopies) {
   const recipe = {};
   for (const [kind, target] of Object.entries(copiesByKind)) {
     const assigned = additions.filter(card => card.kind === kind).filter((_, position) => position % recipeCount === index);
     const filler = fillerCards.filter(card => card.kind === kind);
-    assert(assigned.length <= target && assigned.length + filler.length * 4 >= target);
-    for (const { id } of assigned) recipe[id] = 1;
-    for (let slot = assigned.length; slot < target; slot++) {
-      const { id } = filler[(slot - assigned.length) % filler.length];
+    const assignedCopies = assigned.length * additionCopies;
+    assert(assignedCopies <= target && assignedCopies + filler.length * 4 >= target);
+    for (const { id } of assigned) recipe[id] = additionCopies;
+    for (let slot = assignedCopies; slot < target; slot++) {
+      const { id } = filler[(slot - assignedCopies) % filler.length];
       recipe[id] = (recipe[id] ?? 0) + 1;
     }
   }
@@ -27,9 +28,10 @@ function createRecipe(index, recipeCount, additions, fillerCards, copiesByKind) 
   return Object.freeze(recipe);
 }
 
-function createCoverage(additions) {
+function createCoverage(additions, observeEntryEffects) {
   const usage = Object.fromEntries(additions.map(({ id, kind }) => [id, {
     kind, drawn: new Set(), played: new Set(), fought: new Set(), equipped: new Set(), activated: new Set(), moved: new Set(),
+    entryStatus: new Set(), globalSource: new Set(), quickGranted: new Set(), quickUsed: new Set(), quickDeclined: new Set(),
   }]));
   const spellIds = new Map(additions.filter(card => card.kind === 'spell').map(({ id, name }) => [name, id]));
   const creatureIds = new Map(additions.filter(card => card.kind === 'creature').map(({ id, name }) => [name, id]));
@@ -38,6 +40,7 @@ function createCoverage(additions) {
     let battleIndex = 0;
     let logIndex = 0;
     const record = (id, field, side) => usage[id]?.[field].add(side);
+    const observeEntry = observeEntryEffects?.(record);
     return state => {
       for (const side of sides) {
         for (const copy of state.participants[side].hand) record(copy.cardId, 'drawn', side);
@@ -45,6 +48,7 @@ function createCoverage(additions) {
       for (const tile of Object.values(state.territories)) {
         if (tile.creature) record(tile.creature.instance.cardId, 'played', tile.owner);
       }
+      observeEntry?.(state, logIndex);
       for (; battleIndex < state.battleHistory.length; battleIndex++) {
         for (const fighter of Object.values(state.battleHistory[battleIndex].fighters)) {
           record(fighter.cardId, 'played', fighter.controller);
@@ -81,11 +85,15 @@ function createCoverage(additions) {
   }
 
   function printCommands() {
+    const labels = { activated: 'activated', moved: 'moved', entryStatus: 'applied entry Status with',
+      globalSource: 'deployed as a global source', quickGranted: 'received a Quick action from',
+      quickUsed: 'used a Quick action from', quickDeclined: 'declined a Quick action from' };
     for (const side of sides) {
       const name = side === 'player' ? 'Player' : 'Rival';
-      for (const action of ['activated', 'moved']) {
+      for (const action of ['activated', 'moved', ...(observeEntryEffects ?
+        ['entryStatus', 'globalSource', 'quickGranted', 'quickUsed', 'quickDeclined'] : [])]) {
         const ids = Object.entries(usage).filter(([, value]) => value[action].has(side)).map(([id]) => id);
-        console.log(`${name} ${action} ${ids.length} added creature cards${ids.length ? ` (${ids.join(', ')})` : ''}.`);
+        console.log(`${name} ${labels[action]} ${ids.length} added creature cards${ids.length ? ` (${ids.join(', ')})` : ''}.`);
       }
     }
   }
@@ -94,7 +102,7 @@ function createCoverage(additions) {
 }
 
 export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, copiesByKind, defaultCount = 100,
-  showCombatUsage = false, showCommandUsage = false }) {
+  showCombatUsage = false, showCommandUsage = false, additionCopies = 1, observeEntryEffects }) {
   const seed = Number(process.argv[2] ?? FIRST_SIMULATION_SEED);
   const count = Number(process.argv[3] ?? defaultCount);
   assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Expected a 32-bit unsigned start seed.');
@@ -105,13 +113,15 @@ export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, 
   const additions = loadExpansion(wave);
   const catalog = createPlayableCatalog(fixed, { ordinary: [...earlier, ...additions] });
   const fillerCards = [...Object.values(fixed.cardsById), ...earlier];
-  const recipes = Array.from({ length: recipeCount }, (_, index) => createRecipe(index, recipeCount, additions, fillerCards, copiesByKind));
+  const recipes = Array.from({ length: recipeCount }, (_, index) =>
+    createRecipe(index, recipeCount, additions, fillerCards, copiesByKind, additionCopies));
   assert(additions.every(({ id }) => recipes.some(recipe => Object.hasOwn(recipe, id))));
   // Every recipe faces every other and appears on both sides.
   const pairings = Array.from({ length: recipeCount - 1 }, (_, offset) =>
     recipes.map((recipe, index) => [recipe, recipes[(index + offset + 1) % recipeCount]])).flat();
-  const coverage = createCoverage(additions);
+  const coverage = createCoverage(additions, observeEntryEffects);
   const outcomes = { player: 0, rival: 0, draw: 0 };
+  const endings = {};
   let completed = 0;
   for (let match = 0; match < count; match++) {
     const [player, rival] = pairings[match % pairings.length];
@@ -130,10 +140,12 @@ export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, 
     }
     completed++;
     outcomes[step.value.winner ?? 'draw']++;
+    endings[step.value.reason] = (endings[step.value.reason] ?? 0) + 1;
   }
 
   console.log(`${completed}/${count} expansion-deck simulations completed from seed ${seed}.`);
   console.log(`Player ${outcomes.player}, Rival ${outcomes.rival}, draw ${outcomes.draw}.`);
+  console.log(`Ending reasons: ${Object.entries(endings).map(([reason, total]) => `${reason} ${total}`).join(', ')}.`);
   coverage.print('drawn');
   coverage.print('played');
   if (showCombatUsage) {

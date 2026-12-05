@@ -1,7 +1,10 @@
+import { hasGlobalEffect } from './deployed-effects.js';
+
 /** Status and innate board rules shared by live actions and public forecasts. */
 const CREATURE_RULES = Object.freeze({
   card_17: Object.freeze({ tollMultiplier: 0 }),
   card_65: Object.freeze({ tollMultiplier: 2, returnsOnEffectDestruction: true }),
+  card_192: Object.freeze({ tollMultiplier: 1.5 }),
   card_234: Object.freeze({ protectsLevel: true }),
 });
 
@@ -17,6 +20,30 @@ export function creatureCardUseReason(participant) {
   return participant?.status?.id === 'summon-ban' ? 'Summon Ban prevents using creature cards.' : null;
 }
 
+export function deploymentRequirements(state, definition) {
+  return hasGlobalEffect(state, 'summon-requirements') ? undefined : definition.summonRequirements;
+}
+
+export function activatedAbilityBlockReason(state, territory) {
+  if (territory.status?.id === 'paralysis') return 'Paralysis prevents activated abilities.';
+  return hasGlobalEffect(state, 'silence') ? 'Silence Stone prevents activated abilities.' : null;
+}
+
+export function territoryCommandBlockReason(state, kind) {
+  if ((kind === 'move' || kind === 'exchange') && hasGlobalEffect(state, 'anchor')) {
+    return 'Anchor Stone prevents Move Creature and Exchange Creature commands.';
+  }
+  return null;
+}
+
+export function boardEffectDamage(state, amount) {
+  return hasGlobalEffect(state, 'ward') ? Math.max(0, amount - 10) : amount;
+}
+
+export function territoryTransformationReason(state) {
+  return hasGlobalEffect(state, 'bedrock') ? 'Bedrock Stone prevents terrain changes from spells and activated abilities.' : null;
+}
+
 export function hasRemoteCommand(participant) {
   const statusId = participant?.status?.id;
   return statusId === 'far-command' || statusId === 'quick-command';
@@ -30,6 +57,7 @@ export function invasionBlockReason(state, actor, spaceId) {
 
 export function territoryLevelChangeReason(state, spaceId, delta) {
   if (!delta) return null;
+  if (delta < 0 && hasGlobalEffect(state, 'bedrock')) return 'Bedrock Stone prevents lowering territory levels.';
   const tile = state.territories[spaceId];
   if (state.areaStatuses?.['land-lock']) return 'Land Lock prevents territory level changes in Crystal Circuit.';
   if (state.participants[tile?.owner]?.status?.id === 'land-freeze') return 'Land Freeze prevents changing the level of this territory.';

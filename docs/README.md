@@ -6,6 +6,7 @@
 | [Rules overrides](RULES_OVERRIDES.md) | Differences between established implementation and GDD v1.2, including decisions for review before adopting the corresponding expansion behavior. |
 | [Master and playable catalogs](catalog/README.md) | Normalized card data, stable reference IDs, and the path from definition to activation. |
 | [Card implementation status](CARD_IMPLEMENTATION_STATUS.md) · [Expansion plan](CARD_EXPANSION_PLAN.md) | Engine audit, per-card tier and availability, initial candidates, and the remaining mechanics roadmap. |
+| [Increment 7 completion report](INCREMENT_7_COMPLETION.md) | Entry actions, deployed effects, card prices, the activation roster and verification results. |
 | [Historical design material](historical/README.md) | Superseded design documents and earlier catalog and recipe artifacts. |
 
 The repository implementation governs the current game, subject to explicit user-authorized decisions. Earlier artifacts provide context for the decisions they record. [Source hierarchy](../AGENTS.md#design-authority)

@@ -54,6 +54,8 @@ Run `node scripts/simulate-expansion-d.mjs 20270701 240` to exercise the 48 Incr
 
 Run `node scripts/simulate-expansion-e.mjs 20270701 240` to exercise the Increment 6 additions. Six test-only recipes rotate across both participants. The report includes ordinary card usage, creature movement commands, and activated abilities.
 
+Run `node scripts/simulate-expansion-f.mjs 20270701 240` to exercise the Increment 7 additions with six rotating test recipes. The results report Player and Rival usage separately, including entry statuses, Quick actions, and deployed global effects. [Increment 7 report](docs/INCREMENT_7_COMPLETION.md)
+
 Use a separate browser profile or a different local origin when checking saved progress, rewards, or audio settings. The baseline results and outstanding checks are recorded in the [M02 project notes](./PROJECT_NOTES.md#m02--post-migration-verification).
 
 ## Status effects
@@ -63,6 +65,10 @@ Participant **Details** and the territory **Inspector** show the active status, 
 Land Ward blocks individual targeting and allows explicit cleansing. Spell Guard keeps a participant selectable and negates one eligible effect after its caster pays. A protected territory may still be affected by an area spell. Direct Health protection and combat damage follow separate rules.
 
 Truce, Safe Haven and Toll Lock affect landing choices and tolls. Far Command and Quick Command let you use your normal territory command on any land you currently own. Costs, invasion restrictions and the turn’s board-action limit still apply. [Status rules](docs/Power_Crystals_GDD_v1_2.md#b4-status-definitions-and-all-status-spells)
+
+Some creatures apply a printed entry Status when summoned from hand, exchanged from hand or placed by a successful landing invasion. Quick action offers one immediate command at the new territory after those same events. Choose an available improvement, terrain change, move or activation, or decline to continue the turn. The original placement uses the normal board action. [Entry and command rules](docs/RULES_OVERRIDES.md#entry-actions-deployed-effects-and-prices)
+
+The Inspector shows active global effects and their deployed sources. The hand and action previews show the effective crystal cost alongside the printed cost when a modifier applies. Tithe Stone changes prices by rarity, and Double Cost increases creature and item prices until Base. Free Summons waives the crystal price of a hand deployment when any deployed creature has a strictly higher printed cost. Terrain, ownership and discard conditions still apply unless a separate effect waives them. [Cost and global rules](docs/RULES_OVERRIDES.md#entry-actions-deployed-effects-and-prices)
 
 ## Creature movement
 

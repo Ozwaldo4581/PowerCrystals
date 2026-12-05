@@ -46,6 +46,7 @@ export function createInitialState() {
     turnIndex: 0,
     hasRolled: false,
     boardActionUsed: false,
+    quickAction: null,
     commandSpaces: [],
     lastRoll: null,
     movement: null,

@@ -3,8 +3,10 @@ import { checkInvasion, getLandingDecision } from './rules.js';
 import { ABILITY, getCreatureAbility, hasAbility, INITIATIVE, INVASION, combatEffectText } from './combat.js';
 import { combatPredicateText, combatScroll } from './combat-abilities.js';
 import { checkEquipment } from './equipment.js';
+import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
 import { createDeploymentDiscardPicker } from './deployment-cost-view.js';
 import { affinityLabel } from './affinities.js';
+import { statusDefinition } from './shared-status.js';
 
 const initiativeName = rank => rank === INITIATIVE.FIRST ? 'First strike (+1)' :
   rank === INITIATIVE.LAST ? 'Last strike (−1)' : 'Ordinary (0)';
@@ -277,7 +279,8 @@ export function createCombatView(dialog, session, cardsById, {
     for (const { copy, quote } of choices) {
       if (cardsById[copy.cardId]?.kind !== 'creature') continue;
       const extra = quote.discardCount ? ` + ${quote.discardCount} discard${quote.discardCount === 1 ? '' : 's'}` : '';
-      const option = new Option(`${cardName(copy.cardId)} · ${quote.ok ? `${quote.encounter.cost} C${extra}` : quote.reason}`, copy.instanceId);
+      const price = cardPriceLabel(quote.price, cardsById[copy.cardId].costCrystals);
+      const option = new Option(`${cardName(copy.cardId)} · ${quote.ok ? price + extra : quote.reason}`, copy.instanceId);
       option.disabled = !quote.ok;
       picker.add(option);
     }
@@ -307,11 +310,16 @@ export function createCombatView(dialog, session, cardsById, {
     screen('Confirm invasion');
     const { encounter } = quote;
     body.append(node('p', `Space ${encounter.spaceId} · ${encounter.terrain} · Level ${encounter.level} · Deployment cost ${encounter.cost} crystals`, 'combat-context'));
+    const modifiers = cardPriceExplanation(quote.price);
+    if (modifiers) body.append(node('p', `Printed ${quote.price.printedCost} C · ${modifiers}.`, 'combat-notice'));
     matchup(encounter, { prepared: true });
     const randomSetup = setupRollText(encounter);
     if (randomSetup) body.append(node('p', randomSetup, 'combat-notice'));
     body.append(node('p', 'This uses your board action. Both sides choose equipment after you commit.' +
       (decision.toll ? ` If ${actorName(decision.owner)} holds the territory, you still owe the landing toll.` : ''), 'combat-notice'));
+    const entryStatus = statusDefinition(quote.entryStatusId);
+    if (entryStatus) body.append(node('p', `On capture · Entry Status ${entryStatus.name}.`, 'combat-notice'));
+    if (quote.grantsQuickAction) body.append(node('p', 'On capture · Quick action offers one immediate command here.', 'combat-notice'));
     let approval = quote.awaitingDiscards ? null : quote;
     const feedback = node('div', '', 'combat-notice');
     feedback.setAttribute('role', 'status');
@@ -334,7 +342,7 @@ export function createCombatView(dialog, session, cardsById, {
     (picker?.querySelector('input') ?? cancel).focus();
   }
 
-  function showEquipment(state, decision) {
+  function showEquipment(state, decision, reason = '') {
     const { battle, role, actor } = decision;
     const human = actor === 'player';
     screen(human ? (role === 'defender' ? 'Defend your territory' : 'Equip your invader') : 'Rival is choosing equipment…');
@@ -350,26 +358,30 @@ export function createCombatView(dialog, session, cardsById, {
     }
     if (!player.hand.length) body.append(node('p', 'Your hand is empty. Choose Pass to continue.'));
     const grid = node('div', undefined, 'equipment-grid');
-    const feedback = node('p', '', 'combat-notice');
+    const feedback = node('p', reason, 'combat-notice');
     feedback.setAttribute('role', 'status');
-    const commit = itemId => {
-      if (!session.chooseEquipment(decision, itemId)) feedback.textContent = 'This choice is no longer available.';
+    const commit = (itemId, quote) => {
+      if (!session.chooseEquipment(decision, itemId, quote) && state.equipmentDecision === decision) {
+        showEquipment(state, decision, 'This choice changed. Review the equipment and its cost again.').focus({ preventScroll: true });
+      }
     };
     player.hand.forEach((copy, index) => {
       const card = cardsById[copy.cardId];
-      const legal = checkEquipment(player, battle[role].cardId, copy.instanceId, cardsById);
+      const legal = checkEquipment(player, battle[role].cardId, copy.instanceId, cardsById, state);
       const entry = node('article', undefined, 'equipment-option');
       const details = node('details');
       const benefit = legal.equipment;
       const category = benefit?.assist ? 'Creature assist' : benefit?.equipmentCreature ? 'Equipment creature' :
         (card.itemType ?? (card.kind === 'creature' ? 'Creature' : 'Spell'));
-      details.append(node('summary', `${card.name} · ${category} · ${card.costCrystals} C`),
+      details.append(node('summary', `${card.name} · ${category} · ${cardPriceLabel(legal.price, card.costCrystals)}`),
         node('p', `Hand slot ${index + 1} · ${card.printedText || 'No printed ability.'}`));
+      const modifiers = cardPriceExplanation(legal.price);
+      if (modifiers) details.append(node('p', modifiers));
       if (card.kind === 'creature') details.append(node('p', `${affinityLabel(card)} · ATK ${card.attack} · HP ${card.health}/${card.maxHealth} · Forbidden equipment: ${card.forbiddenEquipment.join(', ') || 'None'}`));
       const use = node('button', benefit?.assist ? `Assist with ${card.name}` : `Equip ${card.name}`, 'deck-control');
       use.type = 'button';
       use.disabled = !legal.ok;
-      use.onclick = () => commit(copy.instanceId);
+      use.onclick = () => commit(copy.instanceId, legal);
       const effect = benefit ? equipmentEffects(benefit) : legal.reason;
       entry.append(details, node('p', effect, legal.ok ? 'equipment-benefit' : 'combat-notice'));
       if (legal.ok) entry.append(use);

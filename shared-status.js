@@ -41,6 +41,8 @@ const definitions = {
   'guard-chant': player('Guard Chant', 'combat', 'Your creatures gain 20 Health in combat.', 4),
   'bonus-share': player('Bonus Share', 'economy', 'The bank copies the other player’s qualifying Base bonus to you.', 2),
   'lap-boost': player('Lap Boost', 'economy', 'Your next Base arrival pays 1.5 times the bonus if you qualify for one.', undefined, 'until-base'),
+  'free-summons': player('Free Summons', 'economy', 'Pay 0 C to deploy a hand creature if a deployed creature has a higher printed crystal cost.', undefined, 'until-base'),
+  'double-cost': player('Double Cost', 'economy', 'Your creature and item cards cost twice as many crystals.', undefined, 'until-base'),
   'terrain-break': territory('Terrain Break', 'combat', 'The creature receives no terrain Health bonus in combat.'),
   'half-toll': territory('Half Toll', 'economy', 'The territory collects half its usual toll.'),
   'heavy-toll': territory('Heavy Toll', 'economy', 'The territory collects 1.5 times its usual toll. The creature loses 10 Health in combat.'),

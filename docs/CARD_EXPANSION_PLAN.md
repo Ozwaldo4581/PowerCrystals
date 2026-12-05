@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–6 are implemented. The 315-card ordinary catalog includes 45 Increment 6 additions. Four of the original 46 candidates shipped in Increment 5. Cutthroat, Storm Lord and Rune Mage moved forward from later increments. Increment 7 covers normal-entry Status, Quick action, narrow deployed-source gates and card price rules. [Actual activation roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33e-activation) · [Machine-readable card coverage and affected IDs](catalog/implementation-coverage.json)
+Increments 1–7 are implemented. The 339-card ordinary catalog includes 24 Increment 7 additions. Mender, Goblin Chief and Watch Stone were in the original Increment 7 projection and shipped in Increment 3. Increment 8 covers bounded combat follow-ups. [Actual activation roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33f-activation) · [Increment 7 completion report](INCREMENT_7_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–6 are implemented. The 315-card ordinary catalog includes 45 Incr
 
 ## Recommended increments
 
-The first six counts record actual ordinary card activations. Later counts estimate additions after earlier releases, assuming preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
+The first seven counts record actual ordinary card activations. Later counts estimate additions after earlier releases, assuming preceding groups and named dependencies are complete. A source hold or verification failure postpones the affected card and its dependents. Groups in the same cut may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -21,7 +21,7 @@ The first six counts record actual ordinary card activations. Later counts estim
 | 4 | Expand direct board, economy and hand effects ✓ | 66 | 2 Rival-only, reserved |
 | 5 | Add shared statuses and rule gates ✓ | 48 | — |
 | 6 | Expand move, arrival and command options ✓ | 45 | 1 Rival-only, reserved |
-| 7 | Wire entry actions, global gates and price rules | 24 | — |
+| 7 | Wire entry actions, global gates and price rules ✓ | 24 | — |
 | 8 | Complete bounded combat follow-ups | 22 | — |
 | 9 | Generalize economy obligations and the card-cost lifecycle | 0 | — |
 | 10 | Extend the ordered combat event pipeline | 62 | 2 Rival-only |
@@ -240,25 +240,25 @@ The 42 remaining projected cards plus Cutthroat, Storm Lord and Rune Mage are ac
 
 ### 7. Wire entry actions, global gates and price rules
 
-| Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
+| Shared mechanic | Needed by in the audit | Activated | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
 | Normal entry status and Quick action | 18 | 14 | Medium / High | Reusable targeted activations and remote commands, Bounded creature movement ranges, Scoped status slots and clocks |
 | Narrow deployed-source gates | 15 | 7 | Medium / Medium | Snapshot combat formulas and B/S/T/L Health, Reusable targeted activations and remote commands, Ranked initiative, Direction changes and bounded stops |
 | Base-expiring price and narrow global cost modifiers | 3 | 3 | Medium / High | Deployment prerequisites and chosen discards, Scoped status slots and clocks, Narrow deployed-source gates |
 
-**Normal entry status and Quick action.** Add bounded entry hooks for normal placement, exchange and successful capture. Present a one-time immediate Quick action and resume the prior decision correctly. Preserve separate semantics of normal, moved, created and transformed creatures. [rules.js](../rules.js) `summonCreature` · [rules.js](../rules.js) `executeTerritoryCommand` · [rules.js](../rules.js) `completeInvasion` · [session.js](../session.js)
+**Normal entry Status and Quick action.** Normal hand summons and exchanges and successful landing invasion captures apply the creature's printed Status and can offer one command at the new territory. The session resumes the original turn after the immediate command or decline. [Entry hooks](../entry-actions.js) · [Rules](../rules.js) · [Session](../session.js)
 
 - Test entry routes, legal no-target and cancellation.
 - Prove no duplicate actions after replay or rerender.
 - Confirm no normal entry trigger for movement, generated forms or later replacements.
 
-**Narrow deployed-source gates.** Use a small public active-source census for single-effect gates and snapshot auras, such as waiving prerequisites, barring a specific command or overriding a normal roll range or rank. Keep repeated identical sources nonstacking and check their active phase. [combat.js](../combat.js) `describeCombat` · [rules.js](../rules.js) `checkDeployment` · [rules.js](../rules.js) `checkCommandSite` · [movement-status.js](../movement-status.js)
+**Narrow deployed-source gates.** The shared census supplies turn-start draws, spell and activation damage reduction, deployment requirements, command restrictions, normal-roll distributions, land protection, and combat rank and stat auras. Continuous gates read the current board. Combat bonuses and ranks use the preparation snapshot. [Deployed effects](../deployed-effects.js) · [Combat preparation](../combat-preparation.js) · [Movement status](../movement-status.js)
 
 - Test two copies, vacant or suppressed sources and previous phase versus current state.
 - Verify scope to own or either player and interactions with ordinary restrictions.
 - Check source removal and Rival forecast.
 
-**Base-expiring price and narrow global cost modifiers.** Quote Double Cost and Tithe Stone through one typed price path. Deduplicate Tithe sources, apply distinct multipliers, round down once, and apply the narrow Free Summons waiver last. Compare printed costs and preserve requirements, activated prices and legal assist rules. [rules.js](../rules.js) `checkDeployment` · [rules.js](../rules.js) `checkSpell` · [rules.js](../rules.js) `processArrival` · [equipment.js](../equipment.js) `checkEquipment`
+**Base-expiring price and narrow global cost modifiers.** Deployment, spells, equipment and Creature assist use a shared quote. It applies Tithe Stone and Double Cost together, rounds once and then applies the Free Summons waiver to qualifying deployments. Printed crystal cost remains available for card references and eligibility predicates. [Card pricing](../card-costs.js) · [Equipment](../equipment.js) · [Status clock](../shared-status.js)
 
 - Check every hand-play path, simultaneous multipliers, duration expiry and preview revalidation.
 - Test higher-cost eligibility including equality, two Tithe sources, and a 0 C quote with outstanding prerequisites.
@@ -734,6 +734,8 @@ The table retains the original 46-card projection. All Roll 1, Checkpoint Pass, 
 | `card_480` | Base Recall | D | Spell |
 
 ### Increment 7 — Wire entry actions, global gates and price rules
+
+The initial projection below includes Mender, Goblin Chief and Watch Stone, which shipped in Increment 3. The remaining 24 are the Prompt 33F activation roster. [Final roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33f-activation)
 
 | ID | Card | Tier | Kind |
 | --- | --- | --- | --- |

@@ -1,5 +1,7 @@
 import { canUseSpellPhase, checkSpell } from './rules.js';
 import { createDeploymentDiscardPicker } from './deployment-cost-view.js';
+import { CARD_USE, quoteCardCost } from './card-costs.js';
+import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
 
 export function createSpellView(dialog, opener, pass, roll, end, session, cardsById, onOpen = () => {}, showTargets = () => {}) {
   const cardInput = dialog.querySelector('#spell-card');
@@ -77,7 +79,10 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     discardPicker.replaceChildren();
     discardPicker.hidden = true;
     const spell = selectedCard();
-    printed.textContent = spell ? cardsById[spell.cardId].printedText : '';
+    const card = spell && cardsById[spell.cardId];
+    const price = card && quoteCardCost(state, 'player', card, cardsById, CARD_USE.SPELL);
+    const modifiers = cardPriceExplanation(price);
+    printed.textContent = card ? card.printedText + (modifiers ? ` · ${modifiers}` : '') : '';
     if (spell) {
       const choice = checkSpell(state, 'player', spell.instanceId, cardsById);
       if (choice.ok && choice.awaitingDiscards) {
@@ -103,7 +108,8 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     spells = state.participants.player.hand.flatMap((copy, slot) => cardsById[copy.cardId]?.kind === 'spell' ? [{ ...copy, slot }] : []);
     cardInput.replaceChildren(option('Choose a spell…', ''), ...spells.map((copy, i) => {
       const card = cardsById[copy.cardId];
-      return option(`Slot ${copy.slot + 1} · ${card.name} · ${card.costCrystals} C`, String(i));
+      const price = quoteCardCost(state, 'player', card, cardsById, CARD_USE.SPELL);
+      return option(`Slot ${copy.slot + 1} · ${card.name} · ${cardPriceLabel(price, card.costCrystals)}`, String(i));
     }));
     const inspected = spells.findIndex(copy => copy.instanceId === state.selectedInstanceId);
     if (inspected >= 0) cardInput.selectedIndex = inspected + 1;

@@ -2,13 +2,13 @@ import { hasAffinity, hasTerrainAffinity, matchesAnyAffinity, MULTI_TERRAIN } fr
 import { ABILITY, hasAbility } from './combat-abilities.js';
 import { activatedAbility } from './activated-abilities.js';
 import { MAP, SPACE_TYPES } from './config.js';
-import { CHAIN_ELEMENTS, ownedTerrainCount } from './economy.js';
+import { CHAIN_ELEMENTS, deriveEconomy, ownedTerrainCount } from './economy.js';
 import { expandRecipe } from './opening-deal.js';
 import { creatureTerrainReason } from './creature-movement.js';
 import { returnSpentToDrawPile } from './direct-hand-effects.js';
 import { clearStatus } from './shared-status.js';
 import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
-import { territoryLevelChangeReason } from './status-rule-gates.js';
+import { boardEffectDamage, territoryLevelChangeReason, territoryTransformationReason } from './status-rule-gates.js';
 
 export const BOARD_PROTECTION = Object.freeze({
   SELECTION: 'selection', ATTACK: 'attack', HEALTH: 'health', MAX_HEALTH: 'max-health',
@@ -82,12 +82,13 @@ function blocked(context, land, type) {
   const channel = ops?.channel;
   let reason;
   if (type === BOARD_PROTECTION.SELECTION) {
-    const kind = ['level', 'terrain', 'trade', 'take-ownership'].includes(spell.operation) ? 'territory' : 'creature';
+    const kind = ['level', 'terrain', 'trade', 'take-ownership', 'release'].includes(spell.operation) ? 'territory' : 'creature';
     reason = checkStatusTarget({ state, target: land.id, kind, channel }).reason;
   } else if (type === BOARD_PROTECTION.LEVEL_INCREASE || type === BOARD_PROTECTION.LEVEL_DECREASE) {
     const direction = type === BOARD_PROTECTION.LEVEL_INCREASE ? 1 : -1;
     reason = territoryLevelChangeReason(state, land.id, direction);
-  } else reason = territoryProtectionReason(state, land.id, type, { channel });
+  } else if (type === BOARD_PROTECTION.TERRAIN) reason = territoryTransformationReason(state);
+  else reason = territoryProtectionReason(state, land.id, type, { channel });
   const extra = ops?.isBoardEffectBlocked?.(state, playerId, spell, land, type);
   if (!reason && extra) reason = typeof extra === 'string' ? extra : 'Protection prevents this effect.';
   if (!reason) return false;
@@ -178,10 +179,11 @@ function planProtectedStats(context, land, before, proposed) {
 }
 
 function quoteStatChange(context, land) {
-  const { spell } = context;
+  const { state, spell } = context;
   const { attack, health, maxHealth } = land.creature;
   const before = { attack, health, maxHealth };
-  const proposed = statEffects[spell.operation](before, spell, land.definition);
+  const effect = spell.operation === 'damage' ? { ...spell, amount: boardEffectDamage(state, spell.amount) } : spell;
+  const proposed = statEffects[spell.operation](before, effect, land.definition);
   return proposed && planProtectedStats(context, land, before, proposed);
 }
 
@@ -213,6 +215,12 @@ function quoteReturn(context, land) {
   return { ...planChange(land, 'return', { owner: land.owner }, { owner: null }), zone };
 }
 
+function quoteRelease({ state }, land) {
+  const { owner, level, element } = land;
+  const proceeds = deriveEconomy(state).territories[land.id].value;
+  return { ...planChange(land, 'release', { owner, level, element }, { owner: null }), proceeds };
+}
+
 function leadingTerrainChoices(state, owner) {
   const counts = CHAIN_ELEMENTS.map(element => ({ element, count: ownedTerrainCount(state, owner, element) }));
   const highest = Math.max(...counts.map(item => item.count));
@@ -223,6 +231,7 @@ function describeChange(change) {
   const { kind, before, after, id } = change;
   if (kind === 'swap-creature') return `Space ${id} receives ${change.creatureName} with its current stats`;
   if (kind === 'destroy') return `Space ${id} creature destroyed`;
+  if (kind === 'release') return `Release Space ${id} for ${change.proceeds} C and move its creature to spent cards`;
   if (kind === 'return') {
     if (change.zone === 'spent') return `Space ${id} creature discarded because its owner’s hand is full`;
     if (change.zone === 'hand') return `Space ${id} creature returned to its owner’s hand`;
@@ -338,7 +347,7 @@ export function boardSpellTargets(state, playerId, spell, cardsById, ops) {
   }
   const quote = {
     terrain: quoteLandChange, level: quoteLandChange, 'take-ownership': quoteLandChange,
-    return: quoteReturn, destroy: quoteExplicitDestruction,
+    return: quoteReturn, release: quoteRelease, destroy: quoteExplicitDestruction,
   }[spell.operation] ?? quoteStatChange;
   if (spell.scope === 'area') {
     const changes = eligible.map(land => quote(context, land)).filter(Boolean);
@@ -361,7 +370,7 @@ export function boardSpellTargets(state, playerId, spell, cardsById, ops) {
 function stillMatches(state, change) {
   const tile = state.territories[change.id];
   if (!tile || tile.owner !== change.owner || tile.creature?.instance !== change.instance) return false;
-  const source = change.kind === 'land' || change.kind === 'return' ? tile : tile.creature;
+  const source = ['land', 'return', 'release'].includes(change.kind) ? tile : tile.creature;
   return Object.entries(change.before).every(([key, value]) => source?.[key] === value);
 }
 
@@ -374,6 +383,7 @@ function recheckChange(context, change) {
   if (spell.scope !== 'area' && blocked(context, land, BOARD_PROTECTION.SELECTION)) return null;
   if (spell.requiresStatus && !land.status) return null;
   if (spell.operation === 'destroy') return quoteExplicitDestruction(context, land);
+  if (spell.operation === 'release') return quoteRelease(context, land);
   if (change.kind === 'stats' || change.kind === 'destroy') return planProtectedStats(context, land, change.before, change.after);
   if (spell.operation === 'trade' && blocked(context, land, BOARD_PROTECTION.OWNERSHIP)) return null;
   if (['level', 'terrain', 'take-ownership'].includes(spell.operation)) return quoteLandChange(context, land, change.after.element);
@@ -434,6 +444,7 @@ export function applyBoardSpell(state, playerId, spell, target, ops) {
       case 'destroy': ops.destroyCreature(change.id); break;
       case 'stats': Object.assign(tile.creature, change.after); break;
       case 'land': Object.assign(tile, change.after); break;
+      case 'release': ops.releaseTerritory(change.id, change.proceeds); break;
       case 'return': {
         const returned = ops.returnCreature(change.id);
         applied.push({ ...change, zone: returned?.zone ?? returned });

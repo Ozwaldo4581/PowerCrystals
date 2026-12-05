@@ -51,6 +51,8 @@
                     <button class="btn small" id="pass-spells-btn" type="button" hidden>Pass spells</button>
                     <button class="btn small" id="roll-btn" type="button" aria-haspopup="dialog" aria-controls="dice-roll-dialog" disabled>Roll</button>
                     <button class="btn small" id="end-btn" type="button" disabled>End Turn</button>
+                    <button class="btn small" id="quick-command-btn" type="button" aria-haspopup="dialog" aria-controls="territory-dialog" hidden>Quick command</button>
+                    <button class="btn small" id="decline-quick-btn" type="button" hidden>Decline Quick action</button>
                   </div>
                 </section>
                 <section class="panel" id="liquidation-panel" aria-labelledby="liquidation-title" hidden>
@@ -227,6 +229,7 @@
     <dialog id="territory-dialog" aria-labelledby="territory-title">
       <p class="command-kicker">TERRITORY COMMANDS</p>
       <h2 id="territory-title">Territory commands</h2>
+      <p id="quick-command-limit" class="command-reason" hidden>Quick action is limited to this territory. Exchange Creature is unavailable.</p>
       <div class="command-fields">
         <label>Command
           <select class="deck-control" id="command-kind" autofocus>
