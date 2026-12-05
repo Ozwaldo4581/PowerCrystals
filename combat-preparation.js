@@ -18,6 +18,7 @@ export function captureCombatSetup(state, cardsById) {
     return [id, Object.freeze({
       crystals: participant.crystals,
       handCount: participant.hand.length,
+      ...(participant.lapsCompleted && { lapsCompleted: participant.lapsCompleted }),
       ...(drawCount && { drawCount }),
       ...(participant.status && { statusId: participant.status.id }),
       totalPower: economy.participants[id].totalPower,
@@ -51,6 +52,7 @@ function applyLoadoutToSnapshot(battle, loadout) {
       totalPower: (participant?.totalPower ?? 0) - (equipment?.cost ?? 0),
       handCount: Math.max(0, (participant?.handCount ?? 0) - Number(Boolean(equipment?.instance))),
       drawCount: participant?.drawCount ?? 0,
+      lapsCompleted: participant?.lapsCompleted ?? 0,
       statusId: participant?.statusId,
       shares: participant?.shares ?? emptyRolls,
     }];
@@ -69,8 +71,8 @@ const equipmentCardId = equipment => equipment?.instance?.cardId;
 const configuredEquipmentStats = equipment => equipment?.statModifiers ?? equipmentStatModifiers(equipmentCardId(equipment)) ?? empty;
 const opposite = role => role === 'invader' ? 'defender' : 'invader';
 
-function statEntries(modifiers, layer, source, role) {
-  return modifiers.map((modifier, index) => ({ modifier, layer, source, key: `${role}/${layer}/${index}` }));
+function statEntries(modifiers, layer, source, role, attribution) {
+  return modifiers.map((modifier, index) => ({ modifier, layer, source, attribution, key: `${role}/${layer}/${index}` }));
 }
 
 const creatureLayer = (fighter, role) => statEntries(creatureStatModifiers(fighter.cardId) ?? empty, 'creature', fighter.cardName ?? fighter.cardId, role);
@@ -78,13 +80,15 @@ const equipmentLayer = (equipment, role) => statEntries(configuredEquipmentStats
 
 function statusLayers(battle, role) {
   const fighter = battle[role];
-  const territoryStatus = role === 'defender' ? battle.territoryStatus : null;
+  const territoryStatus = fighter.combatStatus ?? (role === 'defender' ? battle.territoryStatus : null);
   const playerStatusId = battle.setupSnapshot?.participants[fighter.controller]?.statusId;
   const creatureStatus = fighter.creatureCombatStatus;
   const playerStatus = fighter.playerCombatStatus;
   return {
     creature: statEntries(combatStatusModifiers(territoryStatus?.id) ?? creatureStatus?.modifiers ?? empty,
-      'creature status', statusDefinition(territoryStatus?.id)?.name ?? creatureStatus?.name, role),
+      'creature status', statusDefinition(territoryStatus?.id)?.name ?? creatureStatus?.name, role, territoryStatus && {
+        kind: 'combat-preparation', actor: territoryStatus.appliedBy, cardId: territoryStatus.sourceCardId, statusId: territoryStatus.id,
+      }),
     player: statEntries(combatStatusModifiers(playerStatusId) ?? playerStatus?.modifiers ?? empty,
       'player status', statusDefinition(playerStatusId)?.name ?? playerStatus?.name, role),
   };
@@ -92,7 +96,8 @@ function statusLayers(battle, role) {
 
 function auraLayer(snapshot, fighter, role) {
   return combatModifierSources(snapshot, fighter, role).flatMap(source =>
-    statEntries(deployedCombatModifier(source.cardId).modifiers, 'combat modifier', source.cardName, role));
+    statEntries(deployedCombatModifier(source.cardId).modifiers, 'combat modifier', source.cardName, role,
+      { kind: 'combat-preparation', actor: source.controller, cardId: source.cardId, instanceId: source.instanceId }));
 }
 
 function randomDescriptors(battle, loadout) {
@@ -162,16 +167,20 @@ function evaluate(formula, context, key) {
 
 /** Apply assignments before additions in each separate source layer. */
 function applyLayer(stats, contributions, context, entries) {
-  const active = entries.flatMap(({ modifier, layer, source, key }) => {
+  const active = entries.flatMap(({ modifier, layer, source, attribution, key }) => {
     if (modifier.when && !evaluate(modifier.when, context, `${key}/when`)) return [];
-    return [{ changes: modifier.changes, layer, source, value: evaluate(modifier.value, context, `${key}/value`) }];
+    return [{ changes: modifier.changes, layer, source, attribution, value: evaluate(modifier.value, context, `${key}/value`) }];
   });
   for (const operation of ['set', 'add']) {
-    for (const { changes, layer, source, value } of active) {
+    for (const { changes, layer, source, attribution, value } of active) {
       for (const stat of Object.keys(changes)) {
         if (changes[stat] !== operation) continue;
         const before = stats[stat];
         const after = operation === 'set' ? value : before + value;
+        if (stat === 'health') {
+          if (after > 0) context.lethalHealthSource = undefined;
+          else if (before > 0) context.lethalHealthSource = attribution;
+        }
         stats[stat] = after;
         contributions[stat].push(Object.freeze({ layer, source, operation, before, value, after }));
       }
@@ -228,6 +237,7 @@ export function prepareCombatants(battle, loadout, setupRolls) {
     const watch = role === 'defender' ? activeGlobalSources(snapshot, 'defending-first-strike')[0] : null;
     return {
       ...fighter, equipment, intrinsicAttack, equipmentAttack, equipmentHealth,
+      ...(context.lethalHealthSource && { preparationDeathSource: Object.freeze(context.lethalHealthSource) }),
       ...(context.participant.statusId && { playerStatusId: context.participant.statusId }),
       combatAttack: Math.max(0, stats.attack), exposedBaseHealth, suppressedBaseHealth, temporaryBonusHealth,
       alive: exposedBaseHealth + temporaryBonusHealth > 0,

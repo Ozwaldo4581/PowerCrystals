@@ -3,6 +3,16 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 34B — Increment 10 B1 combat events
+
+The first Increment 10 release adds 26 ordinary cards and brings the playable pool to **390**. The pool contains 194 creatures, 61 items and 135 spells, with 152 Common, 128 Uncommon and 110 Rare cards. Fire Lily has a reserved Rival-only definition. Both fixed recipes remain in use. [Activation roster](docs/INCREMENT_10_COMPLETION.md#ordinary-activation) · [Coverage JSON](docs/catalog/implementation-coverage.json)
+
+- A combat death checkpoint confirms its batch in invader-then-defender order, resolves non-replacement defeat effects and then runs victory effects for surviving opponents. Successful physical hits reserve creature and item effects. Typed attack totals close before combat-end effects, and anti-regeneration checks the opponent's eligibility even at full Health. [Combat rules](docs/RULES_OVERRIDES.md#ordered-combat-events)
+- Committed event frames show defeat, victory and anti-regeneration effects through the existing combat presentation. Public Rival forecasts enumerate eligible chance outcomes and include projected combat crystal and share changes. Combat settlement retains the landing and compulsory-payment continuations. [Completion report](docs/INCREMENT_10_COMPLETION.md#implemented-mechanics)
+- Timed Bounty remains pending terminal damage and complete opposing-source attribution. The remaining Increment 10 work includes owner-choice victory effects, defensive responses, cross-phase suppression and original-source equipment conflicts. Replacements and forms require the scheduled Increment 11 work. [Remaining dependencies](docs/INCREMENT_10_COMPLETION.md#remaining-work)
+
+All 1,363 deterministic tests passed. Catalog validation and the Vite build passed. Chromium reproduced 524 regression passes, the same 18 regression failures and the same three layout failures. All 28 layered combat and 38 targeted production checks passed. The 200 fixed-recipe matches reproduced the merged 34A gameplay records, and both participants used all 26 new ordinary cards across 480 audited expansion matches. [Executed verification](docs/INCREMENT_10_COMPLETION.md#verification)
+
 ## Prompt 34A — General debt, settlement and automatic protection
 
 Increment 9 generalizes compulsory payments and their settlement, extends committed card prices and formalizes automatic protection timing. It adds zero cards to the 364-card ordinary catalog. The original fixed decks and version 1 profile carry forward. [Completion report](docs/INCREMENT_9_COMPLETION.md) · [Coverage JSON](docs/catalog/implementation-coverage.json)

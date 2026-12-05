@@ -6,6 +6,7 @@ import { deriveShareMarket, qualifyingShareDividend, quoteShareTrade, shareValue
 import { applyObligationCash, enqueueObligations, hasPendingObligations, projectObligations } from './obligations.js';
 import { ABILITY, INVASION, getCreatureAbility, hasAbility, creatureNeighbors, describeLandingCombat, describeMovementCombat,
   prepareCombat, resolveCombat, settleCombat, recordBattle, combatEffectText, sampleCombatSetup } from './combat.js';
+import { combatDrawCount } from './combat-events.js';
 import { activatedAbility } from './activated-abilities.js';
 import { entryEffects, makeEntryStatus, resolveNormalEntry } from './entry-actions.js';
 import { forkPublic } from './rival-public.js';
@@ -474,8 +475,9 @@ export function commitEquipment(state, actor, decision, instanceId, cardsById, r
 
 function resolveCombatHandEffect(state, { type, controller, count = 1 }, discardDecisions, rng) {
   const participant = state.participants[controller];
-  if (type === 'draw') {
-    const { drawn, pendingDiscard } = applyCardEffectDraw(participant, count, { handLimit: HAND_LIMIT });
+  const drawCount = combatDrawCount(type, count, participant.hand.length, HAND_LIMIT);
+  if (drawCount !== null) {
+    const { drawn, pendingDiscard } = applyCardEffectDraw(participant, drawCount, { handLimit: HAND_LIMIT });
     if (pendingDiscard) discardDecisions.push(pendingDiscard);
     return { count: drawn };
   }
@@ -503,6 +505,7 @@ export function completeInvasion(state, encounter, drawOptions) {
     const discardDecisions = [];
     const rng = drawOptions?.rng ?? Math.random;
     fight = resolveCombat(encounter, {
+      rng,
       applyHandEffect: effect => resolveCombatHandEffect(state, effect, discardDecisions, rng),
     });
     for (const fighter of [encounter.invader, encounter.defender]) {
@@ -511,7 +514,12 @@ export function completeInvasion(state, encounter, drawOptions) {
       }
     }
     const cardName = id => drawOptions?.cardsById?.[id]?.name;
-    for (const event of fight.events) log(state, combatEffectText(event, encounter, false, cardName), 'combat-effect');
+    for (const event of fight.events) {
+      // The standard loss record is written during settlement. The playback owns the checkpoint frame.
+      if (event.type === 'death_checkpoint') continue;
+      const text = combatEffectText(event, encounter, false, cardName);
+      if (text) log(state, text, 'combat-effect');
+    }
     if (suspendForCardEffectDiscards(state, discardDecisions, PHASES.COMBAT)) {
       combatBeforeSettlement.set(state, fight);
       return { ok: true, awaitingDiscard: true };

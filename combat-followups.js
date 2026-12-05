@@ -1,4 +1,6 @@
-import { survivingHealth } from './combat-preparation.js';
+import { hasAffinity } from './affinities.js';
+import { ABILITY, hasAbility } from './combat-abilities.js';
+import { healCombatHealth, survivingHealth } from './combat-preparation.js';
 import { changePermanentStat, trainPermanentStats } from './permanent-stats.js';
 import { statusDefinition } from './shared-status.js';
 
@@ -6,6 +8,14 @@ const opponent = role => role === 'invader' ? 'defender' : 'invader';
 const equipmentId = fighter => fighter.equipment?.instance?.cardId;
 const equipmentUsed = fighter => fighter.equipmentAtReveal !== undefined ? fighter.equipmentAtReveal : fighter.equipment;
 const isItem = equipment => Boolean(equipment && !equipment.assist && !equipment.equipmentCreature);
+const effectsSuppressed = (context, role, type, kind) => context.effectSuppressed?.(role, type, kind);
+
+function combatSource(fighters, role, cardId, kind) {
+  const fighter = fighters[role];
+  return { kind: 'combat-follow-up', actor: fighter.controller, cardId, instanceId: fighter.instanceId,
+    ...(kind === 'equipment' && fighter.equipment?.instance?.instanceId &&
+      { equipmentInstanceId: fighter.equipment.instance.instanceId }) };
+}
 
 const permanentStats = fighter => Object.freeze({ attack: fighter.permanentAttack, health: survivingHealth(fighter),
   maxHealth: fighter.permanentMaxHealth });
@@ -42,10 +52,29 @@ function applyCombatStatus(fighters, role, target, id, sourceCardId, context) {
   return { effect: 'status', target, statusId: id };
 }
 
+function stealCrystals(role, target, amount, context) {
+  const stolen = amount > 0 ? context.steal(role, target, amount) : 0;
+  return stolen > 0 ? { effect: 'steal-crystals', target, amount: stolen } : null;
+}
+
+function drainHit(fighters, role, _target, _source, context, strike) {
+  if (context.explicitlyDestroyed?.(role)) return null;
+  const fighter = fighters[role];
+  const from = fighter.exposedBaseHealth + fighter.temporaryBonusHealth;
+  healCombatHealth(fighter, strike.dealt);
+  const to = fighter.exposedBaseHealth + fighter.temporaryBonusHealth;
+  if (to > 0) fighter.alive = true;
+  return { effect: 'drain-health', from, to, amount: strike.dealt };
+}
+
 const creatureHitEffects = Object.freeze({
+  card_4: (_fighters, role, target, _source, context, strike) => stealCrystals(role, target, strike.dealt * 2, context),
   card_63: (fighters, role, target, source, context) => applyCombatStatus(fighters, role, target, 'sleep', source, context),
+  card_105: (fighters, role, target, _source, context) => !isItem(fighters[role].equipment) &&
+    stealCrystals(role, target, context.lap(role) * 20, context),
   card_116: (_fighters, _role, target, source, context) => destroyHandCard(target, source, context),
   card_166: (fighters, role, target, source, context) => applyCombatStatus(fighters, role, target, 'poison', source, context),
+  card_187: drainHit,
   card_228: (fighters, _role, target) => {
     const defender = fighters[target];
     const from = defender.combatAttack;
@@ -53,6 +82,8 @@ const creatureHitEffects = Object.freeze({
     defender.hitAttackAssigned = true;
     return { effect: 'combat-attack', target, from, to: 0 };
   },
+  card_239: drainHit,
+  card_244: (fighters, role, target, _source, context) => stealCrystals(role, target, fighters[role].exposedBaseHealth * 2, context),
 });
 
 const equipmentHitEffects = Object.freeze({
@@ -66,16 +97,48 @@ const equipmentHitEffects = Object.freeze({
   },
 });
 
-export function resolveSuccessfulHit(fighters, strike, context) {
-  if (strike.damageType !== 'physical' || !(strike.dealt >= 1)) return;
+const atMost30Health = fighter => (fighter.currentMaxHealth ?? fighter.permanentMaxHealth) <= 30;
+const creatureInstantDeath = Object.freeze({
+  card_46: [60, atMost30Health],
+  card_58: [50],
+  card_138: [80, fighter => hasAffinity(fighter, 'Neutral')],
+  card_148: [60, fighter => hasAffinity(fighter, 'Fire')],
+  card_149: [80, atMost30Health],
+  card_199: [60, fighter => hasAffinity(fighter, 'Earth')],
+});
+const equipmentInstantDeath = Object.freeze({
+  card_253: [100, fighter => hasAbility(fighter.cardId, ABILITY.DEFENSIVE)],
+});
+
+const noHitEffects = () => {};
+
+export function reserveSuccessfulHit(fighters, strike, context) {
+  if (strike.damageType !== 'physical' || !(strike.dealt >= 1)) return noHitEffects;
   const { role, target, attempt } = strike;
   const fighter = fighters[role];
   const creature = fighter.cardId, equipment = equipmentId(fighter);
-  for (const [sourceCardId, effect] of [[creature, creatureHitEffects[creature]], [equipment, equipmentHitEffects[equipment]]]) {
-    const result = effect?.(fighters, role, target, sourceCardId, context);
-    if (result) context.emit({ type: 'hit_effect', role, sourceCardId, attempt, ...result });
-  }
+  const sources = [
+    { kind: 'creature', id: creature, effect: creatureHitEffects[creature], instantDeath: creatureInstantDeath[creature] },
+    { kind: 'equipment', id: equipment, effect: equipmentHitEffects[equipment], instantDeath: equipmentInstantDeath[equipment] },
+  ].filter(({ kind, effect, instantDeath }) => (effect || instantDeath) && !effectsSuppressed(context, role, 'hit', kind));
+
+  return () => {
+    const checked = new Set();
+    for (const { kind, id: sourceCardId, effect, instantDeath } of sources) {
+      const result = effect?.(fighters, role, target, sourceCardId, context, strike);
+      if (result) context.emit({ type: 'hit_effect', role, sourceCardId, attempt, ...result });
+      if (!instantDeath || checked.has(sourceCardId) || context.explicitlyDestroyed?.(target)) continue;
+      const [chance, condition] = instantDeath;
+      if (condition && !condition(fighters[target])) continue;
+      checked.add(sourceCardId);
+      const succeeded = context.checkChance(chance);
+      if (succeeded) context.defeat(target, combatSource(fighters, role, sourceCardId, kind), strike.previousStats);
+      context.emit({ type: 'hit_effect', role, target, sourceCardId, attempt, effect: 'instant-death', chance, succeeded });
+    }
+  };
 }
+
+export const resolveSuccessfulHit = (fighters, strike, context) => reserveSuccessfulHit(fighters, strike, context)();
 
 function levelEffect(role, sourceCardId, context, delta) {
   const level = context.changeLevel(role, delta, sourceCardId);
@@ -87,15 +150,73 @@ const raiseLevel = (_fighters, role, source, context) => levelEffect(role, sourc
 const growMaxHealth = Object.freeze({ maxHealthDelta: 10, maxHealthCap: 100 });
 const growAttackAndMaxHealth = Object.freeze({ ...growMaxHealth, attackDelta: 10, attackCap: 100 });
 
+function dealBaseDamage(fighters, role, target, source, kind, amount, context) {
+  if (!fighters[target].alive || !amount) return null;
+  const before = fighters[target].exposedBaseHealth;
+  context.damageBase(target, amount, combatSource(fighters, role, source, kind));
+  return { effect: 'base-damage', target, attempted: amount, amount: before - fighters[target].exposedBaseHealth };
+}
+
+function destroyCombatant(fighters, role, target, source, kind, context) {
+  if (!fighters[target].alive || context.explicitlyDestroyed?.(target)) return null;
+  context.defeat(target, combatSource(fighters, role, source, kind));
+  return { effect: 'destroy-creature', target };
+}
+
+function grantCrystals(role, amount, context) {
+  if (!amount) return null;
+  context.credit(role, amount);
+  return { effect: 'crystal-gain', amount };
+}
+
+function sumAttackDamage(totals, excluding) {
+  return Object.entries(totals).reduce((sum, [kind, amount]) => sum + (kind === excluding ? 0 : amount), 0);
+}
+
+const creatureDefeatEffects = Object.freeze({
+  card_100: (fighters, role, source, context) => dealBaseDamage(fighters, role, opponent(role), source, 'creature', 30, context),
+  card_119: (_fighters, role, source, context) => {
+    const draw = context.draw(role, 1, source);
+    return draw?.count ? { effect: 'draw', count: draw.count } : null;
+  },
+  card_171: (_fighters, role, _source, context) => grantCrystals(role, context.lap(role) * 50, context),
+  card_182: (_fighters, role, _source, context) =>
+    grantCrystals(role, context.deployed().filter(creature => hasAffinity(creature, 'Fire')).length * 10, context),
+  card_201: (fighters, role, source, context) => destroyCombatant(fighters, role, opponent(role), source, 'creature', context),
+});
+
+const equipmentDefeatEffects = Object.freeze({
+  card_267: (fighters, role, source, context) => dealBaseDamage(fighters, role, opponent(role), source, 'equipment',
+    Math.floor(fighters[opponent(role)].exposedBaseHealth / 2), context),
+  card_319: (_fighters, role, source, context) => {
+    const draw = context.drawToLimit(role, source);
+    return draw?.count ? { effect: 'draw', count: draw.count } : null;
+  },
+});
+
+const creatureVictoryEffects = Object.freeze({
+  card_184: (_fighters, _role, _source, _context, before) =>
+    ({ effect: 'permanent-stats', stats: trainPermanentStats(before, growAttackAndMaxHealth) }),
+  card_201: (fighters, role, source, context) => destroyCombatant(fighters, role, role, source, 'creature', context),
+});
+
 const creatureAfterCombat = Object.freeze({
+  card_37: (fighters, role) => {
+    const target = opponent(role);
+    if (!fighters[target].alive) return null;
+    const { attack, health } = permanentStats(fighters[target]);
+    return { effect: 'permanent-stats', target, stats: { attack: health, health: attack, maxHealth: attack } };
+  },
   card_61: discardOwnHandCard,
   card_81: (_fighters, _role, _source, _context, before) => ({ effect: 'permanent-stats', stats: { ...before,
     attack: changePermanentStat(before.attack, -10), health: changePermanentStat(before.health, -10) } }),
   card_110: discardOwnHandCard,
   card_120: (_fighters, _role, _source, _context, before) => ({ effect: 'permanent-stats', stats: trainPermanentStats(before, growMaxHealth) }),
   card_121: (_fighters, role, _source, context) => {
-    const amount = context.strikes.reduce((total, strike) =>
-      total + (strike.target === role && strike.damageType !== 'scroll' ? strike.dealt : 0), 0) * 5;
+    const received = context.attackTotals?.[role]?.received;
+    const damage = received ? sumAttackDamage(received, 'scroll') : context.strikes.reduce((total, strike) =>
+      total + (strike.target === role && strike.damageType !== 'scroll' ? strike.dealt : 0), 0);
+    const amount = damage * 5;
     if (!amount) return null;
     context.credit(role, amount);
     return { effect: 'crystals', amount };
@@ -111,47 +232,85 @@ const creatureAfterCombat = Object.freeze({
     { effect: 'permanent-stats', stats: trainPermanentStats(before, growAttackAndMaxHealth) },
   card_235: (fighters, role, source, context) => !isItem(fighters[role].equipment) &&
     applyCombatStatus(fighters, role, 'defender', 'half-toll', source, context),
+  card_240: (fighters, role, source, context) => context.attackTotals[role].dealt === 0 &&
+    destroyCombatant(fighters, role, opponent(role), source, 'creature', context),
 });
 
 const equipmentAfterCombat = Object.freeze({
+  card_251: (fighters, role, source, context) => dealBaseDamage(fighters, role, opponent(role), source, 'equipment',
+    sumAttackDamage(context.attackTotals[role].received), context),
   card_270: (fighters, role, source, context) => applyCombatStatus(fighters, role, opponent(role), 'death-sentence', source, context),
+  card_279: (fighters, role, source, context) => {
+    const wearer = fighters[role];
+    if (wearer.exposedBaseHealth + wearer.temporaryBonusHealth + wearer.terrainBonusHealth > 20) return null;
+    const targets = [role, opponent(role)].filter(target => destroyCombatant(fighters, role, target, source, 'equipment', context));
+    return { effect: 'destroy-combatants', targets };
+  },
   card_306: raiseLevel,
 });
 
-export const hasCombatFollowup = id => [creatureHitEffects, equipmentHitEffects, creatureAfterCombat, equipmentAfterCombat]
-  .some(registry => Object.hasOwn(registry, id));
+const antiRegenerationEffects = Object.freeze({
+  card_264: (fighters, role, source, context) => context.regenerated(opponent(role)) &&
+    destroyCombatant(fighters, role, opponent(role), source, 'equipment', context),
+});
 
-function resolveAfterCombat(fighters, role, context, sourceCardId, effect) {
+const armedCreatureEffects = Object.freeze({
+  card_58: (fighters, role, source, context) => destroyCombatant(fighters, role, role, source, 'creature', context),
+});
+
+export const hasCombatFollowup = id => [creatureHitEffects, equipmentHitEffects, creatureInstantDeath, equipmentInstantDeath,
+  creatureDefeatEffects, equipmentDefeatEffects, creatureVictoryEffects, creatureAfterCombat, equipmentAfterCombat,
+  antiRegenerationEffects, armedCreatureEffects].some(registry => Object.hasOwn(registry, id));
+
+function resolveEffect(fighters, role, context, { type, kind, registry }) {
   const fighter = fighters[role];
-  if (!fighter.alive || !effect || context.afterCombatBlocked?.(role)) return;
+  const sourceCardId = kind === 'equipment' ? equipmentId(fighter) : fighter.cardId;
+  const effect = registry[sourceCardId];
+  if (!effect || (type !== 'defeat_effect' && !fighter.alive) || effectsSuppressed(context, role, type, kind)) return;
+  if (type === 'after_combat' && context.afterCombatBlocked?.(role)) return;
 
-  const before = permanentStats(fighter);
-  const result = effect(fighters, role, sourceCardId, context, before);
+  const result = effect(fighters, role, sourceCardId, context, permanentStats(fighter));
   if (!result) return;
   const { stats, ...details } = result;
-  const event = { type: 'after_combat', role, sourceCardId, ...details };
+  const event = { type, role, sourceCardId, ...details };
   if (!stats) {
     context.emit(event);
     return;
   }
 
+  const target = details.target ?? role;
+  const recipient = fighters[target];
+  const before = permanentStats(recipient);
   if (stats.attack === before.attack && stats.health === before.health && stats.maxHealth === before.maxHealth) return;
-  applyPermanentStats(fighter, stats);
+  applyPermanentStats(recipient, stats);
   const lethal = !stats.health || !stats.maxHealth;
-  if (lethal) context.defeat(role, {
-    kind: 'combat-follow-up', actor: fighter.controller, cardId: sourceCardId, instanceId: fighter.instanceId,
-  }, before);
-  context.emit({ ...event, before, after: permanentStats(fighter), ...(lethal && { lethal }) });
+  if (lethal) context.defeat(target, combatSource(fighters, role, sourceCardId, kind), before);
+  context.emit({ ...event, before, after: permanentStats(recipient), ...(lethal && { lethal }) });
 }
 
 export function resolveCreatureAfterCombat(fighters, role, context) {
-  const source = fighters[role].cardId;
-  resolveAfterCombat(fighters, role, context, source, creatureAfterCombat[source]);
+  resolveEffect(fighters, role, context, { type: 'after_combat', kind: 'creature', registry: creatureAfterCombat });
 }
 
 export function resolveEquipmentAfterCombat(fighters, role, context) {
-  const source = equipmentId(fighters[role]);
-  resolveAfterCombat(fighters, role, context, source, equipmentAfterCombat[source]);
+  resolveEffect(fighters, role, context, { type: 'after_combat', kind: 'equipment', registry: equipmentAfterCombat });
+}
+
+export function resolveDefeatEffects(fighters, role, context) {
+  resolveEffect(fighters, role, context, { type: 'defeat_effect', kind: 'creature', registry: creatureDefeatEffects });
+  resolveEffect(fighters, role, context, { type: 'defeat_effect', kind: 'equipment', registry: equipmentDefeatEffects });
+}
+
+export function resolveVictoryEffects(fighters, role, context) {
+  resolveEffect(fighters, role, context, { type: 'victory_effect', kind: 'creature', registry: creatureVictoryEffects });
+}
+
+export function resolveAntiRegeneration(fighters, role, context) {
+  resolveEffect(fighters, role, context, { type: 'anti_regeneration', kind: 'equipment', registry: antiRegenerationEffects });
+}
+
+export function resolveArmedCreatureDestruction(fighters, role, context) {
+  resolveEffect(fighters, role, context, { type: 'creature_self_destruction', kind: 'creature', registry: armedCreatureEffects });
 }
 
 export function combatFollowupText(event, fighters, cardNameById) {
@@ -167,12 +326,21 @@ export function combatFollowupText(event, fighters, cardNameById) {
       const statLabels = { attack: 'Attack', health: 'Health', maxHealth: 'Max Health' };
       const changes = Object.keys(statLabels).filter(stat => before[stat] !== after[stat])
         .map(stat => `${statLabels[stat]} ${before[stat]} → ${after[stat]}`);
-      return `${source} changed its permanent stats (${changes.join(', ')})${event.lethal ? ' and was destroyed' : ''}.`;
+      return `${source} changed ${recipient ? `${recipient}’s` : 'its'} permanent stats (${changes.join(', ')})` +
+        `${event.lethal ? (recipient ? ' and destroyed it' : ' and was destroyed') : ''}.`;
     }
     case 'status': return `${source} applied ${statusDefinition(statusId)?.name ?? statusId} to ${recipient}.`;
     case 'destroy-hand-card': return `${source} destroyed ${(cardId && cardNameById?.(cardId)) || 'a card'} in ` +
       `${role === target ? 'its controller’s' : 'the opposing'} hand.`;
     case 'crystals': return `${source} earned its controller ${amount} C from damage received.`;
+    case 'crystal-gain': return `${source} earned its controller ${amount} C.`;
+    case 'steal-crystals': return `${source} stole ${amount} C from ${recipient}’s controller.`;
+    case 'drain-health': return `${source} gained ${amount} Health from its hit.`;
+    case 'base-damage': return `${source} removed ${amount} exposed base Health from ${recipient}.`;
+    case 'instant-death': return event.succeeded ? `${source} destroyed ${recipient} with Instant Death.` :
+      `${source}’s Instant Death check failed against ${recipient}.`;
+    case 'destroy-creature': return `${source} destroyed ${role === target ? 'itself' : recipient}.`;
+    case 'destroy-combatants': return `${source} destroyed ${event.targets.map(key => fighters[key].cardName).join(' and ')}.`;
     case 'draw': return `${source} let its controller draw ${count === 1 ? 'a card' : `${count} cards`}.`;
     case 'territory-level': return reason ? `${source} could not change the combat territory level. ${reason}` :
       `${source} changed the combat territory level from ${from} to ${to}.`;

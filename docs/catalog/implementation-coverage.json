@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through Prompt 34A. Active ID lists record implementation separately from planned increments, deferred cards and source holds.",
+  "scope": "Live card coverage through the ordered combat event portion of Increment 10. Active ID lists distinguish current playability from later work and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "4c3f946 with Prompt 34A general obligations, settlement, card-cost and protection infrastructure",
+    "implementationBase": "be50bf7 (merged Prompt 34A), with the subsequent audio-only main commit 4d82382",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
     "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
     "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json",
@@ -13,7 +13,9 @@
     "expansionDDefinitions": "../../assets/power-crystals-expansion-d.json",
     "expansionEDefinitions": "../../assets/power-crystals-expansion-e.json",
     "expansionFDefinitions": "../../assets/power-crystals-expansion-f.json",
-    "expansionGDefinitions": "../../assets/power-crystals-expansion-g.json"
+    "expansionGDefinitions": "../../assets/power-crystals-expansion-g.json",
+    "expansionHDefinitions": "../../assets/power-crystals-expansion-h.json",
+    "rivalOnlyDefinitions": "../../assets/power-crystals-rival-only.json"
   },
   "tierLabels": {
     "Existing": "Existing",
@@ -25,14 +27,14 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 364,
+    "currentlyPlayable": 390,
     "byTier": {
-      "Existing": 364,
+      "Existing": 391,
       "A": 0,
       "B": 2,
       "C": 1,
       "D": 10,
-      "E": 110
+      "E": 83
     },
     "initialExpansion": {
       "technicalCandidates": 336,
@@ -53,20 +55,24 @@
         "Rare": 96,
         "Special": 0
       },
-      "ordinaryActivated": 332,
+      "ordinaryActivated": 358,
       "ordinaryRemaining": 1,
       "remainingTechnicalCandidates": 11
     },
     "playableByKind": {
-      "creature": 175,
-      "item": 54,
+      "creature": 194,
+      "item": 61,
       "spell": 135
     },
     "playableByRarity": {
-      "Common": 146,
-      "Uncommon": 119,
-      "Rare": 99
-    }
+      "Common": 152,
+      "Uncommon": 128,
+      "Rare": 110
+    },
+    "registeredRivalOnlyCardIds": [
+      "card_240"
+    ],
+    "registeredGeneratedCardIds": []
   },
   "increments": [
     {
@@ -1052,6 +1058,41 @@
       ],
       "deferredFromEarlierIncrementCardIds": [
         "card_394"
+      ],
+      "activationStatus": "partial",
+      "activatedOrdinaryCardIds": [
+        "card_4",
+        "card_37",
+        "card_46",
+        "card_47",
+        "card_58",
+        "card_100",
+        "card_105",
+        "card_119",
+        "card_138",
+        "card_148",
+        "card_149",
+        "card_171",
+        "card_182",
+        "card_184",
+        "card_187",
+        "card_199",
+        "card_201",
+        "card_239",
+        "card_244",
+        "card_251",
+        "card_253",
+        "card_263",
+        "card_264",
+        "card_267",
+        "card_279",
+        "card_319"
+      ],
+      "activatedRivalOnlyCardIds": [
+        "card_240"
+      ],
+      "additionalOrdinaryCardIds": [
+        "card_319"
       ]
     },
     {
@@ -1136,7 +1177,8 @@
       "candidateNamedGeneratedCardIds": [],
       "earlierActivationCardIds": [
         "card_194",
-        "card_340"
+        "card_340",
+        "card_319"
       ]
     },
     {
@@ -4741,9 +4783,12 @@
       "currentSupport": [
         "combat.js#resolveCombat",
         "combat.js#recordBattle",
-        "rules.js#completeInvasion"
+        "rules.js#completeInvasion",
+        "combat-events.js",
+        "combat-followups.js",
+        "combat-victory-shares.js"
       ],
-      "requiredChanges": "Extend bounded follow-ups into the full attack checkpoint and combat-end rules. Reserve eligible source effects after positive physical damage, order hit payloads, confirm simultaneous deaths, run victory/defeat once, and preserve final occupancy, aftermath and toll timing. Track actual damage separately from prevented, reflected and overkill amounts.",
+      "requiredChanges": "Ordered physical Hit reservation, attack damage accounting, defeat and survival checkpoints and survivor effects are implemented for the registered roster. Timed Bounty still requires verified attribution across terminal reflections, recoil and the remaining combat paths. Replacement forms and destinations are scheduled for Increment 11. Share effects requiring an in-combat owner decision remain pending.",
       "verification": [
         "Cover valid hits, terminal packets, healing rescue and double strikes",
         "Exercise simultaneous defeats, revenge, self-destruction, suppression, surviving events, origin reservation and toll"
@@ -4842,7 +4887,35 @@
         "card_394"
       ],
       "initialCandidateIds": [],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_4",
+        "card_37",
+        "card_47",
+        "card_100",
+        "card_105",
+        "card_119",
+        "card_138",
+        "card_148",
+        "card_149",
+        "card_171",
+        "card_182",
+        "card_184",
+        "card_187",
+        "card_199",
+        "card_201",
+        "card_239",
+        "card_244",
+        "card_251",
+        "card_253",
+        "card_263",
+        "card_264",
+        "card_267",
+        "card_279",
+        "card_319"
+      ],
+      "activatedRivalOnlyCardIds": [
+        "card_240"
+      ]
     },
     "attack-responses": {
       "title": "Reflection, absorption and status-only scrolls",
@@ -4900,7 +4973,7 @@
         "combat.js#prepareCombat",
         "combat.js#resolveCombat"
       ],
-      "requiredChanges": "Implement full paralysis, confusion, effect-free combat, automatic one-use protections, armed end effects and status-specific exclusions. Keep slot replacement independent of phase ordering and preserve structural permissions and terrain/adjacency where specified.",
+      "requiredChanges": "Headsman Instant Death and Banshee armed destruction are implemented in the ordered attack and end stages. Complete paralysis, confusion, and effect-free combat while preserving structural permissions, terrain, adjacency and previously paid costs.",
       "verification": [
         "Check immune entry/structural effects and spell/ability protections",
         "Test effect-free combat and new forms, Poison before regeneration, arming and per-hit recoil",
@@ -4939,7 +5012,10 @@
         "card_418"
       ],
       "initialCandidateIds": [],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_46",
+        "card_58"
+      ]
     },
     "equipment-conflicts": {
       "title": "Ordered equipment conflicts and permission checks",
@@ -5477,32 +5553,36 @@
       "name": "Highwayman",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Creature assist legality, cost and printed stat support.",
-        "Combat records actual Health damage."
+        "Creature assist and an ordered physical Hit that transfers twice actual damage, limited to opponent cash."
       ],
-      "missingRequirements": [
-        "After a qualifying physical hit and within the reserved hit sequence, steal up to 2 C per actual damage dealt, capped at the defender controller’s spendable cash. Settle the transfer once for both roles and account for utility in Rival forecasts."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "advanced-economy",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_5",
@@ -6608,31 +6688,36 @@
       "name": "Mad Hare",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Current combat tracks persistent Attack, Health and Max Health separately."
+        "A surviving After combat effect atomically swaps the opponent’s pre-effect permanent Attack and persistent Health and confirms lethal zero."
       ],
-      "missingRequirements": [
-        "Run only as a surviving ordinary After combat trigger. Snapshot the opponent’s permanent Attack and current persistent Health (B+S in combat), set Attack to old Health, set Health and Max Health to old Attack, and process zero-Health death. Apply atomic stat protection according to B8."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "board-effects",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_38",
@@ -6925,62 +7010,72 @@
       "name": "Headsman",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Current physical damage and Max Health comparison predicates exist."
+        "A qualifying physical hit on Max Health 30 or less receives one 60% Instant Death check."
       ],
-      "missingRequirements": [
-        "After a successful physical hit against a current form with Max Health ≤30, perform one 60% Instant Death check. Use committed RNG, explicit destruction, hit precedence and same-hit death checkpoint semantics."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-events",
         "status-events"
       ],
-      "recommendedGroup": "status-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "status-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_47",
       "name": "Crystal Guard",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike and four ordinary elemental share holdings exist."
+        "First strike and five shares of the combat territory’s ordinary element on confirmed opposing death."
       ],
-      "missingRequirements": [
-        "Trigger only upon confirmed opposing combat death while this source remains alive. Grant five units matching the combat territory’s single tradable element. Neutral and multi-element land grant none."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_48",
@@ -7325,35 +7420,37 @@
       "name": "Banshee",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Current combat resolver tracks physical damage and confirmed deaths.",
-        "Existing item category restrictions for Armor."
+        "Its deployment discard, a 50% Instant Death check per qualifying physical hit, and armed After combat self-destruction."
       ],
-      "missingRequirements": [
-        "Apply a 50% Instant Death check only on a qualifying physical Hit, using committed RNG.",
-        "Apply Banshee’s own destruction at the armed self-destruction phase after ordinary After combat effects, with death resolution before territory/toll settlement.",
-        "Choose and commit 1 other hand card(s) with the crystal cost on summon, landing invasion, and hand exchange. Preview the actual sacrifice; Creature assist ignores the deployment discard."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-events",
         "status-events"
       ],
-      "recommendedGroup": "status-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "status-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_23_1",
@@ -8939,32 +9036,36 @@
       "name": "Sulfur Wisp",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Scroll."
+        "Its Fire territory prerequisite and 30 exposed base Health damage to the opponent on confirmed combat defeat."
       ],
-      "missingRequirements": [
-        "At Sulfur Wisp’s confirmed combat defeat, subtract 30 from the opponent’s exposed base Health B only, ignoring ordinary attack immunity, T, L and S. Reaching B=0 may create a new death before the next strike or settlement.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Fire territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_101",
@@ -9167,29 +9268,36 @@
       "name": "River Raider",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "On an unequipped successful physical hit, steal 20 C × controller’s completed-lap count. Theft is capped at the opposing player’s spendable wallet; no liquidation or paid immunity is implied."
+      "supportedAbilities": [
+        "An eligible physical Hit without an item steals 20 C per completed lap, bounded by available opposing cash."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_106",
@@ -9650,33 +9758,37 @@
       "name": "Oracle",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The shared draw operation uses only the current pile."
+        "A paid optional draw with an available hand slot and a mandatory combat-defeat draw with owner-choice overflow."
       ],
-      "missingRequirements": [
-        "For 40 C, optionally draw one card from current pile via a territory activation. The choice is unavailable with a full hand, and an effect draw does not refill an empty pile.",
-        "On confirmed combat defeat, draw one from current pile for Oracle’s owner. Reuse the hand-limit flow for an overflow discard even if the recipient is defending out of turn."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "draw-effects",
         "command-targets",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_120",
@@ -10325,32 +10437,36 @@
       "name": "Exorcist",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing free physical immunity response; generalize its source predicate from the Water Wisp Max Health threshold."
+        "Physical immunity against Neutral attackers and an 80% Instant Death check after a qualifying hit against Neutral."
       ],
-      "missingRequirements": [
-        "Free physical immunity against a Neutral-affinity attacker.",
-        "After a successful non-scroll physical hit on a Neutral opponent, make the 80% Instant Death check; a successful check explicitly destroys the target and cannot be healed away. Use committed event order and RNG."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_139",
@@ -10675,65 +10791,72 @@
       "name": "Snow Beast",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing free physical immunity response; generalize its source predicate from the Water Wisp Max Health threshold.",
-        "Forbidden equipment categories: Scroll."
+        "Its Water territory prerequisite, physical immunity against Fire, and a 60% Instant Death check after a qualifying hit against Fire."
       ],
-      "missingRequirements": [
-        "Free physical immunity against Fire-affinity attackers.",
-        "After a successful non-scroll physical hit against a Fire-affinity opponent, make the 60% explicit Instant Death check. Process the destruction in the confirmed death pipeline, before another strike.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Water territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "play-costs",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_149",
       "name": "Mantrap",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive"
+        "Defensive and an 80% Instant Death check after a qualifying physical hit against Max Health 30 or less."
       ],
-      "missingRequirements": [
-        "After a successful physical hit against current-form Max Health ≤30, roll 80% explicit destruction at its checkpoint. Scrolls, wholly prevented hits, and zero-damage attacks give no check."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_150",
@@ -11475,30 +11598,35 @@
       "name": "Tomb Guard",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive"
+        "Defensive and 50 C per completed lap upon confirmed combat defeat."
       ],
-      "missingRequirements": [
-        "On confirmed combat defeat, grant its controller 50 C per completed lap at the death checkpoint. Hand discard, retreat and outside-combat death do not trigger it."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_172",
@@ -11849,22 +11977,19 @@
       "name": "Rootfolk",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing bank credit operation"
+        "Its 0 C activation counts deployed Earth creatures; its combat defeat gain counts the live Fire census."
       ],
-      "missingRequirements": [
-        "Activated ability for 0 C: gain 20 C per deployed Earth creature.",
-        "At combat defeat gain 10 C per deployed Fire creature at that checkpoint, after the documented deaths leave the deployed census."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
@@ -11872,11 +11997,18 @@
         "command-targets",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_183",
@@ -11908,31 +12040,37 @@
       "name": "Devourer",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory. Preserve the separate Creature assist rules.",
-        "At living On victory, add 10 to permanent Attack and Max Health, each capped at 100. Increase current Health by the actual Max Health increase."
+      "supportedAbilities": [
+        "Its Earth territory prerequisite and a capped increase to permanent Attack and Max Health on surviving victory."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "board-effects",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_185",
@@ -12010,33 +12148,37 @@
       "name": "Blood Noble",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike"
+        "Its Earth territory prerequisite, First strike, and reserved Health gain equal to the qualifying physical hit’s actual damage."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory. Preserve the separate Creature assist rules.",
-        "On a successful physical hit, gain Health equal to actual opponent Health removed, excluding overkill. Resolve after reflection/recoil but before confirming deaths so reserved healing can save a provisional zero. Repair persistent injury first, then put permitted remainder into T."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_188",
@@ -12404,32 +12546,37 @@
       "name": "Dusk Hunter",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory. Preserve the separate Creature assist rules.",
-        "Negate physical Earth attacks.",
-        "After a successful physical hit against an Earth creature, roll 60% explicit destruction at the death checkpoint."
+      "supportedAbilities": [
+        "Its Air territory prerequisite, physical immunity against Earth, and a 60% Instant Death check after a qualifying hit against Earth."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "play-costs",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_200",
@@ -12475,30 +12622,36 @@
       "name": "Burst Balloon",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory and discard 1 additional hand card. Preserve the separate Creature assist rules.",
-        "At living On victory explicitly destroy self; process that new death and its On defeat destruction of the remaining opposing combatant or replacement before settlement. A dead invader cannot capture."
+      "supportedAbilities": [
+        "Its Air territory and discard prerequisites, explicit self-destruction on victory, and destruction of the living opponent on defeat."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_202",
@@ -13840,44 +13993,47 @@
       "name": "Blood Vine",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Current combat has actual dealt damage and separates the temporary and persistent Health pools.",
-        "Existing item category restrictions for Scroll."
+        "Fire/Earth affinity and reserved Health gain equal to actual qualifying physical damage."
       ],
-      "missingRequirements": [
-        "On physical damage of at least one, reserve a Health gain equal to actual target damage; heal exposed permanent injury first and place eligible excess in temporary Health. Resolve same-hit reactions and permit reserved healing before confirmed death.",
-        "Use dual affinities in shared predicates and defender terrain qualification (Fire or Earth). Count once in a combined OR test and compare complete sets for exact same-element rules."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "affinities",
         "combat-preparation",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_240",
       "name": "Fire Lily",
       "kind": "creature",
       "rarity": "Special",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "special",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": false,
         "playerDeckWhenEnabled": false,
         "rivalStartingDeckWhenEnabled": true,
@@ -13885,14 +14041,11 @@
         "sourceRuling": "Reserved for explicit Rival deck inclusion. The fixed Rival deck contains no copies. No player acquisition or named generation path."
       },
       "supportedAbilities": [
-        "Current combat logs actual damage and board economy can count owned land by element."
+        "Fire/Earth affinity and both required owned terrain types for hand deployment.",
+        "Assigns combat Attack to ten times its controller’s Fire and Earth lands in the preparation snapshot.",
+        "As a surviving combatant, destroys a living opponent if its fixed own strike damage is zero."
       ],
-      "missingRequirements": [
-        "Assign Attack to 10 × controller-owned Fire or Earth territories using the setup snapshot.",
-        "After combat, surviving Fire Lily destroys a living opponent only when its own fixed actual outgoing damage total is zero. Numerical scroll damage counts; unrelated reflected damage does not.",
-        "Count 1 Fire, 1 Earth distinct owned ordinary territories at summon, landing invasion, and hand exchange. Preview and commit through the same eligibility check; a Creature assist ignores this deployment condition.",
-        "Use dual affinities in shared predicates and defender terrain qualification (Fire or Earth). Count once in a combined OR test and compare complete sets for exact same-element rules."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -13900,11 +14053,18 @@
         "combat-preparation",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": null
+      "proposedOrdinaryIncrement": null,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_241",
@@ -14025,24 +14185,19 @@
       "name": "Pumpkin Head",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "The combat loop records actual physical damage and permanent exposed Health."
+        "Its Fire/Earth requirements and affinities, Last strike, and cash theft based on its exposed base Health when its Hit resolves."
       ],
-      "missingRequirements": [
-        "Add Last strike’s −1 initiative and invader tie-break.",
-        "On a qualifying physical Hit, steal up to 2 × this source’s exposed remaining base Health at the Hit step after reflection/recoil, excluding temporary Health, terrain and suppressed reserve. Cap at opponent spendable crystals.",
-        "Count 1 Fire, 1 Earth distinct owned ordinary territories at summon, landing invasion, and hand exchange. Preview and commit through the same eligibility check; a Creature assist ignores this deployment condition.",
-        "Use dual affinities in shared predicates and defender terrain qualification (Fire or Earth). Count once in a combined OR test and compare complete sets for exact same-element rules."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
@@ -14051,11 +14206,18 @@
         "advanced-economy",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_245",
@@ -14280,29 +14442,35 @@
       "name": "Spite Mask",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "At the end of strikes, freeze actual damage the wearer received, including physical, scroll and reflected damage. Exclude overkill, prevented damage and later end effects.",
-        "In the equipment After combat phase deal the frozen total to the living opponent's exposed base Health B only. Apply separate base-damage lethality and immediate death checkpoints."
+      "supportedAbilities": [
+        "After combat, deals its frozen qualifying attack-stage damage received to the living opponent’s exposed base Health."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_252",
@@ -14343,31 +14511,35 @@
       "name": "Siege Horn",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment Attack +20"
+        "Attack +20 and a guaranteed Instant Death check on qualifying physical Hits against the current Defensive creature."
       ],
-      "missingRequirements": [
-        "After dealing actual physical damage, perform the 100% Instant Death effect if the target's current form is Defensive after preceding creature Hit effects.",
-        "Implement explicit destruction and immediate combat death checkpoints. A blocked/zero-damage hit or scroll cannot trigger it."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_254",
@@ -14663,63 +14835,71 @@
       "name": "Victory Coin",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Elemental share holdings and market valuation"
+        "Grants ten shares of the combat territory’s ordinary element on surviving victory."
       ],
-      "missingRequirements": [
-        "At a qualifying On victory checkpoint, grant 10 units of the combat territory's ordinary element. Grant no shares on Neutral or Multi terrain, retreat, relocation or mutual death.",
-        "Apply holdings changes once to the authoritative match and account for the public projected Total Power."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "economy-effects",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_264",
       "name": "Blight Knife",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Regeneration of surviving Skeleton Guard and regeneration presentation"
+        "The anti-regeneration stage explicitly destroys an opponent that regenerated, including at full Health."
       ],
-      "missingRequirements": [
-        "Record that a creature regenerated even when the amount restored is zero. Resolve anti-regeneration after all eligible regeneration and before ordinary After combat skills.",
-        "A surviving wearer explicitly destroys an opponent who regenerated. Use the atomic death checkpoint and only then settle the territory."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_265",
@@ -14789,29 +14969,35 @@
       "name": "Spite Rune",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "At its eligible equipment On defeat checkpoint, deal floor(50% × opponent exposed base Health B) as base-only damage, ignoring terrain/temporary/suppressed Health and ordinary defenses.",
-        "Queue and confirm any resulting death before the next strike or replacement. Honor Hush Stone's eligibility check."
+      "supportedAbilities": [
+        "At confirmed combat defeat, deals half the opponent’s exposed base Health as base-only damage."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_268",
@@ -15183,29 +15369,35 @@
       "name": "Doom Gem",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "At the surviving wearer's equipment After combat phase, test current displayed Health B+T+L ≤20, excluding S. On success, explicitly destroy both remaining combatants simultaneously.",
-        "Confirm and account for mutual deaths together. Do not grant either side a surviving On victory effect."
+      "supportedAbilities": [
+        "After combat, explicitly destroys both remaining participants as a batch when wearer displayed Health is at most 20."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-events"
       ],
-      "recommendedGroup": "combat-events",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 10,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 10
+      "proposedOrdinaryIncrement": 10,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 10
+      }
     },
     {
       "id": "card_280",
@@ -16469,32 +16661,36 @@
       "name": "Gravestone",
       "kind": "item",
       "rarity": "Common",
-      "tier": "E",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Six-card hand capacity and turn-start draw flow"
+        "On confirmed combat defeat, draws until the wearer’s controller has six cards or its current pile is empty."
       ],
-      "missingRequirements": [
-        "At On defeat, draw for the wearer's controller up to six in hand, stopping at an empty current pile. Use standard draw timing and do not expose hidden draws in Rival previews.",
-        "Resolve immediately before combat replacements and next strikes, subject to Hush Stone and correct same-hit death ordering."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-events",
         "advanced-zones"
       ],
-      "recommendedGroup": "advanced-zones",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 12,
       "initialExpansionCandidate": false,
-      "proposedOrdinaryIncrement": 12
+      "proposedOrdinaryIncrement": 12,
+      "activation": {
+        "release": "Prompt 34B",
+        "increment": 10,
+        "mechanicGroup": "combat-events",
+        "auditTier": "E",
+        "auditIncrement": 12
+      }
     },
     {
       "id": "card_320",
@@ -19059,10 +19255,10 @@
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Shared status clocks support the duration. Destruction records distinguish attributed strikes and bounded combat-end sources from noncombat and hand outcomes."
+        "Shared status clocks support the duration. Ordered combat checkpoints preserve controller provenance for attributable pre-strike Health suppression, qualifying strikes and supported follow-up destruction."
       ],
       "missingRequirements": [
-        "Attribute every qualifying combat death to the responsible controller, including pre-strike defeats due to Fever or Heavy Toll and applicable later combat sources. Verify opposing identity and one 200 C payout per eligible death."
+        "Verify attribution for reflected attacks and Confusion recoil in the defensive and status stages. Award 200 C once for each confirmed opposing-source combat death and no payout for self-inflicted deaths, retreat or hand and equipment consumption."
       ],
       "implementationGroups": [
         "register",
@@ -19073,7 +19269,7 @@
       ],
       "recommendedGroup": "combat-events",
       "targetDependencies": [],
-      "notes": "Held after Increment 8. Death Bounty uses separate spell or activated-ability provenance and stays enabled.",
+      "notes": "Held after the ordered-event release for remaining combat attribution. Death Bounty uses separate spell or activated-ability provenance and stays enabled.",
       "technicalIncrement": 10,
       "initialExpansionCandidate": true,
       "proposedOrdinaryIncrement": 10

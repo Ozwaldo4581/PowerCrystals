@@ -18,7 +18,7 @@ import { createInitialState } from '../state.js';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const fixed = validateFixedDecks(read('../Power_Crystals_Fixed_Decks.json'));
-const ordinary = ['a', 'b', 'c', 'd', 'e'].flatMap(wave =>
+const ordinary = ['a', 'b', 'c', 'd', 'e', 'h'].flatMap(wave =>
   validateExpansionCards(read('../assets/power-crystals-expansion-' + wave + '.json')));
 const { cardsById: cards } = createPlayableCatalog(fixed, { ordinary });
 const copy = cardId => expandRecipe({ [cardId]: 1 })[0];
@@ -92,6 +92,38 @@ const combatFlags = {
 };
 
 for (const actor of ['player', 'rival']) {
+  test(actor + ': Oracle draws for 40 C only when its controller has space', () => {
+    const f = fixture(actor, 'card_119');
+    const drawn = copy('card_18');
+    f.player.drawPile.push(drawn);
+    f.player.hand.push(...Array.from({ length: 6 }, () => copy('card_16')));
+    assert.match(checkActivatedAbility(f.state, actor, sourceId, cards).reason, /requires space/);
+    assert(!executeTerritoryCommand(f.state, actor, command('self'), cards).ok);
+    assert.equal(f.player.crystals, 500);
+    assert.deepEqual(f.player.drawPile, [drawn]);
+
+    f.player.hand.pop();
+    const { result, quote } = activate(f, 'self', 'card_119');
+    assert.equal(quote.effectResult.drawn, 1);
+    assert.equal(result.effectResult.drawn, 1);
+    assert.equal(f.player.hand.length, 6);
+    assert.equal(f.player.hand.at(-1), drawn);
+    assert.equal(f.player.crystals, 460);
+  });
+
+  test(actor + ': Rootfolk counts living deployed Earth affinities across both controllers', () => {
+    const f = fixture(actor, 'card_182');
+    occupy(f.state, targetId, f.enemy, 'card_245');
+    occupy(f.state, nextTarget, f.enemy, 'card_182', { health: 0 });
+    occupy(f.state, 10, actor, 'card_94');
+    f.player.hand.push(copy('card_182'));
+    const { quote } = activate(f, actor, 'card_182');
+    assert.equal(quote.cost, 0);
+    assert.match(quote.summary, /40 C from 2 deployed Earth creatures/);
+    assert.equal(f.player.crystals, 540);
+    assert.equal(f.rival.crystals, 500);
+  });
+
   for (const [id, victimId, amount, wrongId] of [
     ['card_2', 'card_16', 30, 'card_94'],
     ['card_85', 'card_16', 20],

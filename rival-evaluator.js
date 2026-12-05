@@ -7,6 +7,8 @@ import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
 import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatSetupOutcomes,
   equipmentReturnDestination, prepareCombat, resolveCombat } from './combat.js';
 import { poisonDamage } from './combat-hostile-status.js';
+import { combatChanceOutcomes, combatDrawCount } from './combat-events.js';
+import { applyCombatShareGrants } from './combat-victory-shares.js';
 import { HAND_LIMIT, PHASES, checkSummon, commandSpacesFor, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors,
   creatureMovementTargets, planMovementRoute, previewTerritoryCommand, processArrival } from './rules.js';
 import { forkPublic } from './rival-public.js';
@@ -516,8 +518,9 @@ function projectCombatHandEffects(state, equipmentByController, cards, economy) 
     }
     const hand = hands.get(controller);
     const direction = directionFor(controller);
-    if (type === 'draw') {
-      const drawn = Math.min(count, hand.drawCount);
+    const drawCount = combatDrawCount(type, count, hand.count, HAND_LIMIT);
+    if (drawCount !== null) {
+      const drawn = Math.min(drawCount, hand.drawCount);
       score += direction * unknownDrawValue(hand.count, drawn);
       hand.drawCount -= drawn;
       hand.count += drawn;
@@ -567,11 +570,17 @@ export function equipmentPlan(s, battle, role, cards) {
       let expected = 0;
       // Treat setup rolls as chance outcomes within each opponent choice.
       // The existing cautious reply weighting applies to the choices, not the draws.
-      for (const { setupRolls, probability } of combatSetupOutcomes(battle, loadout)) {
-        const hands = projectCombatHandEffects(s, equipmentByController, cards, economy);
-        const fight = resolveCombat(prepareCombat(battle, loadout, { setupRolls }), { applyHandEffect: hands.apply });
+      const forecasts = combatSetupOutcomes(battle, loadout).flatMap(({ setupRolls, probability: setupProbability }) => {
+        const encounter = prepareCombat(battle, loadout, { setupRolls });
+        return Array.from(combatChanceOutcomes(checkChance => {
+          const hands = projectCombatHandEffects(s, equipmentByController, cards, economy);
+          const fight = resolveCombat(encounter, { applyHandEffect: hands.apply, checkChance });
+          return { hands, fight };
+        }), ({ result, probability }) => ({ ...result, probability: setupProbability * probability }));
+      });
+      for (const { hands, fight, probability } of forecasts) {
         const tile = combatTerritory(originalTile, fight);
-        let gains = s.participants;
+        let gains = applyCombatShareGrants(s.participants, fight.shareGrants);
         for (const { controller, amount } of fight.cashGains ?? []) {
           const recipient = gains[controller];
           gains = { ...gains, [controller]: { ...recipient, crystals: recipient.crystals + amount } };
@@ -581,6 +590,7 @@ export function equipmentPlan(s, battle, role, cards) {
         const hasEntry = capture && (entryStatusFor(fight.invader.cardId) || hasQuickAction(fight.invader.cardId));
         const key = `${tile.owner}/${tile.level}/${tile.creature?.health}/${tile.creature?.maxHealth}/${tile.creature?.attack}/` +
           `${tile.status?.id}/${tile.status?.appliedBy}/${rivalCash}/${playerCash}` +
+          (fight.shareGrants ? `/${JSON.stringify([gains[R].shares, gains[P].shares])}` : '') +
           (hasEntry ? `/${equipment?.instance.instanceId}/${reply?.instance.instanceId}` : '');
         if (!shapes.has(key)) {
           const after = { ...s, territories: { ...s.territories, [battle.spaceId]: tile }, participants: gains };

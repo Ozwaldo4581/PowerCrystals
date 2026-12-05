@@ -1,6 +1,6 @@
 # Card implementation status
 
-This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules and the playable catalog through Prompt 34A. The repository establishes current behavior. GDD v1.2 supplies the expansion rules and specific rulings, including rules that govern combinations of cards. The tier measures the work needed before a card can be enabled. Availability separately determines how a supported card can enter play. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
+This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules and the playable catalog through Prompt 34B's B1 release. The repository establishes current behavior. GDD v1.2 supplies the expansion rules and specific rulings, including rules that govern combinations of cards. The tier measures the work needed before a card can be enabled. Availability separately determines how a supported card can enter play. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
 
 | Tier | Release criterion |
 | --- | --- |
@@ -17,21 +17,27 @@ Simple numerical effects with explicit new timing are classified by that timing.
 
 | Tier | Creatures | Items | Spells | Ordinary | Rival-only Special | Generated | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Existing | 175 | 54 | 135 | 364 | 0 | 0 | 364 |
+| Existing | 195 | 61 | 135 | 390 | 1 | 0 | 391 |
 | Tier A | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Tier B | 0 | 0 | 2 | 0 | 2 | 0 | 2 |
 | Tier C | 0 | 0 | 1 | 0 | 1 | 0 | 1 |
 | Tier D | 7 | 0 | 3 | 3 | 4 | 3 | 10 |
-| Tier E | 71 | 24 | 15 | 104 | 4 | 2 | 110 |
+| Tier E | 51 | 17 | 15 | 78 | 3 | 2 | 83 |
 | **Total** | **253** | **78** | **156** | **471** | **11** | **5** | **487** |
 
-**Prompt 34A enables zero additional cards.** The active catalog contains **364 ordinary cards** across 175 creatures, 54 items and 135 spells. The live rarity totals are 146 Common, 119 Uncommon and 99 Rare. Both original 50-card recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [Increment 9 completion report](INCREMENT_9_COMPLETION.md)
+**Prompt 34B's B1 release enables 26 additional ordinary cards.** The active ordinary catalog contains **390 cards** across 194 creatures, 61 items and 135 spells. The live rarity totals are 152 Common, 128 Uncommon and 110 Rare. Both original 50-card recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [Increment 10 report](INCREMENT_10_COMPLETION.md)
 
-Coal Golem and Pyre Hound remain on source hold. Timed Bounty needs source-controller attribution for qualifying pre-strike deaths, including Health suppression from hostile statuses. Cart Ride and Nudge require spell-driven combat and spell-phase continuation. Paralysis, transformations, revival, private deck inspection and ordered equipment and combat triggers retain their scheduled work. Special entries and generated forms retain separate availability. [Remaining catalog](INCREMENT_9_COMPLETION.md#catalog-and-deferred-mechanics) · [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
+Timed Bounty still needs terminal damage attribution and its payout trigger. Cart Ride and Nudge require spell-driven combat and spell-phase continuation. Paralysis, transformations, revival, private deck inspection and ordered equipment conflicts retain their scheduled work. The four source decisions and the separate availability classifications remain documented. [Remaining work](INCREMENT_10_COMPLETION.md#remaining-work) · [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
+
+## Prompt 34B B1 activation
+
+The 26 additions implement successful-hit drain and theft, explicit Instant Death, combat-only defeat and victory effects, base-only damage, retaliation, anti-regeneration and armed destruction. The roster includes Headsman and Banshee from the original status group because their card requirements are satisfied by these ordered combat events. Gravestone ships early from Increment 12 using the same combat defeat trigger and the ordinary current-pile draw operation. The other 34 original Increment 10 candidates retain dependencies. [Exact activation roster](INCREMENT_10_COMPLETION.md#ordinary-activation) · [Remaining work](INCREMENT_10_COMPLETION.md#remaining-work)
+
+Fire Lily (`card_240`) has a reserved Rival-only runtime definition. Its 10 Attack per owned Fire or Earth territory uses the setup snapshot, and its surviving After combat effect checks whether its actual outgoing strike damage was zero. The fixed Rival recipe carries no Fire Lily. The named generated forms retain their planned availability and support dependencies. [Special and generated support](INCREMENT_10_COMPLETION.md#special-and-generated-support)
 
 ## Prompt 34A infrastructure
 
-Storm Lord, Toll Share, Rune Mage and Spell Guard shipped in earlier increments. Generalized obligations, broader card-price waivers and shared protection timing prepare additional cards for future combat and multi-step spell work. Highwayman, Ferryman, Phantom, Pumpkin Head and Paid Shield still require ordered combat effects or responses. Priest and Sanctuary Stone depend on equipment conflicts or broader global precedence. Doomsayer and Seven Wishes remain under their separately documented Special availability. [Increment 9 audit](INCREMENT_9_COMPLETION.md#infrastructure-audit) · [Expansion plan](CARD_EXPANSION_PLAN.md#9-generalize-economy-obligations-and-the-card-cost-lifecycle)
+Storm Lord, Toll Share, Rune Mage and Spell Guard shipped in earlier increments. Generalized obligations, broader card-price waivers and shared protection timing prepare additional cards for future combat and multi-step spell work. Ferryman, Phantom and Paid Shield still require ordered defensive responses. Priest and Sanctuary Stone depend on equipment conflicts or broader global precedence. Doomsayer and Seven Wishes remain under their separately documented Special availability. [Increment 9 audit](INCREMENT_9_COMPLETION.md#infrastructure-audit) · [Expansion plan](CARD_EXPANSION_PLAN.md#9-generalize-economy-obligations-and-the-card-cost-lifecycle)
 
 ## Prompt 33G activation
 

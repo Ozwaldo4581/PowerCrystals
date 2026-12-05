@@ -132,7 +132,8 @@ function drawPreview(spell, participant, count, cardsById) {
   return [gain, draw, creation].filter(Boolean).join(' ');
 }
 
-export function handSpellTargets(state, actor, spell, cardsById, { instance, discards, project = false } = {}) {
+export function handSpellTargets(state, actor, spell, cardsById, options = {}) {
+  const { instance, discards, project = false, onTargetBlocked } = options;
   const caster = state.participants[actor];
   const paid = new Set([instance?.instanceId, ...discardIds(discards)]);
   const hands = Object.fromEntries(participantIds(state).map(id => [
@@ -170,6 +171,10 @@ export function handSpellTargets(state, actor, spell, cardsById, { instance, dis
       destination: { kind: 'participant', id: actor } }];
   }
   const count = hands[actor].length;
+  if (spell.needsHandSpace && count >= handLimitOf(options)) {
+    onTargetBlocked?.('self', 'This ability requires space in your hand.', caster.name);
+    return [];
+  }
   const summary = spell.action === 'redraw'
     ? `Discard the remaining ${cardCountText(count)} in your hand and draw up to ${count} from the current pile.`
     : drawPreview(spell, caster, spell.count, cardsById);

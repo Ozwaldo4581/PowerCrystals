@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_240",
+      "name": "Fire Lily",
+      "kind": "creature",
+      "rarity": "Special",
+      "costCrystals": 90,
+      "printedText": "During combat: Attack=(number of Fire+Earth territories user owns x10). / After combat: Destroys opponent if no damage was dealt to opponent during combat.",
+      "affinities": [
+        "Fire",
+        "Earth"
+      ],
+      "attack": 50,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire",
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    }
+  ]
+}
