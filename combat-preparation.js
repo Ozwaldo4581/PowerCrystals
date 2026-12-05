@@ -75,8 +75,21 @@ function statEntries(modifiers, layer, source, role, attribution) {
   return modifiers.map((modifier, index) => ({ modifier, layer, source, attribution, key: `${role}/${layer}/${index}` }));
 }
 
-const creatureLayer = (fighter, role) => statEntries(creatureStatModifiers(fighter.cardId) ?? empty, 'creature', fighter.cardName ?? fighter.cardId, role);
-const equipmentLayer = (equipment, role) => statEntries(configuredEquipmentStats(equipment), 'equipment', equipmentCardId(equipment) ?? 'Equipment', role);
+function creatureLayer(fighter, role) {
+  const { cardId, cardName, controller, instanceId } = fighter;
+  return statEntries(creatureStatModifiers(cardId) ?? empty, 'creature', cardName ?? cardId, role,
+    { kind: 'combat-preparation', actor: controller, cardId, instanceId });
+}
+
+function equipmentLayer(fighter, equipment, role) {
+  if (!equipment) return empty;
+  const cardId = equipmentCardId(equipment);
+  const name = cardId ?? 'Equipment';
+  const attribution = { kind: 'combat-preparation', actor: fighter.controller, cardId, instanceId: fighter.instanceId,
+    equipmentInstanceId: equipment.instance?.instanceId };
+  return [...statEntries(configuredEquipmentStats(equipment), 'equipment', name, role, attribution),
+    ...flatStatEntries(equipment.attack, equipment.health, 'equipment', name, role, attribution)];
+}
 
 function statusLayers(battle, role) {
   const fighter = battle[role];
@@ -106,7 +119,7 @@ function randomDescriptors(battle, loadout) {
     const status = statusLayers(battle, role);
     const sourceIds = { creature: fighter.cardId, 'creature status': battle.territoryStatus?.sourceCardId,
       equipment: equipmentCardId(equipment) };
-    const entries = [...creatureLayer(fighter, role), ...status.creature, ...status.player, ...equipmentLayer(equipment, role)];
+    const entries = [...creatureLayer(fighter, role), ...status.creature, ...status.player, ...equipmentLayer(fighter, equipment, role)];
     return entries.flatMap(({ modifier, layer, source, key }) => {
       return ['when', 'value'].flatMap(field => {
         const formula = modifier[field];
@@ -188,11 +201,11 @@ function applyLayer(stats, contributions, context, entries) {
   }
 }
 
-function flatStatEntries(attack, health, layer, source, role) {
+function flatStatEntries(attack, health, layer, source, role, attribution) {
   const entries = [];
   if (attack) entries.push({ changes: { attack: 'add' }, value: attack });
   if (health) entries.push({ changes: { health: 'add' }, value: health });
-  return statEntries(entries, layer, source, role);
+  return statEntries(entries, layer, source, role, attribution);
 }
 
 export function prepareCombatants(battle, loadout, setupRolls) {
@@ -223,8 +236,7 @@ export function prepareCombatants(battle, loadout, setupRolls) {
     applyLayer(stats, contributions, context, status.player);
 
     const beforeEquipment = { ...stats };
-    applyLayer(stats, contributions, context, [...equipmentLayer(equipment, role),
-      ...flatStatEntries(equipment?.attack, equipment?.health, 'equipment', equipmentCardId(equipment) ?? 'Equipment', role)]);
+    applyLayer(stats, contributions, context, equipmentLayer(fighter, equipment, role));
     const equipmentAttack = stats.attack - beforeEquipment.attack;
     const equipmentHealth = stats.health - beforeEquipment.health;
     applyLayer(stats, contributions, context, auraLayer(snapshot, fighter, role));

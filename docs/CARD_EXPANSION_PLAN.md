@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–9 and the first Increment 10 release are implemented. B1 extends ordered combat events and brings the ordinary catalog to 390 cards. Later Increment 10 releases cover defensive responses, cross-phase statuses and equipment conflicts. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 report](INCREMENT_10_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
+Increments 1–9 and the first two Increment 10 releases are implemented. B1 extends ordered combat events. B2 adds ordered defensive responses and Timed Bounty, bringing the ordinary catalog to 400 cards. The later Increment 10 releases cover cross-phase statuses and equipment conflicts. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Increment 10 report](INCREMENT_10_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–9 and the first Increment 10 release are implemented. B1 extends 
 
 ## Recommended increments
 
-Counts through B1 record actual ordinary card activations. Pending counts carry the original projections, which depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
+Counts through B2 record actual ordinary card activations. Pending counts carry the original projections, which depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -24,7 +24,7 @@ Counts through B1 record actual ordinary card activations. Pending counts carry 
 | 7 | Wire entry actions, global gates and price rules ✓ | 24 | — |
 | 8 | Complete bounded combat follow-ups ✓ | 25 | — |
 | 9 | Generalize economy obligations and the card-cost lifecycle ✓ | 0 | — |
-| 10 | Extend the ordered combat event pipeline | 26 active in B1, 34 original candidates pending | Fire Lily supported, Doomsayer pending |
+| 10 | Extend the ordered combat event pipeline | 26 active in B1, ten in B2, 24 original candidates pending | Fire Lily supported, Doomsayer pending |
 | 11 | Implement typed forms and replacement | 26 | 5 named forms |
 | 12 | Extend hand, deck and conditional action systems | 11 pending (1 source hold) | 2 Rival-only |
 | 13 | Finish shared global rules and cross-system cards | 4 (1 source hold) | — |
@@ -178,7 +178,7 @@ Affected cards may appear in multiple groups. The unlocked column counts ordinar
 - Verify each named target is supported and ordinary.
 - Confirm exact randomness over legal destinations and unchanged collection.
 
-**Shared destruction count and simple provenance.** Record one destruction per eligible board creature or committed combatant. Preserve the history while maintaining a separately resettable shared counter. Record the permanent identity, source, controller, position and pre-death stats. Ash Tribute uses the resettable count. Death Bounty uses spell or activation provenance. Timed Bounty still requires attributable combat sources for eligible pre-strike defeats, including hostile status suppression. [destruction.js](../destruction.js) · [combat.js](../combat.js) `settleCombat` · [rules.js](../rules.js) `commitSpell`
+**Shared destruction count and simple provenance.** Record one destruction per eligible board creature or committed combatant. Preserve the history while maintaining a separately resettable shared counter. Record the permanent identity, source, controller, position and pre-death stats. Ash Tribute uses the resettable count. Death Bounty uses spell or activation provenance. B1 added hostile pre-strike source attribution. [Destruction ledger](../destruction.js) · [Combat settlement](../combat.js) · [Spell commitment](../rules.js)
 
 - Exercise shared count reset and pre- versus post-death stats.
 - Cover simultaneous ordering and deploy/assist/hand/voluntary-release exclusions.
@@ -296,27 +296,27 @@ The 42 remaining projected cards plus Cutthroat, Storm Lord and Rune Mage are ac
 
 Implement in focused, dependency-ordered slices. First define strike, death and reserved-territory checkpoints and source attribution. Add the ordered attack responses through those checkpoints and route paid immunity to the shared obligation queue. Wire cross-phase status hooks at their documented checkpoints, then add the original-source equipment conflict stage before stat preparation. Verify combinations and enable cards only after their complete behavior passes. [Increment 10 implementation sequence](INCREMENT_9_COMPLETION.md#increment-10-implementation-sequence)
 
-B1 activates 23 candidates from the ordered-event group, Headsman and Banshee from the status group, and Gravestone ahead of Increment 12. The 34 remaining original candidates include six ordered-event cards with owner-choice, terminal attribution or replacement dependencies. Ancient Bones, Rat Bones and Ashbird require the replacement stage planned for Increment 11. The release roster and source holds remain tracked in coverage. [Increment 10 report](INCREMENT_10_COMPLETION.md#remaining-work)
+B1 activates 23 candidates from the ordered-event group, Headsman and Banshee from the status group, and Gravestone ahead of Increment 12. B2 activates the nine defensive response candidates and Timed Bounty. The remaining ordered-event cards depend on combat-time controller choices or the replacement stage. Ancient Bones, Rat Bones and Ashbird require the replacement stage planned for Increment 11. [Increment 10 report](INCREMENT_10_COMPLETION.md#b2-remaining-work) · [Coverage](catalog/implementation-coverage.json)
 
-| Shared mechanic | Needed by | Original candidates | Active in B1 | Complexity / interaction risk | Depends on |
+| Shared mechanic | Needed by | Original candidates | Active through B2 | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | ---: | --- | --- |
-| Ordered hit, death, victory and after-combat events | 55 | 29 | 23 | High / High | Bounded combat follow-ups, Shared destruction count and simple provenance |
-| Reflection, absorption and status-only scrolls | 11 | 9 | 0 | High / High | Ordered hit, death, victory and after-combat events, General debt, creditor and settlement events |
+| Ordered hit, death, victory and after-combat events | 55 | 29 | 24 | High / High | Bounded combat follow-ups, Shared destruction count and simple provenance |
+| Reflection, absorption and status-only scrolls | 11 | 9 | 9 | High / High | Ordered hit, death, victory and after-combat events, General debt, creditor and settlement events |
 | Cross-phase status triggers and suppression | 12 | 10 | 2 | High / High | Ordered hit, death, victory and after-combat events, Extended card-cost and automatic protection ordering, Scoped status slots and clocks |
 | Ordered equipment conflicts and permission checks | 14 | 11 | 0 | High / High | Ordered hit, death, victory and after-combat events, Bounded attack and defensive payloads |
 | Reserved territory changes during combat | 1 | 0 | 0 | Medium / High | Ordered hit, death, victory and after-combat events, Permanent board stats and ordinary land effects, Target, Health, toll, level and invasion gates |
 
-**Ordered hit, death, victory and after-combat events.** B1 records physical and numerical scroll damage totals, reserves qualifying Hit effects and confirms deaths in ordered batches before defeat and victory effects. The remaining owner-choice victory effects need a resumable combat decision. Timed Bounty also needs terminal reflection and recoil attribution plus a verified payout for each qualifying death. [Combat rules](../combat.js) · [Destruction records](../destruction.js) · [Settlement](../rules.js)
+**Ordered hit, death, victory and after-combat events.** B1 records physical and numerical scroll damage totals, reserves qualifying Hit effects and confirms deaths in ordered batches before defeat and victory effects. B2 records terminal reflection and recoil attribution and pays Timed Bounty at each qualifying death checkpoint. The remaining owner-choice victory effects need a resumable combat decision. [Combat rules](../combat.js) · [Destruction records](../destruction.js) · [Settlement](../rules.js)
 
 - Cover valid hits, terminal packets, healing rescue and double strikes.
 - Exercise simultaneous defeats, revenge, self-destruction, suppression, surviving events, origin reservation and toll.
 
-**Reflection, absorption and status-only scrolls.** Run free immunity, full reflection, absorption, paid immunity, half reflection and half reduction in order. Support terminal reflected payloads, status-only scrolls and the documented per-hit responses. Route paid effects into the shared compulsory obligation handling. [combat.js](../combat.js) `resolveCombat` · [combat.js](../combat.js) `applyDamage` · [equipment.js](../equipment.js)
+**Reflection, absorption and status-only scrolls.** The per-strike resolver applies the first matching tier in the GDD response order. The confirmed paid-tier ruling selects Ferryman at 2 C per prevented point when Paid Shield also qualifies. Terminal reflected damage consumes T then B at the same strike checkpoint and shares the established destruction ledger. Sleep Scroll connects independently of numerical damage. Scatter Scroll waits for Increment 12's movement continuation. [Defensive response rules](RULES_OVERRIDES.md#defensive-responses) · [Shared obligations](../obligations.js)
 
 - Test odd splits, reflected numeric/status payloads, two mirrors, scroll immunity and paid versus free immunity.
 - Verify no recursive hit, reflection or recoil events and correct settlement on simultaneous death.
 
-**Cross-phase status triggers and suppression.** Implement full paralysis, confusion, effect-free combat, automatic one-use protections, armed end effects and status-specific exclusions. Keep slot replacement independent of phase ordering and preserve structural permissions and terrain/adjacency where specified. [movement-status.js](../movement-status.js) · [rules.js](../rules.js) `enterPhase` · [combat.js](../combat.js) `prepareCombat` · [combat.js](../combat.js) `resolveCombat`
+**Cross-phase status triggers and suppression.** Implement Paralysis, Confusion application, effect-free combat, automatic one-use protections, armed end effects and status-specific exclusions. Reuse the terminal Confusion recoil and its self-destruction attribution already verified in B2. Keep slot replacement independent of phase ordering and preserve structural permissions and terrain/adjacency where specified. [Movement statuses](../movement-status.js) · [Phase rules](../rules.js) · [Combat](../combat.js)
 
 - Check immune entry/structural effects and spell/ability protections.
 - Test effect-free combat and new forms, Poison before regeneration, arming and per-hit recoil.
@@ -773,7 +773,7 @@ The initial projection below includes Mender, Goblin Chief and Watch Stone, whic
 
 ### Increment 8 — Complete bounded combat follow-ups
 
-The original appendix listed 23 candidates. Centaur Archer shipped in Increment 4 and Timed Bounty still requires full combat attribution. The 21 remaining planned cards and four additional releases form the actual Increment 8 roster. [Actual roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33g-activation) · [Deferred dependencies](INCREMENT_8_COMPLETION.md#remaining-catalog)
+The original appendix listed 23 candidates. Centaur Archer shipped in Increment 4 and Timed Bounty shipped in B2. The 21 remaining planned cards and four additional releases form the actual Increment 8 roster. [Actual roster](CARD_IMPLEMENTATION_STATUS.md#prompt-33g-activation) · [Deferred dependencies](INCREMENT_8_COMPLETION.md#remaining-catalog)
 
 | ID | Card | Tier | Kind |
 | --- | --- | --- | --- |

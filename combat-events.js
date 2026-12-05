@@ -51,9 +51,13 @@ export function createAttackAccounting() {
   const totals = Object.fromEntries(combatRoles.map(role => [role, {
     attempted: 0, prevented: 0, overkill: 0, dealt: 0, outgoing: damageTotals(), received: damageTotals(),
   }]));
-  function damage({ source, target, type, actual }) {
+  function damage({ source, target, type, attackType, actual }) {
     totals[source].outgoing[type] += actual;
-    totals[target].received[type] += actual;
+    const recipient = totals[target];
+    recipient.received[type] += actual;
+    if (type === 'reflection' && attackType === 'scroll' && actual > 0) {
+      recipient.scrollReflectionReceived = (recipient.scrollReflectionReceived ?? 0) + actual;
+    }
   }
   return {
     totals, damage,

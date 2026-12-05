@@ -125,7 +125,7 @@ test('Grave Lily and Soul Eater read one setup count, and Ash Tribute resets the
   settleCombat(s, afterReset, fight, HAND_LIMIT, noRng);
   const last = s.destructionHistory.at(-1);
   assert.equal(last.instance, lily.instance);
-  assert.deepEqual(last.source, { kind: 'combat-preparation' });
+  assert.deepEqual(last.source, { kind: 'combat-preparation', actor: RIVAL, cardId: 'card_106', instanceId: lily.instance.instanceId });
   assert.equal(s.destructionCount, 1);
 });
 

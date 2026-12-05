@@ -11,12 +11,13 @@ const { check, assert, equal, finish, fail } = createCheckReport();
 const copy = cardId => expandRecipe({ [cardId]: 1 })[0];
 
 function run(cardsById, markup) {
-  function battle({ invaderId, defenderId, defenderStats, defenderStatus, terrain, level,
-    invaderItem, defenderItem, invaderDraw, watch, roll = 0 }, test) {
+  function battle({ invaderId, defenderId, defenderStats, defenderStatus, defenderPlayerStatus, defenderCrystals = 200,
+    terrain, level, invaderItem, defenderItem, invaderDraw, watch, roll = 0 }, test) {
     const state = createInitialState();
     const tile = state.territories[1];
     const defender = cardsById[defenderId];
     const { player, rival } = state.participants;
+    rival.crystals = defenderCrystals;
     Object.assign(tile, { owner: 'rival', element: terrain ?? tile.element, level: level ?? 1, creature: {
       instance: copy(defenderId), attack: defender.attack, health: defender.health, maxHealth: defender.maxHealth, ...defenderStats,
     } });
@@ -33,6 +34,7 @@ function run(cardsById, markup) {
     if (equipment.defender) rival.hand.push(equipment.defender);
     chooseTurnOrder(state, () => 0);
     if (defenderStatus) tile.status = makeStatus(...defenderStatus, 1, 'player', state);
+    if (defenderPlayerStatus) rival.status = makeStatus(...defenderPlayerStatus, 'rival', 'player', state);
     assert(passSpell(state, 'player').ok && commitRoll(state, 'player', () => 0).ok && stepMovement(state).ok, 'land on the defender');
 
     const dialog = document.importNode(markup.getElementById('combat-dialog'), true);
@@ -299,6 +301,147 @@ function run(cardsById, markup) {
       equal(h.state.destructionHistory[0].previousStats.health, 50, 'the defender had full persistent Health at destruction');
       assert(record.events.every(event => event.type !== 'landing_toll') && h.tile.owner === 'player',
         'anti-regeneration is part of the resolved capture');
+    });
+  });
+
+  check('Floating Mirror shows terminal numerical reflection before confirmed destruction', () => {
+    battle({ invaderId: 'card_16', invaderItem: 'card_297', defenderId: 'card_32' }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      const reflection = h.shown.findIndex(frame => /Floating Mirror.*reflected.*50.*scroll damage/i.test(frame));
+      const confirmed = h.shown.findIndex(frame => frame.includes('Destruction Confirmed'));
+      assert(reflection >= 0 && confirmed > reflection, 'the reflected packet plays before confirmed destruction');
+      assert(h.shown[reflection].includes('zero Health') && h.shown[confirmed].includes('Floating Mirror'),
+        'the frames distinguish provisional zero Health from the attributed destruction');
+      equal(h.state.destructionHistory.map(death => death.cardId), ['card_16'], 'only the original attacker is destroyed');
+      equal([h.tile.owner, h.tile.creature.health], ['rival', 30], 'reflection preserves the original defender');
+      const snapshot = JSON.stringify(h.state);
+      h.button('Replay presentation').click();
+      h.drainFrames();
+      equal([h.state.battleHistory[0], JSON.stringify(h.state)], [record, snapshot], 'replaying terminal damage preserves the committed checkpoint');
+    });
+  });
+
+  check('Floating Mirror reflects a Sleep Scroll payload back to its user', () => {
+    battle({ invaderId: 'card_32', defenderId: 'card_16', defenderItem: 'card_307' }, h => {
+      h.resolve(h.prepare());
+      h.drainFrames();
+      const transcript = h.text('.combat-transcript');
+      assert(/status.only scroll/i.test(transcript) && transcript.includes(`reflected Sleep back to ${cardsById.card_16.name}`),
+        'the transcript identifies a reflected status-only payload and its actual target');
+      equal([h.tile.status?.id, h.tile.creature.health, h.state.destructionHistory.length], ['sleep', 40, 0],
+        'Sleep persists on its original user without Health injury or destruction');
+      equal(h.cues.filter(cue => cue === 'combat_scroll'), ['combat_scroll'], 'the reflected status sounds as one scroll strike');
+    });
+  });
+
+  check('Scroll immunity takes priority over a second source of scroll reflection', () => {
+    battle({ invaderId: 'card_16', invaderItem: 'card_307', defenderId: 'card_220', defenderItem: 'card_32',
+      defenderStats: { attack: 0, health: 60, maxHealth: 60 } }, h => {
+      h.resolve(h.prepare());
+      h.drainFrames();
+      const transcript = h.text('.combat-transcript');
+      assert(/immune|immunity|blocked/i.test(transcript), 'the view reports the winning immunity response');
+      assert(!/reflected Sleep|applied Sleep/i.test(transcript) && !h.tile.status, 'the blocked payload creates no Sleep');
+    });
+  });
+
+  check('Mirror Ward and Mirror Pendant do not add a second physical reflection', () => {
+    battle({ invaderId: 'card_18', defenderId: 'card_16', defenderItem: 'card_265',
+      defenderStatus: ['mirror-ward', 'card_432'] }, h => {
+      h.resolve(h.prepare());
+      h.drainFrames();
+      const transcript = h.text('.combat-transcript');
+      equal([...transcript.matchAll(/reflected 20 physical damage/gi)].length, 1, 'the duplicated response appears once');
+      equal([h.state.destructionHistory.length, h.tile.creature.health], [1, 40], 'only the terminal packet injures a target');
+    });
+  });
+
+  check('Thorn Shield shows both recipients of an odd split', () => {
+    battle({ invaderId: 'card_16', invaderItem: 'card_312', defenderId: 'card_16',
+      defenderStats: { attack: 21, health: 80, maxHealth: 80 } }, h => {
+      h.resolve(h.prepare());
+      h.drainFrames();
+      const transcript = h.text('.combat-transcript');
+      assert(/Thorn Shield.*reflected 10 physical damage.*leaving 11/i.test(transcript),
+        'the view shows floor damage returned and the remaining original attack');
+      equal(h.tile.creature.health, 30, 'the defending attacker takes the terminal share in addition to the preceding ordinary strike');
+    });
+  });
+
+  check('Absorption heals persistent injury and shows temporary excess ahead of paid protection', () => {
+    battle({ invaderId: 'card_96', defenderId: 'card_97', defenderStatus: ['paid-shield', 'card_450'],
+      defenderStats: { attack: 0, health: 40 }, terrain: 'Fire' }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      assert(h.text('.combat-transcript').includes('Flame Newt converted 30 damage into Health.'), 'the response explains the conversion');
+      equal(record.events.find(event => event.type === 'strike').health.defender.temporaryBonusHealth, 20,
+        'the strike frame records the excess as temporary bonus Health');
+      equal([h.tile.creature.health, record.events.some(event => event.type === 'combat_obligation')], [50, false],
+        'persistent Health recovers to its maximum and the superseded response creates no debt');
+    });
+  });
+
+  check('Ferryman freezes both consecutive payments with Paid Shield present before manual dismissal', () => {
+    battle({ invaderId: 'card_232', defenderId: 'card_115', defenderStatus: ['paid-shield', 'card_450'],
+      defenderStats: { attack: 0 }, defenderCrystals: 0 }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      const transcript = h.text('.combat-transcript');
+      equal([...transcript.matchAll(/Ferryman prevented all 10 damage and incurred a 20 C obligation/gi)].length, 2,
+        'each attempt shows the winning lower rate and its frozen cost');
+      const obligations = record.events.filter(event => event.type === 'combat_obligation');
+      equal(obligations.map(event => event.obligation.amount), [20, 20], 'the committed record shows both exact obligations');
+      equal([h.tile.owner, h.tile.creature.health], ['rival', 30], 'inability to pay does not compromise Ferryman’s protection');
+      const next = h.button('Continue');
+      assert(h.dialog.open && h.state.combatResult?.record === record && Boolean(next), 'paid protection waits for manual acknowledgement');
+      const bounds = next.getBoundingClientRect();
+      assert(bounds.left >= 0 && bounds.right <= window.innerWidth && bounds.bottom <= window.innerHeight,
+        'the Continue control fits the viewport');
+      next.click();
+      equal([h.state.combatResult, h.state.battleHistory.length], [null, 1], 'manual acknowledgment does not repeat the battle');
+    });
+  });
+
+  check('Free physical immunity still blocks a hit without a paid shield charge', () => {
+    battle({ invaderId: 'card_96', defenderId: 'card_16', defenderItem: 'card_273',
+      defenderStatus: ['paid-shield', 'card_450'], defenderStats: { attack: 0 } }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      assert(/immune|immunity|blocked/i.test(h.text('.combat-transcript')), 'the transcript identifies the successful free block');
+      equal([h.tile.creature.health, record.events.some(event => event.type === 'combat_obligation')], [40, false],
+        'the free block preserves Health and creates no paid obligation');
+    });
+  });
+
+  check('Half damage reduction appears in the transcript with the committed Health loss', () => {
+    battle({ invaderId: 'card_16', invaderItem: 'card_321', defenderId: 'card_16',
+      defenderStats: { attack: 21, health: 80, maxHealth: 80 } }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      assert(h.text('.combat-transcript').includes('Physical damage reduction: floor(21 ÷ 2) = 10.'),
+        'the view shows the rounded damage after reduction');
+      const strike = record.events.find(event => event.type === 'strike' && event.role === 'defender');
+      equal(strike.health.invader.exposedBaseHealth, 30, 'the recorded counterattack removes ten Health');
+    });
+  });
+
+  check('Bounty appears after a confirmed reflection death and does not pay again on replay', () => {
+    battle({ invaderId: 'card_18', defenderId: 'card_16', defenderStatus: ['mirror-ward', 'card_432'],
+      defenderPlayerStatus: ['bounty', 'card_394'] }, h => {
+      const record = h.resolve(h.prepare());
+      h.drainFrames();
+      const confirmed = h.shown.findIndex(frame => frame.includes('Destruction Confirmed'));
+      const bounty = h.shown.findIndex(frame => frame.includes('Bounty awarded 200 C to Rival'));
+      assert(confirmed >= 0 && bounty > confirmed, 'the award plays after the attributed opponent death');
+      const baseWallet = 200;
+      const toll = record.events.find(event => event.type === 'landing_toll')?.paid ?? 0;
+      const rival = h.state.participants.rival;
+      equal(rival.crystals, baseWallet + 200 + toll, 'the owner receives the award exactly once');
+      h.button('Replay presentation').click();
+      h.drainFrames();
+      equal([rival.crystals, h.state.battleHistory.length], [baseWallet + 200 + toll, 1],
+        'presentation replay neither pays nor records a new battle');
     });
   });
 }
