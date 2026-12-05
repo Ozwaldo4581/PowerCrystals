@@ -1,20 +1,25 @@
-import { ABILITY, hasAbility, opponentAffinities, opponentStat, wearerAffinities } from './combat-abilities.js';
+import { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, opponentAffinities, opponentStat, wearerAffinities } from './combat-abilities.js';
+import { equipmentStatModifiers } from './combat-stat-abilities.js';
 
 // Only items whose entire printed effect is supported are eligible.
 const elementalShield = affinity => Object.freeze([opponentAffinities(affinity), wearerAffinities(affinity)]);
 
 const EQUIPMENT_BONUSES = {
+  card_250: { attack: 20, terrainBypass: opponentAffinities('Fire', 'Water') },
   card_254: { attack: 40 },
+  card_255: { attack: 20, terrainBypass: opponentAffinities('Air', 'Earth') },
   card_259: { physicalImmunity: Object.freeze([opponentStat('permanentAttack', 'atMost', 30)]) },
   card_260: { attack: 30, health: 30 },
   card_261: { health: 30 },
   card_262: { attack: 50 },
   card_266: { attack: 30, health: 20 },
+  card_269: { initiative: INITIATIVE.LAST },
   card_271: { attack: 30, firstStrike: true },
   card_272: { physicalImmunity: elementalShield('Earth') },
   card_273: { physicalImmunity: elementalShield('Fire') },
   card_274: { scrollAttack: 30, scrollCriticalAffinities: Object.freeze(['Water', 'Air']) },
   card_277: { scrollAttack: 30, scrollCriticalAffinities: Object.freeze(['Fire', 'Earth']) },
+  card_278: { physicalImmunityAll: true },
   card_280: { attack: 20, health: 20 },
   card_284: { physicalImmunity: Object.freeze([opponentStat('permanentAttack', 'atLeast', 40)]) },
   card_286: { health: 20 },
@@ -24,12 +29,15 @@ const EQUIPMENT_BONUSES = {
   card_291: { health: 20, physicalImmunity: Object.freeze([opponentAffinities('Fire', 'Earth')]) },
   card_292: { attack: 20, physicalCritical: wearerAffinities('Fire', 'Earth') },
   card_294: { attack: 30, health: 10 },
+  card_296: { affinityOverride: 'Neutral' },
   card_297: { scrollAttack: 50 },
   card_299: { health: 50 },
   card_304: { health: 40 },
   card_308: { attack: 10, health: 10, firstStrike: true },
+  card_309: { scrollImmunity: true, bypassImmunity: true },
   card_315: { health: 20, physicalImmunity: Object.freeze([opponentAffinities('Water', 'Air')]) },
   card_316: { attack: 20, physicalCritical: wearerAffinities('Water', 'Air') },
+  card_320: { attacksTwice: true },
   card_321: { physicalReduction: true },
   card_322: { attack: 40, health: 10 },
   card_324: { attack: 30, physicalCritical: opponentStat('permanentMaxHealth', 'atLeast', 40) },
@@ -38,7 +46,11 @@ const EQUIPMENT_BONUSES = {
 };
 
 for (const bonuses of Object.values(EQUIPMENT_BONUSES)) Object.freeze(bonuses);
-export const equipmentBonuses = cardId => Object.hasOwn(EQUIPMENT_BONUSES, cardId) ? EQUIPMENT_BONUSES[cardId] : null;
+export function equipmentBonuses(cardId) {
+  const bonuses = Object.hasOwn(EQUIPMENT_BONUSES, cardId) ? EQUIPMENT_BONUSES[cardId] : null;
+  const statModifiers = equipmentStatModifiers(cardId);
+  return statModifiers ? { ...bonuses, statModifiers } : bonuses;
+}
 
 // Shared by authoritative commitments, the private picker, and public-information AI.
 export function checkEquipment(participant, creatureId, instanceId, cardsById) {
@@ -46,15 +58,18 @@ export function checkEquipment(participant, creatureId, instanceId, cardsById) {
   const instance = participant.hand.find(copy => copy.instanceId === instanceId);
   if (!instance) return { ok: false, reason: 'Choose a card from your own hand.' };
   const card = cardsById[instance.cardId];
-  const assist = card?.kind === 'creature';
-  if (assist && !hasAbility(creatureId, ABILITY.CREATURE_ASSIST)) {
+  const supportingCreature = card?.kind === 'creature';
+  const transfer = supportingCreature && getCreatureAbility(card.id, ABILITY.EQUIPMENT_CREATURE);
+  if (supportingCreature && !transfer && !hasAbility(creatureId, ABILITY.CREATURE_ASSIST)) {
     return { ok: false, reason: 'Wrong card type: this combatant does not have Creature assist.' };
   }
-  if (!assist && card?.kind !== 'item') return { ok: false, reason: 'Wrong card type: choose an equipment item or a legal Creature assist.' };
-  // Supports are never deployed: use only printed stats and cost, not abilities or deployment rules.
-  const bonuses = assist ? { assist: true, attack: card.attack, health: card.maxHealth } : equipmentBonuses(card.id);
+  if (!supportingCreature && card?.kind !== 'item') return { ok: false, reason: 'Wrong card type: choose equipment or a legal Creature assist.' };
+  // Both types of support use printed stats and bypass deployment requirements.
+  const bonuses = supportingCreature ? {
+    attack: card.attack, health: card.maxHealth, ...(transfer ? { equipmentCreature: true, ...transfer } : { assist: true }),
+  } : equipmentBonuses(card.id);
   if (!bonuses) return { ok: false, reason: 'This equipment is unavailable in this version of the game.' };
-  const forbidden = !assist && cardsById[creatureId]?.forbiddenEquipment.includes(card.itemType);
+  const forbidden = !supportingCreature && cardsById[creatureId]?.forbiddenEquipment.includes(card.itemType);
   const reasons = [];
   if (forbidden) reasons.push(`Forbidden equipment category: ${card.itemType}.`);
   if (participant.crystals < card.costCrystals) reasons.push(`Insufficient crystals: requires ${card.costCrystals} C; you have ${participant.crystals} C.`);

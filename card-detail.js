@@ -1,5 +1,6 @@
 import { movementRule } from './movement-status.js';
 import { spellEffect, spellTargetLabel } from './spell-effects.js';
+import { affinityLabel } from './affinities.js';
 
 export const KIND_LABEL = { creature: 'Creature', item: 'Item', spell: 'Spell' };
 
@@ -16,7 +17,7 @@ export function renderCardDetail(detail, card, contextFields = []) {
     ['Cost', `${card.costCrystals} crystals`], ...contextFields,
   ];
   if (card.kind === 'creature') {
-    fields.push(['Element', card.element], ['Attack', card.attack], ['Health', card.health], ['Max Health', card.maxHealth],
+    fields.push(['Element', affinityLabel(card)], ['Attack', card.attack], ['Health', card.health], ['Max Health', card.maxHealth],
       ['Forbidden terrains', card.forbiddenTerrains.join(', ') || 'None'],
       ['Forbidden equipment', card.forbiddenEquipment.join(', ') || 'None']);
     const { ownedTerrains, discardCount } = card.summonRequirements ?? {};
@@ -39,7 +40,7 @@ export function renderHandCardDetail(detail, card, owner, slot) {
   const right = [['Kind', KIND_LABEL[card.kind]], ['Rarity', card.rarity]];
   if (card.kind === 'creature') {
     left.push(['Attack', card.attack], ['Health', card.health], ['Max Health', card.maxHealth]);
-    right.unshift(['Element', card.element]);
+    right.unshift(['Element', affinityLabel(card)]);
     right.push(['Forbidden terrains', card.forbiddenTerrains.join(', ') || 'None'],
       ['Forbidden equipment', card.forbiddenEquipment.join(', ') || 'None']);
     const { ownedTerrains, discardCount } = card.summonRequirements ?? {};

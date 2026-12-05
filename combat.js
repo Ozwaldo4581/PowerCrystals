@@ -1,11 +1,14 @@
 import { CONFIG, MAP, nextSpaceId } from './config.js';
-import { CHAIN_ELEMENTS, territoryOwner } from './economy.js';
+import { territoryOwner } from './economy.js';
+import { affinitiesOf, hasAffinity, hasTerrainAffinity, isOrdinaryElement } from './affinities.js';
 import { expandRecipe } from './opening-deal.js';
-import { ABILITY, getCreatureAbility, hasAbility, matchingCombatPredicate, combatMatchText } from './combat-abilities.js';
+import { captureCombatSetup, prepareCombatants, healCombatHealth, restoreCombatHealth, survivingHealth } from './combat-preparation.js';
+import { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, matchingCombatPredicate, combatMatchText,
+  combatAttackCount, combatScroll } from './combat-abilities.js';
 
-export { ABILITY, getCreatureAbility, hasAbility };
+export { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, survivingHealth };
+export { combatSetupOutcomes, sampleCombatSetup } from './combat-preparation.js';
 export const LIVING_FLAME_ACTIVATION_COST = 30;
-export const INITIATIVE = Object.freeze({ LAST: -1, ORDINARY: 0, FIRST: 1 });
 
 export function creatureNeighbors(spaceId) {
   return [nextSpaceId(spaceId), (spaceId + MAP.spaces.length - 1) % MAP.spaces.length];
@@ -16,9 +19,10 @@ const adjacency = (state, spaceId, controller) =>
 
 function describeFighter(controller, creature, definition, adjacencyAttack, terrainBonusHealth) {
   const { instance, attack, health, maxHealth } = creature;
+  const affinities = Object.freeze(affinitiesOf(definition ?? { element: 'Neutral' }).slice());
   return Object.freeze({
     controller, cardId: instance.cardId, cardName: definition?.name ?? instance.cardId, instanceId: instance.instanceId, instance,
-    affinity: definition?.element ?? 'Neutral', permanentAttack: attack, permanentCurrentHealth: health,
+    affinities, affinity: affinities.join(' + '), permanentAttack: attack, permanentCurrentHealth: health,
     permanentMaxHealth: maxHealth, adjacencyAttack, terrainBonusHealth,
   });
 }
@@ -36,51 +40,42 @@ export function describeMovementCombat(state, originId, spaceId, actor, creature
     actor, creature, cardsById[creature.instance.cardId], cardsById);
 }
 
+/** Terrain Health is determined from the entering defender, before any temporary form. */
+export function defenderTerrainHealth(definition, terrain, level) {
+  const adapts = isOrdinaryElement(terrain) && hasAbility(definition?.id, ABILITY.TERRAIN_COMPATIBILITY);
+  return hasTerrainAffinity(definition, terrain) || adapts ? level * 10 : 0;
+}
+
 // Public, equipment-free matchup. For movement, the supplied board already has a vacant origin.
 function describeCombat(state, context, actor, creature, definition, cardsById) {
   const { spaceId } = context;
   const tile = state.territories[spaceId];
   const defender = tile.creature;
   const def = cardsById?.[defender.instance.cardId];
-  const terrainHealth = CHAIN_ELEMENTS.includes(tile.element) && def?.element === tile.element ? tile.level * 10 : 0;
+  const terrainHealth = defenderTerrainHealth(def, tile.element, tile.level);
   return Object.freeze({
-    ...context, level: tile.level, terrain: tile.element,
+    ...context, level: tile.level, terrain: tile.element, setupSnapshot: captureCombatSetup(state, cardsById),
     invader: describeFighter(actor, creature, definition, adjacency(state, spaceId, actor), 0),
     defender: describeFighter(tile.owner, defender, def, adjacency(state, spaceId, tile.owner), terrainHealth),
   });
 }
 
 // Pure preparation for revealed equipment or hypothetical AI outcomes.
-export function prepareCombat(battle, { invader = null, defender = null } = {}) {
-  function combatant(role, equipment) {
-    const fighter = battle[role];
-    const intrinsicAttack = role === 'invader' ? (getCreatureAbility(fighter.cardId, ABILITY.INVASION_ATTACK) ?? 0) : 0;
-    const intrinsicFirstStrike = hasAbility(fighter.cardId, ABILITY.FIRST_STRIKE);
-    const equipmentAttack = equipment?.attack ?? 0;
-    const combatAttack = Math.max(0, fighter.permanentAttack + intrinsicAttack + equipmentAttack + fighter.adjacencyAttack);
-    const temporaryBonusHealth = equipment?.health ?? 0;
-    const exposedBaseHealth = fighter.permanentCurrentHealth;
-    const initiative = intrinsicFirstStrike || equipment?.firstStrike ? INITIATIVE.FIRST : INITIATIVE.ORDINARY;
-    return {
-      ...fighter, equipment, intrinsicAttack, intrinsicFirstStrike, equipmentAttack, combatAttack,
-      temporaryBonusHealth, exposedBaseHealth, initiative,
-      alive: exposedBaseHealth + temporaryBonusHealth + fighter.terrainBonusHealth > 0,
-    };
-  }
-  return { ...battle, invader: combatant('invader', invader), defender: combatant('defender', defender) };
+export function prepareCombat(battle, loadout = {}, { setupRolls } = {}) {
+  return prepareCombatants(battle, loadout, setupRolls);
 }
 
-function applyDamage(target, amount, scroll) {
+function applyDamage(target, amount, bypassesTerrain) {
   let remaining = Math.max(0, amount);
   const damage = { terrainBonusHealth: 0, temporaryBonusHealth: 0, exposedBaseHealth: 0 };
   for (const pool of Object.keys(damage)) {
-    if (scroll && pool === 'terrainBonusHealth') continue;
+    if (bypassesTerrain && pool === 'terrainBonusHealth') continue;
     const absorbed = Math.min(remaining, target[pool]);
     target[pool] -= absorbed;
     remaining -= absorbed;
     damage[pool] = absorbed;
   }
-  target.alive = target.exposedBaseHealth + target.temporaryBonusHealth + (scroll ? 0 : target.terrainBonusHealth) > 0;
+  target.alive = target.exposedBaseHealth + target.temporaryBonusHealth + (bypassesTerrain ? 0 : target.terrainBonusHealth) > 0;
   return damage;
 }
 
@@ -89,59 +84,89 @@ export const applyPhysicalDamage = (target, amount) => applyDamage(target, amoun
 const roles = ['invader', 'defender'];
 const healthSnapshot = fighter => Object.freeze({
   exposedBaseHealth: fighter.exposedBaseHealth,
+  suppressedBaseHealth: fighter.suppressedBaseHealth ?? 0,
   temporaryBonusHealth: fighter.temporaryBonusHealth,
   terrainBonusHealth: fighter.terrainBonusHealth,
   alive: fighter.alive,
 });
 const healthFrame = fighters => Object.freeze(Object.fromEntries(roles.map(role => [role, healthSnapshot(fighters[role])])));
 
+function physicalTerrainBypass(attacker, target) {
+  const intrinsic = getCreatureAbility(attacker.cardId, ABILITY.TERRAIN_BYPASS);
+  const equipment = attacker.equipment?.terrainBypass;
+  return intrinsic === true || equipment === true || Boolean(matchingCombatPredicate([intrinsic, equipment], attacker, target));
+}
+
+function immunityMatchFor(attacker, target, scroll, terrainBypass) {
+  if (scroll) return target.equipment?.scrollImmunity ? 'vs scroll attacks' : null;
+  if (terrainBypass && (hasAbility(target.cardId, ABILITY.BYPASS_IMMUNITY) || target.equipment?.bypassImmunity)) {
+    return 'vs terrain bypass';
+  }
+  const match = matchingCombatPredicate([
+    getCreatureAbility(target.cardId, ABILITY.PHYSICAL_IMMUNITY), ...(target.equipment?.physicalImmunity ?? []),
+  ], target, attacker);
+  if (match) return combatMatchText(match, target, attacker);
+  return target.equipment?.physicalImmunityAll ? 'vs all physical attacks' : null;
+}
+
+function resolveStrike(fighters, role, attempt, attackCount) {
+  const other = role === 'invader' ? 'defender' : 'invader';
+  const attacker = fighters[role], target = fighters[other];
+  const scroll = combatScroll(attacker);
+  const scrollAttack = scroll?.attack ?? null;
+  const scrollAffinities = attacker.equipment?.scrollCriticalAffinities;
+  const matchingScrollAffinity = scrollAffinities?.find(element => hasAffinity(target, element));
+  const scrollCriticalHit = Boolean(scroll && (hasAbility(attacker.cardId, ABILITY.SCROLL_CRITICAL) || matchingScrollAffinity));
+  const critical = scroll ? null : matchingCombatPredicate([
+    getCreatureAbility(attacker.cardId, ABILITY.CRITICAL_HIT), attacker.equipment?.physicalCritical,
+  ], attacker, target);
+  const criticalHit = Boolean(critical);
+  const attack = attacker.combatAttack;
+  const terrainBypass = !scroll && physicalTerrainBypass(attacker, target);
+  const outgoing = Math.floor((scrollAttack ?? attack) * (criticalHit || scrollCriticalHit ? 1.5 : 1));
+  const immunityMatch = immunityMatchFor(attacker, target, scroll, terrainBypass);
+  const immunity = Boolean(immunityMatch);
+  const absorption = getCreatureAbility(target.cardId, ABILITY.ABSORPTION);
+  const absorbs = !scroll && !immunity && Boolean(matchingCombatPredicate([absorption], target, attacker));
+  const absorbed = absorbs ? outgoing : 0;
+  const reduction = !scroll && !immunity && !absorbs &&
+    (hasAbility(target.cardId, ABILITY.PHYSICAL_REDUCTION) || Boolean(target.equipment?.physicalReduction));
+  if (absorbed > 0) healCombatHealth(target, absorbed);
+  const receivedDamage = immunity || absorbs ? 0 : reduction ? Math.floor(outgoing / 2) : outgoing;
+  const damage = applyDamage(target, receivedDamage, Boolean(scroll) || terrainBypass);
+  const dealt = Object.values(damage).reduce((sum, value) => sum + value, 0);
+  return Object.freeze({ role, target: other, attempt, attackCount, attack, criticalHit,
+    criticalMatch: critical ? combatMatchText(critical, attacker, target) : null,
+    scrollAttack, scrollCriticalHit, scrollCriticalAffinity: matchingScrollAffinity ?? null,
+    scrollSource: scroll?.source ?? null, terrainBypass, damageType: scroll ? 'scroll' : 'physical',
+    physicalDamage: scroll ? null : outgoing, outgoing, immunity, immunityMatch, absorbed,
+    reduction, receivedDamage, overkill: receivedDamage - dealt, dealt, damage: Object.freeze(damage),
+    defeated: !target.alive, health: healthFrame(fighters) });
+}
+
 export function resolveCombat(encounter) {
   const fighters = { invader: { ...encounter.invader }, defender: { ...encounter.defender } };
   const attackOrder = Object.freeze(fighters.defender.initiative > fighters.invader.initiative ? ['defender', 'invader'] : ['invader', 'defender']);
   const strikes = [];
   for (const role of attackOrder) {
-    const other = role === 'invader' ? 'defender' : 'invader';
-    const attacker = fighters[role], target = fighters[other];
-    if (!attacker.alive || !target.alive) break;
-    const scrollAttack = attacker.equipment?.scrollAttack ?? null;
-    const scroll = scrollAttack !== null;
-    const scrollCriticalHit = scroll && Boolean(attacker.equipment.scrollCriticalAffinities?.includes(target.affinity));
-    const critical = scroll ? null : matchingCombatPredicate([
-      getCreatureAbility(attacker.cardId, ABILITY.CRITICAL_HIT), attacker.equipment?.physicalCritical,
-    ], attacker, target);
-    const criticalHit = Boolean(critical);
-    const attack = attacker.combatAttack;
-    const outgoing = Math.floor((scroll ? scrollAttack : attack) * (criticalHit || scrollCriticalHit ? 1.5 : 1));
-    const immune = scroll ? null : matchingCombatPredicate([
-      getCreatureAbility(target.cardId, ABILITY.PHYSICAL_IMMUNITY), ...(target.equipment?.physicalImmunity ?? []),
-    ], target, attacker);
-    const immunity = Boolean(immune);
-    const reduction = !scroll && !immunity &&
-      (hasAbility(target.cardId, ABILITY.PHYSICAL_REDUCTION) || Boolean(target.equipment?.physicalReduction));
-    const receivedDamage = immunity ? 0 : reduction ? Math.floor(outgoing / 2) : outgoing;
-    const damage = applyDamage(target, receivedDamage, scroll);
-    const dealt = Object.values(damage).reduce((sum, value) => sum + value, 0);
-    strikes.push(Object.freeze({ role, target: other, attack, criticalHit,
-      criticalMatch: critical ? combatMatchText(critical, attacker, target) : null, scrollAttack, scrollCriticalHit,
-      damageType: scroll ? 'scroll' : 'physical', physicalDamage: scroll ? null : outgoing,
-      outgoing, immunity, immunityMatch: immune ? combatMatchText(immune, target, attacker) : null,
-      reduction, receivedDamage, overkill: receivedDamage - dealt, dealt, damage: Object.freeze(damage),
-      defeated: !target.alive, health: healthFrame(fighters) }));
+    const attacker = fighters[role];
+    const target = fighters[role === 'invader' ? 'defender' : 'invader'];
+    const attackCount = attacker.attackCount ?? combatAttackCount(attacker.cardId, attacker.equipment);
+    for (let attempt = 1; attempt <= attackCount && attacker.alive && target.alive; attempt++) {
+      strikes.push(resolveStrike(fighters, role, attempt, attackCount));
+    }
   }
   const regeneration = [];
   for (const role of roles) {
     const fighter = fighters[role];
     const regenerates = getCreatureAbility(fighter.cardId, ABILITY.REGENERATES);
     if (!fighter.alive || !regenerates || (regenerates.exceptTerrain && regenerates.exceptTerrain === encounter.terrain)) continue;
-    const from = fighter.exposedBaseHealth, to = fighter.permanentMaxHealth;
+    const { from, to } = restoreCombatHealth(fighter);
     if (from >= to) continue;
-    fighter.exposedBaseHealth = to;
     regeneration.push(Object.freeze({ role, from, to, health: healthFrame(fighters) }));
   }
   return { ...fighters, attackOrder, strikes, regeneration };
 }
-
-export const survivingHealth = fighter => Math.min(fighter.permanentMaxHealth, fighter.exposedBaseHealth);
 
 // The live log and replay describe resolved values, never recalculate outcomes.
 export function combatEffectText(event, fighters, includePools = false) {
@@ -150,16 +175,21 @@ export function combatEffectText(event, fighters, includePools = false) {
     return `${actor.cardName} regenerated after the strikes: ${event.from} → ${event.to} persistent Health.`;
   }
   const target = fighters[event.target];
-  const { damageType, attack, criticalHit, criticalMatch, scrollCriticalHit, scrollAttack, outgoing, immunity, immunityMatch,
-    reduction, receivedDamage, dealt, overkill, damage, defeated } = event;
+  const { damageType, attack, criticalHit, criticalMatch, scrollCriticalHit, scrollCriticalAffinity, scrollAttack, outgoing,
+    immunity, immunityMatch, terrainBypass, absorbed, reduction, receivedDamage, dealt, overkill, damage, defeated,
+    attempt, attackCount } = event;
   const scroll = damageType === 'scroll';
-  const formula = scroll ? (scrollCriticalHit ? `Scroll Critical Hit vs ${target.affinity}: ${scrollAttack} × 1.5 = ${outgoing}` : `base ${scrollAttack}`) :
+  const scrollCriticalMatch = scrollCriticalAffinity ? ` vs ${scrollCriticalAffinity}` : '';
+  const formula = scroll ? (scrollCriticalHit ? `Scroll Critical Hit${scrollCriticalMatch}: ${scrollAttack} × 1.5 = ${outgoing}` : `base ${scrollAttack}`) :
     (criticalHit ? `Critical Hit ${criticalMatch}: ATK ${attack} × 1.5, rounded down to ${outgoing}` : `ATK ${attack}`);
-  const response = immunity ? ` Physical immunity ${immunityMatch}: ${outgoing} → 0.` :
+  const response = immunity ? ` ${scroll ? 'Scroll' : 'Physical'} immunity ${immunityMatch}: ${outgoing} → 0.` :
+    absorbed > 0 ? ` ${target.cardName} converted ${absorbed} damage into Health.` :
     reduction ? ` Physical damage reduction: floor(${outgoing} ÷ 2) = ${receivedDamage}.` : '';
-  const pools = includePools ? ` ${scroll ? 'Terrain bypassed' : `${damage.terrainBonusHealth} absorbed by terrain`}, ` +
-    `${damage.temporaryBonusHealth} absorbed by equipment, ${damage.exposedBaseHealth} lost from persistent Health.` : '';
-  return `${actor.cardName} → ${target.cardName}: ${outgoing} ${damageType} damage (${formula}).${response} ` +
+  const pools = includePools ? ` ${scroll || terrainBypass ? 'Terrain bypassed' : `${damage.terrainBonusHealth} absorbed by terrain`}, ` +
+    `${damage.temporaryBonusHealth} absorbed by temporary Health, ${damage.exposedBaseHealth} lost from persistent Health.` : '';
+  const strike = !includePools && attackCount > 1 ? ` (strike ${attempt} of ${attackCount})` : '';
+  const bypass = !includePools && terrainBypass ? ' Terrain bypass.' : '';
+  return `${actor.cardName}${strike} → ${target.cardName}: ${outgoing} ${damageType} damage (${formula}).${response}${bypass} ` +
     `${dealt} Health removed.${overkill ? ` ${overkill} overkill.` : ''}${pools}${defeated ? ' Target defeated.' : ''}`;
 }
 
@@ -167,16 +197,17 @@ export function combatEffectText(event, fighters, includePools = false) {
 export function recordBattle(encounter, fight, settlement, tile, payment) {
   const fighters = Object.freeze(Object.fromEntries(roles.map(role => {
     const { instance, equipment, ...fighter } = encounter[role];
-    const item = equipment && Object.freeze({ cardId: equipment.instance.cardId, instanceId: equipment.instance.instanceId,
-      cost: equipment.cost, attack: equipment.attack, health: equipment.health, assist: Boolean(equipment.assist), firstStrike: Boolean(equipment.firstStrike),
-      scrollAttack: equipment.scrollAttack, scrollCriticalAffinities: equipment.scrollCriticalAffinities,
-      physicalCritical: equipment.physicalCritical, physicalImmunity: equipment.physicalImmunity,
-      physicalReduction: equipment.physicalReduction });
+    let item = null;
+    if (equipment) {
+      const { instance: equipped, ...effects } = equipment;
+      item = Object.freeze({ ...effects, cardId: equipped.cardId, instanceId: equipped.instanceId,
+        assist: Boolean(effects.assist), firstStrike: Boolean(effects.firstStrike) });
+    }
     return [role, Object.freeze({ ...fighter, equipment: item })];
   })));
   const health = healthFrame(encounter);
   const cleanup = Object.freeze(Object.fromEntries(roles.map(role => [role, Object.freeze({ alive: fight[role].alive,
-    exposedBaseHealth: fight[role].alive ? survivingHealth(fight[role]) : 0, temporaryBonusHealth: 0, terrainBonusHealth: 0 })])));
+    exposedBaseHealth: fight[role].alive ? survivingHealth(fight[role]) : 0, suppressedBaseHealth: 0, temporaryBonusHealth: 0, terrainBonusHealth: 0 })])));
   const occupant = tile.creature && Object.freeze({ cardId: tile.creature.instance.cardId, instanceId: tile.creature.instance.instanceId,
     health: tile.creature.health, maxHealth: tile.creature.maxHealth });
   const event = (type, data) => Object.freeze({ type, ...data });
@@ -189,6 +220,7 @@ export function recordBattle(encounter, fight, settlement, tile, payment) {
   if (payment.toll !== null) events.push(event('landing_toll', { health: cleanup, amount: payment.toll, ...payment.tollResolution }));
   return Object.freeze({ kind: encounter.kind, landingId: encounter.landing?.id ?? null, originId: encounter.originId ?? null,
     spaceId: encounter.spaceId, deploymentCost: encounter.cost, activationCost: encounter.activationCost ?? 0,
+    setupRandomness: encounter.setupRandomness, setupRolls: encounter.setupRolls, setupResolved: encounter.setupResolved,
     fighters, events: Object.freeze(events) });
 }
 

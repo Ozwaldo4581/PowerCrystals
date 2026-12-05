@@ -1,7 +1,14 @@
+import { affinityLabel, matchesAnyAffinity } from './affinities.js';
+
 export const ABILITY = Object.freeze({ DEFENSIVE: 'defensive', FIRST_STRIKE: 'first_strike',
   INVASION_ATTACK: 'invasion_attack', CRITICAL_HIT: 'critical_hit', PHYSICAL_IMMUNITY: 'physical_immunity',
   PHYSICAL_REDUCTION: 'physical_reduction', REGENERATES: 'regenerates', CREATURE_ASSIST: 'creature_assist',
-  ACTIVATED_MOVE: 'activated_move' });
+  ACTIVATED_MOVE: 'activated_move', LAST_STRIKE: 'last_strike', DEFENDING_FIRST_STRIKE: 'defending_first_strike',
+  ATTACKS_TWICE: 'attacks_twice', EQUIPMENT_CREATURE: 'equipment_creature', INTRINSIC_SCROLL: 'intrinsic_scroll',
+  SCROLL_CRITICAL: 'scroll_critical', TERRAIN_BYPASS: 'terrain_bypass', BYPASS_IMMUNITY: 'bypass_immunity',
+  ABSORPTION: 'absorption', TERRAIN_COMPATIBILITY: 'terrain_compatibility' });
+
+export const INITIATIVE = Object.freeze({ LAST: -1, ORDINARY: 0, FIRST: 1 });
 
 const ordinaryAffinities = ['Fire', 'Water', 'Earth', 'Air'];
 
@@ -11,38 +18,101 @@ export const opponentStat = (stat, comparison, value) => Object.freeze({ subject
 
 const abilitiesByCard = {
   card_18: { [ABILITY.FIRST_STRIKE]: true },
+  card_24: { [ABILITY.TERRAIN_COMPATIBILITY]: true },
+  card_33: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.EQUIPMENT_CREATURE]: Object.freeze({ firstStrike: true }) },
+  card_34: { [ABILITY.INTRINSIC_SCROLL]: 20, [ABILITY.EQUIPMENT_CREATURE]: Object.freeze({ scrollAttack: 20 }) },
+  card_35: { [ABILITY.EQUIPMENT_CREATURE]: Object.freeze({}) },
+  card_36: { [ABILITY.EQUIPMENT_CREATURE]: Object.freeze({}) },
   card_40: { [ABILITY.CRITICAL_HIT]: opponentAffinities('Water', 'Earth'), [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities('Fire', 'Air') },
+  card_42: { [ABILITY.SCROLL_CRITICAL]: true },
+  card_49: { [ABILITY.DEFENSIVE]: true, [ABILITY.DEFENDING_FIRST_STRIKE]: true },
   card_50: { [ABILITY.REGENERATES]: true },
+  card_55: { [ABILITY.TERRAIN_BYPASS]: true, [ABILITY.CREATURE_ASSIST]: true },
   card_57: { [ABILITY.DEFENSIVE]: true, [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities(...ordinaryAffinities) },
   card_72: { [ABILITY.DEFENSIVE]: true, [ABILITY.ACTIVATED_MOVE]: true },
   card_78: { [ABILITY.CRITICAL_HIT]: opponentAffinities('Water') },
   card_79: { [ABILITY.PHYSICAL_REDUCTION]: true },
   card_80: { [ABILITY.CRITICAL_HIT]: opponentAffinities(...ordinaryAffinities) },
+  card_89: { [ABILITY.TERRAIN_BYPASS]: opponentAffinities('Water') },
   card_94: { [ABILITY.INVASION_ATTACK]: 20 },
+  card_97: { [ABILITY.ABSORPTION]: opponentAffinities('Fire') },
+  card_99: { [ABILITY.INTRINSIC_SCROLL]: 20, [ABILITY.SCROLL_CRITICAL]: true },
+  card_103: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities('Fire'),
+    [ABILITY.INTRINSIC_SCROLL]: 'baseAttack' },
   card_108: { [ABILITY.PHYSICAL_IMMUNITY]: opponentStat('permanentMaxHealth', 'atMost', 30) },
+  card_114: { [ABILITY.BYPASS_IMMUNITY]: true },
+  card_117: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities('Water'),
+    [ABILITY.INTRINSIC_SCROLL]: 'baseAttack' },
+  card_118: { [ABILITY.TERRAIN_BYPASS]: true },
   card_122: { [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities('Fire', 'Earth') },
   card_123: { [ABILITY.CRITICAL_HIT]: opponentStat('permanentAttack', 'atMost', 20) },
   card_125: { [ABILITY.REGENERATES]: Object.freeze({ exceptTerrain: 'Fire' }) },
+  card_128: { [ABILITY.FIRST_STRIKE]: true },
   card_129: { [ABILITY.FIRST_STRIKE]: true },
+  card_137: { [ABILITY.PHYSICAL_IMMUNITY]: opponentStat('permanentMaxHealth', 'atLeast', 50) },
   card_142: { [ABILITY.CRITICAL_HIT]: opponentAffinities('Fire') },
+  card_144: { [ABILITY.LAST_STRIKE]: true },
+  card_146: { [ABILITY.PHYSICAL_IMMUNITY]: opponentAffinities('Water') },
+  card_147: { [ABILITY.DEFENSIVE]: true },
+  card_153: { [ABILITY.CREATURE_ASSIST]: true },
+  card_154: { [ABILITY.ATTACKS_TWICE]: true },
+  card_159: { [ABILITY.FIRST_STRIKE]: true },
   card_183: { [ABILITY.CREATURE_ASSIST]: true },
+  card_185: { [ABILITY.TERRAIN_BYPASS]: opponentAffinities('Air') },
   card_189: { [ABILITY.DEFENSIVE]: true },
   card_190: { [ABILITY.INVASION_ATTACK]: 30 },
   card_193: { [ABILITY.CREATURE_ASSIST]: true },
   card_195: { [ABILITY.CRITICAL_HIT]: opponentStat('permanentMaxHealth', 'atMost', 30) },
   card_206: { [ABILITY.FIRST_STRIKE]: true },
   card_208: { [ABILITY.CRITICAL_HIT]: opponentStat('permanentMaxHealth', 'atLeast', 50) },
+  card_214: { [ABILITY.FIRST_STRIKE]: true },
+  card_216: { [ABILITY.FIRST_STRIKE]: true },
+  card_217: { [ABILITY.TERRAIN_BYPASS]: true },
   card_219: { [ABILITY.CRITICAL_HIT]: opponentAffinities('Neutral'), [ABILITY.REGENERATES]: true },
+  card_232: { [ABILITY.ATTACKS_TWICE]: true },
+  card_233: { [ABILITY.FIRST_STRIKE]: true, [ABILITY.DEFENSIVE]: true },
+  card_247: { [ABILITY.TERRAIN_BYPASS]: opponentAffinities('Water', 'Air') },
 };
 
 export const getCreatureAbility = (cardId, ability) => abilitiesByCard[cardId]?.[ability];
 export const hasAbility = (cardId, ability) => Boolean(getCreatureAbility(cardId, ability));
 
+export function combatInitiative(cardId, equipment, { creatureStatusRank, playerStatusRank, defendingFirstStrike } = {}) {
+  const intrinsicFirstStrike = hasAbility(cardId, ABILITY.FIRST_STRIKE);
+  const intrinsicRank = intrinsicFirstStrike ? INITIATIVE.FIRST :
+    hasAbility(cardId, ABILITY.LAST_STRIKE) ? INITIATIVE.LAST : null;
+  const equipmentRank = equipment?.initiative ?? (equipment?.firstStrike ? INITIATIVE.FIRST : null);
+  const [initiativeSource, initiative] = [
+    ['defending-global', defendingFirstStrike ? INITIATIVE.FIRST : null],
+    ['equipment', equipmentRank],
+    ['player-status', playerStatusRank],
+    ['creature-status', creatureStatusRank],
+    ['intrinsic', intrinsicRank],
+    ['ordinary', INITIATIVE.ORDINARY],
+  ].find(([, rank]) => rank != null);
+  const initiativeSourceCardId = initiativeSource === 'defending-global' && typeof defendingFirstStrike === 'string' ?
+    defendingFirstStrike : null;
+  return { initiative, initiativeSource, initiativeSourceCardId, intrinsicFirstStrike };
+}
+
+export const combatAttackCount = (cardId, equipment) =>
+  hasAbility(cardId, ABILITY.ATTACKS_TWICE) || equipment?.attacksTwice ? 2 : 1;
+
+export function combatScroll(fighter) {
+  if (fighter.equipment) {
+    const attack = fighter.equipment.scrollAttack;
+    return attack != null ? { attack, source: 'equipment' } : null;
+  }
+  const intrinsic = getCreatureAbility(fighter.cardId, ABILITY.INTRINSIC_SCROLL);
+  if (intrinsic == null) return null;
+  return { attack: intrinsic === 'baseAttack' ? fighter.permanentAttack : intrinsic, source: 'intrinsic' };
+}
+
 export function matchingCombatPredicate(predicates, wearer, opponent) {
   return predicates.find(predicate => {
     if (!predicate) return false;
     const fighter = predicate.subject === 'wearer' ? wearer : opponent;
-    if (predicate.affinities) return predicate.affinities.includes(fighter.affinity);
+    if (predicate.affinities) return matchesAnyAffinity(fighter, predicate.affinities);
     const value = fighter[predicate.stat];
     return predicate.comparison === 'atMost' ? value <= predicate.value : value >= predicate.value;
   });
@@ -58,7 +128,7 @@ export function combatPredicateText(predicate) {
 }
 
 export function combatMatchText(predicate, wearer, opponent) {
-  const context = predicate.affinities ? `${predicate.subject === 'wearer' ? wearer.affinity : opponent.affinity} affinity` :
+  const context = predicate.affinities ? `${affinityLabel(predicate.subject === 'wearer' ? wearer : opponent)} affinity` :
     `${opponent[predicate.stat]} ${statName(predicate.stat)}`;
   return predicate.subject === 'wearer' ? `with ${context} wearer` : `vs ${context}`;
 }

@@ -1,13 +1,14 @@
 {
   "schemaVersion": 1,
-  "scope": "Live card coverage through Prompt 33A. Group and increment ID lists retain the plan; activated IDs record actual implementation separately.",
+  "scope": "Live card coverage through Prompt 33B. Active ID lists record implementation separately from planned increments and source holds.",
   "sources": {
     "gdd": "../Power_Crystals_GDD_v1_2.md",
     "master": "./cards.json",
     "rulings": "./card-references.json",
-    "implementationBase": "75af09a with Prompt 31 catalog, Prompt 32 audit and Prompt 33A runtime expansions",
+    "implementationBase": "59ad64b with Prompt 33B layered combat and catalog expansion",
     "fixedDecks": "../../Power_Crystals_Fixed_Decks.json",
-    "expansionDefinitions": "../../assets/power-crystals-expansion-a.json"
+    "expansionDefinitions": "../../assets/power-crystals-expansion-a.json",
+    "expansionBDefinitions": "../../assets/power-crystals-expansion-b.json"
   },
   "tierLabels": {
     "Existing": "Existing",
@@ -19,13 +20,13 @@
   },
   "summary": {
     "cardsAudited": 487,
-    "currentlyPlayable": 86,
+    "currentlyPlayable": 156,
     "byTier": {
-      "Existing": 86,
+      "Existing": 156,
       "A": 0,
       "B": 2,
       "C": 2,
-      "D": 274,
+      "D": 204,
       "E": 123
     },
     "initialExpansion": {
@@ -47,19 +48,19 @@
         "Rare": 93,
         "Special": 0
       },
-      "ordinaryActivated": 54,
-      "ordinaryRemaining": 268,
-      "remainingTechnicalCandidates": 278
+      "ordinaryActivated": 124,
+      "ordinaryRemaining": 198,
+      "remainingTechnicalCandidates": 208
     },
     "playableByKind": {
-      "creature": 34,
-      "item": 31,
+      "creature": 87,
+      "item": 48,
       "spell": 21
     },
     "playableByRarity": {
-      "Common": 60,
-      "Uncommon": 17,
-      "Rare": 9
+      "Common": 81,
+      "Uncommon": 45,
+      "Rare": 30
     }
   },
   "increments": [
@@ -296,7 +297,87 @@
       "technicallySupportedRivalOnlyCardIds": [
         "card_29"
       ],
-      "candidateNamedGeneratedCardIds": []
+      "candidateNamedGeneratedCardIds": [],
+      "activationStatus": "implemented-with-source-hold",
+      "activatedOrdinaryCardIds": [
+        "card_24",
+        "card_33",
+        "card_34",
+        "card_35",
+        "card_36",
+        "card_39",
+        "card_42",
+        "card_55",
+        "card_59",
+        "card_60",
+        "card_64",
+        "card_67",
+        "card_87",
+        "card_89",
+        "card_90",
+        "card_97",
+        "card_99",
+        "card_102",
+        "card_103",
+        "card_109",
+        "card_114",
+        "card_117",
+        "card_118",
+        "card_128",
+        "card_131",
+        "card_135",
+        "card_137",
+        "card_141",
+        "card_144",
+        "card_146",
+        "card_147",
+        "card_153",
+        "card_154",
+        "card_159",
+        "card_170",
+        "card_174",
+        "card_185",
+        "card_191",
+        "card_203",
+        "card_214",
+        "card_216",
+        "card_217",
+        "card_225",
+        "card_232",
+        "card_233",
+        "card_245",
+        "card_246",
+        "card_247",
+        "card_250",
+        "card_252",
+        "card_255",
+        "card_269",
+        "card_275",
+        "card_276",
+        "card_278",
+        "card_290",
+        "card_296",
+        "card_298",
+        "card_300",
+        "card_305",
+        "card_309",
+        "card_311",
+        "card_313",
+        "card_314",
+        "card_320",
+        "card_7",
+        "card_45",
+        "card_49",
+        "card_106",
+        "card_224"
+      ],
+      "additionalOrdinaryCardIds": [
+        "card_7",
+        "card_45",
+        "card_49",
+        "card_106",
+        "card_224"
+      ]
     },
     {
       "increment": 4,
@@ -315,9 +396,7 @@
         "card_52",
         "card_69",
         "card_70",
-        "card_106",
         "card_111",
-        "card_224",
         "card_258",
         "card_310",
         "card_327",
@@ -383,7 +462,11 @@
         "card_396",
         "card_466"
       ],
-      "candidateNamedGeneratedCardIds": []
+      "candidateNamedGeneratedCardIds": [],
+      "earlierActivationCardIds": [
+        "card_106",
+        "card_224"
+      ]
     },
     {
       "increment": 5,
@@ -516,7 +599,6 @@
         "bounded-cost-hooks"
       ],
       "ordinaryCardIds": [
-        "card_7",
         "card_8",
         "card_9",
         "card_10",
@@ -526,8 +608,6 @@
         "card_26",
         "card_27",
         "card_28",
-        "card_45",
-        "card_49",
         "card_62",
         "card_77",
         "card_101",
@@ -546,7 +626,12 @@
       ],
       "sourceReviewCardIds": [],
       "technicallySupportedRivalOnlyCardIds": [],
-      "candidateNamedGeneratedCardIds": []
+      "candidateNamedGeneratedCardIds": [],
+      "earlierActivationCardIds": [
+        "card_7",
+        "card_45",
+        "card_49"
+      ]
     },
     {
       "increment": 8,
@@ -1304,7 +1389,6 @@
       "initialCandidateIds": [
         "card_2",
         "card_6",
-        "card_7",
         "card_8",
         "card_9",
         "card_10",
@@ -1313,33 +1397,19 @@
         "card_15",
         "card_17",
         "card_20",
-        "card_24",
         "card_25",
         "card_26",
         "card_27",
         "card_28",
         "card_29",
-        "card_33",
-        "card_34",
-        "card_35",
-        "card_36",
-        "card_39",
-        "card_42",
         "card_44",
-        "card_45",
-        "card_49",
         "card_52",
-        "card_55",
         "card_6_1",
         "card_293_1",
-        "card_59",
-        "card_60",
         "card_61",
         "card_62",
-        "card_64",
         "card_65",
         "card_66",
-        "card_67",
         "card_68",
         "card_69",
         "card_70",
@@ -1353,49 +1423,26 @@
         "card_84",
         "card_85",
         "card_86",
-        "card_87",
         "card_88",
-        "card_89",
-        "card_90",
         "card_92",
         "card_93",
-        "card_97",
         "card_98",
-        "card_99",
         "card_101",
-        "card_102",
-        "card_103",
         "card_104",
-        "card_106",
-        "card_109",
         "card_110",
         "card_111",
         "card_113",
-        "card_114",
-        "card_117",
-        "card_118",
         "card_120",
         "card_121",
         "card_126",
         "card_127",
-        "card_128",
         "card_130",
-        "card_131",
         "card_134",
-        "card_135",
-        "card_137",
         "card_140",
-        "card_141",
         "card_143",
-        "card_144",
         "card_145",
-        "card_146",
-        "card_147",
         "card_150",
-        "card_153",
-        "card_154",
         "card_157",
-        "card_159",
         "card_160",
         "card_162",
         "card_163",
@@ -1404,36 +1451,24 @@
         "card_167",
         "card_168",
         "card_169",
-        "card_170",
         "card_173",
-        "card_174",
         "card_177",
         "card_179",
-        "card_185",
         "card_188",
-        "card_191",
         "card_192",
         "card_196",
         "card_198",
         "card_200",
         "card_202",
-        "card_203",
         "card_207",
         "card_210",
         "card_211",
-        "card_214",
         "card_215",
-        "card_216",
-        "card_217",
         "card_220",
         "card_222",
         "card_223",
-        "card_224",
-        "card_225",
         "card_228",
         "card_231",
-        "card_232",
-        "card_233",
         "card_234",
         "card_235",
         "card_236",
@@ -1441,31 +1476,11 @@
         "card_229_1",
         "card_241",
         "card_243",
-        "card_245",
-        "card_246",
-        "card_247",
-        "card_250",
-        "card_252",
-        "card_255",
         "card_258",
-        "card_269",
         "card_270",
-        "card_275",
-        "card_276",
-        "card_278",
-        "card_290",
-        "card_296",
-        "card_298",
-        "card_300",
         "card_303",
-        "card_305",
         "card_306",
-        "card_309",
         "card_310",
-        "card_311",
-        "card_313",
-        "card_314",
-        "card_320",
         "card_327",
         "card_328",
         "card_330",
@@ -1582,42 +1597,112 @@
         "card_480"
       ],
       "activatedOrdinaryCardIds": [
+        "card_7",
+        "card_24",
+        "card_33",
+        "card_34",
+        "card_35",
+        "card_36",
+        "card_39",
         "card_40",
+        "card_42",
+        "card_45",
+        "card_49",
+        "card_55",
         "card_56",
         "card_57",
+        "card_59",
+        "card_60",
+        "card_64",
+        "card_67",
         "card_78",
         "card_80",
+        "card_87",
+        "card_89",
+        "card_90",
+        "card_97",
+        "card_99",
+        "card_102",
+        "card_103",
+        "card_106",
+        "card_109",
+        "card_114",
+        "card_117",
+        "card_118",
         "card_122",
         "card_123",
         "card_125",
+        "card_128",
         "card_129",
+        "card_131",
+        "card_135",
+        "card_137",
+        "card_141",
         "card_142",
+        "card_144",
+        "card_146",
+        "card_147",
+        "card_153",
+        "card_154",
         "card_156",
+        "card_159",
+        "card_170",
+        "card_174",
+        "card_185",
         "card_190",
+        "card_191",
+        "card_203",
         "card_205",
         "card_206",
         "card_208",
+        "card_214",
+        "card_216",
+        "card_217",
         "card_219",
+        "card_224",
+        "card_225",
+        "card_232",
+        "card_233",
+        "card_245",
+        "card_246",
+        "card_247",
+        "card_250",
+        "card_252",
         "card_254",
+        "card_255",
         "card_259",
         "card_260",
         "card_262",
         "card_266",
+        "card_269",
         "card_271",
         "card_272",
         "card_273",
+        "card_275",
+        "card_276",
         "card_277",
+        "card_278",
         "card_280",
         "card_284",
         "card_287",
+        "card_290",
         "card_291",
         "card_292",
         "card_294",
+        "card_296",
         "card_297",
+        "card_298",
         "card_299",
+        "card_300",
         "card_304",
+        "card_305",
+        "card_309",
+        "card_311",
+        "card_313",
+        "card_314",
         "card_315",
         "card_316",
+        "card_320",
         "card_321",
         "card_322",
         "card_324",
@@ -1726,32 +1811,32 @@
         "card_2",
         "card_6",
         "card_68",
-        "card_89",
-        "card_97",
-        "card_103",
-        "card_114",
-        "card_117",
-        "card_137",
-        "card_146",
         "card_163",
-        "card_211",
-        "card_278"
+        "card_211"
       ],
       "activatedOrdinaryCardIds": [
         "card_40",
         "card_57",
         "card_78",
         "card_80",
+        "card_89",
+        "card_97",
+        "card_103",
+        "card_114",
+        "card_117",
         "card_122",
         "card_123",
         "card_125",
+        "card_137",
         "card_142",
+        "card_146",
         "card_190",
         "card_208",
         "card_219",
         "card_259",
         "card_272",
         "card_273",
+        "card_278",
         "card_284",
         "card_291",
         "card_292",
@@ -2039,10 +2124,8 @@
       "initialCandidateIds": [
         "card_2",
         "card_20",
-        "card_39",
         "card_6_1",
         "card_293_1",
-        "card_59",
         "card_61",
         "card_66",
         "card_69",
@@ -2051,47 +2134,27 @@
         "card_84",
         "card_85",
         "card_86",
-        "card_89",
         "card_92",
         "card_93",
-        "card_97",
-        "card_103",
         "card_104",
-        "card_106",
         "card_110",
         "card_113",
-        "card_117",
         "card_126",
-        "card_131",
-        "card_135",
-        "card_137",
-        "card_153",
-        "card_154",
-        "card_159",
         "card_160",
         "card_162",
         "card_163",
         "card_179",
-        "card_185",
         "card_188",
         "card_200",
-        "card_203",
         "card_210",
         "card_211",
-        "card_214",
         "card_215",
-        "card_216",
-        "card_217",
         "card_223",
-        "card_224",
         "card_228",
-        "card_232",
         "card_234",
         "card_229_1",
         "card_241",
         "card_243",
-        "card_245",
-        "card_246",
         "card_343",
         "card_376",
         "card_380",
@@ -2105,14 +2168,36 @@
         "card_480"
       ],
       "activatedOrdinaryCardIds": [
+        "card_39",
         "card_40",
         "card_56",
         "card_57",
+        "card_59",
         "card_78",
+        "card_89",
+        "card_97",
+        "card_103",
+        "card_106",
+        "card_117",
         "card_123",
         "card_125",
+        "card_131",
+        "card_135",
+        "card_137",
         "card_142",
-        "card_219"
+        "card_153",
+        "card_154",
+        "card_159",
+        "card_185",
+        "card_203",
+        "card_214",
+        "card_216",
+        "card_217",
+        "card_219",
+        "card_224",
+        "card_232",
+        "card_245",
+        "card_246"
       ]
     },
     "affinities": {
@@ -2159,19 +2244,20 @@
         "card_296"
       ],
       "initialCandidateIds": [
-        "card_24",
         "card_241",
         "card_243",
-        "card_245",
-        "card_246",
-        "card_247",
-        "card_296",
-        "card_300",
         "card_328",
         "card_414",
         "card_430"
       ],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_24",
+        "card_245",
+        "card_246",
+        "card_247",
+        "card_296",
+        "card_300"
+      ]
     },
     "combat-preparation": {
       "title": "Snapshot combat formulas and B/S/T/L Health",
@@ -2312,63 +2398,17 @@
         "card_314"
       ],
       "initialCandidateIds": [
-        "card_7",
         "card_29",
-        "card_39",
-        "card_42",
-        "card_45",
         "card_293_1",
-        "card_59",
-        "card_60",
-        "card_64",
-        "card_67",
         "card_70",
         "card_84",
-        "card_87",
         "card_88",
-        "card_90",
         "card_93",
-        "card_97",
-        "card_102",
-        "card_106",
-        "card_109",
-        "card_118",
-        "card_128",
         "card_130",
-        "card_131",
-        "card_135",
-        "card_137",
         "card_140",
-        "card_141",
-        "card_146",
-        "card_147",
-        "card_153",
-        "card_159",
         "card_160",
-        "card_170",
-        "card_174",
-        "card_191",
-        "card_203",
-        "card_214",
-        "card_216",
-        "card_224",
-        "card_225",
-        "card_233",
         "card_241",
-        "card_245",
-        "card_246",
-        "card_252",
-        "card_275",
-        "card_276",
-        "card_278",
-        "card_290",
-        "card_298",
-        "card_300",
         "card_303",
-        "card_305",
-        "card_311",
-        "card_313",
-        "card_314",
         "card_328",
         "card_336",
         "card_383",
@@ -2378,7 +2418,54 @@
         "card_452",
         "card_469"
       ],
-      "activatedOrdinaryCardIds": []
+      "activatedOrdinaryCardIds": [
+        "card_7",
+        "card_39",
+        "card_42",
+        "card_45",
+        "card_59",
+        "card_60",
+        "card_64",
+        "card_67",
+        "card_87",
+        "card_90",
+        "card_97",
+        "card_102",
+        "card_106",
+        "card_109",
+        "card_118",
+        "card_128",
+        "card_131",
+        "card_135",
+        "card_137",
+        "card_141",
+        "card_146",
+        "card_147",
+        "card_153",
+        "card_159",
+        "card_170",
+        "card_174",
+        "card_191",
+        "card_203",
+        "card_214",
+        "card_216",
+        "card_224",
+        "card_225",
+        "card_233",
+        "card_245",
+        "card_246",
+        "card_252",
+        "card_275",
+        "card_276",
+        "card_278",
+        "card_290",
+        "card_298",
+        "card_300",
+        "card_305",
+        "card_311",
+        "card_313",
+        "card_314"
+      ]
     },
     "initiative": {
       "title": "Ranked initiative",
@@ -2411,12 +2498,13 @@
         "card_269"
       ],
       "initialCandidateIds": [
+        "card_110"
+      ],
+      "activatedOrdinaryCardIds": [
         "card_49",
-        "card_110",
         "card_144",
         "card_269"
-      ],
-      "activatedOrdinaryCardIds": []
+      ]
     },
     "attack-opportunities": {
       "title": "Consecutive attacks per opportunity",
@@ -2447,12 +2535,12 @@
         "card_232",
         "card_320"
       ],
-      "initialCandidateIds": [
+      "initialCandidateIds": [],
+      "activatedOrdinaryCardIds": [
         "card_154",
         "card_232",
         "card_320"
-      ],
-      "activatedOrdinaryCardIds": []
+      ]
     },
     "attack-payloads": {
       "title": "Bounded attack and defensive payloads",
@@ -2532,15 +2620,21 @@
         "card_309"
       ],
       "initialCandidateIds": [
+        "card_6_1",
+        "card_71",
+        "card_83",
+        "card_134",
+        "card_220",
+        "card_231",
+        "card_236"
+      ],
+      "activatedOrdinaryCardIds": [
         "card_33",
         "card_34",
         "card_35",
         "card_36",
         "card_42",
         "card_55",
-        "card_6_1",
-        "card_71",
-        "card_83",
         "card_89",
         "card_97",
         "card_99",
@@ -2548,18 +2642,13 @@
         "card_114",
         "card_117",
         "card_118",
-        "card_134",
         "card_185",
         "card_217",
-        "card_220",
-        "card_231",
-        "card_236",
         "card_247",
         "card_250",
         "card_255",
         "card_309"
-      ],
-      "activatedOrdinaryCardIds": []
+      ]
     },
     "combat-random": {
       "title": "Bounded combat setup randomness",
@@ -2590,12 +2679,12 @@
         "card_225",
         "card_311"
       ],
-      "initialCandidateIds": [
+      "initialCandidateIds": [],
+      "activatedOrdinaryCardIds": [
         "card_174",
         "card_225",
         "card_311"
-      ],
-      "activatedOrdinaryCardIds": []
+      ]
     },
     "board-effects": {
       "title": "Permanent board stats and ordinary land effects",
@@ -3155,8 +3244,6 @@
       ],
       "incrementalOrdinaryCardIds": [
         "card_70",
-        "card_106",
-        "card_224",
         "card_398"
       ],
       "initialCandidateIds": [
@@ -3166,8 +3253,6 @@
         "card_71",
         "card_82",
         "card_84",
-        "card_106",
-        "card_224",
         "card_394",
         "card_398",
         "card_447",
@@ -3935,19 +4020,15 @@
         "card_49"
       ],
       "incrementalOrdinaryCardIds": [
-        "card_7",
         "card_8",
         "card_9",
         "card_15",
         "card_20",
         "card_25",
         "card_27",
-        "card_28",
-        "card_45",
-        "card_49"
+        "card_28"
       ],
       "initialCandidateIds": [
-        "card_7",
         "card_8",
         "card_9",
         "card_15",
@@ -3955,9 +4036,7 @@
         "card_25",
         "card_26",
         "card_27",
-        "card_28",
-        "card_45",
-        "card_49"
+        "card_28"
       ],
       "activatedOrdinaryCardIds": []
     },
@@ -5020,31 +5099,34 @@
       "name": "Mender",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Temporary non-terrain Health bonuses are already exposed in combat and discarded during cleanup."
+        "Combat modifier: Health+20 to Neutral creatures."
       ],
-      "missingRequirements": [
-        "Snapshot deployed sources and apply Health +20 from this Combat modifier to other qualifying Neutral deployed creatures during the global stat-modifier stage. Exclude the source itself and use the GDD setup snapshot."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
-        "combat-preparation",
-        "global-gates"
+        "combat-preparation"
       ],
-      "recommendedGroup": "global-gates",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 7,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "technicalIncrement": 3,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_8",
@@ -5570,31 +5652,35 @@
       "name": "Chameleon",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defender terrain Health is already isolated as 10 Health per qualifying land level.",
-        "Existing item category restrictions for Scroll."
+        "Receives terrain bonus from lands of any element.",
+        "Forbidden equipment: Scroll."
       ],
-      "missingRequirements": [
-        "Add a creature-specific eligibility override for the printed any-element terrain bonus rather than changing Neutral affinity. Preserve defender-only bonus and record eligibility before combat-form changes."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "affinities"
       ],
-      "recommendedGroup": "affinities",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_25",
@@ -5864,125 +5950,140 @@
       "name": "Dancing Blade",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike and one concealed equipment slot.",
-        "Creature assist already contributes printed Attack and Max Health.",
-        "Existing item category restrictions for Weapon, Armor, Scroll."
+        "First strike / Equipment creature",
+        "Forbidden equipment: Weapon, Armor, Scroll."
       ],
-      "missingRequirements": [
-        "Make Dancing Blade a legal Equipment creature with no Creature assist prerequisite. Transfer printed Attack/Max Health and First strike at the equipment initiative layer."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_34",
       "name": "Flying Scroll",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Numeric scroll packets and temporary equipment stats exist.",
-        "Existing item category restrictions for Weapon, Armor, Scroll."
+        "During combat: Performs a scroll attack of Attack=20 if not equipped with an item. / Equipment creature",
+        "Forbidden equipment: Weapon, Armor, Scroll."
       ],
-      "missingRequirements": [
-        "Grant an intrinsic scroll payload of 20 while this creature has no item. When used as an Equipment creature, transfer printed stats and a 20-damage scroll payload despite occupying the wearer’s slot. An actual scroll takes precedence over an intrinsic source."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_35",
       "name": "Floating Shield",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "One concealed equipment slot, printed creature support stats and card consumption exist.",
-        "Existing item category restrictions for Weapon, Armor, Scroll."
+        "Equipment creature",
+        "Forbidden equipment: Weapon, Armor, Scroll."
       ],
-      "missingRequirements": [
-        "Allow Equipment creature use without the bearer needing Creature assist; this card contributes printed Attack and Max Health only."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_36",
       "name": "Dancing Spear",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "One concealed equipment slot, printed creature support stats and card consumption exist.",
-        "Existing item category restrictions for Weapon, Armor, Scroll."
+        "Equipment creature",
+        "Forbidden equipment: Weapon, Armor, Scroll."
       ],
-      "missingRequirements": [
-        "Allow Equipment creature use without the bearer needing Creature assist; this card contributes printed Attack and Max Health only."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_37",
@@ -6056,33 +6157,37 @@
       "name": "Iron Golem",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Combat already handles temporary Attack additions, equipment Health and a pure preparation stage.",
-        "Existing item category restrictions for Scroll."
+        "During combat: Attack+30, Health-30 if user possesses fewer crystals than opponent.",
+        "Deployment discards: 1 other hand card(s), chosen by the controller.",
+        "Forbidden equipment: Scroll."
       ],
-      "missingRequirements": [
-        "Snapshot both spendable crystal wallets after commitments, then apply Attack +30 and temporary Health −30 only if its controller has fewer crystals. Preserve suppressed persistent Health B/S accounting and death rules.",
-        "Choose and commit 1 other hand card(s) with the crystal cost on summon, landing invasion, and hand exchange. Preview the actual sacrifice; Creature assist ignores the deployment discard."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_40",
@@ -6162,32 +6267,35 @@
       "name": "Ogre Chief",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Current scroll critical multiplier and temporary Attack/Health bonuses exist."
+        "Scroll Critical Hit / During combat: Attack+30 if Fire Ogre or Air Ogre are in play, Health+30 if Water Ogre or Earth Ogre are in play."
       ],
-      "missingRequirements": [
-        "Grant the unqualified Scroll Critical Hit rule to legal numeric scroll payloads, with at most one critical multiplier.",
-        "Check the in-play census across both sides at setup: Attack +30 if Fire Ogre (card_96) or Air Ogre (card_238) is deployed; Health +30 if Water Ogre (card_112) or Earth Ogre (card_161) is deployed. Each separate OR contributes at most once."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_43",
@@ -6260,32 +6368,34 @@
       "name": "Goblin Chief",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Stable IDs for Briar Goblin and existing temporary combat stat pools."
+        "During combat: Attack & Health=(number of Briar Goblins in play x20). / Combat modifier: Attack & Health+20 to all Briar Goblins."
       ],
-      "missingRequirements": [
-        "Using the setup deployed count, assign Attack and Health to 20 × Briar Goblins (card_19) in play, including zero.",
-        "From this deployed source grant Attack and temporary Health +20 to other qualifying deployed card_19 fighters at the global stat stage. Apply suppressed Health and pre-strike death handling when the assignment reduces Health."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
-        "combat-preparation",
-        "global-gates"
+        "combat-preparation"
       ],
-      "recommendedGroup": "global-gates",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 7,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "technicalIncrement": 3,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_46",
@@ -6386,32 +6496,35 @@
       "name": "Watch Stone",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive, first-strike rank and defender/invader roles are established.",
-        "Existing item category restrictions for Weapon, Scroll."
+        "Defensive / Global effect: During combat, all defending creatures gain First strike ability.",
+        "Forbidden equipment: Weapon, Scroll."
       ],
-      "missingRequirements": [
-        "When Watch Stone is deployed, assign First strike to the defender at the final initiative layer, overriding conflicting equipment ranks and deduplicating identical grants. Resolve equal initiative in invader order."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
-        "initiative",
-        "global-gates"
+        "initiative"
       ],
-      "recommendedGroup": "global-gates",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 7,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 7
+      "technicalIncrement": 3,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 7
+      }
     },
     {
       "id": "card_50",
@@ -6577,31 +6690,35 @@
       "name": "Siege Horse",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Creature assist and separate terrain Health pool are implemented.",
-        "Existing item category restrictions for Weapon, Armor, Scroll."
+        "Terrain bypass / Creature assist",
+        "Forbidden equipment: Weapon, Armor, Scroll."
       ],
-      "missingRequirements": [
-        "Add unconditional terrain bypass on this creature’s physical attack. Consume temporary then exposed base Health and preserve terrain, with the bypass-specific lethal condition. Keep physical immunity, modifiers and Hit eligibility on the physical path."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_56",
@@ -6849,61 +6966,72 @@
       "name": "Warlord",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden deployment and movement terrain: Water."
+        "Combat modifier: Attack+20 to invading creatures.",
+        "Deployment ownership: 2 Fire.",
+        "Forbidden terrain: Water."
       ],
-      "missingRequirements": [
-        "A deployed Warlord grants +20 combat Attack to other qualifying invaders from either side. Snapshot deployed sources during preparation, excluding this source as its own recipient.",
-        "Deployment prerequisite: own at least 2 distinct ordinary Fire territories. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_60",
       "name": "Underdog",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Add 10 × controller standing to combat Attack and Health, using Total Power in the preparation snapshot. Standing is 1 when tied for highest or leading and 2 when behind in this duel."
+      "supportedAbilities": [
+        "During combat: Attack & Health+ (current standing x10)."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Standing definition follows GDD Addendum B5; no separate card-specific exception.",
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_61",
@@ -7004,28 +7132,34 @@
       "name": "Berserker",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Add +30 Attack and +30 temporary Health only when the opponent receives Creature assist during this battle. Check the surviving assisting contribution at preparation, not merely the cost commitment."
+      "supportedAbilities": [
+        "During combat: Attack & Health+30 if opponent is recipient of Creature assist effect."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_65",
@@ -7099,30 +7233,35 @@
       "name": "Cinder Titan",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Armor, Scroll."
+        "During combat: Attack & Health-30 if user possesses 5 or more territories.",
+        "Forbidden equipment: Armor, Scroll."
       ],
-      "missingRequirements": [
-        "When controller owns at least five territories at setup, subtract 30 from combat Attack and Health. Use B/S/T/L to suppress Health temporarily and the pre-strike death rule if exposed plus temporary Health is zero."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_68",
@@ -7747,30 +7886,35 @@
       "name": "Killer Bee",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Scroll."
+        "During combat: Attack & Health+ (number of Killer Bees in play x10).",
+        "Forbidden equipment: Scroll."
       ],
-      "missingRequirements": [
-        "Add +10 Attack and Health per deployed Killer Bee (card_87) in the setup snapshot. The defender counts if deployed; a hand invader, a moving invader after vacating, and an equipped assist do not count."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_88",
@@ -7808,61 +7952,72 @@
       "name": "Magma Worm",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Armor."
+        "Terrain bypass: Water",
+        "Deployment ownership: 1 Fire.",
+        "Forbidden equipment: Armor."
       ],
-      "missingRequirements": [
-        "Physical attacks against a Water-affinity opponent bypass terrain. Consume temporary Health then exposed base Health, preserving terrain Health and using the proper bypass lethal check. Keep damage tagged physical.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Fire territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "play-costs",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_90",
       "name": "Spell Lion",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Set combat Attack and non-terrain Health to 10 × cards remaining in controller’s hand after commitments, discards and equipment conflicts. This is assignment before equipment and adjacency, not a bonus. Preserve suppressed Health on survival; zero exposed plus temporary Health before strikes is lethal."
+      "supportedAbilities": [
+        "During combat: Attack & Health= (number of cards in user's hand x10)."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_91",
@@ -8041,23 +8196,22 @@
       "name": "Flame Newt",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden deployment and movement terrain: Water.",
-        "Forbidden equipment categories: Armor."
+        "Health increases for every point of damage received from Fire creatures (excludes scroll attacks).",
+        "Deployment ownership: 1 Fire.",
+        "Forbidden terrain: Water.",
+        "Forbidden equipment: Armor."
       ],
-      "missingRequirements": [
-        "Convert a matching Fire-affinity opponent’s incoming physical damage to equal combat Health gain, after free immunity/full reflection and before paid immunity or reduction. Repair persistent injury first, then add allowed temporary Health; no physical hit reaches the target. Scroll immunity is not implied.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Fire territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
@@ -8065,11 +8219,17 @@
         "combat-preparation",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_98",
@@ -8107,31 +8267,35 @@
       "name": "Fire Mage",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Weapon."
+        "Scroll Critical Hit / During combat: Performs a scroll attack of Attack=20 if not equipped with an item.",
+        "Forbidden equipment: Weapon."
       ],
-      "missingRequirements": [
-        "Use intrinsic scroll Attack 20 with an empty equipment slot. Resolve the intrinsic numerical scroll only if its equipment condition is met; a selected scroll takes priority, with no ordinary critical or physical Hit effects.",
-        "Apply unconditional Scroll Critical Hit to a numeric scroll, once at 1.5× including when an equipped scroll provides its own matching modifier."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_100",
@@ -8202,66 +8366,74 @@
       "name": "Coal Imp",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
-        "ordinaryRewardsWhenEnabled": true,
-        "playerDeckWhenEnabled": true,
-        "rivalStartingDeckWhenEnabled": true,
-        "requiresExplicitRivalRecipe": false
-      },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Add +20 temporary Attack and Health when the controller has strictly fewer spendable crystals than the opposing player at setup, after equipment costs settle."
-      ],
-      "implementationGroups": [
-        "register",
-        "combat-preparation"
-      ],
-      "recommendedGroup": "combat-preparation",
-      "targetDependencies": [],
-      "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
-    },
-    {
-      "id": "card_103",
-      "name": "Magma Dragon",
-      "kind": "creature",
-      "rarity": "Rare",
-      "tier": "D",
-      "availability": {
-        "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike (+1 intrinsic initiative).",
-        "Existing free physical immunity response; generalize its source predicate from the Water Wisp Max Health threshold.",
-        "Forbidden deployment and movement terrain: Water.",
-        "Forbidden equipment categories: Weapon, Armor."
+        "During combat: Attack & Health+20 if user has fewer crystals than opponent player."
       ],
-      "missingRequirements": [
-        "Free physical immunity against any Fire-affinity opponent.",
-        "When unequipped, use a numeric scroll with the current form’s base Attack, excluding creature combat bonuses, adjacency and equipment. Resolve the intrinsic numerical scroll only if its equipment condition is met; a selected scroll takes priority, with no ordinary critical or physical Hit effects.",
-        "Deployment prerequisite: own at least 2 distinct ordinary Fire territories. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
+      "missingRequirements": [],
+      "implementationGroups": [
+        "register",
+        "combat-preparation"
       ],
+      "recommendedGroup": null,
+      "targetDependencies": [],
+      "technicalIncrement": 3,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
+    },
+    {
+      "id": "card_103",
+      "name": "Magma Dragon",
+      "kind": "creature",
+      "rarity": "Rare",
+      "tier": "Existing",
+      "availability": {
+        "classification": "ordinary",
+        "enabledNow": true,
+        "ordinaryRewardsWhenEnabled": true,
+        "playerDeckWhenEnabled": true,
+        "rivalStartingDeckWhenEnabled": true,
+        "requiresExplicitRivalRecipe": false
+      },
+      "supportedAbilities": [
+        "First strike / Damage immunity: Fire / During combat: Performs a scroll attack of its base Attack value if not equipped with an item.",
+        "Deployment ownership: 2 Fire.",
+        "Forbidden terrain: Water.",
+        "Forbidden equipment: Weapon, Armor."
+      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "play-costs",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Dragon Egg’s fixed B3 pool includes Magma Dragon, but availability in that pool depends on its future explicit implementation.",
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_76_1",
@@ -8378,33 +8550,37 @@
       "name": "Grave Lily",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden deployment and movement terrain: Fire."
+        "During combat: Health= (number of creatures destroyed thus far x5).",
+        "Deployment ownership: 1 Water.",
+        "Forbidden terrain: Fire."
       ],
-      "missingRequirements": [
-        "Set non-terrain combat Health to 5 × the current global destruction count before subsequent modifiers. Include real creature deaths including committed invaders, exclude zone discards and transformations, respect a previously resolved shared reset, and use suppressed Health/pre-strike death when the assignment is low.",
-        "Deployment prerequisite: own at least 1 distinct ordinary Water territory. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
-        "combat-preparation",
-        "destruction-record"
+        "combat-preparation"
       ],
-      "recommendedGroup": "destruction-record",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "technicalIncrement": 3,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_107",
@@ -8472,31 +8648,36 @@
       "name": "Island Turtle",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden deployment and movement terrain: Earth.",
-        "Forbidden equipment categories: Scroll."
+        "During combat: Attack & Health+ (round number).",
+        "Forbidden terrain: Earth.",
+        "Forbidden equipment: Scroll."
       ],
-      "missingRequirements": [
-        "Add the current global round number, not completed rounds or owner turn count, to Attack and temporary Health. No unstated cap."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_110",
@@ -8630,32 +8811,36 @@
       "name": "Bog Beast",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing free physical immunity response; generalize its source predicate from the Water Wisp Max Health threshold.",
-        "Forbidden equipment categories: Armor."
+        "Damage immunity: Terrain bypass",
+        "Forbidden equipment: Armor."
       ],
-      "missingRequirements": [
-        "Block the entire incoming physical strike if it is a qualifying Terrain bypass strike, including a conditional bypass that matches here. A normal numerical scroll bypasses terrain but does not count as Terrain bypass."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_115",
@@ -8727,70 +8912,76 @@
       "name": "Abyss Dragon",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike (+1 intrinsic initiative).",
-        "Existing free physical immunity response; generalize its source predicate from the Water Wisp Max Health threshold.",
-        "Forbidden deployment and movement terrain: Fire.",
-        "Forbidden equipment categories: Weapon, Armor."
+        "First strike / Damage immunity: Water / During combat: Performs a scroll attack of its base Attack value if not equipped with an item.",
+        "Deployment ownership: 2 Water.",
+        "Forbidden terrain: Fire.",
+        "Forbidden equipment: Weapon, Armor."
       ],
-      "missingRequirements": [
-        "Free physical immunity against a Water-affinity opponent.",
-        "When unequipped, use a numeric scroll with the current form’s base Attack, excluding creature combat bonuses, adjacency and equipment. Resolve the intrinsic numerical scroll only if its equipment condition is met; a selected scroll takes priority, with no ordinary critical or physical Hit effects.",
-        "Deployment prerequisite: own at least 2 distinct ordinary Water territories. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "play-costs",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Dragon Egg’s fixed B3 pool includes Abyss Dragon, but availability in that pool depends on its future explicit implementation.",
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_118",
       "name": "River Ooze",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden equipment categories: Armor, Scroll."
+        "Terrain bypass / During combat: Attack= (number of user's Water territories x10).",
+        "Forbidden equipment: Armor, Scroll."
       ],
-      "missingRequirements": [
-        "All of River Ooze’s physical strikes bypass terrain, preserving L and checking temporary plus exposed base Health for lethality.",
-        "Set combat Attack to 10 × the controller’s ordinary Water territories in the setup snapshot, before any later modifiers."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_119",
@@ -9094,31 +9285,35 @@
       "name": "Huntress",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike (+1 intrinsic initiative).",
-        "Forbidden equipment categories: Armor."
+        "First strike / During combat: Attack= (number of cards in user's hand x10).",
+        "Forbidden equipment: Armor."
       ],
-      "missingRequirements": [
-        "Set combat Attack to 10 × cards in controller’s hand after both commitments and equipment conflicts. Exclude committed cards, then apply later equipment/adjacency modifiers; a later Hit discard does not recalculate Attack."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_129",
@@ -9189,33 +9384,38 @@
       "name": "River Dragon",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden deployment and movement terrain: Fire.",
-        "Forbidden equipment categories: Weapon, Armor."
+        "During combat: Attack & Health= (number of Water elemental shares owned by user).",
+        "Deployment ownership: 2 Water.",
+        "Forbidden terrain: Fire.",
+        "Forbidden equipment: Weapon, Armor."
       ],
-      "missingRequirements": [
-        "Assign combat Attack and non-terrain Health to the controller’s unit count of Water shares, with no multiplier or cap. Subsequent bonuses still apply; health suppression and zero-health death use B/S/T/L.",
-        "Deployment prerequisite: own at least 2 distinct ordinary Water territories. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_132",
@@ -9322,32 +9522,37 @@
       "name": "Tide King",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Forbidden deployment and movement terrain: Fire."
+        "Combat modifier: Health+20 to defending creatures.",
+        "Deployment ownership: 2 Water.",
+        "Forbidden terrain: Fire."
       ],
-      "missingRequirements": [
-        "A deployed Tide King grants other matching defending creatures +20 temporary Health at setup. It does not buff itself, and the grant is not restricted to its controller’s defenders.",
-        "Deployment prerequisite: own at least 2 distinct ordinary Water territories. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_136",
@@ -9383,36 +9588,40 @@
       "name": "Leviathan",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing free physical immunity response; generalize its source predicate from the Water Wisp Max Health threshold.",
-        "Forbidden deployment and movement terrain: Earth."
+        "Damage immunity: Creatures with Max Health of 50 and up. / Combat modifier: Health+10 to Water+Air creatures.",
+        "Deployment ownership: 2 Water.",
+        "Deployment discards: 1 other hand card(s), chosen by the controller.",
+        "Forbidden terrain: Earth."
       ],
-      "missingRequirements": [
-        "Free physical immunity against an attacker with current-form Max Health ≥50.",
-        "A deployed Leviathan grants other battle creatures with any Water or Air affinity +10 temporary Health, once for a dual match. Snapshot deployed qualifying sources at setup.",
-        "Deployment prerequisite: own at least 2 distinct ordinary Water territories and discard 1 other hand card. Apply the exact quoted costs/choices for summon, landing invasion and hand exchange; omit deployment-only requirements from Creature assist and applicable named creation paths."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "play-costs",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "The incoming physical attacker is the creature tested for the immunity threshold.",
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_138",
@@ -9513,28 +9722,34 @@
       "name": "Veteran Knight",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "From global round 21 inclusive, add +30 Attack and temporary Health. Round 20 does not qualify."
+      "supportedAbilities": [
+        "During combat: Attack & Health+30 after round 20."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_142",
@@ -9609,31 +9824,35 @@
       "name": "Shell Drake",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing initiative ranking and strike ordering accept a −1 rank.",
-        "Forbidden equipment categories: Scroll."
+        "Last strike",
+        "Forbidden equipment: Scroll."
       ],
-      "missingRequirements": [
-        "Register intrinsic Last strike at rank −1; preserve equal-rank invader priority and later-layer override ordering when combined with equipment grants."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "initiative"
       ],
-      "recommendedGroup": "initiative",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_145",
@@ -9670,65 +9889,72 @@
       "name": "Naiad",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing free physical immunity response; generalize its source predicate from the Water Wisp Max Health threshold.",
-        "Forbidden equipment categories: Armor."
+        "During combat: Health= (number of user's Water territories x20). / Damage immunity: Water",
+        "Forbidden equipment: Armor."
       ],
-      "missingRequirements": [
-        "Assign non-terrain combat Health to 20 × the controller’s owned ordinary Water territories, using the setup snapshot and B/S/T/L accounting for suppression and entry liveness.",
-        "Provide free physical immunity to Water-affinity attackers, including dual affinity matches."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_147",
       "name": "Ice Wall",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Defensive: no normal Move or invasion from hand.",
-        "Forbidden deployment and movement terrain: Fire.",
-        "Forbidden equipment categories: Armor, Scroll."
+        "Defensive / During combat: Health+30",
+        "Forbidden terrain: Fire.",
+        "Forbidden equipment: Armor, Scroll."
       ],
-      "missingRequirements": [
-        "Add 30 temporary non-terrain Health at preparation; use the same temporary buffer consumed before exposed base Health and remove it in cleanup."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_148",
@@ -9898,62 +10124,76 @@
       "name": "Moss Giant",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Creature assist"
+        "Creature assist / Combat modifier: Health+10 to Fire+Earth creatures.",
+        "Deployment ownership: 2 Earth.",
+        "Deployment discards: 1 other hand card(s), chosen by the controller.",
+        "Forbidden terrain: Water."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 2 Earth territories and discard 1 additional hand card. Preserve the separate Creature assist rules.",
-        "Apply temporary Health +10 from this deployed source to another matching deployed Fire or Earth combatant, counting a dual match once and excluding the source itself. Use the post-reservation, post-commitment combat setup snapshot."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_154",
       "name": "Gate Hound",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory. Preserve the separate Creature assist rules.",
-        "Make two consecutive attack attempts in its own initiative opportunity; stop if either combatant dies or becomes ineligible. The printed scroll ban applies when equipping."
+      "supportedAbilities": [
+        "Attacks twice.",
+        "Deployment ownership: 1 Earth.",
+        "Forbidden terrain: Air.",
+        "Forbidden equipment: Scroll."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "attack-opportunities"
       ],
-      "recommendedGroup": "attack-opportunities",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_155",
@@ -10082,33 +10322,37 @@
       "name": "Stone Sentinel",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike"
+        "First strike / During combat: Attack=50 when defending.",
+        "Deployment ownership: 1 Earth."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory. Preserve the separate Creature assist rules.",
-        "Assign intrinsic Attack =50 while defending before equipment, other deployed modifiers and adjacency; unchanged intrinsic Attack while invading."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "notes": "Defending Attack=50 is an assignment before later equipment and adjacency layers, which the existing invasion bonus cannot express.",
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_160",
@@ -10426,28 +10670,36 @@
       "name": "Mud Golem",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "At setup add 5 temporary Health per deployed Earth creature. Include only truly deployed participants per the GDD setup snapshot; feed the standard non-terrain Health components."
+      "supportedAbilities": [
+        "During combat: Health+ (number of Earth creatures in play x5).",
+        "Forbidden terrain: Air.",
+        "Forbidden equipment: Armor."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_171",
@@ -10546,29 +10798,36 @@
       "name": "Scaleback",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Make one 50% preparation roll; on success assign combat Health =30 before later modifiers. Use match RNG at commit and branch public estimates without consuming randomness. Positive bonus and suppression are temporary."
+      "supportedAbilities": [
+        "During combat: 50% chance of Health=30.",
+        "Forbidden equipment: Scroll."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "combat-random"
       ],
-      "recommendedGroup": "combat-random",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_175",
@@ -10896,32 +11155,37 @@
       "name": "Burrow Worm",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Terrain Health pools and scroll-only bypass infrastructure"
+        "Terrain bypass: Air",
+        "Deployment ownership: 1 Earth.",
+        "Forbidden equipment: Armor."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Earth territory. Preserve the separate Creature assist rules.",
-        "Against the opposing current form with Air affinity, physical attacks bypass L, consume T then B, preserve L and use T+B for lethality; retain physical response and hit classification."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_186",
@@ -11090,28 +11354,34 @@
       "name": "Tiger Shifter",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "At global round ≥25, apply temporary Attack and Health −20 at combat setup, before later modifiers. Clamp Attack at zero and use B/S/T/L suppression, pre-strike death, and surviving restoration."
+      "supportedAbilities": [
+        "During combat: Attack & Health-20 in round 25 and later."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_192",
@@ -11453,30 +11723,37 @@
       "name": "Thunderbird",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 2 Air territories. Preserve the separate Creature assist rules.",
-        "At preparation, assign both Attack and Health to 10 × deployed Air creature count, before later bonuses. Shared Health target uses underlying injury components; setup census excludes hand invader and vacated origin."
+      "supportedAbilities": [
+        "During combat: Attack & Health= (number of Air creatures in play x10).",
+        "Deployment ownership: 2 Air.",
+        "Forbidden terrain: Earth."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_204",
@@ -11803,32 +12080,36 @@
       "name": "Moth Fiend",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike"
+        "First strike / During combat: Attack & Health= (number of Neutral creatures in play x10).",
+        "Deployment discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: discard 1 additional hand card. Preserve the separate Creature assist rules.",
-        "Assign Attack and Health at setup to 10 × deployed Neutral creatures before later modifiers; use one setup census and standard Health suppression/injury accounting."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_215",
@@ -11868,64 +12149,74 @@
       "name": "Night Reaver",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike"
+        "First strike / During combat: Attack+ (level of combat territory x20).",
+        "Deployment ownership: 2 Air.",
+        "Forbidden terrain: Water.",
+        "Forbidden equipment: Weapon, Armor."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 2 Air territories. Preserve the separate Creature assist rules.",
-        "Add 20 Attack per level of the reserved combat territory at setup, in the intrinsic modifier layer before equipment and adjacency."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_217",
       "name": "Hellsteed",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Terrain Health pools and scroll-only bypass infrastructure"
+        "Terrain bypass",
+        "Deployment ownership: 1 Air."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: own 1 Air territory. Preserve the separate Creature assist rules.",
-        "All qualifying physical strikes bypass L, consume T then B and use T+B for lethality. Retain L for later ordinary hits and keep physical hit and defense handling."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_218",
@@ -12125,62 +12416,71 @@
       "name": "Soul Eater",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing combat and spell confirmed death records"
+        "During combat: Attack+ (number of creatures destroyed thus far x5).",
+        "Deployment discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: discard 1 additional hand card. Preserve the separate Creature assist rules.",
-        "At preparation add 5 Attack per death on the shared destruction count. Include actual board or committed combat deaths and exclude discards, consumed assists, releases and transformations. Later reset effects must share this count."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
-        "combat-preparation",
-        "destruction-record"
+        "combat-preparation"
       ],
-      "recommendedGroup": "destruction-record",
+      "recommendedGroup": null,
       "targetDependencies": [],
-      "technicalIncrement": 4,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 4
+      "technicalIncrement": 3,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 4
+      }
     },
     {
       "id": "card_225",
       "name": "Shade",
       "kind": "creature",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Choose one uniform value from 10,20,30,40,50,60,70 and set both Attack and Health to that same value in the intrinsic layer. Reserve actual RNG at commitment and score public outcomes without sampling."
+      "supportedAbilities": [
+        "During combat: Attack & Health=(random value between 10 and 70)."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "combat-random"
       ],
-      "recommendedGroup": "combat-random",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_226",
@@ -12386,61 +12686,72 @@
       "name": "Twinblade Guard",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
-        "ordinaryRewardsWhenEnabled": true,
-        "playerDeckWhenEnabled": true,
-        "rivalStartingDeckWhenEnabled": true,
-        "requiresExplicitRivalRecipe": false
-      },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Complete from-hand summon, invasion and exchange requirements: discard 1 additional hand card. Preserve the separate Creature assist rules.",
-        "Make two serial attack attempts in its own initiative opportunity, resolving damage and checking liveness after each. If equipped with a legal scroll, resolve two independent scroll payloads for one paid and consumed card; no creature Hit triggers."
-      ],
-      "implementationGroups": [
-        "register",
-        "play-costs",
-        "attack-opportunities"
-      ],
-      "recommendedGroup": "attack-opportunities",
-      "targetDependencies": [],
-      "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
-    },
-    {
-      "id": "card_233",
-      "name": "Whirlwind",
-      "kind": "creature",
-      "rarity": "Common",
-      "tier": "D",
-      "availability": {
-        "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "First strike",
-        "Defensive"
+        "Attacks twice.",
+        "Deployment discards: 1 other hand card(s), chosen by the controller."
       ],
-      "missingRequirements": [
-        "Add temporary Attack +30 and Health −10 at setup, before later modifiers. Derive suppressed Health, pre-strike death and post-combat surviving restoration from the standard Health components."
+      "missingRequirements": [],
+      "implementationGroups": [
+        "register",
+        "play-costs",
+        "attack-opportunities"
       ],
+      "recommendedGroup": null,
+      "targetDependencies": [],
+      "technicalIncrement": 3,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
+    },
+    {
+      "id": "card_233",
+      "name": "Whirlwind",
+      "kind": "creature",
+      "rarity": "Common",
+      "tier": "Existing",
+      "availability": {
+        "classification": "ordinary",
+        "enabledNow": true,
+        "ordinaryRewardsWhenEnabled": true,
+        "playerDeckWhenEnabled": true,
+        "rivalStartingDeckWhenEnabled": true,
+        "requiresExplicitRivalRecipe": false
+      },
+      "supportedAbilities": [
+        "First strike / Defensive / During combat: Attack+30, Health-10",
+        "Forbidden terrain: Earth.",
+        "Forbidden equipment: Armor, Scroll."
+      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_234",
@@ -12859,101 +13170,110 @@
       "name": "Lava Spirit",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing ownership by terrain and combat setup stats."
+        "During combat: Attack & Health=(number of Fire+Earth lands owned by user x15).",
+        "Deployment ownership: 1 Fire, 1 Earth."
       ],
-      "missingRequirements": [
-        "Assign both Attack and non-terrain Health to 15 × controller-owned Fire or Earth ordinary lands. Count only occupied owned territories and apply shared preparation, suppressed Health cleanup and zero-Health cases.",
-        "Count 1 Fire, 1 Earth distinct owned ordinary territories at summon, landing invasion, and hand exchange. Preview and commit through the same eligibility check; a Creature assist ignores this deployment condition.",
-        "Use dual affinities in shared predicates and defender terrain qualification (Fire or Earth). Count once in a combined OR test and compare complete sets for exact same-element rules."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "affinities",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_246",
       "name": "Storm Spirit",
       "kind": "creature",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing ownership by terrain and combat setup stats."
+        "During combat: Attack & Health=(number of Water+Air lands owned by user x15).",
+        "Deployment ownership: 1 Water, 1 Air."
       ],
-      "missingRequirements": [
-        "Assign both Attack and non-terrain Health to 15 × controller-owned Water or Air ordinary lands. Count only occupied owned territories and apply shared preparation, suppressed Health cleanup and zero-Health cases.",
-        "Count 1 Water, 1 Air distinct owned ordinary territories at summon, landing invasion, and hand exchange. Preview and commit through the same eligibility check; a Creature assist ignores this deployment condition.",
-        "Use dual affinities in shared predicates and defender terrain qualification (Water or Air). Count once in a combined OR test and compare complete sets for exact same-element rules."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "play-costs",
         "affinities",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_247",
       "name": "Bronze Flock",
       "kind": "creature",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Scroll already has a separate terrain bypass route and the physical attack path tracks damage by pool.",
-        "Existing item category restrictions for Scroll."
+        "Terrain bypass: Water+Air",
+        "Forbidden equipment: Scroll."
       ],
-      "missingRequirements": [
-        "For physical attacks against a fighter with either Water or Air affinity, bypass terrain (temporary before exposed base, leave terrain alone). Apply bypass lethality without losing physical defenses or physical Hit eligibility.",
-        "Use dual affinities in shared predicates and defender terrain qualification (Water or Air). Count once in a combined OR test and compare complete sets for exact same-element rules."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "affinities",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_248",
@@ -13032,30 +13352,34 @@
       "name": "Steam Ring",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment Attack +20"
+        "Attack+20 / Terrain bypass: Fire Water"
       ],
-      "missingRequirements": [
-        "Add a physical terrain-bypass flag for attacks against Fire or Water opponents. Ignore and preserve terrain L, consume T then B, and confirm lethal B+T=0 even if L remains."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_251",
@@ -13091,28 +13415,34 @@
       "name": "Vital Blade",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Read wearer current-form Max Health at combat setup, then add that value to its Attack at the equipment layer. Keep the formula snapshot fixed and preserve adjacency afterward."
+      "supportedAbilities": [
+        "Attack+ (Max Health value)."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_253",
@@ -13182,30 +13512,34 @@
       "name": "Dust Ring",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment Attack +20"
+        "Attack+20 / Terrain bypass: Air Earth"
       ],
-      "missingRequirements": [
-        "Add a physical terrain-bypass flag for attacks against Air or Earth opponents. Ignore and preserve terrain L, consume T then B, and confirm lethal B+T=0 even if L remains."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_256",
@@ -13618,32 +13952,34 @@
       "name": "Heavy Plate",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment Health +60",
-        "Final Attack clamps at zero",
-        "Initiative ranks and invader-favored ties"
+        "Last strike / Attack-30 / Health+60"
       ],
-      "missingRequirements": [
-        "Use a signed Attack −30 equipment modifier and explicitly implement equipment Last strike at rank −1. It overrides intrinsic First strike, but a later global defending initiative grant can override it."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "initiative"
       ],
-      "recommendedGroup": "initiative",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_270",
@@ -13806,56 +14142,68 @@
       "name": "Guard Anklet",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Add Health equal to 10 × controller's post-reveal hand count. Exclude committed cards and take the snapshot after equipment conflicts. Preserve the setup result despite any later hand changes."
+      "supportedAbilities": [
+        "Health+ (number of cards in user's hand x10)."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_276",
       "name": "Might Bracer",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Add Attack equal to 10 × controller's post-reveal hand count. Exclude committed cards and take the snapshot after equipment conflicts. Preserve the setup result despite any later hand changes."
+      "supportedAbilities": [
+        "Attack+ (number of cards in user's hand x10)."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_277",
@@ -13894,32 +14242,35 @@
       "name": "Mist Potion",
       "kind": "item",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing free full physical immunity calculation"
+        "Attack=0 / Damage immunity: All non-scroll attacks."
       ],
-      "missingRequirements": [
-        "Set Attack to 0 at the equipment layer, preserving later modifiers and adjacency.",
-        "Add a common equipment-sourced all-physical immunity predicate. Exclude scrolls and nonattack effects."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-predicates",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_279",
@@ -14252,29 +14603,34 @@
       "name": "Lava Armor",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "At preparation, add Attack equal to 10 × deployed Fire creatures and Health equal to 10 × deployed Earth creatures.",
-        "Snapshot the board after moving invaders vacate their origin and omit hand invaders and assists. Include the deployed defender and allow a dual creature to contribute to both separate counts."
+      "supportedAbilities": [
+        "Attack+ (number of Fire creatures in play x10). / Health+ (number of Earth creatures in play x10)."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_291",
@@ -14446,31 +14802,34 @@
       "name": "Grey Cloak",
       "kind": "item",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment Health +20",
-        "Neutral affinity"
+        "Health+20 / Equipped creature becomes Neutral."
       ],
-      "missingRequirements": [
-        "Override equipment-wearer's combat affinity to Neutral without changing identity, stats or recorded terrain qualification. Use Neutral in current-form predicates and restore the underlying affinity on every exit."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "affinities"
       ],
-      "recommendedGroup": "affinities",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_297",
@@ -14509,28 +14868,34 @@
       "name": "Stone Charm",
       "kind": "item",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Assign equipment-layer Attack=0 and non-terrain Health target H=80. Preserve later applicable modifiers. Move excess persistent Health into suppressed S or add temporary T as required, preserve the terrain buffer, and restore B+S on surviving cleanup."
+      "supportedAbilities": [
+        "Attack=0 / Health=80"
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_299",
@@ -14569,29 +14934,35 @@
       "name": "Prism Staff",
       "kind": "item",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Compare the wearer's and opponent's complete active affinity sets. Add Attack +40 and Health +40 only when they differ. A shared member is not exact equality, and Neutral is its own set."
+      "supportedAbilities": [
+        "If the element of user's creature is different from the enemy's, the user's creature gains Attack/Health+40."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "affinities",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_301",
@@ -14728,28 +15099,34 @@
       "name": "Dark Armor",
       "kind": "item",
       "rarity": "Uncommon",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Add temporary Health equal to (7 − combat territory level) × 10 at setup. Use the battle's combat destination level and preserve it if later effects change the level."
+      "supportedAbilities": [
+        "Health+ ((7- combat territory level) x10)."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_306",
@@ -14845,30 +15222,34 @@
       "name": "Smoke Lantern",
       "kind": "item",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing full immunity response and numeric scroll attack classification"
+        "Damage immunity: Scroll attacks and Terrain bypass ability."
       ],
-      "missingRequirements": [
-        "Add an equipment immunity predicate matching scroll payloads or physical attacks whose Terrain bypass condition matched. Block the whole payload, including future status-only scrolls, and distinguish bypass attacks from ordinary physical attacks on the same tile."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-payloads"
       ],
-      "recommendedGroup": "attack-payloads",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_310",
@@ -14905,30 +15286,35 @@
       "name": "Shade Robe",
       "kind": "item",
       "rarity": "Common",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "Commit one uniform shared values roll from 10,20,30,40,50,60,70 and add it to both Attack and Health. Use equipment setup timing and record the committed outcome for review.",
-        "Rival evaluation must enumerate or otherwise evaluate the public outcome distribution without reading or consuming the next live RNG result."
+      "supportedAbilities": [
+        "Attack & Health+ (random value between 10 and 70)."
       ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation",
         "combat-random"
       ],
-      "recommendedGroup": "combat-random",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_312",
@@ -14965,59 +15351,68 @@
       "name": "Squall Armor",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
-        "ordinaryRewardsWhenEnabled": true,
-        "playerDeckWhenEnabled": true,
-        "rivalStartingDeckWhenEnabled": true,
-        "requiresExplicitRivalRecipe": false
-      },
-      "supportedAbilities": [],
-      "missingRequirements": [
-        "At preparation, add Attack equal to 10 × deployed Air creatures and Health equal to 10 × deployed Water creatures.",
-        "Snapshot the board after moving invaders vacate their origin and omit hand invaders and assists. Include the deployed defender and allow a dual creature to contribute to both separate counts."
-      ],
-      "implementationGroups": [
-        "register",
-        "combat-preparation"
-      ],
-      "recommendedGroup": "combat-preparation",
-      "targetDependencies": [],
-      "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
-    },
-    {
-      "id": "card_314",
-      "name": "Rage Sword",
-      "kind": "item",
-      "rarity": "Rare",
-      "tier": "D",
-      "availability": {
-        "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Equipment Attack +60"
+        "Attack+ (number of Air creatures in play x10). / Health+ (number of Water creatures in play x10)."
       ],
-      "missingRequirements": [
-        "Subtract 30 from the non-terrain combat Health target. Implement suppressed persistent Health S, pre-strike death for zero B+T, and B+S surviving cleanup. Never persist the temporary penalty as damage."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "combat-preparation"
       ],
-      "recommendedGroup": "combat-preparation",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
+    },
+    {
+      "id": "card_314",
+      "name": "Rage Sword",
+      "kind": "item",
+      "rarity": "Rare",
+      "tier": "Existing",
+      "availability": {
+        "classification": "ordinary",
+        "enabledNow": true,
+        "ordinaryRewardsWhenEnabled": true,
+        "playerDeckWhenEnabled": true,
+        "rivalStartingDeckWhenEnabled": true,
+        "requiresExplicitRivalRecipe": false
+      },
+      "supportedAbilities": [
+        "Attack+60, Health-30."
+      ],
+      "missingRequirements": [],
+      "implementationGroups": [
+        "register",
+        "combat-preparation"
+      ],
+      "recommendedGroup": null,
+      "targetDependencies": [],
+      "technicalIncrement": 3,
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_315",
@@ -15187,31 +15582,34 @@
       "name": "Twin Batons",
       "kind": "item",
       "rarity": "Rare",
-      "tier": "D",
+      "tier": "Existing",
       "availability": {
         "classification": "ordinary",
-        "enabledNow": false,
+        "enabledNow": true,
         "ordinaryRewardsWhenEnabled": true,
         "playerDeckWhenEnabled": true,
         "rivalStartingDeckWhenEnabled": true,
         "requiresExplicitRivalRecipe": false
       },
       "supportedAbilities": [
-        "Existing initiative and per-strike damage resolution"
+        "Attacks twice."
       ],
-      "missingRequirements": [
-        "Expand one attack opportunity into two consecutive separately resolved strikes. Stop after target or attacker death/escape or when the attacker is disabled. Duplicate double-strike sources never stack.",
-        "Call the same strike resolver and preserve ordering for future Hit/death effects. Record and replay both attempts without extra equipment costs."
-      ],
+      "missingRequirements": [],
       "implementationGroups": [
         "register",
         "attack-opportunities"
       ],
-      "recommendedGroup": "attack-opportunities",
+      "recommendedGroup": null,
       "targetDependencies": [],
       "technicalIncrement": 3,
-      "initialExpansionCandidate": true,
-      "proposedOrdinaryIncrement": 3
+      "initialExpansionCandidate": false,
+      "proposedOrdinaryIncrement": 3,
+      "activation": {
+        "release": "Prompt 33B",
+        "increment": 3,
+        "auditTier": "D",
+        "auditIncrement": 3
+      }
     },
     {
       "id": "card_321",

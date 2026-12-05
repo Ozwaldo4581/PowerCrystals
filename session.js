@@ -110,7 +110,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       later(() => {
         if (state.equipmentDecision !== decision) return;
         const itemId = decide('equipment')?.instanceId ?? null;
-        const committed = commitEquipment(state, 'rival', decision, itemId, cardsById);
+        const committed = commitEquipment(state, 'rival', decision, itemId, cardsById, rng);
         if (committed.ok) advanceEquipment(committed.encounter);
       }, RIVAL_THINK_MS);
     } else if (encounter) {
@@ -475,7 +475,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     },
     chooseEquipment(decision, instanceId) {
       if (!state) return false;
-      const committed = commitEquipment(state, 'player', decision, instanceId, cardsById);
+      const committed = commitEquipment(state, 'player', decision, instanceId, cardsById, rng);
       if (!committed.ok) return false;
       advanceEquipment(committed.encounter);
       return true;

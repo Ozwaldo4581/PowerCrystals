@@ -1,0 +1,179 @@
+import { createCheckReport } from './check-report.js';
+import { createCombatView } from './combat-view.js';
+import { expandRecipe } from './opening-deal.js';
+import { loadPlayableCatalog } from './playable-catalog.js';
+import { checkInvasion, chooseTurnOrder, commitEquipment, commitInvasion, commitRoll, completeInvasion, passSpell, stepMovement } from './rules.js';
+import { createInitialState } from './state.js';
+
+const { check, assert, equal, finish, fail } = createCheckReport();
+const copy = cardId => expandRecipe({ [cardId]: 1 })[0];
+
+function run(cardsById, markup) {
+  function battle({ invaderId, defenderId, defenderStats, terrain, level, invaderItem, defenderItem, watch, roll = 0 }, test) {
+    const state = createInitialState();
+    const tile = state.territories[1];
+    const defender = cardsById[defenderId];
+    const { player, rival } = state.participants;
+    Object.assign(tile, { owner: 'rival', element: terrain ?? tile.element, level: level ?? 1, creature: {
+      instance: copy(defenderId), attack: defender.attack, health: defender.health, maxHealth: defender.maxHealth, ...defenderStats,
+    } });
+    if (watch) Object.assign(state.territories[3], { owner: 'rival', creature: {
+      instance: copy('card_49'), attack: 0, health: 20, maxHealth: 20,
+    } });
+    const invader = copy(invaderId);
+    const discards = Array.from({ length: cardsById[invaderId].summonRequirements?.discardCount ?? 0 }, () => copy('card_19'));
+    const equipment = { invader: invaderItem && copy(invaderItem), defender: defenderItem && copy(defenderItem) };
+    player.hand.push(invader, ...discards);
+    if (equipment.invader) player.hand.push(equipment.invader);
+    if (equipment.defender) rival.hand.push(equipment.defender);
+    chooseTurnOrder(state, () => 0);
+    assert(passSpell(state, 'player').ok && commitRoll(state, 'player', () => 0).ok && stepMovement(state).ok, 'land on the defender');
+
+    const dialog = document.importNode(markup.getElementById('combat-dialog'), true);
+    const cues = [], frames = [], shown = [];
+    const view = createCombatView(dialog, {
+      previewInvasion(id) { return checkInvasion(state, 'player', id, cardsById); },
+    }, cardsById, { reducedMotion: false,
+      schedule(fn) { frames.push(fn); return fn; },
+      cancel(fn) { const index = frames.indexOf(fn); if (index >= 0) frames.splice(index, 1); },
+      sfx: id => cues.push(id),
+    });
+    document.body.append(dialog);
+    const text = (selector = '.combat-body') => dialog.querySelector(selector)?.textContent;
+    const button = label => [...dialog.querySelectorAll('button')].find(el => el.textContent === label);
+    let samples = 0;
+    function prepare() {
+      const entry = commitInvasion(state, 'player', state.lastLanding, invader.instanceId, cardsById, discards.map(card => card.instanceId));
+      assert(entry.ok, entry.reason ?? 'commit the invasion');
+      for (const role of ['invader', 'defender']) {
+        const decision = state.equipmentDecision;
+        assert(commitEquipment(state, decision.actor, decision, equipment[role]?.instanceId ?? null, cardsById,
+          () => { samples++; return roll; }).ok, `commit ${role} equipment`);
+      }
+      view.render(state);
+      return state.combatEncounter;
+    }
+    function resolve(encounter) {
+      assert(completeInvasion(state, encounter).ok, 'record the resolved fight');
+      view.render(state);
+      return state.combatResult.record;
+    }
+    function drainFrames() {
+      while (frames.length) {
+        const old = dialog.querySelector('.combat-step');
+        const previous = old?.textContent;
+        frames.shift()();
+        const step = text('.combat-step');
+        if (step && step !== previous) shown.push(step);
+      }
+    }
+    try { test({ dialog, state, player, tile, cues, shown, equipment, discards, view, text, button, prepare, resolve, drainFrames,
+      invader, get samples() { return samples; } }); }
+    finally { dialog.remove(); }
+  }
+
+  check('A Shade preview hides its committed setup sample and shows suppressed Health during playback', () => {
+    battle({ invaderId: 'card_18', defenderId: 'card_225', terrain: 'Air', level: 2, defenderStats: { health: 24 } }, h => {
+      h.view.render(h.state);
+      const select = h.dialog.querySelector('select');
+      select.value = h.invader.instanceId;
+      select.dispatchEvent(new Event('change'));
+      h.button('Invade').click();
+      assert(h.text().includes('Shade') && /10.*70/.test(h.text()), 'preview explains the available random outcomes');
+      assert(!h.text().includes('rolled 10') && !h.dialog.querySelector('.suppressed') && h.samples === 0, 'preview neither samples nor displays a representative Health pool');
+      const encounter = h.prepare();
+      equal(h.samples, 1, 'commit samples this joint Attack and Health roll once');
+      h.resolve(encounter);
+      equal([h.text('.defender .persistent strong'), h.text('.defender .suppressed strong'), h.text('.defender .terrain strong')], ['10 / 30', '14', '20'], 'prepare has distinct exposed, suppressed and terrain pools');
+      assert(h.text('.defender .combat-pools').includes('Combat Health 30') && h.text('.combat-step').includes('rolled 10'), 'display excludes suppressed Health and reports the committed outcome');
+      assert(h.text('.defender .combat-stat-modifiers').includes('24 → 10 (set to 10)'), 'the recorded assignment is explained');
+      h.drainFrames();
+      equal([h.text('.defender .persistent strong'), h.tile.creature.health, h.samples], ['24 / 30', 24, 1], 'surviving Health is restored without another roll');
+      assert(!h.dialog.querySelector('.suppressed') && h.text().includes('Suppressed Health returns to survivors.'), 'result removes the temporary pool and explains cleanup');
+    });
+  });
+
+  check('Initiative displays the item override, defending grant, and invader tie priority', () => {
+    battle({ invaderId: 'card_18', defenderId: 'card_16', invaderItem: 'card_269' }, h => {
+      h.resolve(h.prepare());
+      assert(h.text('.invader').includes('Last strike (−1) · Heavy Plate') && h.text('.invader').includes('Overrides Rat First strike (+1)'), 'Last strike wins over intrinsic First strike in the preview');
+      assert(h.text('.combat-step').includes('Defender strikes first: Ordinary (0) vs Last strike (−1)'), 'prepared order uses the effective ranks');
+    });
+    battle({ invaderId: 'card_18', defenderId: 'card_16', defenderItem: 'card_269', watch: true }, h => {
+      h.resolve(h.prepare());
+      assert(h.text('.defender').includes('First strike (+1) · Watch Stone') && h.text('.defender').includes('Overrides Heavy Plate Last strike (−1)'), 'deployed defending grant overrides the item');
+      assert(h.text('.combat-step').includes('Invader strikes first') && h.text('.combat-step').includes('Ties favor the invader.'), 'equal ranks favor the invader');
+    });
+  });
+
+  check('Two numerical scroll strikes each animate and sound, then the defeated defender misses its attack', () => {
+    battle({ invaderId: 'card_232', defenderId: 'card_16', invaderItem: 'card_274', defenderStats: { health: 50, maxHealth: 50 } }, h => {
+      const encounter = h.prepare();
+      const record = h.resolve(encounter);
+      assert(h.text('.invader').includes('Base scroll damage30') && h.text('.combat-step').includes('two consecutive strikes'), 'prepared preview identifies the scroll payload and count');
+      const snapshot = JSON.stringify(h.state);
+      h.drainFrames();
+      const strikes = h.shown.filter(frame => frame.includes(' Strike'));
+      equal(strikes.map(frame => frame.match(/Invader Scroll Strike [12] of 2/)?.[0]), ['Invader Scroll Strike 1 of 2', 'Invader Scroll Strike 2 of 2'], 'one animation step for each executed attempt');
+      equal(h.cues.filter(cue => ['combat_scroll', 'combat_attack', 'card_destroy'].includes(cue)), ['combat_scroll', 'combat_scroll', 'card_destroy'], 'each scroll sounds and there is no defender strike cue');
+      equal(h.player.spent, [...h.discards, h.equipment.invader], 'deployment discard and one item consumed');
+      equal(h.player.crystals, 200 - cardsById.card_232.costCrystals - cardsById.card_274.costCrystals, 'one deployment and equipment payment');
+      const transcript = h.text('.combat-transcript');
+      assert(transcript.includes('Defender was defeated before striking.') && h.state.log.filter(event => event.kind === 'combat-effect').every(event => /strike [12] of 2/.test(event.text)), 'transcript and live log show attempts without a fabricated reply');
+      const bounds = h.button('Continue').getBoundingClientRect();
+      assert(bounds.left >= 0 && bounds.right <= window.innerWidth && bounds.bottom <= window.innerHeight, 'Continue is reachable at the current viewport');
+      h.cues.length = 0;
+      h.button('Replay presentation').click();
+      h.drainFrames();
+      equal([h.cues, JSON.stringify(h.state), h.state.battleHistory[0]], [[], snapshot, record], 'replay is silent and reads the same record without paying again');
+    });
+  });
+
+  check('Duplicate double attack grants stay at two physical strikes, and a lethal first hit stops the second', () => {
+    for (const [health, count] of [[25, 2], [10, 1]]) {
+      battle({ invaderId: 'card_232', defenderId: 'card_16', invaderItem: 'card_320', defenderStats: { health, attack: 1 } }, h => {
+        h.resolve(h.prepare());
+        h.drainFrames();
+        const transcript = h.text('.combat-transcript');
+        assert(transcript.includes('Invader Physical Strike 1 of 2') && transcript.includes('Invader Physical Strike 2 of 2') === (count === 2), 'second attempt appears only when it takes place');
+        assert(transcript.includes('Defender Physical Strike') === (count === 2), 'retaliation appears only after surviving both attacks');
+        equal(h.cues.filter(cue => cue === 'combat_attack').length, count === 2 ? 3 : 1, 'audio follows the recorded rather than potential attempts');
+      });
+    }
+  });
+
+  check('Zero exposed and temporary Health defeat a fighter during setup even with terrain and suppressed Health', () => {
+    battle({ invaderId: 'card_16', defenderId: 'card_90', terrain: 'Fire', level: 3 }, h => {
+      h.resolve(h.prepare());
+      equal([h.text('.defender .persistent strong'), h.text('.defender .suppressed strong'), h.text('.defender .terrain strong')],
+        ['0 / 50', '50', '30'], 'setup frame preserves the separate pools without keeping the defender alive');
+      assert(h.text('.combat-step').includes('No strikes occurred.'), 'the setup frame explains defeat without an attack');
+      h.drainFrames();
+      assert(!h.text('.combat-transcript').includes('Physical Strike'), 'no fabricated attack in the transcript');
+      equal(h.cues.filter(cue => ['combat_attack', 'combat_scroll', 'card_destroy'].includes(cue)), ['card_destroy'], 'only the actual defeat sounds');
+      assert(h.tile.owner === 'player', 'the final occupant is the surviving invader');
+    });
+  });
+
+  check('Combat presentation distinguishes transferred scroll payloads and absorption', () => {
+    battle({ invaderId: 'card_16', defenderId: 'card_16', invaderItem: 'card_34', defenderStats: { health: 20 } }, h => {
+      h.resolve(h.prepare());
+      assert(h.text('.invader').includes('Equipment creature: Flying Scroll') && h.text('.invader').includes('Base scroll damage20'), 'the equipped creature is shown as an equipment scroll source');
+      h.drainFrames();
+      assert(h.text('.combat-transcript').includes('Invader Scroll Strike') && h.cues.includes('combat_scroll'), 'the assigned numerical payload animates as a scroll');
+    });
+    battle({ invaderId: 'card_96', defenderId: 'card_97', terrain: 'Fire' }, h => {
+      h.resolve(h.prepare());
+      h.drainFrames();
+      assert(h.text('.combat-transcript').includes('Flame Newt converted 30 damage into Health.') && h.cues.includes('combat_block'), 'absorption has its own outcome and prevented-hit sound');
+    });
+  });
+}
+
+Promise.all([loadPlayableCatalog(), fetch('./index.html').then(response => {
+  if (!response.ok) throw new Error(`Could not load the combat dialog (HTTP ${response.status}).`);
+  return response.text();
+})]).then(([{ cardsById }, html]) => {
+  run(cardsById, new DOMParser().parseFromString(html, 'text/html'));
+  finish('The production combat dialog plays and replays committed battle records.');
+}).catch(fail);

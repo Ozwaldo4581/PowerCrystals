@@ -1,0 +1,1155 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_24",
+      "name": "Chameleon",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Receives terrain bonus from lands of any element.",
+      "element": "Neutral",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_33",
+      "name": "Dancing Blade",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "First strike / Equipment creature",
+      "element": "Neutral",
+      "attack": 20,
+      "health": 10,
+      "maxHealth": 10,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_34",
+      "name": "Flying Scroll",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 40,
+      "printedText": "During combat: Performs a scroll attack of Attack=20 if not equipped with an item. / Equipment creature",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_35",
+      "name": "Floating Shield",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Equipment creature",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_36",
+      "name": "Dancing Spear",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Equipment creature",
+      "element": "Neutral",
+      "attack": 20,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_39",
+      "name": "Iron Golem",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "During combat: Attack+30, Health-30 if user possesses fewer crystals than opponent.",
+      "element": "Neutral",
+      "attack": 20,
+      "health": 70,
+      "maxHealth": 70,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_42",
+      "name": "Ogre Chief",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 90,
+      "printedText": "Scroll Critical Hit / During combat: Attack+30 if Fire Ogre or Air Ogre are in play, Health+30 if Water Ogre or Earth Ogre are in play.",
+      "element": "Neutral",
+      "attack": 40,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_55",
+      "name": "Siege Horse",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Terrain bypass / Creature assist",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_59",
+      "name": "Warlord",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 90,
+      "printedText": "Combat modifier: Attack+20 to invading creatures.",
+      "element": "Fire",
+      "attack": 50,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [
+        "Water"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire",
+          "Fire"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_60",
+      "name": "Underdog",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 100,
+      "printedText": "During combat: Attack & Health+ (current standing x10).",
+      "element": "Fire",
+      "attack": 40,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_64",
+      "name": "Berserker",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "During combat: Attack & Health+30 if opponent is recipient of Creature assist effect.",
+      "element": "Fire",
+      "attack": 30,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_67",
+      "name": "Cinder Titan",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 90,
+      "printedText": "During combat: Attack & Health-30 if user possesses 5 or more territories.",
+      "element": "Fire",
+      "attack": 60,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_87",
+      "name": "Killer Bee",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 10,
+      "printedText": "During combat: Attack & Health+ (number of Killer Bees in play x10).",
+      "element": "Fire",
+      "attack": 20,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_89",
+      "name": "Magma Worm",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Terrain bypass: Water",
+      "element": "Fire",
+      "attack": 40,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_90",
+      "name": "Spell Lion",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "During combat: Attack & Health= (number of cards in user's hand x10).",
+      "element": "Fire",
+      "attack": 0,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_97",
+      "name": "Flame Newt",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 80,
+      "printedText": "Health increases for every point of damage received from Fire creatures (excludes scroll attacks).",
+      "element": "Fire",
+      "attack": 40,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [
+        "Water"
+      ],
+      "forbiddenEquipment": [
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_99",
+      "name": "Fire Mage",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Scroll Critical Hit / During combat: Performs a scroll attack of Attack=20 if not equipped with an item.",
+      "element": "Fire",
+      "attack": 0,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon"
+      ]
+    },
+    {
+      "id": "card_102",
+      "name": "Coal Imp",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "During combat: Attack & Health+20 if user has fewer crystals than opponent player.",
+      "element": "Fire",
+      "attack": 40,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_103",
+      "name": "Magma Dragon",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 140,
+      "printedText": "First strike / Damage immunity: Fire / During combat: Performs a scroll attack of its base Attack value if not equipped with an item.",
+      "element": "Fire",
+      "attack": 60,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [
+        "Water"
+      ],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire",
+          "Fire"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_109",
+      "name": "Island Turtle",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 90,
+      "printedText": "During combat: Attack & Health+ (round number).",
+      "element": "Water",
+      "attack": 30,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [
+        "Earth"
+      ],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_114",
+      "name": "Bog Beast",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 90,
+      "printedText": "Damage immunity: Terrain bypass",
+      "element": "Water",
+      "attack": 50,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor"
+      ]
+    },
+    {
+      "id": "card_117",
+      "name": "Abyss Dragon",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 140,
+      "printedText": "First strike / Damage immunity: Water / During combat: Performs a scroll attack of its base Attack value if not equipped with an item.",
+      "element": "Water",
+      "attack": 50,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [
+        "Fire"
+      ],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water",
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_118",
+      "name": "River Ooze",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Terrain bypass / During combat: Attack= (number of user's Water territories x10).",
+      "element": "Water",
+      "attack": 0,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_128",
+      "name": "Huntress",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 80,
+      "printedText": "First strike / During combat: Attack= (number of cards in user's hand x10).",
+      "element": "Water",
+      "attack": 0,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor"
+      ]
+    },
+    {
+      "id": "card_131",
+      "name": "River Dragon",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 50,
+      "printedText": "During combat: Attack & Health= (number of Water elemental shares owned by user).",
+      "element": "Water",
+      "attack": 0,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [
+        "Fire"
+      ],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water",
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_135",
+      "name": "Tide King",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 90,
+      "printedText": "Combat modifier: Health+20 to defending creatures.",
+      "element": "Water",
+      "attack": 50,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [
+        "Fire"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water",
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_137",
+      "name": "Leviathan",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 160,
+      "printedText": "Damage immunity: Creatures with Max Health of 50 and up. / Combat modifier: Health+10 to Water+Air creatures.",
+      "element": "Water",
+      "attack": 60,
+      "health": 70,
+      "maxHealth": 70,
+      "forbiddenTerrains": [
+        "Earth"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water",
+          "Water"
+        ],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_141",
+      "name": "Veteran Knight",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 100,
+      "printedText": "During combat: Attack & Health+30 after round 20.",
+      "element": "Water",
+      "attack": 40,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_144",
+      "name": "Shell Drake",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 100,
+      "printedText": "Last strike",
+      "element": "Water",
+      "attack": 50,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_146",
+      "name": "Naiad",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "During combat: Health= (number of user's Water territories x20). / Damage immunity: Water",
+      "element": "Water",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor"
+      ]
+    },
+    {
+      "id": "card_147",
+      "name": "Ice Wall",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "Defensive / During combat: Health+30",
+      "element": "Water",
+      "attack": 0,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [
+        "Fire"
+      ],
+      "forbiddenEquipment": [
+        "Armor",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_153",
+      "name": "Moss Giant",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 160,
+      "printedText": "Creature assist / Combat modifier: Health+10 to Fire+Earth creatures.",
+      "element": "Earth",
+      "attack": 60,
+      "health": 70,
+      "maxHealth": 70,
+      "forbiddenTerrains": [
+        "Water"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth",
+          "Earth"
+        ],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_154",
+      "name": "Gate Hound",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Attacks twice.",
+      "element": "Earth",
+      "attack": 20,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [
+        "Air"
+      ],
+      "forbiddenEquipment": [
+        "Scroll"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_159",
+      "name": "Stone Sentinel",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 90,
+      "printedText": "First strike / During combat: Attack=50 when defending.",
+      "element": "Earth",
+      "attack": 30,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_170",
+      "name": "Mud Golem",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 65,
+      "printedText": "During combat: Health+ (number of Earth creatures in play x5).",
+      "element": "Earth",
+      "attack": 20,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [
+        "Air"
+      ],
+      "forbiddenEquipment": [
+        "Armor"
+      ]
+    },
+    {
+      "id": "card_174",
+      "name": "Scaleback",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 60,
+      "printedText": "During combat: 50% chance of Health=30.",
+      "element": "Earth",
+      "attack": 30,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_185",
+      "name": "Burrow Worm",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Terrain bypass: Air",
+      "element": "Earth",
+      "attack": 40,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_191",
+      "name": "Tiger Shifter",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 90,
+      "printedText": "During combat: Attack & Health-20 in round 25 and later.",
+      "element": "Earth",
+      "attack": 60,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_203",
+      "name": "Thunderbird",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "During combat: Attack & Health= (number of Air creatures in play x10).",
+      "element": "Air",
+      "attack": 0,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [
+        "Earth"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air",
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_214",
+      "name": "Moth Fiend",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 90,
+      "printedText": "First strike / During combat: Attack & Health= (number of Neutral creatures in play x10).",
+      "element": "Air",
+      "attack": 30,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_216",
+      "name": "Night Reaver",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "First strike / During combat: Attack+ (level of combat territory x20).",
+      "element": "Air",
+      "attack": 20,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [
+        "Water"
+      ],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Armor"
+      ],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air",
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_217",
+      "name": "Hellsteed",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Terrain bypass",
+      "element": "Air",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_225",
+      "name": "Shade",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "During combat: Attack & Health=(random value between 10 and 70).",
+      "element": "Air",
+      "attack": 0,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_232",
+      "name": "Twinblade Guard",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "Attacks twice.",
+      "element": "Air",
+      "attack": 10,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_233",
+      "name": "Whirlwind",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "First strike / Defensive / During combat: Attack+30, Health-10",
+      "element": "Air",
+      "attack": 20,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [
+        "Earth"
+      ],
+      "forbiddenEquipment": [
+        "Armor",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_245",
+      "name": "Lava Spirit",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "During combat: Attack & Health=(number of Fire+Earth lands owned by user x15).",
+      "affinities": [
+        "Fire",
+        "Earth"
+      ],
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire",
+          "Earth"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_246",
+      "name": "Storm Spirit",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 100,
+      "printedText": "During combat: Attack & Health=(number of Water+Air lands owned by user x15).",
+      "affinities": [
+        "Water",
+        "Air"
+      ],
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water",
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_247",
+      "name": "Bronze Flock",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 90,
+      "printedText": "Terrain bypass: Water+Air",
+      "affinities": [
+        "Water",
+        "Air"
+      ],
+      "attack": 50,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_250",
+      "name": "Steam Ring",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Attack+20 / Terrain bypass: Fire Water",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_252",
+      "name": "Vital Blade",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 40,
+      "printedText": "Attack+ (Max Health value).",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_255",
+      "name": "Dust Ring",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Attack+20 / Terrain bypass: Air Earth",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_269",
+      "name": "Heavy Plate",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "Last strike / Attack-30 / Health+60",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_275",
+      "name": "Guard Anklet",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 80,
+      "printedText": "Health+ (number of cards in user's hand x10).",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_276",
+      "name": "Might Bracer",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 80,
+      "printedText": "Attack+ (number of cards in user's hand x10).",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_278",
+      "name": "Mist Potion",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 70,
+      "printedText": "Attack=0 / Damage immunity: All non-scroll attacks.",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_290",
+      "name": "Lava Armor",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 50,
+      "printedText": "Attack+ (number of Fire creatures in play x10). / Health+ (number of Earth creatures in play x10).",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_296",
+      "name": "Grey Cloak",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 20,
+      "printedText": "Health+20 / Equipped creature becomes Neutral.",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_298",
+      "name": "Stone Charm",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 50,
+      "printedText": "Attack=0 / Health=80",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_300",
+      "name": "Prism Staff",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 80,
+      "printedText": "If the element of user's creature is different from the enemy's, the user's creature gains Attack/Health+40.",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_305",
+      "name": "Dark Armor",
+      "kind": "item",
+      "rarity": "Uncommon",
+      "costCrystals": 30,
+      "printedText": "Health+ ((7- combat territory level) x10).",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_309",
+      "name": "Smoke Lantern",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 30,
+      "printedText": "Damage immunity: Scroll attacks and Terrain bypass ability.",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_311",
+      "name": "Shade Robe",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 40,
+      "printedText": "Attack & Health+ (random value between 10 and 70).",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_313",
+      "name": "Squall Armor",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 50,
+      "printedText": "Attack+ (number of Air creatures in play x10). / Health+ (number of Water creatures in play x10).",
+      "itemType": "Armor"
+    },
+    {
+      "id": "card_314",
+      "name": "Rage Sword",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "Attack+60, Health-30.",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_320",
+      "name": "Twin Batons",
+      "kind": "item",
+      "rarity": "Rare",
+      "costCrystals": 70,
+      "printedText": "Attacks twice.",
+      "itemType": "Weapon"
+    },
+    {
+      "id": "card_7",
+      "name": "Mender",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Combat modifier: Health+20 to Neutral creatures.",
+      "element": "Neutral",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_45",
+      "name": "Goblin Chief",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "During combat: Attack & Health=(number of Briar Goblins in play x20). / Combat modifier: Attack & Health+20 to all Briar Goblins.",
+      "element": "Neutral",
+      "attack": 20,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_49",
+      "name": "Watch Stone",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Defensive / Global effect: During combat, all defending creatures gain First strike ability.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_106",
+      "name": "Grave Lily",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "During combat: Health= (number of creatures destroyed thus far x5).",
+      "element": "Water",
+      "attack": 30,
+      "health": 50,
+      "maxHealth": 50,
+      "forbiddenTerrains": [
+        "Fire"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_224",
+      "name": "Soul Eater",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "During combat: Attack+ (number of creatures destroyed thus far x5).",
+      "element": "Air",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    }
+  ]
+}

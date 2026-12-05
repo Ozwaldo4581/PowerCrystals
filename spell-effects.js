@@ -1,4 +1,5 @@
 import { MOVEMENT_SPELLS } from './movement-status.js';
+import { matchesAnyAffinity } from './affinities.js';
 
 function instant(effect, scope, parameters = {}) {
   return Object.freeze({ effect, scope, ...parameters });
@@ -36,8 +37,7 @@ export function spellEffect(cardId) {
 }
 
 export function spellCanTargetAffinity(spell, card) {
-  const affinities = card?.affinities ?? [card?.element];
-  return !spell.affinities?.length || spell.affinities.some(element => affinities.includes(element));
+  return !spell.affinities?.length || matchesAnyAffinity(card, spell.affinities);
 }
 
 const TARGET_LABELS = {

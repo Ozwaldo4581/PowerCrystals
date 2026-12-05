@@ -12,7 +12,11 @@ function validCreatureDefinition(card) {
   const requirements = card.summonRequirements;
   if (requirements !== undefined && (!requirements || Array.isArray(requirements) ||
     !listOf(requirements.ownedTerrains, ordinaryElements) || !nonnegativeInteger(requirements.discardCount))) return false;
-  return creatureElements.includes(card.element) && [card.attack, card.health, card.maxHealth].every(nonnegativeInteger) &&
+  const { affinities } = card;
+  const validAffinities = Object.hasOwn(card, 'affinities')
+    ? !Object.hasOwn(card, 'element') && listOf(affinities, ordinaryElements) && affinities.length === 2 && affinities[0] !== affinities[1]
+    : creatureElements.includes(card.element);
+  return validAffinities && [card.attack, card.health, card.maxHealth].every(nonnegativeInteger) &&
     card.health <= card.maxHealth && listOf(card.forbiddenTerrains, ordinaryElements) &&
     listOf(card.forbiddenEquipment, equipmentTypes);
 }
@@ -74,14 +78,18 @@ export function createPlayableCatalog(fixedDecks, { ordinary = [], rivalOnly = [
 
 let pending;
 
+async function loadExpansionCards(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Could not open the expansion catalog (HTTP ${response.status}).`);
+  return validateExpansionCards(await response.json());
+}
+
 export function loadPlayableCatalog() {
   pending ??= Promise.all([
     loadFixedDecks(),
-    fetch(new URL('./assets/power-crystals-expansion-a.json', import.meta.url)).then((response) => {
-      if (!response.ok) throw new Error(`Could not open the expansion catalog (HTTP ${response.status}).`);
-      return response.json();
-    }).then(validateExpansionCards),
-  ]).then(([fixedDecks, ordinary]) => createPlayableCatalog(fixedDecks, { ordinary })).catch((error) => {
+    loadExpansionCards(new URL('./assets/power-crystals-expansion-a.json', import.meta.url)),
+    loadExpansionCards(new URL('./assets/power-crystals-expansion-b.json', import.meta.url)),
+  ]).then(([fixedDecks, ...expansions]) => createPlayableCatalog(fixedDecks, { ordinary: expansions.flat() })).catch((error) => {
     pending = undefined;
     throw error;
   });

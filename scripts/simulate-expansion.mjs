@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { FIRST_SIMULATION_SEED, simulateMatch } from '../match-simulation.js';
+import { validateFixedDecks } from '../fixed-decks.js';
+import { createPlayableCatalog, validateExpansionCards } from '../playable-catalog.js';
+
+const sides = ['player', 'rival'];
+const readJson = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+const loadExpansion = wave => validateExpansionCards(readJson(`../assets/power-crystals-expansion-${wave}.json`));
+
+// Assign every new ID to one recipe per kind. Fill the remaining slots with
+// earlier cards, and verify each template independently of the shipped decks.
+function createRecipe(index, recipeCount, additions, fillerCards, copiesByKind) {
+  const recipe = {};
+  for (const [kind, target] of Object.entries(copiesByKind)) {
+    const assigned = additions.filter(card => card.kind === kind).filter((_, position) => position % recipeCount === index);
+    const filler = fillerCards.filter(card => card.kind === kind);
+    assert(assigned.length <= target && assigned.length + filler.length * 4 >= target);
+    for (const { id } of assigned) recipe[id] = 1;
+    for (let slot = assigned.length; slot < target; slot++) {
+      const { id } = filler[(slot - assigned.length) % filler.length];
+      recipe[id] = (recipe[id] ?? 0) + 1;
+    }
+  }
+  assert.equal(Object.values(recipe).reduce((total, copies) => total + copies, 0), 50);
+  assert(Object.values(recipe).every(copies => copies <= 4));
+  return Object.freeze(recipe);
+}
+
+function createCoverage(additions) {
+  const usage = Object.fromEntries(additions.map(({ id, kind }) => [id, {
+    kind, drawn: new Set(), played: new Set(), fought: new Set(), equipped: new Set(),
+  }]));
+  const spellIds = new Map(additions.filter(card => card.kind === 'spell').map(({ id, name }) => [name, id]));
+
+  function observeMatch() {
+    let battleIndex = 0;
+    let logIndex = 0;
+    const record = (id, field, side) => usage[id]?.[field].add(side);
+    return state => {
+      for (const side of sides) {
+        for (const copy of state.participants[side].hand) record(copy.cardId, 'drawn', side);
+      }
+      for (const tile of Object.values(state.territories)) {
+        if (tile.creature) record(tile.creature.instance.cardId, 'played', tile.owner);
+      }
+      for (; battleIndex < state.battleHistory.length; battleIndex++) {
+        for (const fighter of Object.values(state.battleHistory[battleIndex].fighters)) {
+          record(fighter.cardId, 'played', fighter.controller);
+          record(fighter.cardId, 'fought', fighter.controller);
+          if (fighter.equipment) {
+            record(fighter.equipment.cardId, 'played', fighter.controller);
+            record(fighter.equipment.cardId, 'equipped', fighter.controller);
+          }
+        }
+      }
+      for (; logIndex < state.log.length; logIndex++) {
+        const entry = state.log[logIndex];
+        const cast = entry.kind === 'spell' && /^(Player|Rival) cast (.+) for \d+ C →/.exec(entry.text);
+        if (cast) record(spellIds.get(cast[2]), 'played', cast[1].toLowerCase());
+      }
+    };
+  }
+
+  function print(field, kind) {
+    const entries = Object.entries(usage).filter(([, value]) => kind === undefined || value.kind === kind);
+    const recorded = entries.filter(([, value]) => value[field].size);
+    const bothSides = recorded.filter(([, value]) => value[field].size === sides.length);
+    const missing = entries.filter(([, value]) => !value[field].size);
+    const oneSide = recorded.filter(([, value]) => value[field].size === 1);
+    console.log(`${recorded.length}/${entries.length} additions ${field}, ${bothSides.length} by both sides.`);
+    if (missing.length) console.log(`Missing ${field} coverage: ${missing.map(([id]) => id).join(', ')}.`);
+    if (oneSide.length) console.log(`One side only: ${oneSide.map(([id, value]) => `${id} (${[...value[field]].join()})`).join(', ')}.`);
+  }
+
+  return { observeMatch, print };
+}
+
+export function runExpansionSimulations({ wave, earlierWaves = [], recipeCount, copiesByKind, defaultCount = 100, showCombatUsage = false }) {
+  const seed = Number(process.argv[2] ?? FIRST_SIMULATION_SEED);
+  const count = Number(process.argv[3] ?? defaultCount);
+  assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Expected a 32-bit unsigned start seed.');
+  assert(Number.isSafeInteger(count) && count > 0, 'Expected a positive number of matches.');
+
+  const fixed = validateFixedDecks(readJson('../Power_Crystals_Fixed_Decks.json'));
+  const earlier = earlierWaves.flatMap(loadExpansion);
+  const additions = loadExpansion(wave);
+  const catalog = createPlayableCatalog(fixed, { ordinary: [...earlier, ...additions] });
+  const fillerCards = [...Object.values(fixed.cardsById), ...earlier];
+  const recipes = Array.from({ length: recipeCount }, (_, index) => createRecipe(index, recipeCount, additions, fillerCards, copiesByKind));
+  assert(additions.every(({ id }) => recipes.some(recipe => Object.hasOwn(recipe, id))));
+  // Every recipe faces every other and appears on both sides.
+  const pairings = Array.from({ length: recipeCount - 1 }, (_, offset) =>
+    recipes.map((recipe, index) => [recipe, recipes[(index + offset + 1) % recipeCount]])).flat();
+  const coverage = createCoverage(additions);
+  const outcomes = { player: 0, rival: 0, draw: 0 };
+  let completed = 0;
+  for (let match = 0; match < count; match++) {
+    const [player, rival] = pairings[match % pairings.length];
+    const decksById = {
+      starter_fire_earth: { ...fixed.decksById.starter_fire_earth, recipe: player },
+      rival_fixed: { ...fixed.decksById.rival_fixed, recipe: rival },
+    };
+    const matchSeed = (seed + match) >>> 0;
+    const simulation = simulateMatch(matchSeed, { ...catalog, decksById }, coverage.observeMatch());
+    let step = simulation.next();
+    while (!step.done) step = simulation.next();
+    if (step.value.failure) {
+      console.error(`Seed ${matchSeed}: ${step.value.failure}\n${step.value.trace.join('\n')}`);
+      process.exitCode = 1;
+      continue;
+    }
+    completed++;
+    outcomes[step.value.winner ?? 'draw']++;
+  }
+
+  console.log(`${completed}/${count} expansion-deck simulations completed from seed ${seed}.`);
+  console.log(`Player ${outcomes.player}, Rival ${outcomes.rival}, draw ${outcomes.draw}.`);
+  coverage.print('drawn');
+  coverage.print('played');
+  if (showCombatUsage) {
+    coverage.print('fought', 'creature');
+    coverage.print('equipped', 'item');
+  }
+}

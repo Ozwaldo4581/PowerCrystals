@@ -51,6 +51,7 @@
 .combat-modifiers { color: #f7dda3; }
 .combat-pools { display: grid; gap: 5px; margin-top: 7px; }
 .combat-pool { --pool: #86d7b0; }
+.combat-pool.suppressed { --pool: #a695ca; }
 .combat-pool.temporary { --pool: #84d5f7; }
 .combat-pool.terrain { --pool: #edbd78; }
 .combat-pool strong { color: var(--pool); font-variant-numeric: tabular-nums; }
@@ -58,6 +59,8 @@
 .combat-pool progress::-webkit-progress-bar { background: #0f1723; }
 .combat-pool progress::-webkit-progress-value { background: var(--pool); }
 .combat-pool progress::-moz-progress-bar { background: var(--pool); }
+.combat-health-total, .combat-stat-modifiers { color: #ced9e9; font-size: 12px; overflow-wrap: anywhere; }
+.combat-stat-modifiers ul { margin: 4px 0; padding-inline-start: 16px; }
 .combat-transcript summary { cursor: pointer; }
 .combat-result, #combat-dialog .combat-step { padding: 8px 12px; border: 1px solid #485b74; border-radius: 8px; background: #192638; }
 #combat-dialog .combat-step { min-height: 3em; }

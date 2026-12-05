@@ -1,0 +1,241 @@
+import { affinitiesOf, matchesAnyAffinity, sameAffinities } from './affinities.js';
+import { ABILITY, combatAttackCount, combatInitiative, getCreatureAbility, hasAbility } from './combat-abilities.js';
+import { creatureStatModifiers, deployedCombatModifier, equipmentStatModifiers } from './combat-stat-abilities.js';
+import { deriveEconomy, territoryOwner } from './economy.js';
+
+const roles = ['invader', 'defender'];
+const empty = Object.freeze([]);
+const emptyRolls = Object.freeze({});
+const neutral = Object.freeze(['Neutral']);
+
+/** Post-deployment, pre-equipment public inputs. No hand order, draw pile or live references. */
+export function captureCombatSetup(state, cardsById) {
+  const economy = deriveEconomy(state);
+  const participants = Object.fromEntries(Object.entries(state.participants).map(([id, participant]) => [id, Object.freeze({
+    crystals: participant.crystals,
+    handCount: participant.hand.length,
+    totalPower: economy.participants[id].totalPower,
+    shares: Object.freeze({ ...participant.shares }),
+  })]));
+  const deployed = Object.entries(state.territories).flatMap(([spaceId, tile]) => {
+    const controller = territoryOwner(state, spaceId);
+    if (!controller) return [];
+    const { cardId, instanceId } = tile.creature.instance;
+    const definition = cardsById?.[cardId];
+    return [Object.freeze({
+      controller, cardId, cardName: definition?.name ?? cardId, instanceId, terrain: tile.element,
+      affinities: Object.freeze(affinitiesOf(definition).slice()),
+    })];
+  });
+  return Object.freeze({
+    round: state.round,
+    destructionCount: state.destructionCount ?? state.creatureDeaths?.length ?? 0,
+    participants: Object.freeze(participants),
+    deployed: Object.freeze(deployed),
+  });
+}
+
+function applyLoadoutToSnapshot(battle, loadout) {
+  const snapshot = battle.setupSnapshot;
+  const participants = Object.fromEntries(roles.map(role => {
+    const { controller } = battle[role];
+    const participant = snapshot?.participants[controller];
+    const equipment = loadout[role];
+    return [role, {
+      crystals: (participant?.crystals ?? 0) - (equipment?.cost ?? 0),
+      totalPower: (participant?.totalPower ?? 0) - (equipment?.cost ?? 0),
+      handCount: Math.max(0, (participant?.handCount ?? 0) - Number(Boolean(equipment?.instance))),
+      shares: participant?.shares ?? emptyRolls,
+    }];
+  }));
+  return { round: snapshot?.round ?? 1, destructionCount: snapshot?.destructionCount ?? 0,
+    deployed: snapshot?.deployed ?? empty, participants };
+}
+
+function temporaryFighter(fighter, equipment) {
+  if (!equipment?.affinityOverride) return fighter;
+  return { ...fighter, affinity: equipment.affinityOverride,
+    affinities: equipment.affinityOverride === 'Neutral' ? neutral : Object.freeze([equipment.affinityOverride]) };
+}
+
+const equipmentCardId = equipment => equipment?.instance?.cardId;
+const configuredEquipmentStats = equipment => equipment?.statModifiers ?? equipmentStatModifiers(equipmentCardId(equipment)) ?? empty;
+const opposite = role => role === 'invader' ? 'defender' : 'invader';
+
+function statEntries(modifiers, layer, source, role) {
+  return modifiers.map((modifier, index) => ({ modifier, layer, source, key: `${role}/${layer}/${index}` }));
+}
+
+const creatureLayer = (fighter, role) => statEntries(creatureStatModifiers(fighter.cardId) ?? empty, 'creature', fighter.cardName ?? fighter.cardId, role);
+const equipmentLayer = (equipment, role) => statEntries(configuredEquipmentStats(equipment), 'equipment', equipmentCardId(equipment) ?? 'Equipment', role);
+
+function auraLayer(deployed, fighter, role) {
+  const isDeployed = deployed.some(source => source.instanceId === fighter.instanceId);
+  return deployed.flatMap(source => {
+    const aura = deployedCombatModifier(source.cardId);
+    if (!aura || source.instanceId === fighter.instanceId) return [];
+    // A named role is a printed exception. In particular, a Warlord can aid an invader who has no occupied space.
+    if (aura.role ? aura.role !== role : !isDeployed) return [];
+    if (aura.cardIds && !aura.cardIds.includes(fighter.cardId)) return [];
+    if (aura.affinities && !matchesAnyAffinity(fighter, aura.affinities)) return [];
+    return statEntries(aura.modifiers, 'combat modifier', source.cardName, role);
+  });
+}
+
+function randomDescriptors(battle, loadout) {
+  return Object.freeze(roles.flatMap(role => {
+    const fighter = battle[role], equipment = loadout[role];
+    return [...creatureLayer(fighter, role), ...equipmentLayer(equipment, role)].flatMap(({ modifier, layer, key }) => {
+      const cardId = layer === 'equipment' ? equipmentCardId(equipment) : fighter.cardId;
+      return ['when', 'value'].flatMap(field => {
+        const formula = modifier[field];
+        return formula?.type === 'random' ? [Object.freeze({
+          key: `${key}/${field}`, cardId, role, layer, outcomes: formula.outcomes, label: formula.label,
+        })] : [];
+      });
+    });
+  }));
+}
+
+/** Randomness is resolved once by the live commit, after both choices are locked. */
+export function sampleCombatSetup(battle, loadout, rng = Math.random) {
+  return Object.freeze(Object.fromEntries(randomDescriptors(battle, loadout).map(({ key, outcomes }) =>
+    [key, outcomes[Math.floor(rng() * outcomes.length)]])));
+}
+
+/** Enumerate the small independent product of the actual setup rolls for deterministic forecasts. */
+export function combatSetupOutcomes(battle, loadout = {}) {
+  let results = [{ setupRolls: emptyRolls, probability: 1 }];
+  for (const { key, outcomes } of randomDescriptors(battle, loadout)) {
+    results = results.flatMap(({ setupRolls, probability }) => outcomes.map(value => ({
+      setupRolls: Object.freeze({ ...setupRolls, [key]: value }), probability: probability / outcomes.length,
+    })));
+  }
+  return results;
+}
+
+const ownedLands = ({ deployed, fighter }) => deployed.filter(land => land.controller === fighter.controller);
+const valueOf = {
+  territoryCount: ({ terrains, factor }, ctx) => ownedLands(ctx).filter(land => terrains.includes(land.terrain)).length * factor,
+  cardCount: ({ cardId, factor }, { deployed }) => deployed.filter(card => card.cardId === cardId).length * factor,
+  creatureCount: ({ affinity, factor }, { deployed }) => deployed.filter(card => matchesAnyAffinity(card, [affinity])).length * factor,
+  handCount: ({ factor }, { participant }) => participant.handCount * factor,
+  standing: ({ factor }, { participant, opposition }) => (participant.totalPower >= opposition.totalPower ? 1 : 2) * factor,
+  shares: ({ element }, { participant }) => participant.shares[element] ?? 0,
+  round: (_, { round }) => round,
+  destructionCount: ({ factor }, { destructionCount }) => destructionCount * factor,
+  level: ({ factor }, { level }) => level * factor,
+  inverseLevel: ({ offset, factor }, { level }) => (offset - level) * factor,
+  maxHealth: (_, { fighter }) => fighter.permanentMaxHealth,
+  inPlay: ({ cardIds }, { deployed }) => deployed.some(card => cardIds.includes(card.cardId)),
+  fewerCrystals: (_, { participant, opposition }) => participant.crystals < opposition.crystals,
+  opponentAssisted: (_, { enemyEquipment }) => Boolean(enemyEquipment?.assist) && !enemyEquipment.equipmentCreature,
+  atLeastTerritories: ({ count }, ctx) => ownedLands(ctx).length >= count,
+  atLeastRound: ({ round }, ctx) => ctx.round >= round,
+  role: ({ role }, ctx) => ctx.role === role,
+  differentAffinities: (_, { fighter, opponent }) => !sameAffinities(fighter, opponent),
+};
+
+function evaluate(formula, context, key) {
+  if (formula.type === 'random') return context.rolls[key];
+  return typeof formula === 'number' ? formula : valueOf[formula.type](formula, context);
+}
+
+/** Apply assignments before additions in each separate source layer. */
+function applyLayer(stats, contributions, context, entries) {
+  const active = entries.flatMap(({ modifier, layer, source, key }) => {
+    if (modifier.when && !evaluate(modifier.when, context, `${key}/when`)) return [];
+    return [{ changes: modifier.changes, layer, source, value: evaluate(modifier.value, context, `${key}/value`) }];
+  });
+  for (const operation of ['set', 'add']) {
+    for (const { changes, layer, source, value } of active) {
+      for (const stat of Object.keys(changes)) {
+        if (changes[stat] !== operation) continue;
+        const before = stats[stat];
+        const after = operation === 'set' ? value : before + value;
+        stats[stat] = after;
+        contributions[stat].push(Object.freeze({ layer, source, operation, before, value, after }));
+      }
+    }
+  }
+}
+
+function flatStatEntries(attack, health, layer, source, role) {
+  const entries = [];
+  if (attack) entries.push({ changes: { attack: 'add' }, value: attack });
+  if (health) entries.push({ changes: { health: 'add' }, value: health });
+  return statEntries(entries, layer, source, role);
+}
+
+export function prepareCombatants(battle, loadout, setupRolls) {
+  const setupRandomness = randomDescriptors(battle, loadout);
+  for (const { key, outcomes } of setupRandomness) {
+    if (setupRolls !== undefined && !outcomes.includes(setupRolls[key])) throw new Error(`Invalid combat setup roll for ${key}.`);
+  }
+  const setupResolved = setupRolls !== undefined || setupRandomness.length === 0;
+  const rolls = Object.freeze(Object.fromEntries(setupRandomness.map(({ key, outcomes }) =>
+    [key, setupRolls?.[key] ?? outcomes[0]])));
+  const snapshot = applyLoadoutToSnapshot(battle, loadout);
+  const forms = Object.fromEntries(roles.map(role => [role, temporaryFighter(battle[role], loadout[role])]));
+
+  function prepare(role) {
+    const fighter = forms[role], equipment = loadout[role] ?? null, enemyRole = opposite(role);
+    const context = { ...snapshot, fighter, equipment, role, level: battle.level ?? 1, rolls,
+      opponent: forms[enemyRole], participant: snapshot.participants[role], opposition: snapshot.participants[enemyRole],
+      enemyEquipment: loadout[enemyRole] };
+    const stats = { attack: fighter.permanentAttack, health: fighter.permanentCurrentHealth };
+    const contributions = { attack: [], health: [] };
+    const invasion = role === 'invader' ? getCreatureAbility(fighter.cardId, ABILITY.INVASION_ATTACK) : 0;
+    const creatureStats = [...creatureLayer(fighter, role), ...flatStatEntries(invasion, 0, 'creature', fighter.cardName ?? fighter.cardId, role)];
+    applyLayer(stats, contributions, context, creatureStats);
+    const intrinsicAttack = stats.attack - fighter.permanentAttack;
+
+    const creatureStatus = fighter.creatureCombatStatus, playerStatus = fighter.playerCombatStatus;
+    applyLayer(stats, contributions, context, statEntries(creatureStatus?.modifiers ?? empty, 'creature status', creatureStatus?.name, role));
+    applyLayer(stats, contributions, context, statEntries(playerStatus?.modifiers ?? empty, 'player status', playerStatus?.name, role));
+
+    const beforeEquipment = { ...stats };
+    applyLayer(stats, contributions, context, [...equipmentLayer(equipment, role),
+      ...flatStatEntries(equipment?.attack, equipment?.health, 'equipment', equipmentCardId(equipment) ?? 'Equipment', role)]);
+    const equipmentAttack = stats.attack - beforeEquipment.attack;
+    const equipmentHealth = stats.health - beforeEquipment.health;
+    applyLayer(stats, contributions, context, auraLayer(snapshot.deployed, fighter, role));
+    applyLayer(stats, contributions, context, flatStatEntries(fighter.adjacencyAttack, 0, 'adjacency', 'Adjacent territories', role));
+
+    const maxExposed = Math.max(0, stats.health);
+    const exposedBaseHealth = Math.min(fighter.permanentCurrentHealth, maxExposed);
+    const suppressedBaseHealth = fighter.permanentCurrentHealth - exposedBaseHealth;
+    const temporaryBonusHealth = maxExposed - exposedBaseHealth;
+    const watch = role === 'defender' ? snapshot.deployed.find(source => hasAbility(source.cardId, ABILITY.DEFENDING_FIRST_STRIKE)) : null;
+    return {
+      ...fighter, equipment, intrinsicAttack, equipmentAttack, equipmentHealth,
+      combatAttack: Math.max(0, stats.attack), exposedBaseHealth, suppressedBaseHealth, temporaryBonusHealth,
+      alive: exposedBaseHealth + temporaryBonusHealth > 0,
+      attackContributions: Object.freeze(contributions.attack), healthContributions: Object.freeze(contributions.health),
+      ...combatInitiative(fighter.cardId, equipment, { creatureStatusRank: creatureStatus?.initiative,
+        playerStatusRank: playerStatus?.initiative, defendingFirstStrike: watch?.cardId }),
+      attackCount: combatAttackCount(fighter.cardId, equipment),
+    };
+  }
+
+  // Representatives only support preview formatting. Authoritative resolution supplies actual sampled rolls.
+  return { ...battle, invader: prepare('invader'), defender: prepare('defender'),
+    setupRandomness, setupResolved, setupRolls: setupResolved ? rolls : null };
+}
+
+export const survivingHealth = fighter => Math.min(fighter.permanentMaxHealth,
+  fighter.exposedBaseHealth + (fighter.suppressedBaseHealth ?? 0));
+
+export function healCombatHealth(fighter, amount) {
+  const base = Math.max(0, Math.min(amount, fighter.permanentMaxHealth - survivingHealth(fighter)));
+  const temporary = Math.max(0, amount - base);
+  fighter.exposedBaseHealth += base;
+  fighter.temporaryBonusHealth += temporary;
+  return { base, temporary };
+}
+
+export function restoreCombatHealth(fighter) {
+  const from = survivingHealth(fighter), to = fighter.permanentMaxHealth;
+  fighter.exposedBaseHealth += Math.max(0, to - from);
+  return { from, to };
+}

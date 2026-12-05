@@ -3,7 +3,8 @@ import { deriveEconomy, territoryOwner } from './economy.js';
 import { qualifyingShareDividend } from './shares.js';
 import { movementRule } from './movement-status.js';
 import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
-import { ABILITY, INVASION, hasAbility, combatTerritory, prepareCombat, resolveCombat } from './combat.js';
+import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatSetupOutcomes,
+  prepareCombat, resolveCombat } from './combat.js';
 import { PHASES, checkSummon, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors, traverse, processArrival } from './rules.js';
 import { forkPublic } from './rival-public.js';
 import { candidates, loadouts, R, P } from './rival-candidates.js';
@@ -49,12 +50,13 @@ function statusAtRoll(s, pid, status = s.participants[pid].status, offset = 0) {
 
 function guard(t, id, cards, s) {
   const { creature: c, element, level, owner } = t, def = cards[c.instance.cardId];
-  const match = def?.element === element;
+  const terrainHealth = defenderTerrainHealth(def, element, level);
   const aid = creatureNeighbors(id).filter(i => territoryOwner(s, i) === owner).length;
   const ability = [ABILITY.FIRST_STRIKE, ABILITY.PHYSICAL_IMMUNITY, ABILITY.PHYSICAL_REDUCTION,
     ABILITY.CREATURE_ASSIST, ABILITY.REGENERATES].some(a => hasAbility(c.instance.cardId, a));
-  const guardStrength = c.health + c.attack * W.strengthAttack + (match ? level * 10 : 0) + (ability ? W.abilityGuard : 0) + aid * W.strengthNeighbor;
-  return { strength: guardStrength, bonus: W.defenderHealth * c.health + W.guardAttack * c.attack + (match ? W.defenseAffinity : 0) + (ability ? W.abilityGuard : 0) };
+  const guardStrength = c.health + c.attack * W.strengthAttack + terrainHealth + (ability ? W.abilityGuard : 0) + aid * W.strengthNeighbor;
+  return { strength: guardStrength, bonus: W.defenderHealth * c.health + W.guardAttack * c.attack +
+    (terrainHealth ? W.defenseAffinity : 0) + (ability ? W.abilityGuard : 0) };
 }
 function boardValue(s, econ, cards) {
   const { rival: r, player: p } = econ.participants;
@@ -195,24 +197,33 @@ export function equipmentPlan(s, battle, role, cards) {
   const wallet = s.participants[R].crystals, shapes = new Map();
   let best;
   for (const equipment of own) {
+    const cost = equipment?.cost ?? 0, cash = wallet - cost;
+    const funded = cost ? { ...s, participants: { ...s.participants, [R]: { ...s.participants[R], crystals: cash } } } : s;
+    const equipmentCost = cost * (1 + W.cashUse) - liquidity(cash) + liquidity(wallet) +
+      (equipment ? W.cardUse + (equipment.assist ? W.cardUse : 0) : 0);
     const values = replies.map(reply => {
-      const fight = resolveCombat(prepareCombat(battle, { [role]: equipment, [enemyRole]: reply }));
-      const tile = combatTerritory(s.territories[battle.spaceId], fight);
-      const key = `${tile.owner}/${tile.creature?.health}`;
-      if (!shapes.has(key)) {
-        const after = { ...s, territories: { ...s.territories, [battle.spaceId]: tile } };
-        const econ = deriveEconomy(after);
-        shapes.set(key, { value: boardValue(after, econ, cards), economy: econ,
-          toll: battle.kind === INVASION.LANDING && role === 'invader' && fight.defender.alive ? econ.territories[battle.spaceId].toll : 0 });
+      const loadout = { [role]: equipment, [enemyRole]: reply };
+      let expected = 0;
+      // Treat setup rolls as chance outcomes within each opponent choice.
+      // The existing cautious reply weighting applies to the choices, not the draws.
+      for (const { setupRolls, probability } of combatSetupOutcomes(battle, loadout)) {
+        const fight = resolveCombat(prepareCombat(battle, loadout, { setupRolls }));
+        const tile = combatTerritory(s.territories[battle.spaceId], fight);
+        const key = `${tile.owner}/${tile.creature?.health}`;
+        if (!shapes.has(key)) {
+          const after = { ...s, territories: { ...s.territories, [battle.spaceId]: tile } };
+          const econ = deriveEconomy(after);
+          shapes.set(key, { value: boardValue(after, econ, cards), economy: econ,
+            toll: battle.kind === INVASION.LANDING && role === 'invader' && fight.defender.alive ? econ.territories[battle.spaceId].toll : 0 });
+        }
+        const shape = shapes.get(key);
+        const loss = Number(!fight[role].alive) * W.lostCreature - Number(!fight[enemyRole].alive) * W.lostCreature * W.rivalDenial;
+        const retreat = role === 'invader' && fight.invader.alive && fight.defender.alive;
+        const recovery = retreat && s.participants[R].hand.length - Number(Boolean(equipment)) < 6 ? W.cardUse : 0;
+        const tollEffect = shape.toll ? cashAfterToll(funded, shape.toll, shape.economy) : 0;
+        expected += probability * (shape.value - loss + recovery + tollEffect - equipmentCost);
       }
-      const shape = shapes.get(key), cost = equipment?.cost ?? 0, cash = wallet - cost;
-      const funded = cost ? { ...s, participants: { ...s.participants, [R]: { ...s.participants[R], crystals: cash } } } : s;
-      const loss = Number(!fight[role].alive) * W.lostCreature - Number(!fight[enemyRole].alive) * W.lostCreature * W.rivalDenial;
-      const retreat = role === 'invader' && fight.invader.alive && fight.defender.alive;
-      const recovery = retreat && s.participants[R].hand.length - Number(Boolean(equipment)) < 6 ? W.cardUse : 0;
-      const tollEffect = shape.toll ? cashAfterToll(funded, shape.toll, shape.economy) : 0;
-      return shape.value - loss + recovery + tollEffect - cost * (1 + W.cashUse) + liquidity(cash) - liquidity(wallet) -
-        (equipment ? W.cardUse + (equipment.assist ? W.cardUse : 0) : 0);
+      return expected;
     });
     const score = mean(values) * (1 - W.battleWorst) + Math.min(...values) * W.battleWorst;
     if (!best || score > best.score) best = { instanceId: equipment?.instance.instanceId ?? null, score };

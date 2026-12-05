@@ -1,21 +1,34 @@
 import { cardNode as node } from './card-detail.js';
 import { checkInvasion, getLandingDecision } from './rules.js';
 import { ABILITY, getCreatureAbility, hasAbility, INITIATIVE, INVASION, combatEffectText } from './combat.js';
-import { combatPredicateText } from './combat-abilities.js';
+import { combatPredicateText, combatScroll } from './combat-abilities.js';
 import { checkEquipment } from './equipment.js';
 import { createDeploymentDiscardPicker } from './deployment-cost-view.js';
+import { affinityLabel } from './affinities.js';
 
 const initiativeName = rank => rank === INITIATIVE.FIRST ? 'First strike (+1)' :
   rank === INITIATIVE.LAST ? 'Last strike (−1)' : 'Ordinary (0)';
+const signed = value => value < 0 ? `−${Math.abs(value)}` : `+${value}`;
+const equipmentRank = item => item?.initiative ?? (item?.firstStrike ? INITIATIVE.FIRST : INITIATIVE.ORDINARY);
+const bypassText = bypass => bypass === true ? 'Terrain bypass' : `Terrain bypass if ${combatPredicateText(bypass)}`;
+
 function equipmentEffects(item) {
   if (item.assist) return `Combat ATK +${item.attack} · Temporary HP +${item.health}`;
   const criticalAffinities = item.scrollCriticalAffinities?.join(' or ');
   const scrollCritical = criticalAffinities ? ` (×1.5 vs ${criticalAffinities})` : '';
+  const rank = equipmentRank(item);
   return [
-    item.attack && `Combat ATK +${item.attack}`,
-    item.health && `Temporary HP +${item.health}`,
-    item.firstStrike && 'First strike',
+    item.attack && `Combat ATK ${signed(item.attack)}`,
+    item.health && `Temporary HP ${signed(item.health)}`,
+    rank === INITIATIVE.FIRST && 'First strike',
+    rank === INITIATIVE.LAST && 'Last strike',
+    item.attacksTwice && 'Attacks twice',
     item.scrollAttack != null && `Scroll ${item.scrollAttack}${scrollCritical} · Ignores terrain HP`,
+    item.affinityOverride && `Becomes ${item.affinityOverride} during combat`,
+    item.terrainBypass && bypassText(item.terrainBypass),
+    item.scrollImmunity && 'Scroll immunity',
+    item.bypassImmunity && 'Terrain-bypass immunity',
+    item.physicalImmunityAll && 'Physical immunity',
     item.physicalCritical && `Physical Critical Hit if ${combatPredicateText(item.physicalCritical)}`,
     item.physicalImmunity && `Physical immunity if ${item.physicalImmunity.map(combatPredicateText).join(' or ')}`,
     item.physicalReduction && 'Incoming physical damage halved (round down)',
@@ -26,10 +39,16 @@ function creatureEffects(cardId) {
   const critical = getCreatureAbility(cardId, ABILITY.CRITICAL_HIT);
   const immunity = getCreatureAbility(cardId, ABILITY.PHYSICAL_IMMUNITY);
   const regenerates = getCreatureAbility(cardId, ABILITY.REGENERATES);
+  const bypass = getCreatureAbility(cardId, ABILITY.TERRAIN_BYPASS);
+  const absorption = getCreatureAbility(cardId, ABILITY.ABSORPTION);
   const regenerationTerrain = regenerates?.exceptTerrain ? ` outside ${regenerates.exceptTerrain} territory` : '';
   return [
     critical && `Physical Critical Hit if ${combatPredicateText(critical)}`,
     immunity && `Physical immunity if ${combatPredicateText(immunity)}`,
+    bypass && bypassText(bypass),
+    hasAbility(cardId, ABILITY.BYPASS_IMMUNITY) && 'Terrain-bypass immunity',
+    absorption && `Absorbs physical damage if ${combatPredicateText(absorption)}`,
+    hasAbility(cardId, ABILITY.SCROLL_CRITICAL) && 'Scroll Critical Hit',
     hasAbility(cardId, ABILITY.PHYSICAL_REDUCTION) && 'Incoming physical damage halved (round down)',
     regenerates && `Regenerates persistent HP after combat if alive${regenerationTerrain}`,
     hasAbility(cardId, ABILITY.CREATURE_ASSIST) && 'Creature assist: a creature can fill the equipment slot',
@@ -41,6 +60,7 @@ const roles = ['invader', 'defender'];
 const roleName = role => role === 'invader' ? 'Invader' : 'Defender';
 const eventTitle = { equipment_reveal: 'Equipment Reveal', prepare: 'Combat Stats Prepared', survival: 'Survival Result',
   regeneration: 'Regeneration', settlement: 'Territory Settlement', landing_toll: 'Landing Toll' };
+const bothAliveAtSetup = ({ health }) => roles.every(role => health[role].alive);
 
 function battleLocation(battle) {
   const destination = `Space ${battle.spaceId} · ${battle.terrain} · Level ${battle.level}`;
@@ -60,7 +80,7 @@ export function createCombatView(dialog, session, cardsById, {
   const hasEquipment = fighters => roles.some(role => fighters[role]?.equipment);
   function strikeCues(event, run) {
     sfx(event.damageType === 'scroll' ? 'combat_scroll' : event.criticalHit ? 'combat_critical' : 'combat_attack');
-    const follow = event.defeated ? 'card_destroy' : event.immunity || event.reduction ? 'combat_block' :
+    const follow = event.defeated ? 'card_destroy' : event.immunity || event.reduction || event.absorbed ? 'combat_block' :
       event.dealt > 0 ? 'combat_damage' : null;
     if (follow) schedule(() => { if (playback === run) sfx(follow); }, 200);
   }
@@ -70,6 +90,7 @@ export function createCombatView(dialog, session, cardsById, {
   function eventCue(event, run) {
     switch (event.type) {
       case 'equipment_reveal': if (hasEquipment(event.fighters)) sfx('equipment_reveal'); break;
+      case 'prepare': if (!bothAliveAtSetup(event)) sfx('card_destroy'); break;
       case 'strike': strikeCues(event, run); break;
       case 'regeneration': sfx('combat_regenerate'); break;
       case 'settlement': settlementCue(event.outcome); break;
@@ -79,7 +100,8 @@ export function createCombatView(dialog, session, cardsById, {
   // Reduced-motion / fast Rival: no frames, so voice only the decisive moments.
   function summaryCues(record) {
     const settlement = record.events.find(event => event.type === 'settlement');
-    const destroyed = record.events.some(event => event.type === 'strike' && event.defeated);
+    const destroyed = record.events.some(event => (event.type === 'strike' && event.defeated) ||
+      (event.type === 'prepare' && !bothAliveAtSetup(event)));
     if (destroyed) sfx('card_destroy');
     if (settlement) schedule(() => settlementCue(settlement.outcome), destroyed ? 260 : 0);
   }
@@ -90,6 +112,49 @@ export function createCombatView(dialog, session, cardsById, {
   let cancelPreview = null;
   const cardName = id => cardsById[id]?.name ?? id;
   const actorName = id => id === 'player' ? 'Player' : 'Rival';
+
+  function initiativeDetails(fighter, item) {
+    const rank = fighter.initiative;
+    const originalRank = fighter.intrinsicFirstStrike ? INITIATIVE.FIRST :
+      hasAbility(fighter.cardId, ABILITY.LAST_STRIKE) ? INITIATIVE.LAST : INITIATIVE.ORDINARY;
+    const itemRank = equipmentRank(item);
+    const itemId = item?.cardId ?? item?.instance?.cardId;
+    const sources = [];
+    if (rank !== INITIATIVE.ORDINARY && originalRank === rank) sources.push(cardName(fighter.cardId));
+    if (rank !== INITIATIVE.ORDINARY && itemRank === rank) sources.push(cardName(itemId));
+    if (fighter.initiativeSource === 'defending-global') sources.push(cardName(fighter.initiativeSourceCardId) ?? 'Defending effect');
+    if (fighter.initiativeSource === 'creature-status') sources.push('Creature status');
+    if (fighter.initiativeSource === 'player-status') sources.push('Player status');
+    const overrides = [originalRank && originalRank !== rank ? `${cardName(fighter.cardId)} ${initiativeName(originalRank)}` : '',
+      itemRank && itemRank !== rank ? `${cardName(itemId)} ${initiativeName(itemRank)}` : ''].filter(Boolean);
+    return `Initiative: ${initiativeName(rank)}${sources.length ? ` · ${sources.join(' + ')}` : ''}` +
+      (overrides.length ? ` · Overrides ${overrides.join(' and ')}` : '');
+  }
+
+  function statModifiers(fighter) {
+    const details = node('details', undefined, 'combat-stat-modifiers');
+    const list = node('ul');
+    for (const [label, contributions] of [['Attack', fighter.attackContributions], ['Health target', fighter.healthContributions]]) {
+      for (const { layer, source, operation, before, value, after } of contributions ?? []) {
+        const change = operation === 'set' ? `set to ${value}` : signed(value);
+        list.append(node('li', `${label} · ${cardName(source) ?? layer} · ${before} → ${after} (${change})`));
+      }
+    }
+    if (!list.children.length) return null;
+    details.append(node('summary', 'Combat stat modifiers'), list);
+    return details;
+  }
+
+  function setupRollText({ setupRandomness, setupRolls }) {
+    return (setupRandomness ?? []).map(({ role, cardId, key, label, outcomes }) => {
+      const source = `${roleName(role)} · ${cardName(cardId)}`;
+      const description = label ?? `Possible rolls ${outcomes.join(', ')}`;
+      if (!Object.hasOwn(setupRolls ?? {}, key)) return `${source} · ${description}.`;
+      const outcome = setupRolls[key];
+      const result = typeof outcome === 'boolean' ? (outcome ? 'effect applied' : 'effect skipped') : `rolled ${outcome}`;
+      return `${source} · ${description} · ${result}.`;
+    }).join(' ');
+  }
 
   function button(label, action, primary = false) {
     const el = node('button', label, `deck-control${primary ? ' combat-primary' : ''}`);
@@ -118,22 +183,24 @@ export function createCombatView(dialog, session, cardsById, {
     return row;
   }
 
-  function fighterCard(role, fighter, { revealed, prepared, health, hit }) {
+  function fighterCard(role, fighter, { revealed, prepared, health, hit, settled }) {
     const card = node('article', undefined, `combat-fighter ${role}${hit ? ' combat-hit' : ''}`);
     const identity = node('header', undefined, 'combat-identity');
     const portrait = node('div', undefined, 'combat-portrait');
-    portrait.dataset.affinity = fighter.affinity;
+    const affinity = affinityLabel(settled ? cardsById[fighter.cardId] ?? fighter : fighter);
+    portrait.dataset.affinity = affinity;
     portrait.setAttribute('aria-hidden', 'true');
     // One reusable crest, tinted by affinity. No individual character art.
     portrait.innerHTML = '<svg viewBox="0 0 48 48" focusable="false"><path d="M24 2 43 13v21L24 46 5 34V13Z" fill="none" stroke="currentColor" opacity=".45"/><path d="m12 12 7 5h10l7-5-2 17-5 7H19l-5-7Z" fill="currentColor"/><path d="m17 23 5 2-4 2zm14 0-5 2 4 2z" fill="#172334"/><path d="m24 28 3 4h-6Z" fill="#172334"/></svg>';
     const name = node('div');
     name.append(node('span', `${roleName(role)} · ${actorName(fighter.controller)}`, 'combat-tag'),
-      node('h3', cardName(fighter.cardId)), node('span', `${fighter.affinity} affinity`, 'combat-affinity'));
+      node('h3', cardName(fighter.cardId)), node('span', `${affinity} affinity`, 'combat-affinity'));
     identity.append(portrait, name);
     card.append(identity);
     const item = revealed ? fighter.equipment : null;
     const stats = node('dl', undefined, 'combat-stats');
-    const strikeStat = prepared && item?.scrollAttack != null ? ['Base scroll damage', item.scrollAttack] :
+    const scroll = prepared && combatScroll(fighter);
+    const strikeStat = scroll ? [scroll.source === 'intrinsic' ? 'Intrinsic scroll damage' : 'Base scroll damage', scroll.attack] :
       ['Combat ATK', prepared ? fighter.combatAttack : '—'];
     for (const [label, value] of [['Permanent ATK', fighter.permanentAttack], ['Adjacency ATK', `+${fighter.adjacencyAttack}`],
       ['Terrain HP bonus', `+${fighter.terrainBonusHealth}`], strikeStat]) {
@@ -142,24 +209,38 @@ export function createCombatView(dialog, session, cardsById, {
       stats.append(stat);
     }
     const itemId = item?.cardId ?? item?.instance?.cardId;
-    card.append(stats, node('p', revealed ? (item ? `${item.assist ? 'Creature assist: ' : ''}${cardName(itemId)} · ${item.cost} C · ${equipmentEffects(item)}` : 'Equipment: Pass · 0 C') : 'Equipment: Not revealed', 'combat-loadout'));
+    const category = item?.assist ? 'Creature assist: ' : item?.equipmentCreature ? 'Equipment creature: ' : '';
+    const effects = item && equipmentEffects(item);
+    const loadout = item ? `${category}${cardName(itemId)} · ${item.cost} C${effects ? ` · ${effects}` : ''}` : 'Equipment: Pass · 0 C';
+    card.append(stats, node('p', revealed ? loadout : 'Equipment: Not revealed', 'combat-loadout'));
     if (prepared) {
-      const sources = [fighter.intrinsicFirstStrike && cardName(fighter.cardId), item?.firstStrike && cardName(itemId)].filter(Boolean);
-      const rank = `Initiative: ${initiativeName(fighter.initiative)}${sources.length ? ` · ${sources.join(' + ')}` : ''}`;
-      card.append(node('p', rank, 'combat-modifiers'));
-      if (fighter.intrinsicAttack) card.append(node('p', `Invasion bonus: +${fighter.intrinsicAttack} combat ATK`, 'combat-modifiers'));
+      card.append(node('p', initiativeDetails(fighter, item), 'combat-modifiers'));
+      if (fighter.attackCount > 1) card.append(node('p', `${fighter.attackCount} consecutive strikes`, 'combat-modifiers'));
+      const invasionBonus = role === 'invader' && getCreatureAbility(fighter.cardId, ABILITY.INVASION_ATTACK);
+      if (invasionBonus) card.append(node('p', `Invasion bonus: ${signed(invasionBonus)} combat ATK`, 'combat-modifiers'));
     }
     for (const label of creatureEffects(fighter.cardId)) {
       card.append(node('p', label, 'combat-modifiers'));
     }
-    const persistent = health?.exposedBaseHealth ?? fighter.permanentCurrentHealth;
-    const temporary = prepared ? (health?.temporaryBonusHealth ?? fighter.temporaryBonusHealth) : 0;
+    const persistent = prepared ? (health?.exposedBaseHealth ?? fighter.exposedBaseHealth ?? fighter.permanentCurrentHealth) : fighter.permanentCurrentHealth;
+    const suppressed = prepared ? (health ? health.suppressedBaseHealth ?? 0 : fighter.suppressedBaseHealth ?? 0) : 0;
+    const temporary = prepared ? (health?.temporaryBonusHealth ?? fighter.temporaryBonusHealth ?? 0) : 0;
     const terrain = health?.terrainBonusHealth ?? fighter.terrainBonusHealth;
     const pools = node('div', undefined, 'combat-pools');
-    pools.append(healthBar('Persistent Health', 'persistent', persistent, fighter.permanentMaxHealth, `${persistent} / ${fighter.permanentMaxHealth}`),
-      healthBar(item?.assist ? 'Assist Health' : 'Equipment Health', 'temporary', temporary, fighter.temporaryBonusHealth ?? 0, prepared ? temporary : '—'),
+    const layeredHealth = fighter.healthContributions?.some(entry => entry.layer !== 'equipment') ||
+      temporary > (fighter.temporaryBonusHealth ?? 0);
+    const temporaryLabel = layeredHealth ? 'Temporary bonus Health' : item?.assist ? 'Assist Health' : 'Equipment Health';
+    if (suppressed) pools.append(node('p', `${fighter.permanentCurrentHealth} / ${fighter.permanentMaxHealth} permanent Health before combat`, 'combat-health-total'));
+    pools.append(healthBar(suppressed ? 'Exposed base Health' : 'Persistent Health', 'persistent', persistent, fighter.permanentMaxHealth, `${persistent} / ${fighter.permanentMaxHealth}`));
+    if (suppressed) pools.append(healthBar('Suppressed Health', 'suppressed', suppressed, fighter.permanentMaxHealth, suppressed));
+    pools.append(healthBar(temporaryLabel, 'temporary', temporary, Math.max(temporary, fighter.temporaryBonusHealth ?? 0), prepared ? temporary : '—'),
       healthBar('Terrain Health', 'terrain', terrain, fighter.terrainBonusHealth, terrain));
+    if (prepared && !settled && (layeredHealth || suppressed)) {
+      pools.append(node('p', `Combat Health ${persistent + temporary + terrain}`, 'combat-health-total'));
+    }
     card.append(pools);
+    const modifiers = prepared && statModifiers(fighter);
+    if (modifiers) card.append(modifiers);
     if (health?.alive === false) {
       card.classList.add('combat-defeated');
       name.append(node('span', ' · Defeated', 'combat-affinity'));
@@ -167,9 +248,12 @@ export function createCombatView(dialog, session, cardsById, {
     return card;
   }
 
-  function matchup(fighters, { revealed = false, prepared = revealed, health, target } = {}) {
+  function matchup(fighters, { revealed = false, prepared = revealed, health, target, settled = false } = {}) {
     const row = node('div', undefined, 'combat-matchup');
-    for (const role of roles) row.append(fighterCard(role, fighters[role], { revealed, prepared, health: health?.[role], hit: target === role }));
+    for (const role of roles) {
+      const unresolved = fighters.setupResolved === false && fighters.setupRandomness?.some(roll => roll.role === role);
+      row.append(fighterCard(role, fighters[role], { revealed, prepared: prepared && !unresolved, health: health?.[role], hit: target === role, settled }));
+    }
     body.append(row);
   }
 
@@ -178,7 +262,7 @@ export function createCombatView(dialog, session, cardsById, {
     const { territory, owner, landing, toll } = decision;
     const def = territory.creature, id = def.instance.cardId;
     body.append(node('p', `Space ${landing.spaceId} · ${territory.element} · Level ${territory.level} · ${actorName(owner)} owns this land`, 'combat-context'),
-      node('p', `${cardName(id)} · ${cardsById[id]?.element ?? 'Neutral'} · Permanent ATK ${def.attack} · HP ${def.health}/${def.maxHealth}`),
+      node('p', `${cardName(id)} · ${affinityLabel(cardsById[id]) || 'Neutral'} · Permanent ATK ${def.attack} · HP ${def.health}/${def.maxHealth}`),
       node('p', `Current toll: ${toll} crystals. Paying it does not use your board action.`));
     const label = node('label', 'Invading creature');
     const picker = node('select', undefined, 'deck-control');
@@ -217,7 +301,9 @@ export function createCombatView(dialog, session, cardsById, {
     screen('Confirm invasion');
     const { encounter } = quote;
     body.append(node('p', `Space ${encounter.spaceId} · ${encounter.terrain} · Level ${encounter.level} · Deployment cost ${encounter.cost} crystals`, 'combat-context'));
-    matchup(encounter);
+    matchup(encounter, { prepared: true });
+    const randomSetup = setupRollText(encounter);
+    if (randomSetup) body.append(node('p', randomSetup, 'combat-notice'));
     body.append(node('p', `This uses your board action. Both sides choose equipment after you commit. If ${actorName(decision.owner)} holds the territory, you still owe the landing toll.`, 'combat-notice'));
     let approval = quote.awaitingDiscards ? null : quote;
     const feedback = node('div', '', 'combat-notice');
@@ -268,10 +354,11 @@ export function createCombatView(dialog, session, cardsById, {
       const entry = node('article', undefined, 'equipment-option');
       const details = node('details');
       const benefit = legal.equipment;
-      const category = benefit?.assist ? 'Creature assist' : (card.itemType ?? (card.kind === 'creature' ? 'Creature' : 'Spell'));
+      const category = benefit?.assist ? 'Creature assist' : benefit?.equipmentCreature ? 'Equipment creature' :
+        (card.itemType ?? (card.kind === 'creature' ? 'Creature' : 'Spell'));
       details.append(node('summary', `${card.name} · ${category} · ${card.costCrystals} C`),
         node('p', `Hand slot ${index + 1} · ${card.printedText || 'No printed ability.'}`));
-      if (card.kind === 'creature') details.append(node('p', `${card.element} · ATK ${card.attack} · HP ${card.health}/${card.maxHealth} · Forbidden equipment: ${card.forbiddenEquipment.join(', ') || 'None'}`));
+      if (card.kind === 'creature') details.append(node('p', `${affinityLabel(card)} · ATK ${card.attack} · HP ${card.health}/${card.maxHealth} · Forbidden equipment: ${card.forbiddenEquipment.join(', ') || 'None'}`));
       const use = node('button', benefit?.assist ? `Assist with ${card.name}` : `Equip ${card.name}`, 'deck-control');
       use.type = 'button';
       use.disabled = !legal.ok;
@@ -306,7 +393,9 @@ export function createCombatView(dialog, session, cardsById, {
   }
 
   function eventHeading(event) {
-    return event.type === 'strike' ? `${roleName(event.role)} ${event.damageType === 'scroll' ? 'Scroll' : 'Physical'} Strike` : eventTitle[event.type];
+    if (event.type !== 'strike') return eventTitle[event.type];
+    const strike = `${roleName(event.role)} ${event.damageType === 'scroll' ? 'Scroll' : 'Physical'} Strike`;
+    return event.attackCount > 1 ? `${strike} ${event.attempt} of ${event.attackCount}` : strike;
   }
 
   function eventText(event, record) {
@@ -321,19 +410,30 @@ export function createCombatView(dialog, session, cardsById, {
       }
       case 'prepare': {
         const [first, second] = event.attackOrder;
-        return `${roleName(first)} strikes first: ${initiativeName(fighters[first].initiative)} vs ${initiativeName(fighters[second].initiative)}. ` +
-          (fighters[first].initiative === fighters[second].initiative ? 'Ties favor the invader. ' : '') +
-          'Each combatant can strike once, only if still alive.';
+        const ranks = `${initiativeName(fighters[first].initiative)} vs ${initiativeName(fighters[second].initiative)}`;
+        const setup = bothAliveAtSetup(event);
+        const order = `${roleName(first)} ${setup ? 'strikes first' : 'has initiative'}: ${ranks}.`;
+        const tie = fighters[first].initiative === fighters[second].initiative ? 'Ties favor the invader.' : '';
+        const defeated = roles.filter(role => !event.health[role].alive).map(roleName).join(' and ');
+        const attacks = setup ? (roles.some(role => fighters[role].attackCount > 1) ?
+          roles.map(role => `${roleName(role)} can make ${fighters[role].attackCount > 1 ? 'two consecutive strikes' : 'one strike'}.`).join(' ') +
+            ' Defeat ends any remaining strikes.' : 'Each combatant can strike once, only if still alive.') :
+          `${defeated} reached zero exposed and temporary Health during setup. No strikes occurred.`;
+        return [order, tie, attacks, setupRollText(record)].filter(Boolean).join(' ');
       }
       case 'strike':
       case 'regeneration': return combatEffectText(event, fighters, true);
       case 'survival': {
         const status = roles.map(role => {
           const hp = event.health[role];
-          return `${roleName(role)}: ${hp.alive ? `${hp.exposedBaseHealth}/${fighters[role].permanentMaxHealth} persistent Health` : 'defeated'}`;
+          if (!hp.alive) return `${roleName(role)}: defeated`;
+          const health = hp.suppressedBaseHealth ? `${hp.exposedBaseHealth} exposed Health + ${hp.suppressedBaseHealth} suppressed Health` :
+            `${hp.exposedBaseHealth}/${fighters[role].permanentMaxHealth} persistent Health`;
+          return `${roleName(role)}: ${health}`;
         }).join(' · ');
         const strikes = record.events.filter(e => e.type === 'strike');
-        const noReply = strikes.length === 1 && strikes[0].defeated ? ` ${roleName(strikes[0].target)} was defeated before striking.` : '';
+        const lethal = strikes.find(hit => hit.defeated && !strikes.some(strike => strike.role === hit.target));
+        const noReply = lethal ? ` ${roleName(lethal.target)} was defeated before striking.` : '';
         return `${outcomeTitle[event.outcome]}. ${status}.${noReply}`;
       }
       case 'settlement': return settlementText(event);
@@ -356,7 +456,7 @@ export function createCombatView(dialog, session, cardsById, {
     const toll = record.events.find(event => event.type === 'landing_toll');
     screen(outcomeTitle[settlement.outcome]);
     body.append(node('p', battleLocation(result.encounter), 'combat-context'));
-    matchup(record.fighters, { revealed: true, health: settlement.health });
+    matchup(record.fighters, { revealed: true, health: settlement.health, settled: true });
     const panel = node('section', undefined, 'combat-result');
     const [first, second] = record.events.find(event => event.type === 'prepare').attackOrder;
     const tied = record.fighters[first].initiative === record.fighters[second].initiative;
@@ -368,8 +468,10 @@ export function createCombatView(dialog, session, cardsById, {
     if (record.kind === INVASION.MOVEMENT) panel.append(node('p', `Origin space ${record.originId} remains vacant at Level 1.`));
     const costs = roles.map(role => `${roleName(role)} ${record.fighters[role].equipment?.cost ?? 0} C`).join(' · ');
     const activation = record.activationCost ? `Activation: ${record.activationCost} C · ` : '';
+    const suppressed = roles.some(role => record.fighters[role].suppressedBaseHealth > 0);
     panel.append(node('p', `${activation}Deployment: ${record.deploymentCost} C · Equipment: ${costs}. Selected items and supports are spent.`),
-      node('p', 'Combat bonuses apply only to this battle. Temporary protection is removed; remaining persistent Health is kept after any regeneration.'),
+      node('p', 'Combat bonuses apply only to this battle. Temporary protection is removed; remaining persistent Health is kept after any regeneration.' +
+        (suppressed ? ' Suppressed Health returns to survivors.' : '')),
       node('p', tollText(toll), 'combat-context'));
     const details = node('details', undefined, 'combat-transcript');
     details.append(node('summary', 'Inspect battle events'));
@@ -398,7 +500,8 @@ export function createCombatView(dialog, session, cardsById, {
       const event = record.events[i];
       if (!event) { showResult(result); return; }
       body.replaceChildren(node('p', battleLocation(result.encounter), 'combat-context'));
-      matchup(record.fighters, { revealed: true, prepared: event.type !== 'equipment_reveal', health: event.health, target: event.target });
+      matchup(record.fighters, { revealed: true, prepared: event.type !== 'equipment_reveal', health: event.health, target: event.target,
+        settled: event.type === 'settlement' || event.type === 'landing_toll' });
       body.append(update);
       update.textContent = `${i + 1}/${record.events.length} · ${eventHeading(event)} — ${eventText(event, record)}`;
       if (voice) eventCue(event, run);
