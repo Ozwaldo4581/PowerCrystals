@@ -2,6 +2,7 @@ import { affinitiesOf } from './affinities.js';
 import { combatSuppressionSource } from './combat-abilities.js';
 import { combatRoles, opposingRole } from './combat-events.js';
 import { captureCreatureIdentity } from './creature-transformations.js';
+import { generalCreatureOutcomes } from './general-creature-pool.js';
 import { enteringCombatStatus, isParalyzed } from './status-rule-gates.js';
 
 function formSnapshot(fighter) {
@@ -16,6 +17,9 @@ function formSnapshot(fighter) {
 }
 
 const intrinsicForms = {
+  card_3() {
+    return { randomCreature: true };
+  },
   card_13(battle, role) {
     const opponent = battle[opposingRole(role)];
     const definition = opponent.identity?.enteringDefinition;
@@ -48,17 +52,18 @@ const formLayers = [
     }
   }],
   ['equipment', (_battle, _fighter, _role, equipment) => {
-    if (equipment?.temporaryFormId) {
-      return { cardId: equipment.temporaryFormId, sourceCardId: equipment.instance.cardId,
+    if (equipment?.temporaryFormId || equipment?.randomCreatureForm) {
+      return { cardId: equipment.temporaryFormId, randomCreature: equipment.randomCreatureForm, sourceCardId: equipment.instance.cardId,
         sourceInstanceId: equipment.instance.instanceId };
     }
   }],
 ];
 
 /** Resolve each temporary form layer once after the original Before combat sources. */
-export function resolveTemporaryCombatForms(battle, beforeCombat) {
+export function resolveTemporaryCombatForms(battle, beforeCombat, chooseRandomForm) {
   const fighters = { ...beforeCombat.fighters };
   const formEvents = [];
+  const randomForms = [];
   let suppression = beforeCombat.suppression;
   for (const [layer, resolve] of formLayers) {
     for (const role of combatRoles) {
@@ -67,7 +72,17 @@ export function resolveTemporaryCombatForms(battle, beforeCombat) {
       if (fighter.alive === false) continue;
       const change = resolve(battle, fighter, role, beforeCombat.equipment[role]);
       if (!change) continue;
-      const { cardId, definition: enteringDefinition, ...source } = change;
+      const { cardId: namedCardId, definition: enteringDefinition, randomCreature, ...source } = change;
+      const permanentCardId = fighter.instance?.cardId ?? beforeCombat.fighters[role].cardId;
+      let cardId = namedCardId;
+      if (randomCreature) {
+        const outcomes = generalCreatureOutcomes(battle.cardDefinitions, permanentCardId);
+        const descriptor = Object.freeze({ role, layer, permanentCardId, sourceCardId: source.sourceCardId, outcomes });
+        randomForms.push(descriptor);
+        if (!chooseRandomForm) continue;
+        cardId = chooseRandomForm(descriptor);
+        if (!outcomes.includes(cardId)) throw new Error(`Invalid random combat form for ${source.sourceCardId}.`);
+      }
       const definition = enteringDefinition ?? battle.cardDefinitions?.[cardId];
       if (definition?.kind !== 'creature') throw new Error(`Missing combat form definition for ${cardId}.`);
       const affinities = Object.freeze(affinitiesOf(definition).slice());
@@ -78,10 +93,11 @@ export function resolveTemporaryCombatForms(battle, beforeCombat) {
         identity: Object.freeze({ ...identity, combatDefinition: definition }),
         currentBaseAttack: to.attack, currentMaxHealth: to.maxHealth });
       formEvents.push(Object.freeze({ type: 'temporary_transformation', role, layer, ...source,
-        permanentCardId: fighter.instance?.cardId ?? beforeCombat.fighters[role].cardId, from: formSnapshot(fighter), to }));
+        permanentCardId, from: formSnapshot(fighter), to }));
       suppression = combatSuppressionSource({ ...fighters, territoryStatus: battle.territoryStatus });
     }
   }
   return { combatForms: Object.freeze(fighters), formEvents: Object.freeze(formEvents), suppression,
+    ...(randomForms.length && { randomForms: Object.freeze(randomForms), unresolvedForms: !chooseRandomForm }),
     lateFormSuppression: Boolean(suppression && !beforeCombat.suppression) };
 }

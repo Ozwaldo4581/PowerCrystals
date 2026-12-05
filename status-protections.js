@@ -1,4 +1,5 @@
 import { clearStatus, consumeStatus, statusDefinition } from './shared-status.js';
+import { hasGlobalEffect } from './deployed-effects.js';
 
 const untargetableCreatures = new Map([
   ['card_6', 'Beast Golem'], ['card_6_1', 'Titan Golem'], ['card_68', 'Ember Cat'],
@@ -10,6 +11,7 @@ const damageProtectedCreatures = new Map([['card_229_1', 'Sword Queen']]);
 const healthWards = new Map([['life-ward', 'Life Ward'], ['sanctum', 'Sanctum']]);
 const magicalSources = new Set(['spell', 'activated']);
 const playerTargetScopes = new Set(['player', 'opposing-player', 'player-share']);
+const nestedPlayerTargetScopes = new Set(['player-hand', 'opposing-hand']);
 const directHealthChanges = new Set(['health', 'max-health', 'damage', 'healing']);
 export const AFTER_PAYMENT = 'after-payment';
 const automaticPlayerProtections = Object.freeze({
@@ -17,6 +19,15 @@ const automaticPlayerProtections = Object.freeze({
 });
 const permitted = Object.freeze({ ok: true });
 const blocked = reason => ({ ok: false, reason });
+
+/** Sanctuary prevents selection before acquiring or inspecting any target. */
+export function instantPlayerTargetRestriction(state, effect, { channel, definition }) {
+  if (effect.cleansing || (channel === 'spell' && definition.spellType !== 'Single-target instant') ||
+    (channel === 'activated' && effect.family === 'status' && effect.operation === 'apply')) return null;
+  const scope = effect.guardScope ?? effect.scope;
+  if (!playerTargetScopes.has(scope) && !nestedPlayerTargetScopes.has(scope)) return null;
+  return hasGlobalEffect(state, 'sanctuary') ? 'Sanctuary Stone prevents instant effects from targeting either participant.' : null;
+}
 
 export function hasStatusProtection(cardId) {
   return hasStatusTargetingImmunity(cardId) || untargetableCreatures.has(cardId) || healthProtectedCreatures.has(cardId) ||

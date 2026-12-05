@@ -33,6 +33,122 @@
       "costCrystals": 80,
       "printedText": "Attack+40 / Health+40 / Hit effect: Opponent player discards entire hand and draws 6 new cards.",
       "itemType": "Weapon"
+    },
+    {
+      "id": "card_482",
+      "name": "Seven Wishes",
+      "kind": "spell",
+      "rarity": "Special",
+      "costCrystals": 100,
+      "printedText": "User chooses 1 effect among 7 possible choices.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_29",
+      "name": "War Lion",
+      "kind": "creature",
+      "rarity": "Special",
+      "costCrystals": 100,
+      "printedText": "During combat: Attack=(number of territories opponent owns x10). Health=(number of territories user owns x10).",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_41",
+      "name": "Doomsayer",
+      "kind": "creature",
+      "rarity": "Special",
+      "costCrystals": 150,
+      "printedText": "Instant Death: 50% / After combat: User loses 100 C. / Activated ability (100 C): Deals damage to all creatures equal to 50% their Max Health value, then is destroyed.",
+      "element": "Neutral",
+      "attack": 60,
+      "health": 60,
+      "maxHealth": 60,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_241",
+      "name": "Rain Nymph",
+      "kind": "creature",
+      "rarity": "Special",
+      "costCrystals": 90,
+      "printedText": "During combat: Health=(number of Water+Air territories user owns x10). / Activated ability (50 C): Max Health+5 to all user's creatures (up to a maximum of 100).",
+      "affinities": [
+        "Water",
+        "Air"
+      ],
+      "attack": 40,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Water",
+          "Air"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_334",
+      "name": "Emberquake",
+      "kind": "spell",
+      "rarity": "Special",
+      "costCrystals": 100,
+      "printedText": "Deals 40 damage to target creature if user owns a combined total of 5 or more Fire and Earth territories.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_396",
+      "name": "Storm Insight",
+      "kind": "spell",
+      "rarity": "Special",
+      "costCrystals": 100,
+      "printedText": "User draws 6 cards if user owns a combined total of 5 or more Water and Air territories.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_442",
+      "name": "Half Ransom",
+      "kind": "spell",
+      "rarity": "Special",
+      "costCrystals": 80,
+      "printedText": "User steals 50% of a random opponent player's crystals.",
+      "spellType": "Single-target instant",
+      "spellRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    },
+    {
+      "id": "card_446",
+      "name": "Ember Treasury",
+      "kind": "spell",
+      "rarity": "Special",
+      "costCrystals": 100,
+      "printedText": "User gains 500 C if user owns a combined total of 5 or more Fire and Earth territories.",
+      "spellType": "Single-target instant"
+    },
+    {
+      "id": "card_466",
+      "name": "Storm Ruin",
+      "kind": "spell",
+      "rarity": "Special",
+      "costCrystals": 100,
+      "printedText": "Target territory's level becomes 1 if user owns a combined total of 5 or more Water and Air territories.",
+      "spellType": "Single-target instant"
     }
   ]
 }

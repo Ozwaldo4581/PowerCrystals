@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_438",
+      "name": "Substitute",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 120,
+      "printedText": "Exchanges target creature with another from its owner's hand.",
+      "spellType": "Single-target instant"
+    }
+  ]
+}

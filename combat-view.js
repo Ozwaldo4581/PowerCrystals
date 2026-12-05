@@ -74,6 +74,7 @@ function equipmentEffects(item, cardName, hostCardId) {
 function creatureEffects(cardId, cardName) {
   const critical = getCreatureAbility(cardId, ABILITY.CRITICAL_HIT);
   const immunity = getCreatureAbility(cardId, ABILITY.PHYSICAL_IMMUNITY);
+  const physicalHalving = getCreatureAbility(cardId, ABILITY.OUTGOING_PHYSICAL_HALVING);
   const regenerates = getCreatureAbility(cardId, ABILITY.REGENERATES);
   const bypass = getCreatureAbility(cardId, ABILITY.TERRAIN_BYPASS);
   const absorption = getCreatureAbility(cardId, ABILITY.ABSORPTION);
@@ -84,6 +85,7 @@ function creatureEffects(cardId, cardName) {
   const regenerationTerrain = regenerates?.exceptTerrain ? ` outside ${regenerates.exceptTerrain} territory` : '';
   return [
     critical && `Physical Critical Hit if ${combatPredicateText(critical)}`,
+    physicalHalving && `Halves outgoing physical damage if ${combatPredicateText(physicalHalving)}`,
     immunity && `Physical immunity if ${combatPredicateText(immunity)}`,
     hasAbility(cardId, ABILITY.SCROLL_IMMUNITY) && 'Scroll immunity',
     hasAbility(cardId, ABILITY.SCROLL_REFLECTION) && 'Reflects scroll attacks',
@@ -121,7 +123,7 @@ const eventTitle = { equipment_reveal: 'Equipment Reveal', prepare: 'Combat Stat
   before_combat_growth: 'Permanent Health Increase',
   permanent_transformation: 'Permanent Evolution',
   temporary_transformation: 'Temporary Transformation', temporary_reversion: 'Temporary Form Ends',
-  combat_suppression: 'Effect-free Combat', attack_suppressed: 'Attack Suppressed',
+  combat_suppression: 'Effect-free Combat', global_effect_suppression: 'Combat Effect Blocked', attack_suppressed: 'Attack Suppressed',
   hit_effect: 'Successful Physical Hit', death_checkpoint: 'Destruction Confirmed', defeat_effect: 'On Defeat', victory_effect: 'On Victory',
   death_replacement: 'Creature Revived', defeat_hand_return: 'Fresh Hand Return', forced_hand_return: 'Forced Return',
   combat_relocation: 'Scroll Relocation',
@@ -459,7 +461,7 @@ export function createCombatView(dialog, session, cardsById, {
     originalEquipment, equipmentChanges, pendingDeaths, settled = false } = {}) {
     const row = node('div', undefined, 'combat-matchup');
     for (const role of roles) {
-      const unresolved = fighters.setupResolved === false && fighters.setupRandomness?.some(roll => roll.role === role);
+      const unresolved = fighters.unresolvedForms || (fighters.setupResolved === false && fighters.setupRandomness?.some(roll => roll.role === role));
       const fighter = { ...fighters[role], ...stats?.[role],
         combatStatus: statuses ? statuses[role] : enteringCombatStatus(fighters, role),
         combatEffectsDisabled: effectFree ?? fighters[role].combatEffectsDisabled };
@@ -520,8 +522,8 @@ export function createCombatView(dialog, session, cardsById, {
     const modifiers = cardPriceExplanation(quote.price);
     if (modifiers) body.append(node('p', `Printed ${quote.price.printedCost} C · ${modifiers}.`, 'combat-notice'));
     matchup(encounter, { prepared: true });
-    effectFreeNotice(encounter.effectFree);
-    const randomSetup = setupRollText(encounter);
+    if (!encounter.unresolvedForms) effectFreeNotice(encounter.effectFree);
+    const randomSetup = encounter.unresolvedForms ? 'The random combat form is selected after equipment is revealed.' : setupRollText(encounter);
     if (randomSetup) body.append(node('p', randomSetup, 'combat-notice'));
     body.append(node('p', 'This uses your board action. Both sides choose equipment after you commit.' +
       (decision.toll ? ` If ${actorName(decision.owner)} holds the territory, you still owe the landing toll.` : ''), 'combat-notice'));

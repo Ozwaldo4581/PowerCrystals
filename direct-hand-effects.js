@@ -1,5 +1,6 @@
 import { buildDrawPile, createMatchCard } from './opening-deal.js';
 import { grantCrystals } from './direct-economy-effects.js';
+import { unmetOwnedTerrainThreshold } from './economy.js';
 
 export const DEFAULT_HAND_LIMIT = 6;
 const FULL_RECIPE_SIZE = 50;
@@ -17,6 +18,7 @@ export const HAND_SPELLS = Object.freeze({
   card_370: handEffect('draw', 'caster', { count: 1, createdCardId: 'card_370' }),
   card_374: handEffect('inspect-take', 'caster'),
   card_379: handEffect('draw', 'player', { count: 1, crystals: 100 }),
+  card_396: handEffect('draw', 'caster', { count: 6, ownedTerrainThreshold: { terrains: Object.freeze(['Water', 'Air']), count: 5 } }),
   card_424: handEffect('inspect-destroy', 'opposing-player', { extraCast: true }),
   card_427: handEffect('seek', 'pile-kind'),
   card_431: handEffect('destroy-filtered', 'all-hands', { minimumCost: 100 }),
@@ -191,11 +193,12 @@ export function handSpellTargets(state, actor, spell, cardsById, options = {}) {
     onTargetBlocked?.('self', 'This ability requires space in your hand.', caster.name);
     return [];
   }
-  const summary = spell.action === 'redraw'
+  const noEffect = unmetOwnedTerrainThreshold(state, actor, spell.ownedTerrainThreshold);
+  const summary = noEffect ?? (spell.action === 'redraw'
     ? `Discard the remaining ${cardCountText(count)} in your hand and draw up to ${count} from the current pile.`
     : spell.action === 'inspect-take'
       ? 'Privately inspect up to six cards from the top of your draw pile, then choose one to take into your hand.'
-      : drawPreview(spell, caster, spell.count, cardsById);
+      : drawPreview(spell, caster, spell.count, cardsById));
   const commitKey = spell.action === 'redraw' ? JSON.stringify(hands[actor].map(card => card.instanceId)) : undefined;
   return [{ id: 'self', label: caster.name, summary, commitKey, destination: { kind: 'participant', id: actor } }];
 }
@@ -292,6 +295,7 @@ export function applyHandSpell(state, actor, spell, target, ops) {
   const controller = target.controller ?? (spell.scope === 'player' || spell.scope === 'opposing-player' ? target.id : actor);
   const participant = state.participants[controller];
   if (!participant || (spell.scope.startsWith('opposing-') && controller === actor)) return failure('The target participant is unavailable.');
+  const noEffect = unmetOwnedTerrainThreshold(state, actor, spell.ownedTerrainThreshold);
   let drawn = 0;
   let destroyed = 0;
   let pileDestroyed = 0;
@@ -371,6 +375,7 @@ export function applyHandSpell(state, actor, spell, target, ops) {
     }
     case 'redraw':
     case 'draw': {
+      if (noEffect) break;
       if (spell.crystals) gained = grantCrystals(state, controller, spell.crystals);
       let count = spell.count;
       if (spell.action === 'redraw') {
@@ -402,7 +407,7 @@ export function applyHandSpell(state, actor, spell, target, ops) {
       return failure('This hand effect is unavailable.');
   }
 
-  const summary = [
+  const effects = [
     gained && `${participant.name} gained ${gained} C from the bank.`,
     transferred && `Stole ${cardCountText(transferred)}.`,
     destroyed && `${spell.action === 'redraw' ? 'Discarded' : 'Destroyed'} ${cardCountText(destroyed)} from hand.`,
@@ -415,6 +420,7 @@ export function applyHandSpell(state, actor, spell, target, ops) {
     inspected === 0 && 'The draw pile was empty.',
     inspected > 0 && !project && 'The caster inspects the draw pile privately.',
   ].filter(Boolean).join(' ') || 'Resolved with zero affected cards.';
+  const summary = noEffect ?? effects;
   return { ok: true, summary, drawn, destroyed, pileDestroyed, created, overflowed, transferred, replaced, renewed, gained, pendingDiscard,
     ...(inspected !== undefined && { inspected }) };
 }

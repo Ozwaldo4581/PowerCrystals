@@ -16,7 +16,9 @@ const abilities = Object.freeze({
   card_10: status(30, 'player', 'direction-choice'),
   card_12: economy(70, 'area', 'share-prices', { numerator: 80, denominator: 100 }),
   card_14: board(100, 'caster', 'transform', { resultCardIds: DRAGON_EGG_EVOLUTION_POOL }),
+  card_41: board(100, 'area', 'damage', { maxHealthPercent: 50, sourceFate: 'destroy' }),
   card_44: board(80, 'opposing-territory', 'take-ownership', { level: 1, sourceFate: 'destroy' }),
+  card_48: board(50, 'caster', 'transform', { randomCreature: true }),
   card_66: status(50, 'territory', 'half-toll'),
   card_71: board(80, 'chosen-vacant', 'place', { cardId: 'card_61', sourceFate: 'destroy' }),
   card_72: activation(30, 'movement', 'adjacent'),
@@ -67,6 +69,7 @@ const abilities = Object.freeze({
   card_229: evolution(100, 'card_229_1'),
   card_230: evolution(100, 'card_203'),
   card_236: economy(30, 'opposing-player', 'crystal-theft', { amount: 20 }),
+  card_241: board(50, 'area', 'train', { ownedByActor: true, maxHealthDelta: 5, maxHealthCap: 100 }),
   card_243: board(200, 'territory', 'level', { level: 1, delta: 2 }),
   card_248: status(60, 'player', 'spell-guard'),
 });

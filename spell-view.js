@@ -64,6 +64,8 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
       'creature-affinity': ['Affinity', 'Choose an affinity…'],
       'movement-destination': ['Destination', 'Choose a destination…'],
       'ambush-creature': ['Creature from your hand', 'Choose a creature…'],
+      'substitute-creature': ['Substitute from the owner’s hand', 'Choose a creature…'],
+      'seven-wishes': ['Wish', 'Choose a wish…'],
     }[decision.kind] ?? ['Option', 'Choose an option…'];
     if (choiceLabel) choiceLabel.textContent = label;
     choiceInput.replaceChildren(option(prompt, ''), ...decision.options.map(({ id, label }) => option(label, id)));
@@ -120,12 +122,13 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     const [label, prompt] = choice.spell.family === 'structural' ? {
       move: ['Creature on the board', 'Choose a creature…'],
       invade: ['Enemy territory', 'Choose a territory…'],
+      exchange: ['Creature on the board', 'Choose a creature…'],
     }[choice.spell.action] : ['Target', 'Choose a target…'];
     if (targetLabel) targetLabel.textContent = label;
     targetInput.replaceChildren(option(prompt, ''));
     const restricted = [...new Set((choice.blockedTargets ?? []).map(target => target.reason))];
     if (restricted.length) blockedNotes = ` Some targets are unavailable. ${restricted.join(' ')}`;
-    targetField.hidden = false;
+    targetField.hidden = choice.spell.effect === 'seven-wishes';
     targets.forEach((target, i) => targetInput.add(option(target.label, String(i))));
     showTargets(targets.flatMap(destinations));
     note.textContent = `Choose the target to preview the effect.${blockedNotes}`;

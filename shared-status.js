@@ -35,6 +35,7 @@ const definitions = {
   bounty: player('Bounty', 'economy', 'Gain 200 C each time one of your combat sources destroys an opposing creature.', 4),
   'curse-ward': player('Curse Ward', 'protection', 'Single-target effects cannot apply a status to your already status-bearing territories.', 8),
   truce: player('Truce', 'restriction', 'You pay no tolls and cannot invade enemy territories.', 2),
+  'open-roads': player('Open Roads', 'economy', 'You pay no tolls and can still invade enemy territories.', 3),
   'summon-ban': player('Summon Ban', 'restriction', 'You cannot use creature cards, including creature assists.', 2),
   'gentle-chant': player('Gentle Chant', 'combat', 'Your creatures deal half damage in combat.', 3),
   'far-command': player('Remote command', 'restriction', 'Your normal command may target any owned territory.', 2),

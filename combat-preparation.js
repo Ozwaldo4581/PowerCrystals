@@ -16,9 +16,47 @@ const empty = Object.freeze([]);
 const emptyRolls = Object.freeze({});
 const neutral = Object.freeze(['Neutral']);
 
-export function resolveBeforeCombat(battle, loadout) {
+function finishBeforeCombat(battle, original, chooseRandomForm) {
+  return Object.freeze({ ...original, ...resolveTemporaryCombatForms(battle, original, chooseRandomForm) });
+}
+
+export function resolveBeforeCombat(battle, loadout, chooseRandomForm) {
   const original = resolveOriginalSources(battle, loadout);
-  return Object.freeze({ ...original, ...resolveTemporaryCombatForms(battle, original) });
+  return finishBeforeCombat(battle, original, chooseRandomForm);
+}
+
+/** Enumerate one full source exactly. For a product of several sources, cover each pool with bounded stratification. */
+export function* combatFormOutcomes(battle, loadout) {
+  const original = resolveOriginalSources(battle, loadout);
+  const preview = finishBeforeCombat(battle, original);
+  if (!preview.unresolvedForms) {
+    yield { beforeCombat: preview, probability: 1 };
+    return;
+  }
+  const { randomForms } = preview;
+  if (randomForms.length === 1) {
+    const { outcomes } = randomForms[0];
+    for (const id of outcomes) yield { beforeCombat: finishBeforeCombat(battle, original, () => id), probability: 1 / outcomes.length };
+    return;
+  }
+  // Independent selections range over the full pool. The evaluator integrates the large joint product
+  // with deterministic, distinct permutations, each of which visits all results for that source.
+  // Both possible pool sizes (243, 244) are coprime to each stride. A preceding result can suppress later draws.
+  const strides = [1, 47, 79, 113];
+  const offsets = [0, 71, 119, 191];
+  const sizes = new Set(randomForms.map(({ outcomes }) => outcomes.length));
+  const boundaries = [...new Set([0, ...Array.from(sizes, size =>
+    Array.from({ length: size }, (_, index) => (index + 1) / size)).flat()])].sort((a, b) => a - b);
+  for (let index = 1; index < boundaries.length; index += 1) {
+    const start = boundaries[index - 1], end = boundaries[index];
+    const sample = (start + end) / 2;
+    const choose = ({ role, layer, outcomes }) => {
+      const dimension = Number(layer === 'equipment') * 2 + Number(role === 'defender');
+      const stratum = Math.floor(sample * outcomes.length);
+      return outcomes[(stratum * strides[dimension] + offsets[dimension]) % outcomes.length];
+    };
+    yield { beforeCombat: finishBeforeCombat(battle, original, choose), probability: end - start };
+  }
 }
 
 /** Post-deployment, pre-equipment public inputs. No hand order, draw pile or live references. */
@@ -183,7 +221,10 @@ export function combatSetupOutcomes(battle, loadout = {}, beforeCombat = resolve
 
 const ownedLands = ({ deployed, fighter }) => deployed.filter(land => land.controller === fighter.controller);
 const valueOf = {
-  territoryCount: ({ terrains, factor }, ctx) => ownedLands(ctx).filter(land => terrains.includes(land.terrain)).length * factor,
+  territoryCount: ({ terrains, factor, ownership }, { deployed, fighter, opponent }) => {
+    const controller = ownership === 'opposing' ? opponent.controller : fighter.controller;
+    return deployed.filter(land => land.controller === controller && (!terrains || terrains.includes(land.terrain))).length * factor;
+  },
   cardCount: ({ cardId, factor }, { deployed }) => deployed.filter(card => card.cardId === cardId).length * factor,
   creatureCount: ({ affinity, factor }, { deployed }) => deployed.filter(card => matchesAnyAffinity(card, [affinity])).length * factor,
   handCount: ({ factor }, { participant }) => participant.handCount * factor,
@@ -252,12 +293,13 @@ export function defenderTerrainHealth(definition, terrain, level, territoryStatu
 }
 
 export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = resolveBeforeCombat(battle, loadout)) {
-  const { suppression, lateFormSuppression, originalEquipment, equipment: slots, combatForms, formEvents, events, consumed } = beforeCombat;
+  const { suppression, lateFormSuppression, originalEquipment, equipment: slots, combatForms, formEvents, events, consumed,
+    unresolvedForms } = beforeCombat;
   const setupRandomness = randomDescriptors(battle, beforeCombat);
   for (const { key, outcomes } of setupRandomness) {
     if (setupRolls !== undefined && !outcomes.includes(setupRolls[key])) throw new Error(`Invalid combat setup roll for ${key}.`);
   }
-  const setupResolved = setupRolls !== undefined || setupRandomness.length === 0;
+  const setupResolved = !unresolvedForms && (setupRolls !== undefined || setupRandomness.length === 0);
   const rolls = Object.freeze(Object.fromEntries(setupRandomness.map(({ key, outcomes }) =>
     [key, setupRolls?.[key] ?? outcomes[0]])));
   const snapshot = applyLoadoutToSnapshot(battle, originalEquipment, beforeCombat.fighters.defender);
@@ -328,9 +370,12 @@ export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = re
   const enteringFighters = Object.freeze({ invader: battle.invader, defender: battle.defender });
   const encounter = { ...battle, ...(suppression && { effectFree: suppression }), invader: prepare('invader'), defender: prepare('defender'),
     enteringFighters, originalEquipment, equipmentEvents: events, equipmentConsumedBeforeCombat: consumed,
-    ...(formEvents.length && { formEvents }), ...(lateFormSuppression && { lateFormSuppression }),
+    ...(formEvents.length && { formEvents }), ...(lateFormSuppression && { lateFormSuppression }), ...(unresolvedForms && { unresolvedForms }),
     setupRandomness, setupResolved, setupRolls: setupResolved ? rolls : null };
-  return Object.defineProperty(encounter, 'cardDefinitions', { value: battle.cardDefinitions });
+  return Object.defineProperties(encounter, {
+    cardDefinitions: { value: battle.cardDefinitions },
+    enteringBattle: { value: battle.enteringBattle ?? battle },
+  });
 }
 
 export const survivingHealth = fighter => Math.min(fighter.permanentMaxHealth,

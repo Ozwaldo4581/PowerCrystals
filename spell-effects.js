@@ -1,5 +1,6 @@
 import { MOVEMENT_SPELLS } from './movement-status.js';
 import { matchesAnyAffinity } from './affinities.js';
+import { COMPOSED_SPELLS, applyComposedSpell, composedSpellTargets } from './composed-spells.js';
 import { BOARD_SPELLS, boardSpellTargets, applyBoardSpell } from './direct-board-effects.js';
 import { ECONOMY_SPELLS, economySpellTargets, applyEconomySpell, previewEconomySpell } from './direct-economy-effects.js';
 import { HAND_SPELLS, handSpellTargets, applyHandSpell } from './direct-hand-effects.js';
@@ -13,6 +14,7 @@ export const DIRECT_SPELL_FAMILIES = Object.freeze({
   hand: { definitions: HAND_SPELLS, targets: handSpellTargets, apply: applyHandSpell },
   status: { definitions: STATUS_SPELLS, targets: statusSpellTargets, apply: applyStatusSpell },
   structural: { definitions: STRUCTURAL_SPELLS, targets: structuralSpellTargets, apply: applyStructuralSpell },
+  composed: { definitions: COMPOSED_SPELLS, targets: composedSpellTargets, apply: applyComposedSpell },
 });
 
 function instant(effect, scope, parameters = {}) {

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_3",
+      "name": "Chaos Spawn",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 10,
+      "printedText": "During combat: Transforms into a random creature.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_48",
+      "name": "Skinwalker",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 10,
+      "printedText": "Activated ability (50 C): Evolves into a random creature.",
+      "element": "Neutral",
+      "attack": 20,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    },
+    {
+      "id": "card_301",
+      "name": "Shifter Ring",
+      "kind": "item",
+      "rarity": "Common",
+      "costCrystals": 0,
+      "printedText": "Transforms equipped creature into a random different creature.",
+      "itemType": "Tool"
+    },
+    {
+      "id": "card_425",
+      "name": "Shapeshift",
+      "kind": "spell",
+      "rarity": "Rare",
+      "costCrystals": 80,
+      "printedText": "Transforms target creature into a random different creature.",
+      "spellType": "Single-target instant",
+      "spellRequirements": {
+        "ownedTerrains": [],
+        "discardCount": 1
+      }
+    }
+  ]
+}

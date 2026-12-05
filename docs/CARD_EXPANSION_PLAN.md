@@ -1,6 +1,6 @@
 # Card expansion plan
 
-Increments 1–11 and Increment 12 D1–D3 are implemented. Increment 10 completes ordered combat events, defensive responses, cross-phase statuses, equipment conflicts and resumable controller choices. Increment 11 adds typed combat identities, temporary forms, permanent transformations, Golem fusion, ordered replacements and the two finite C6 lookups. D1–D2 adds private pile choices and cross-zone effects. D3 adds structural movement, combat displacement and the spell-phase combat continuation, bringing the ordinary catalog to 460 cards. All 59 original Increment 10 candidates and all 26 original Increment 11 candidates are active. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [D3 completion](INCREMENT_12_COMPLETION.md#d3-structural-movement-and-spell-phase-combat) · [Machine-readable card coverage](catalog/implementation-coverage.json)
+Increments 1–14 complete the Phase 34 card-engine plan. D3 established 460 ordinary cards, D4 added Substitute, Increment 13 added six ordinary creatures, and Increment 14 added four ordinary general transformation sources. The 471 ordinary collectibles, five named match forms, and eleven explicit Rival Specials account for all 487 master definitions. [Activation history](CARD_IMPLEMENTATION_STATUS.md#coverage-totals) · [Final Phase 34 report](PHASE_34_FINAL_COMPLETION.md) · [Machine-readable card coverage](catalog/implementation-coverage.json)
 
 ## Release rules
 
@@ -11,7 +11,7 @@ Increments 1–11 and Increment 12 D1–D3 are implemented. Increment 10 complet
 
 ## Recommended increments
 
-Counts through D3 record actual ordinary card activations. Pending counts depend on complete shared mechanics, named targets and verification. A source hold or verification failure postpones the affected card and its dependents. Groups in the same release may be implemented in parallel where their dependencies permit.
+The table records the ordinary activation sequence and the separate availability milestones. The detailed group descriptions preserve the original implementation criteria.
 
 | Increment | Work | New ordinary cards | Separate availability |
 | ---: | --- | ---: | --- |
@@ -24,11 +24,11 @@ Counts through D3 record actual ordinary card activations. Pending counts depend
 | 7 | Wire entry actions, global gates and price rules ✓ | 24 | — |
 | 8 | Complete bounded combat follow-ups ✓ | 25 | — |
 | 9 | Generalize economy obligations and the card-cost lifecycle ✓ | 0 | — |
-| 10 | Extend the ordered combat event pipeline | 25 original candidates active in B1, ten in B2, eight in B3, 11 in B4, two in B5 and three in C5. Gravestone shipped early from Increment 12. | Fire Lily supported, Doomsayer pending |
+| 10 | Extend the ordered combat event pipeline | 25 original candidates active in B1, ten in B2, eight in B3, 11 in B4, two in B5 and three in C5. Gravestone shipped early from Increment 12. | Fire Lily supported in B1, Doomsayer supported in the final Special gate |
 | 11 | Implement typed forms and replacement | Complete. 26 original candidates and three carried Increment 10 candidates active. | All five named forms active. |
-| 12 | Extend hand, deck and conditional action systems | Five active in D1–D2, five active in D3, Substitute on source hold | Chaos Blade supported, Seven Wishes pending for D4 |
-| 13 | Finish shared global rules and cross-system cards | 4 (1 source hold) | — |
-| 14 | Release complete general creature pools | 4 | — |
+| 12 | Extend hand, deck and conditional action systems | Five active in D1–D2, five active in D3, Substitute in D4 | Chaos Blade in D2 and Seven Wishes in D4 |
+| 13 | Finish shared global rules and cross-system cards | Four globals and two carried source holds | — |
+| 14 | Release complete general creature pools | Four sources with the exact 244-creature pool | Eight remaining reserved Specials in the final gate |
 
 Ordered combat supplies the death, status and equipment events that transformations rely on. D3's spell-phase combat continuation and shared choices also support D4's composed effects. Cross-system global restrictions and general random pools follow after their target cohorts and event consumers are verified.
 
@@ -362,14 +362,14 @@ C1–C2 implements temporary creature, player and equipment transformations on t
 
 ### 12. Extend hand, deck and conditional action systems
 
-D1 activates Foretell and Fate Cut. D2 activates Bone Mage, Void Horror and Seraph, and registers Chaos Blade (`card_256`) for explicit Rival recipes. Cutthroat (`card_194`), False Summons (`card_340`) and Gravestone (`card_319`) were activated earlier. D3 activates Pollen Swarm, Scatter Scroll, Cart Ride, Ambush and Nudge. Substitute remains on source hold. Seven Wishes (`card_482`) depends on D4's composed effects and menu. [D1–D2 completion](INCREMENT_12_COMPLETION.md) · [D3 completion](INCREMENT_12_COMPLETION.md#d3-structural-movement-and-spell-phase-combat)
+D1 activates Foretell and Fate Cut. D2 activates Bone Mage, Void Horror and Seraph, and registers Chaos Blade (`card_256`) for explicit Rival recipes. Cutthroat (`card_194`), False Summons (`card_340`) and Gravestone (`card_319`) were activated earlier. D3 activates Pollen Swarm, Scatter Scroll, Cart Ride, Ambush and Nudge. D4 activates Substitute and registers Seven Wishes as a reserved Special. [D1–D2 completion](INCREMENT_12_COMPLETION.md) · [D3 completion](INCREMENT_12_COMPLETION.md#d3-structural-movement-and-spell-phase-combat) · [D4 completion](INCREMENT_12_COMPLETION.md#d4-substitute-and-seven-wishes)
 
 | Shared mechanic | Needed by | Unlocked here | Complexity / interaction risk | Depends on |
 | --- | ---: | ---: | --- | --- |
 | Private inspection and ordered hidden-pile effects | 2 | 2 active | High / High | Card-effect draws and renewal, Public hand operations and ordinary card return |
 | Cross-zone returns and removals | 6 | Three ordinary and one reserved Special active in D2, two ordinary active earlier | Medium / High | Private inspection and ordered hidden-pile effects, Ordered hit, death, victory and after-combat events |
-| Spell-caused combat, displacement and structural board moves | 7 | Five ordinary active in D3, one source hold | High / High | Bounded creature movement ranges, Zero results and bounded transport, Permanent and temporary transformations |
-| Multi-step spell choices and composed effects | 1 | 0 | High / High | Spell-caused combat, displacement and structural board moves, Extended card-cost and automatic protection ordering, General debt, creditor and settlement events, Deterministic one-map batches |
+| Spell-caused combat, displacement and structural board moves | 7 | Five ordinary active in D3 and one in D4 | High / High | Bounded creature movement ranges, Zero results and bounded transport, Permanent and temporary transformations |
+| Multi-step spell choices and composed effects | 1 | One reserved Special in D4 | High / High | Spell-caused combat, displacement and structural board moves, Extended card-cost and automatic protection ordering, General debt, creditor and settlement events, Deterministic one-map batches |
 
 **Private inspection and ordered hidden-pile effects.** Foretell and Fate Cut expose up to six committed options to the caster. The validated operation transfers or destroys one stable instance and preserves the remaining order. Earlier Seek Card and False Summons retain their own grants. [Private choice rules](../rules.js) · [Public Rival state](../rival-public.js) · [Spell view](../spell-view.js)
 
@@ -409,19 +409,21 @@ D1 activates Foretell and Fate Cut. D2 activates Bone Mage, Void Horror and Sera
 | --- | ---: | ---: | --- | --- |
 | Complete random transformation pools | 4 | 4 | High / High | Permanent and temporary transformations, Named form generation and defeat replacements |
 
-**Complete random transformation pools.** Use explicit per-effect pools and uniform sampling, excluding current form where required and all Special IDs from the general pool. General random effects require the complete documented 244-ordinary-creature pool or an explicit user-approved temporary scope. Gate source activation on all eligible target definitions and any cyclic same-increment dependencies. [opening-deal.js](../opening-deal.js) `expandRecipe` · [playable-catalog.js](../playable-catalog.js) · [docs/Power_Crystals_GDD_v1_2.md](../docs/Power_Crystals_GDD_v1_2.md)
+**Complete random transformation pools.** The general pool includes all 244 ordinary creature IDs. Each source uniformly selects one result after excluding the current permanent definition. The four sources and complete cohort share a single catalog gate. [General pool](../general-creature-pool.js) · [Catalog](../playable-catalog.js) · [Increment 14](INCREMENT_14_COMPLETION.md)
 
 - Verify full ID equality, uniformity, finite dragon and wall lookups, and no unsupported or current result where prohibited.
 - Test RNG isolation, creation without collection ownership and Special copy exceptions.
 
-## Source decisions to resolve before activation
+<a id="source-decisions-to-resolve-before-activation"></a>
 
-| Card | Open question |
+## Resolved source decisions
+
+| Card | Owner decision |
 | --- | --- |
-| `card_38` Solitude Stone | Before enabling Solitude Stone, confirm whether and when non-summon placement and an exchange against its departing creature count for “same type as those already in play.” Apply explicit creation/evolution exceptions. |
-| `card_70` Coal Golem | Confirm whose Fire territories count for the spell/activated destruction payout and at which snapshot. The separate combat bonus explicitly says the controller’s Fire territories. |
-| `card_83` Pyre Hound | The physical half-damage interaction is explicit. Confirm whether the broad printed wording also modifies numerical scroll damage, which has its own GDD formula. |
-| `card_438` Substitute | Confirm who chooses the incoming creature and whether substitution charges or waives the incoming creature’s crystal, ownership and discard requirements. The printed ability has no separate payment/selection clause. |
+| `card_38` Solitude Stone | Check permanent definition duplicates for hand deployments and exchanges, including Ambush and Substitute. Exclude the outgoing creature for exchange. |
+| `card_70` Coal Golem | Use its controller's ordinary Fire count at preparation for stats and immediately before qualifying spell or activation destruction for the award. |
+| `card_83` Pyre Hound | Halve only outgoing physical damage against an opponent with Water affinity. |
+| `card_438` Substitute | Caster chooses a creature of either controller and an incoming copy from its owner's hand. Waive incoming crystals, ownership and discards, and retain terrain and protection requirements. |
 
 Established landing-only Exchange access, the 5,000-point victory threshold, current reward odds and existing Player deck constraints continue to govern the playable game. Route effects and new ordinary cards use those contracts. [Rules overrides](RULES_OVERRIDES.md)
 
@@ -429,7 +431,7 @@ Established landing-only Exchange access, the 5,000-point victory threshold, cur
 
 - The four preliminary Tier A creatures and all 13 numerical equipment candidates fit direct registration.
 - Boarfolk, Giant Hunter and Quicksand Slime stay Tier B. Flame Giant, Marsh Troll, Marsh Hydra, Tide Giant, Holy Knight and Templar stay Tier C, including where they also need a shared combat predicate.
-- Shell Drake, Ice Wall, Chameleon, Stone Figure and Pyre Hound stay Tier D. Pyre Hound has the scroll-scope hold above.
+- The initial audit classified Shell Drake, Ice Wall, Chameleon, Stone Figure and Pyre Hound as Tier D. The final cohort resolves Pyre Hound’s damage scope.
 - Roll 5, Roll 2, Roll 3 and Roll 8 are Tier B. Roll 0 is Tier D because the engine and Rival also need current-space resolution.
 
 ## Complete Tier A–D list

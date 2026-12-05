@@ -1,6 +1,6 @@
 # Card implementation status
 
-This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules and the playable catalog through Increment 12 D3. The repository establishes current behavior. GDD v1.2 supplies the expansion rules and specific rulings, including rules that govern combinations of cards. The tier measures the work needed before a card can be enabled. Availability determines how a supported card can enter play. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
+This audit evaluates the full 487-card inventory against the shipped `foundation_v0_1` rules through Phase 34. Phase 34 completes the catalog using owner rulings, established behavior and GDD v1.2. Availability determines how each definition can enter play. The tier criteria below describe the historical implementation plan. [Design authority](../AGENTS.md#design-authority) · [GDD v1.2](Power_Crystals_GDD_v1_2.md) · [Rules overrides](RULES_OVERRIDES.md)
 
 | Tier | Release criterion |
 | --- | --- |
@@ -17,17 +17,19 @@ Simple numerical effects with explicit new timing are classified by that timing.
 
 | Tier | Creatures | Items | Spells | Ordinary | Rival-only Special | Generated | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Existing | 242 | 77 | 148 | 460 | 2 | 5 | 467 |
+| Existing | 253 | 78 | 156 | 471 | 11 | 5 | 487 |
 | Tier A | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Tier B | 0 | 0 | 2 | 0 | 2 | 0 | 2 |
-| Tier C | 0 | 0 | 1 | 0 | 1 | 0 | 1 |
-| Tier D | 4 | 0 | 2 | 2 | 4 | 0 | 6 |
-| Tier E | 7 | 1 | 3 | 9 | 2 | 0 | 11 |
+| Tier B | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Tier C | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Tier D | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Tier E | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | **Total** | **253** | **78** | **156** | **471** | **11** | **5** | **487** |
 
-The active ordinary catalog contains **460 cards** across 236 creatures, 76 items and 148 spells. The live rarity totals are 167 Common, 152 Uncommon and 141 Rare. The match catalog also provides five named generated forms and two reserved Specials, Fire Lily and Chaos Blade, for a total of 467 registrations. Both original 50-card recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [D3 completion](INCREMENT_12_COMPLETION.md#d3-structural-movement-and-spell-phase-combat)
+The active ordinary catalog contains **471 cards**, including 244 creatures, 77 items and 150 spells. The rarity totals are 170 Common, 155 Uncommon and 146 Rare. Five named generated forms and eleven reserved Specials bring the match registry to 487 definitions. Both original 50-card recipes remain in use. [Machine-readable coverage](catalog/implementation-coverage.json) · [Final Phase 34 report](PHASE_34_FINAL_COMPLETION.md)
 
-Eleven ordinary cards and nine reserved Specials remain disabled. Substitute is the remaining ordinary Increment 12 candidate and requires a source ruling. Seven Wishes depends on D4's composed effects and Special menu. [Remaining work](INCREMENT_12_COMPLETION.md#d3-remaining-scope) · [Source decisions](CARD_EXPANSION_PLAN.md#source-decisions-to-resolve-before-activation) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
+## Final Phase 34 activation
+
+D4 completes Substitute and Seven Wishes. Increment 13 completes four advanced globals and the Coal Golem and Pyre Hound source decisions. Increment 14 enables Chaos Spawn, Skinwalker, Shifter Ring and Shapeshift together with the complete ordinary creature pool. The last gate enables eight remaining reserved Specials for explicit Rival recipes. [D4](INCREMENT_12_COMPLETION.md#d4-substitute-and-seven-wishes) · [Increment 13](INCREMENT_13_COMPLETION.md) · [Increment 14](INCREMENT_14_COMPLETION.md) · [GDD availability](Power_Crystals_GDD_v1_2.md#b1-special-cards)
 
 ## Prompt 34D3 activation
 

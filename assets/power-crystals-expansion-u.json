@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "id": "card_5",
+      "name": "Hush Stone",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 50,
+      "printedText": "Defensive / Global effect: All creatures cannot use abilities that trigger after combat or on defeat.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_21",
+      "name": "Sanctuary Stone",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 60,
+      "printedText": "Defensive / Global effect: All players cannot be targeted by instant spells or instant activated abilities (except those that dispel status effects).",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_38",
+      "name": "Solitude Stone",
+      "kind": "creature",
+      "rarity": "Uncommon",
+      "costCrystals": 70,
+      "printedText": "Defensive / Global effect: Creatures of the same type as those already in play cannot be summoned.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_43",
+      "name": "Renewal Stone",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 50,
+      "printedText": "Defensive / Global effect: During combat, all creatures gain Regenerates ability.",
+      "element": "Neutral",
+      "attack": 0,
+      "health": 20,
+      "maxHealth": 20,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": [
+        "Weapon",
+        "Scroll"
+      ]
+    },
+    {
+      "id": "card_70",
+      "name": "Coal Golem",
+      "kind": "creature",
+      "rarity": "Rare",
+      "costCrystals": 60,
+      "printedText": "During combat: Attack & Health+ (number of user's Fire territories x10). / User gains (number of Fire territories x50) crystals if destroyed by spell or activated ability.",
+      "element": "Fire",
+      "attack": 30,
+      "health": 30,
+      "maxHealth": 30,
+      "forbiddenTerrains": [
+        "Water"
+      ],
+      "forbiddenEquipment": [],
+      "summonRequirements": {
+        "ownedTerrains": [
+          "Fire"
+        ],
+        "discardCount": 0
+      }
+    },
+    {
+      "id": "card_83",
+      "name": "Pyre Hound",
+      "kind": "creature",
+      "rarity": "Common",
+      "costCrystals": 80,
+      "printedText": "Deals only 1/2 damage to Water creatures.",
+      "element": "Fire",
+      "attack": 50,
+      "health": 40,
+      "maxHealth": 40,
+      "forbiddenTerrains": [],
+      "forbiddenEquipment": []
+    }
+  ]
+}
