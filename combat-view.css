@@ -34,6 +34,12 @@
 .combat-fighter { border-left-width: 1px; border-top: 3px solid #70bfdd; background: linear-gradient(145deg, #22344b, #182434 75%); }
 .combat-fighter.defender { border-top-color: #df8e85; border-left-color: #354b65; }
 .combat-fighter.defender .combat-tag { color: #ffc3b7; }
+.combat-fighter[data-side="local"] { border-top-color: #70bfdd; }
+.combat-fighter[data-side="opponent"] { border-top-color: #df8e85; }
+#combat-dialog .combat-fighter[data-side="local"] .combat-tag { color: #9cd9ef; }
+#combat-dialog .combat-fighter[data-side="opponent"] .combat-tag { color: #ffc3b7; }
+#combat-dialog .combat-connection { color: #f7dda3; }
+#combat-dialog .combat-concede { color: #ffc3b7; }
 .combat-defeated .combat-portrait { filter: grayscale(1); opacity: .65; }
 .combat-return-label { display: block; color: #a8dcf2; font-size: 12px; font-weight: 700; }
 .combat-identity { display: flex; align-items: center; gap: 10px; }

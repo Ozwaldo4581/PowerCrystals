@@ -17,10 +17,13 @@
             <div><dt>Crystal Shards (CS)</dt><dd data-crystal-shards>…</dd></div>
             <div><dt>Unopened packs</dt><dd data-unopened-packs>…</dd></div>
           </dl>
-          <button class="btn" id="play-btn" type="button">Play Match</button>
-          <div class="title-deck">
-            <p class="current-deck" id="current-deck" aria-live="polite">Current Deck <strong id="current-deck-name">Loading…</strong></p>
-            <button class="deck-control" id="select-deck-btn" type="button" aria-haspopup="dialog">Select Deck</button>
+          <div class="title-play-actions">
+            <button class="btn" id="play-btn" type="button">Play Match</button>
+            <div class="title-deck">
+              <p class="current-deck" id="current-deck" aria-live="polite">Current Deck <strong id="current-deck-name">Loading…</strong></p>
+              <button class="deck-control" id="select-deck-btn" type="button" aria-haspopup="dialog">Select Deck</button>
+            </div>
+            <button class="btn alt" id="multiplayer-btn" type="button" aria-haspopup="dialog">Multiplayer</button>
           </div>
           <nav class="title-actions" aria-label="Main menu">
             <button class="btn small" type="button" aria-haspopup="dialog" data-card-collection>Card Collection</button>
@@ -33,7 +36,7 @@
             <button class="deck-control" type="button" aria-haspopup="dialog" data-reference-dialog="settings-dialog" data-open-settings>Settings</button>
             <button class="deck-control" type="button" aria-haspopup="dialog" data-audio-settings>Audio</button>
           </nav>
-          <p class="session-note">Matches are not saved. Closing or refreshing this page ends an unfinished match.</p>
+          <p class="session-note">Closing or refreshing this page ends an unfinished single-player match.</p>
           <p id="profile-storage-status" role="status" hidden></p>
           <p id="start-message" role="status" hidden></p>
           <div id="deck-problem-actions" class="deck-problem-actions" hidden>
@@ -44,6 +47,8 @@
         <div id="game-screen" hidden>
           <header class="match-bar">
             <span>Foundation <i></i> Crystal Circuit</span>
+            <span id="multiplayer-match-status" role="status" hidden></span>
+            <button class="deck-control" id="multiplayer-match-reconnect" type="button" hidden>Reconnect</button>
             <div id="territory-upgrade-notice" role="status" aria-atomic="true"></div>
             <button class="btn small" id="match-menu-btn" type="button" aria-haspopup="dialog" aria-controls="match-menu" data-match-menu>Menu</button>
           </header>

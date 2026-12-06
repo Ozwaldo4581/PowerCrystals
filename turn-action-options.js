@@ -1,15 +1,15 @@
 import { canDeclineQuickAction, canEndTurn, canPassPostMovement, canRoll, canUseSpellPhase, checkInvasion, checkSpell,
   checkSummon, checkSummonSite, commandSpacesFor, getLandingDecision, PHASES } from './rules.js';
 import { legalTerritoryCommands } from './territory-view.js';
+import { matchViewActor, matchViewInputBlocked } from './match-view-state.js';
 
-export function playerTurnActions(state, cardsById, paused) {
+export function playerTurnActions(state, cardsById, paused, actor = matchViewActor(state)) {
   const spells = new Map();
   const summons = new Map();
   const invasions = new Map();
   const territory = new Map();
-  const actor = 'player';
   const postMove = !state.matchResult && state.activeParticipant === actor && state.phase === PHASES.POST_MOVE;
-  if (paused || state.matchResult) return { spells, summons, invasions, territory, postMove };
+  if (paused || state.matchResult || matchViewInputBlocked(state)) return { spells, summons, invasions, territory, postMove };
 
   const hand = state.participants[actor].hand;
   const canCast = canUseSpellPhase(state, actor);
@@ -36,7 +36,7 @@ export function playerTurnActions(state, cardsById, paused) {
     }
   }
   if (postMove || quick) for (const id of commandSpacesFor(state, actor)) {
-    const commands = legalTerritoryCommands(state, id, cardsById);
+    const commands = legalTerritoryCommands(state, id, cardsById, actor);
     if (commands.length) territory.set(id, commands);
   }
   return { spells, summons, invasions, territory, postMove, passSpell, passPostMove, quick, discard,

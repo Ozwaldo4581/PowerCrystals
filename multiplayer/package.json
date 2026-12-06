@@ -1,0 +1,22 @@
+{
+  "name": "power-crystals-multiplayer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run test/worker.test.js",
+    "test:browser": "node --test --test-concurrency=1 test/browser.test.js test/browser-gameplay.test.js",
+    "test:engine": "node --test test/browser-session.test.js test/catalog-random.test.js test/combat-checkpoint.test.js test/engine-recovery.test.js test/match.test.js test/projection.test.js test/seeded-match.test.js"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.3",
+    "playwright-core": "1.65.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.171.0"
+  }
+}

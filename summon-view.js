@@ -50,7 +50,7 @@ export function createSummonView({ handCard, participantPanel, territoryCell, pa
     source = card = undefined;
   }
 
-  function play({ actor, name, instanceId, spaceId, definition, target }, onDone, onImpact) {
+  function play({ actor, name, instanceId, spaceId, definition, target, colorActor = actor }, onDone, onImpact) {
     reset();
     const current = generation;
     const cast = definition.kind === 'spell';
@@ -59,6 +59,7 @@ export function createSummonView({ handCard, participantPanel, territoryCell, pa
     // The other hand can stay selected: use the actor's status panel as the origin.
     const origin = bounds(source) ?? bounds(participantPanel(actor));
     dialog.dataset.participant = actor;
+    dialog.style.setProperty('--summon-accent', colorActor === 'rival' ? '#e86a6a' : '#5fd3f3');
     dialog.dataset.action = cast ? 'spell' : 'summon';
     const caption = `${name} ${cast ? 'casts' : 'summons'}`;
     dialog.setAttribute('aria-label', `${caption} ${definition.name}`);
@@ -105,7 +106,7 @@ export function createSummonView({ handCard, participantPanel, territoryCell, pa
       if (current !== generation) return;
       // Re-query after rendering: a territory or token may have been replaced.
       const recipient = visible ? destination() : null;
-      flight = pulseTerritory(recipient, actor, fast);
+      flight = pulseTerritory(recipient, colorActor, fast);
       if (flight) finishFlight(flight, complete);
       else complete();
     }

@@ -61,8 +61,8 @@ export function returnToHand(participant, instance, handLimit = DEFAULT_HAND_LIM
 }
 
 /** Create an ordinary match instance without advancing the match RNG. */
-export function addFreshHandCard(participant, cardId, handLimit = DEFAULT_HAND_LIMIT) {
-  const instance = createMatchCard(cardId);
+export function addFreshHandCard(participant, cardId, handLimit = DEFAULT_HAND_LIMIT, state) {
+  const instance = createMatchCard(cardId, state);
   return { instance, zone: returnToHand(participant, instance, handLimit) };
 }
 
@@ -149,7 +149,7 @@ export function handSpellTargets(state, actor, spell, cardsById, options = {}) {
   }
   if (spell.scope === 'pile-kind') {
     const kinds = project || !Object.hasOwn(caster, 'drawPile') ?
-      (drawPileCount(caster, true) > 0 ? cardKinds : []) : eligibleSeekKinds(caster.drawPile, cardsById);
+      (caster.seekKinds ?? (drawPileCount(caster, true) > 0 ? cardKinds : [])) : eligibleSeekKinds(caster.drawPile, cardsById);
     return kinds.map(kind => ({
       id: kind, kind, label: kind[0].toUpperCase() + kind.slice(1),
       summary: `Take the first ${kind} from your draw pile. The other cards stay in order.`,
@@ -225,7 +225,7 @@ function firstKindIndex(participant, kind, cardsById) {
 function addCreatedCard(participant, cardId, draw, ops) {
   const limit = handLimitOf(ops);
   if (ops.project) return participant.hand.length + draw.count < limit ? 'hand' : 'spent';
-  return returnToHand(participant, (ops.createCard ?? createMatchCard)(cardId), limit);
+  return returnToHand(participant, (ops.createCard ?? createMatchCard)(cardId, ops.matchState), limit);
 }
 
 function requestDrawOverflow(participant, draw, ops) {
@@ -281,7 +281,7 @@ function replacePileCards(participant, spell, ops) {
   for (let i = 0; i < count; i++) {
     const index = positions.length > 1 ? Math.floor(rng() * positions.length) : 0;
     const [position] = positions.splice(index, 1);
-    participant.drawPile[position] = (ops.createCard ?? createMatchCard)(spell.replacementCardId);
+    participant.drawPile[position] = (ops.createCard ?? createMatchCard)(spell.replacementCardId, ops.matchState);
   }
   return count;
 }
@@ -313,7 +313,7 @@ export function applyHandSpell(state, actor, spell, target, ops) {
       const { cardId } = target.destructionReference;
       const limit = handLimitOf(ops);
       const { zone, instance } = project ? { zone: participant.hand.length < limit ? 'hand' : 'spent' } :
-        addFreshHandCard(participant, cardId, limit);
+        addFreshHandCard(participant, cardId, limit, state);
       const name = cardsById[cardId].name;
       const summary = zone === 'hand' ? `Added a fresh ${name} to hand.` : `Discarded a fresh ${name} because the hand was full.`;
       return { ok: true, summary, createdCardId: cardId, creationZone: zone, ...(instance && { createdInstance: instance }),
@@ -395,7 +395,7 @@ export function applyHandSpell(state, actor, spell, target, ops) {
         participant.drawCount = FULL_RECIPE_SIZE;
       } else {
         if (!ops.decksById) return failure('This match has no starting recipe to renew.');
-        participant.drawPile = buildDrawPile(controller, ops.decksById, ops.shuffleRng ?? ops.rng);
+        participant.drawPile = buildDrawPile(controller, ops.decksById, ops.shuffleRng ?? ops.rng, state);
       }
       renewed = project ? FULL_RECIPE_SIZE : participant.drawPile.length;
       break;

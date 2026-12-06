@@ -46,7 +46,8 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
     <div class="setup-actions">${cancelButton}</div>`);
   const tokens = setupDialog('setup-token-dialog', 'setup-token-dialog', `
     <h2 id="setup-token-dialog-title" tabindex="-1" autofocus></h2>
-    <p id="setup-placing"></p>
+    <p id="setup-placing" role="status"></p>
+    <p id="setup-token-error" role="alert" hidden></p>
     <div class="setup-count-line">
       <span>Territories</span>
       <div id="setup-element-counts" class="setup-element-values"></div>
@@ -72,13 +73,16 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
     </div>
     <div class="setup-actions">
       ${cancelButton}
+      <button type="button" class="deck-control" id="setup-reconnect" hidden>Reconnect</button>
       <button type="button" class="btn small" id="setup-confirm-token">Confirm Token</button>
     </div>`);
   const coinFace = coin.querySelector('#setup-coin-face');
   const coinArrow = coinFace.querySelector('span');
   const coinResult = coin.querySelector('#setup-coin-result');
+  const coinSides = coin.querySelectorAll('.setup-coin-sides strong');
   const title = tokens.querySelector('h2');
   const placing = tokens.querySelector('#setup-placing');
+  const tokenError = tokens.querySelector('#setup-token-error');
   const options = tokens.querySelector('#setup-token-options');
   const counts = tokens.querySelector('#setup-element-counts');
   const protection = tokens.querySelector('#setup-protected-element');
@@ -90,9 +94,40 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
   const summary = tokens.querySelector('#setup-final-summary');
   const wallets = summary.querySelector('#setup-starting-wallets');
   const prices = summary.querySelector('#setup-share-prices');
+  const reconnect = tokens.querySelector('#setup-reconnect');
   const confirm = tokens.querySelector('#setup-confirm-token');
+  let onlineActor, onConcede;
   let timer, animation, convertedCell, resolveStage;
   let generation = 0;
+
+  function participantName(actor) {
+    return onlineActor ? (actor === onlineActor ? 'You' : 'Opponent') : PARTICIPANT_NAMES[actor];
+  }
+
+  function sideFor(actor) {
+    return actor === (onlineActor ?? 'player') ? 'local' : 'opponent';
+  }
+
+  function seatOrder() {
+    return onlineActor === 'rival' ? ['rival', 'player'] : ['player', 'rival'];
+  }
+
+  function setPerspective(actor, concede, reconnectRoom) {
+    onlineActor = actor;
+    onConcede = concede;
+    reconnect.onclick = reconnectRoom ?? null;
+    seatOrder().forEach((id, index) => {
+      const label = coinSides[index];
+      label.dataset.participant = id;
+      label.dataset.setupSide = sideFor(id);
+      label.textContent = participantName(id);
+    });
+    for (const dialog of [coin, tokens]) {
+      const button = dialog.querySelector('.setup-cancel');
+      button.textContent = onlineActor ? 'Concede Match' : 'Cancel Setup';
+      button.hidden = Boolean(onlineActor && !onConcede);
+    }
+  }
 
   function cancel() {
     generation++;
@@ -111,6 +146,10 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
 
   function requestCancel() {
     if (!coin.open && !tokens.open) return;
+    if (onlineActor) {
+      onConcede?.();
+      return;
+    }
     cancel();
     onCancel();
   }
@@ -148,6 +187,7 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
   function showCoinFlip({ firstParticipant, reducedMotion = reduceMotion() }) {
     return stage((wait, done) => {
       delete coin.dataset.firstPlayer;
+      delete coin.dataset.firstSide;
       coin.dataset.stage = 'rolling';
       coinResult.textContent = 'Flipping…';
       coin.showModal();
@@ -161,9 +201,10 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
       function reveal() {
         coin.dataset.stage = 'result';
         coin.dataset.firstPlayer = firstParticipant;
-        const direction = firstParticipant === 'player' ? 'left' : 'right';
+        coin.dataset.firstSide = sideFor(firstParticipant);
+        const direction = coin.dataset.firstSide === 'local' ? 'left' : 'right';
         showArrow(direction, [{ transform: 'scale(.9)' }, { transform: 'scale(1.19)', offset: .42 }, { transform: 'none' }], 380);
-        coinResult.textContent = `${PARTICIPANT_NAMES[firstParticipant]} Goes First`;
+        coinResult.textContent = firstParticipant === onlineActor ? 'You Go First' : `${participantName(firstParticipant)} Goes First`;
         playCue('ui_confirm');
         wait(() => done(true), 1100);
       }
@@ -189,26 +230,52 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
 
   function setTokenStage(name, heading, actor, elementCounts) {
     tokens.dataset.stage = name;
-    if (actor) tokens.dataset.actor = actor;
-    else delete tokens.dataset.actor;
+    if (actor) {
+      tokens.dataset.actor = actor;
+      tokens.dataset.setupSide = sideFor(actor);
+    } else {
+      delete tokens.dataset.actor;
+      delete tokens.dataset.setupSide;
+    }
     delete tokens.dataset.placement;
     title.textContent = heading;
     elementValues(counts, elementCounts);
-    placing.hidden = name !== 'selection';
+    placing.hidden = name !== 'selection' && name !== 'waiting';
+    tokenError.hidden = true;
+    reconnect.hidden = true;
     options.hidden = name !== 'selection';
     confirm.hidden = name !== 'selection';
     confirm.disabled = true;
     protection.hidden = true;
-    preview.hidden = name === 'final';
+    preview.hidden = name === 'final' || name === 'waiting';
     outcome.hidden = name !== 'outcome';
     summary.hidden = name !== 'final';
   }
 
-  function chooseToken({ options: available, placement, protectedElement, counts: elementCounts }) {
+  function outcomeText({ actor, conversion, bonus, tokenId }) {
+    if (conversion) return `Space ${conversion.spaceId} changed from ${conversion.from} to ${conversion.to}.`;
+    if (tokenId === 'reroll') return 'Territories reshuffled. Element counts stayed the same.';
+    if (actor === onlineActor) return `You gained ${bonus} starting crystals.`;
+    return `+${bonus} starting crystals for ${participantName(actor)}.`;
+  }
+
+  function showPreviousChoice(choice) {
+    if (!choice) return;
+    outcome.hidden = false;
+    const who = participantName(choice.actor);
+    outcome.textContent = choice.tokenId === 'skip' ? `${who} chose Skip (+${choice.bonus} starting crystals).` :
+      `${who} placed ${choice.token.label}. ${outcomeText(choice)}`;
+  }
+
+  function chooseToken({ options: available, placement, protectedElement, counts: elementCounts, lastChoice, firstParticipant, error }) {
     return stage((_wait, done) => {
-      setTokenStage('selection', 'Place Your Token', 'player', elementCounts);
+      setTokenStage('selection', 'Place Your Token', onlineActor ?? 'player', elementCounts);
       tokens.dataset.placement = String(placement);
-      placing.textContent = `Player places ${placement === 1 ? 'first' : 'second'}`;
+      placing.textContent = `${onlineActor ? 'You place' : 'Player places'} ${placement === 1 ? 'first' : 'second'}`;
+      if (firstParticipant) placing.textContent += firstParticipant === onlineActor ? '. You take the first turn.' : '. Opponent takes the first turn.';
+      tokenError.hidden = !error;
+      tokenError.textContent = error ?? '';
+      showPreviousChoice(lastChoice);
       if (protectedElement) {
         protection.hidden = false;
         protection.textContent = `All ${protectedElement} territories are protected from conversion.`;
@@ -244,36 +311,46 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
 
   function showTokenOutcome({ actor, token, conversion, bonus, counts: elementCounts, fastRival = false, reducedMotion = reduceMotion() }) {
     return stage((wait, done) => {
-      setTokenStage('outcome', `${PARTICIPANT_NAMES[actor]} Placed a Token`, actor, elementCounts);
+      setTokenStage('outcome', `${participantName(actor)} Placed a Token`, actor, elementCounts);
       showPreview(token);
       previewDescription.textContent = '';
-      const fast = actor === 'rival' && (fastRival || reducedMotion);
+      const remote = sideFor(actor) === 'opponent';
+      const fast = remote && (fastRival || reducedMotion);
       const hold = fast ? 640 : 1050;
       if (conversion) {
         convertedCell = boardElement.querySelector(`[data-space-id="${conversion.spaceId}"]`);
         convertedCell?.classList.add('setup-converted');
-        if (!reducedMotion) animation = pulseTerritory(convertedCell, actor, fast);
-        outcome.textContent = `Space ${conversion.spaceId} changed from ${conversion.from} to ${conversion.to}.`;
+        if (!reducedMotion) animation = pulseTerritory(convertedCell, remote ? 'rival' : 'player', fast);
         playCue('territory_upgrade');
       } else if (token.id === 'reroll') {
         if (!reducedMotion) boardElement.dataset.setupOutcome = 'reroll';
-        outcome.textContent = 'Territories reshuffled. Element counts stayed the same.';
         playCue('territory_upgrade');
-      } else {
-        outcome.textContent = `+${bonus} starting crystals for ${PARTICIPANT_NAMES[actor]}.`;
       }
+      outcome.textContent = outcomeText({ actor, conversion, bonus, tokenId: token.id });
       tokens.showModal();
       wait(() => done(true), hold);
     });
   }
 
-  function showFinal({ counts: elementCounts, wallets: startingWallets, sharePrices }) {
+  function showWaiting({ actor, counts: elementCounts, message, lastChoice, canReconnect = false }) {
+    return stage(() => {
+      setTokenStage('waiting', 'Match Setup', actor, elementCounts);
+      placing.textContent = message;
+      reconnect.hidden = !(canReconnect && reconnect.onclick);
+      showPreviousChoice(lastChoice);
+      tokens.showModal();
+    });
+  }
+
+  function showFinal({ counts: elementCounts, wallets: startingWallets, sharePrices, lastChoice }) {
     return stage((wait, done) => {
       setTokenStage('final', 'Match Ready', null, elementCounts);
-      wallets.replaceChildren(...Object.entries(PARTICIPANT_NAMES).map(([actor, name]) => {
+      showPreviousChoice(lastChoice);
+      wallets.replaceChildren(...seatOrder().map(actor => {
         const wallet = node('span', undefined, 'setup-wallet');
         wallet.dataset.participant = actor;
-        wallet.append(node('strong', name), node('span', `${startingWallets[actor]} C`));
+        wallet.dataset.setupSide = sideFor(actor);
+        wallet.append(node('strong', participantName(actor)), node('span', `${startingWallets[actor]} C`));
         return wallet;
       }));
       elementValues(prices, sharePrices, ' C');
@@ -282,5 +359,6 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
     });
   }
 
-  return { showCoinFlip, chooseToken, showTokenOutcome, showFinal, cancel };
+  setPerspective();
+  return { showCoinFlip, chooseToken, showTokenOutcome, showWaiting, showFinal, setPerspective, cancel };
 }

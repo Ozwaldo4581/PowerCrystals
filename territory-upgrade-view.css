@@ -4,6 +4,12 @@
 #territory-upgrade-notice[data-actor="rival"], #board .space[data-upgraded-by="rival"] {
   --territory-upgrade-color: #ff8e8e;
 }
+#territory-upgrade-notice[data-upgrade-accent="player"], #board .space[data-upgrade-accent="player"] {
+  --territory-upgrade-color: #5fd3f3;
+}
+#territory-upgrade-notice[data-upgrade-accent="rival"], #board .space[data-upgrade-accent="rival"] {
+  --territory-upgrade-color: #ff8e8e;
+}
 #territory-upgrade-notice:empty { position: absolute; }
 #territory-upgrade-notice:not(:empty) {
   display: flex;

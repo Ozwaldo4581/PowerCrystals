@@ -49,7 +49,8 @@ export function createDiceRollView(cardsById, {
     if (dialog.open) dialog.close();
   }
 
-  function play({ participant, name, source, dieSource = source, sourceCardId, directionStatusId, directionSourceCardId, value }, onDone) {
+  function play({ participant, name, source, dieSource = source, sourceCardId, directionStatusId, directionSourceCardId, value,
+    colorActor = participant }, onDone) {
     reset();
     const current = generation;
     const rule = movementRule(dieSource);
@@ -66,6 +67,7 @@ export function createDiceRollView(cardsById, {
     const hold = reduce ? 520 : fast ? 260 : 440;
 
     dialog.dataset.participant = participant;
+    dialog.style.setProperty('--roll-accent', colorActor === 'rival' ? '#f57878' : '#5fd3f3');
     dialog.classList.toggle('dice-roll-combined', combined);
     title.textContent = `${name} rolling`;
     modifier.dataset.modified = String(stride || combined || Boolean(card ?? direction));

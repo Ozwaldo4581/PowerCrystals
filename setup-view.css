@@ -15,8 +15,8 @@
 .setup-dialog::backdrop { background: #080c155e; }
 .setup-dialog h2 { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.1; outline: none; }
 .setup-dialog p { margin: 0; }
-.setup-dialog [data-participant="player"], .setup-token-dialog[data-actor="player"] #setup-placing { color: #5fd3f3; }
-.setup-dialog [data-participant="rival"], .setup-token-dialog[data-actor="rival"] h2 { color: #f57878; }
+.setup-dialog [data-setup-side="local"], .setup-token-dialog[data-setup-side="local"] #setup-placing { color: #5fd3f3; }
+.setup-dialog [data-setup-side="opponent"], .setup-token-dialog[data-setup-side="opponent"] h2 { color: #f57878; }
 .setup-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .setup-coin-dialog { --setup-dialog-width: 400px; text-align: center; }
@@ -41,11 +41,12 @@
 #setup-coin-face[data-direction="right"] { color: #f57878; }
 .setup-coin-dialog[data-stage="result"] #setup-coin-face { border-color: var(--setup-gold); }
 #setup-coin-result { min-height: 1.35em; font-weight: 700; }
-.setup-coin-dialog[data-first-player="player"] #setup-coin-result { color: #5fd3f3; }
-.setup-coin-dialog[data-first-player="rival"] #setup-coin-result { color: #f57878; }
+.setup-coin-dialog[data-first-side="local"] #setup-coin-result { color: #5fd3f3; }
+.setup-coin-dialog[data-first-side="opponent"] #setup-coin-result { color: #f57878; }
 .setup-coin-dialog .setup-actions { justify-content: center; }
 
 #setup-placing { margin-top: -7px; font-weight: 700; }
+#setup-token-error { color: #f7a3a3; }
 .setup-count-line { display: grid; gap: 5px; color: var(--setup-muted); }
 .setup-element-values { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .setup-element-value {
@@ -58,7 +59,7 @@
 #setup-protected-element { color: #ffe6ab; font-size: 13px; }
 .setup-token-layout { display: grid; grid-template-columns: 1fr; align-items: center; column-gap: clamp(9px, 3vw, 22px); }
 .setup-token-dialog[data-stage="selection"] .setup-token-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
-.setup-token-dialog[data-stage="final"] .setup-token-layout { display: none; }
+.setup-token-dialog:is([data-stage="final"], [data-stage="waiting"]) .setup-token-layout { display: none; }
 #setup-token-options:not([hidden]) { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .setup-token-option {
   display: flex; align-items: center; gap: 7px;

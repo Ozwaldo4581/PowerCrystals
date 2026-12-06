@@ -425,7 +425,7 @@ export function combatFollowupText(event, fighters, cardNameById) {
         `and ${pileCount} from the remaining draw pile.`;
     }
     case 'redraw-hand': {
-      const discarded = event.discarded.length, drawn = event.drawn.length;
+      const discarded = event.discardedCount ?? event.discarded.length, drawn = event.drawnCount ?? event.drawn.length;
       return `${source} made the opponent discard their entire ${discarded}-card hand and draw ${drawn} ${drawn === 1 ? 'card' : 'cards'}.`;
     }
     case 'forced-return': return `${source}’s forced-return check failed against ${recipient}.`;

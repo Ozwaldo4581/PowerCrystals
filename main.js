@@ -33,6 +33,10 @@ import { createGameplayAudio } from './gameplay-audio.js';
 import { createAudioSettingsView } from './audio-settings-view.js';
 import { createProfileResetView } from './profile-reset-view.js';
 import { installUiSounds } from './ui-sounds.js';
+import { createMultiplayerClient } from './multiplayer-client.js';
+import { createMultiplayerLobby } from './multiplayer-lobby.js';
+import { createMultiplayerSetup } from './multiplayer-setup.js';
+import { createMultiplayerSession } from './multiplayer-session.js';
 
 // Keep native context menus for form controls while suppressing browser gestures on the game surface.
 const nativeContextMenu = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [data-allow-browser-context-menu]';
@@ -182,6 +186,9 @@ const territoryPicker = document.getElementById('turn-action-picker');
 const territoryPickerSite = document.getElementById('turn-action-site');
 const territoryPickerProceed = document.getElementById('turn-action-proceed');
 const playBtn = document.getElementById('play-btn');
+const multiplayerBtn = document.getElementById('multiplayer-btn');
+const multiplayerStatus = document.getElementById('multiplayer-match-status');
+const multiplayerReconnect = document.getElementById('multiplayer-match-reconnect');
 const startMessage = document.getElementById('start-message');
 const handsEl = document.getElementById('public-hands');
 const handsView = createHandsView(handsEl, inspectorEl, document.getElementById('inspector-cost'));
@@ -207,6 +214,16 @@ function showAction(button, available, run, visible = available) {
   button.onclick = available ? run : null;
 }
 let session;
+let offlineSession;
+let onlineSession;
+let multiplayer;
+let multiplayerLobby;
+let multiplayerSetup;
+let renderMatchView;
+let renderOnlineMatch;
+let stopOnlinePresentation;
+let closeOnlineMatchViews;
+let multiplayerScreen = false;
 let setupView;
 let territoryUpgradeView;
 let concessionToken = null;
@@ -220,6 +237,8 @@ renderStaticStatus(document.getElementById('menu-status'));
 // Read-only match dialogs share the same session pause. Native modals make
 // the board and any underlying decision dialog inert without a gameplay render.
 let currentState;
+const online = () => multiplayerScreen;
+const localActor = () => online() && multiplayer?.seat === 2 ? 'rival' : 'player';
 function openPausedModal(dialog) {
   if (gameScreen.inert || dialog.open || !session?.pauseForMenu()) return false;
   try { dialog.showModal(); }
@@ -247,14 +266,15 @@ participantDialog.addEventListener('cancel', event => {
   closePausedModal(participantDialog);
 });
 
-for (const button of document.querySelectorAll('[data-concede]')) {
-  button.addEventListener('click', () => {
-    const token = session?.requestConcession();
-    if (!token) return;
-    concessionToken = token;
-    concedeDialog.showModal();
-  });
+function requestConcession() {
+  const token = session?.requestConcession();
+  if (!token) return;
+  concessionToken = token;
+  concedeDialog.showModal();
 }
+document.addEventListener('click', event => {
+  if (event.target instanceof Element && event.target.closest('[data-concede]')) requestConcession();
+});
 function resolveConcession(confirm) {
   const token = concessionToken;
   if (!token) return;
@@ -269,7 +289,9 @@ concedeDialog.addEventListener('cancel', event => { event.preventDefault(); reso
 resultDialog.addEventListener('cancel', event => event.preventDefault());
 const rematchBtn = document.getElementById('result-restart');
 rematchBtn.onclick = () => {
-  if (resultDialog.open) launchMatch(rematchBtn);
+  if (!resultDialog.open) return;
+  if (online()) multiplayerLobby.open();
+  else launchMatch(rematchBtn);
 };
 document.getElementById('result-title-btn').onclick = () => {
   if (resultDialog.open) returnToTitle();
@@ -398,7 +420,19 @@ function returnToTitle() {
   territoryUpgradeView?.reset();
   if (territoryPicker.open) territoryPicker.close();
   summonCostView.reset();
-  if (!setupId || !session.cancelSetup(setupId).ok) session?.stop();
+  if (online()) {
+    multiplayerScreen = false;
+    multiplayerSetup?.reset();
+    stopOnlinePresentation?.();
+    closeOnlineMatchViews?.();
+    onlineSession?.stop();
+    multiplayer.disconnect();
+    session = offlineSession;
+    gameScreen.removeAttribute('data-pvp');
+    multiplayerStatus.hidden = true;
+    multiplayerReconnect.hidden = true;
+    fastRivalInput.closest('label').hidden = false;
+  } else if (!setupId || !session.cancelSetup(setupId).ok) session?.stop();
   matchProfileId = null;
   concessionToken = null;
   closeProfileDialogs();
@@ -529,6 +563,81 @@ playBtn.addEventListener('click', () => {
   if (!titleScreen.hidden) launchMatch(playBtn);
 });
 
+function presentOnlineRoom(connection) {
+  multiplayerLobby.render(connection);
+  const { match, seats, lifecycle } = connection.room ?? {};
+  if (!match) {
+    if (online() && connection.error) {
+      returnToTitle();
+      multiplayerLobby.open();
+    }
+    return;
+  }
+  if (!connection.seat || titleScreen.inert && matchLaunch) return;
+  if (!online()) {
+    if (connection.status !== 'connected') return;
+    multiplayerScreen = true;
+    session = onlineSession;
+    matchProfileId = null;
+    closeProfileDialogs();
+    multiplayerLobby.close();
+    titleScreen.hidden = true;
+    gameScreen.hidden = false;
+    gameScreen.dataset.pvp = '';
+    multiplayerStatus.hidden = false;
+    fastRivalInput.closest('label').hidden = true;
+    audio.playMusic('bgm.match');
+  }
+  if (lifecycle === 'active') multiplayerLobby.close();
+  const connected = connection.status === 'connected' && seats.every(seat => seat.connected);
+  multiplayerStatus.textContent = connection.error ?? (connection.status !== 'connected' ? 'Reconnecting to the room…' : connected ?
+    'Private multiplayer' : 'Waiting for opponent to reconnect…');
+  multiplayerReconnect.hidden = !connection.canReconnect;
+  onlineSession.receive(match.state, { connected, blocked: multiplayerSetup.active || match.state.setup?.status !== 'finalized',
+    catchUp: connection.catchUp });
+  const presenting = multiplayerSetup.render(match.state, { actor: localActor(), connected, catchUp: connection.catchUp,
+    pending: connection.pending, error: connection.error, canReconnect: connection.canReconnect });
+  setSetupActive(presenting);
+}
+
+async function openMultiplayer() {
+  if (multiplayerBtn.disabled || matchLaunch || titleScreen.hidden) return;
+  multiplayerBtn.disabled = true;
+  startMessage.hidden = true;
+  try {
+    const catalog = await loadPlayableCatalog();
+    if (matchLaunch || titleScreen.hidden) return;
+    if (!offlineSession) setupSession(catalog);
+    if (!multiplayer) {
+      multiplayer = createMultiplayerClient({ cardsById: catalog.cardsById });
+      onlineSession = createMultiplayerSession({ transport: multiplayer, cardsById: catalog.cardsById, render: state => renderOnlineMatch(state) });
+      multiplayerSetup = createMultiplayerSetup({ view: setupView,
+        submitToken: tokenId => multiplayer.submit({ type: 'setup-token', tokenId }),
+        onPresentingChange: active => {
+          if (!online()) return;
+          setSetupActive(active);
+          onlineSession.setSetupBlocked(active);
+        },
+        onConcede: requestConcession,
+        onReconnect: () => multiplayer.reconnect(),
+      });
+      multiplayerLobby = createMultiplayerLobby({ transport: multiplayer, getProfile: profileAccess.getProfile, catalog,
+        onReturn: () => { if (online()) returnToTitle(); else multiplayer.disconnect(); },
+      });
+      multiplayer.subscribe(presentOnlineRoom);
+    }
+    multiplayerLobby.open();
+  } catch (error) {
+    startMessage.textContent = `Could not open multiplayer. ${error.message}`;
+    startMessage.hidden = false;
+  } finally {
+    multiplayerBtn.disabled = false;
+  }
+}
+
+multiplayerBtn.addEventListener('click', openMultiplayer);
+multiplayerReconnect.addEventListener('click', () => multiplayer?.reconnect());
+
 // Build the views once so restarting never stacks listeners on shared dialogs.
 function setupSession({ cardsById, deckCardsById, decksById }) {
   let commandsView, liquidationView, combatView, spellView, exchangeView, directionView;
@@ -540,6 +649,14 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   let updateHand = () => {};
   const cardViewer = createCardViewer(cardsById, { openModal: openPausedModal, closeModal: closePausedModal });
   const rewardView = createRewardView();
+  closeOnlineMatchViews = () => {
+    cardViewer.reset();
+    rewardView.reset();
+    for (const dialog of [matchMenu, participantDialog, concedeDialog, ...gameplayDialogs]) {
+      if (dialog.open) dialog.close();
+    }
+    currentState = null;
+  };
   let presentedResultFor = null;
   const gameplayAudio = createGameplayAudio(audio);
   function renderInspection(state, publicHands) {
@@ -548,7 +665,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     inspectedCopy = null;
     renderInspector(inspectorEl, state, cardsById, openTerritory, actions.territory);
   }
-  const playerSelection = () => inspectedCopy?.ownerId === 'player' ? inspectedCopy.instanceId : null;
+  const playerSelection = () => inspectedCopy?.ownerId === localActor() ? inspectedCopy.instanceId : null;
   const inputBlocked = () => gameScreen.inert || session.isActionPresentationPending();
   const focusTurn = () => {
     if (document.querySelector('dialog[open]')) return;
@@ -561,11 +678,12 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     const quote = actions.summons.get(instanceId);
     const available = quote ? [quote] : [...actions.summons.values()];
     showPlayerHand();
-    summonCostView.open(available, state.participants.player.hand, cardsById,
-      (ids, selectedId) => checkSummon(state, 'player', selectedId, cardsById, ids), (ids, approved) => {
+    const actor = localActor();
+    summonCostView.open(available, state.participants[actor].hand, cardsById,
+      (ids, selectedId) => checkSummon(state, actor, selectedId, cardsById, ids), (ids, approved) => {
         if (state !== currentState || inputBlocked()) return false;
         const { instance, spaceId } = approved;
-        inspectedCopy = { ownerId: 'player', instanceId: instance.instanceId };
+        inspectedCopy = { ownerId: actor, instanceId: instance.instanceId };
         return confirmHandAction(state, instance.instanceId,
           () => session.summon(instance.instanceId, spaceId, ids, approved));
       });
@@ -631,14 +749,15 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     if (spell?.ok) inspectorCastBtn.textContent = `Cast Spell · ${spell.cost} C`;
 
     const drawId = actions.discard?.drawId;
-    const canConfirm = drawId && canDiscard(state, 'player', id, drawId);
+    const hand = state.participants[localActor()].hand;
+    const canConfirm = drawId && canDiscard(state, localActor(), id, drawId);
     discardPanel.hidden = !canConfirm;
     showAction(discardBtn, canConfirm, () =>
       confirmHandAction(state, id, () => session.confirmDiscard(id, drawId)));
     if (canConfirm) {
-      const copy = state.participants.player.hand.find(copy => copy.instanceId === id);
+      const copy = hand.find(copy => copy.instanceId === id);
       discardBtn.textContent = `Confirm Discard · ${cardsById[copy.cardId].name}`;
-      discardNote.textContent = state.participants.player.hand.length - HAND_LIMIT > 1 ?
+      discardNote.textContent = hand.length - HAND_LIMIT > 1 ?
         'Discard this copy, then choose another.' : 'Discard this copy to return to six cards in hand.';
     }
   }
@@ -691,11 +810,11 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
       if (openPausedModal(participantDialog)) info.scrollTop = 0;
     });
   }
-  const showPlayerHand = () => selectHand('player');
-  const fastRival = () => fastRivalInput.checked || reducedMotion();
+  const showPlayerHand = () => selectHand(localActor());
+  const fastRival = () => !online() && (fastRivalInput.checked || reducedMotion());
   const territoryCell = id => boardEl.querySelector(`[data-space-id="${id}"]`);
   territoryUpgradeView = createTerritoryUpgradeView(document.getElementById('territory-upgrade-notice'), {
-    territoryCell, fastRival, reducedMotion,
+    territoryCell, fastRival, reducedMotion, colorActor: actor => accentActor(actor),
   });
   setupView = createSetupView({ boardElement: boardEl, playCue: id => audio.playSfx(id),
     onCancel: () => { if (matchLaunch) returnToTitle(); } });
@@ -729,24 +848,113 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     }
   }
   function presentBoardCreatureMovement(state, fresh) {
-    const entries = state.log.slice(fresh ? state.log.length : presentedLogLength);
-    presentedLogLength = state.log.length;
+    const start = state.logStart ?? 0;
+    const entries = state.log.slice(fresh || state.pvpCatchUp ? state.log.length : Math.max(0, presentedLogLength - start));
+    presentedLogLength = start + state.log.length;
     if (reducedMotion()) return;
     for (const { creatureMovement: move } of entries) {
       if (!move?.retainsOrigin || move.source?.kind === 'spell') continue;
       const occupant = state.territories[move.destinationId].creature;
-      if (occupant?.instance !== move.movingInstance) continue;
+      if (occupant?.instance.instanceId !== move.movingInstance.instanceId) continue;
       const fast = move.activeTurnOwner === 'rival' && fastRival();
       for (const id of [move.originId, move.destinationId]) {
-        pulseTerritory(boardEl.querySelector(`[data-space-id="${id}"]`), move.controller, fast);
+        pulseTerritory(boardEl.querySelector(`[data-space-id="${id}"]`), accentActor(move.controller), fast);
       }
     }
   }
+  const accentActor = actor => actor === localActor() ? 'player' : 'rival';
+  let latestOnlineState;
+  let presentedOnlineMatch;
+  let lastOnlineEvent;
+  let playingOnlineEvent = false;
+  let onlineAnimationTimer;
+  let onlineAnimationGeneration = 0;
+  function cancelOnlineAnimation() {
+    onlineAnimationGeneration++;
+    clearTimeout(onlineAnimationTimer);
+    rollView.reset();
+    summonView.reset();
+    playingOnlineEvent = false;
+    onlineSession?.setPresentationBlocked(false);
+  }
+  stopOnlinePresentation = () => {
+    cancelOnlineAnimation();
+    presentedOnlineMatch = lastOnlineEvent = latestOnlineState = undefined;
+  };
+  function playOnlineEvent(state, event) {
+    const generation = ++onlineAnimationGeneration;
+    playingOnlineEvent = true;
+    onlineSession.setPresentationBlocked(true);
+    turnControls.hidden = true;
+    inspectorScroll.inert = handsEl.inert = true;
+    const valid = () => generation === onlineAnimationGeneration && online();
+    const positions = Object.fromEntries(Object.entries(state.participants).map(([id, participant]) => [id, participant.position]));
+    const hops = event.transport ? [event.transport, ...event.hops] : event.hops;
+    for (const hop of [...hops].reverse()) positions[hop.actor] = hop.from;
+    function drawPosition(moving, stage) {
+      if (!valid()) return;
+      const participants = Object.fromEntries(Object.entries(state.participants).map(([id, participant]) => [id, {
+        ...participant, position: positions[id],
+      }]));
+      const movementFrame = { ...state, participants, movement: moving ? { participant: moving, path: [], index: 0 } : state.movement };
+      const pulse = stage && { actor: moving, stage, duration: 160 };
+      gameplayAudio.observeMovement(movementFrame, pulse);
+      renderBoard(boardEl, movementFrame, selectSpace, cardsById, pulse);
+    }
+    function finish() {
+      if (!valid()) return;
+      playingOnlineEvent = false;
+      onlineSession.setPresentationBlocked(false);
+      renderMatchView(latestOnlineState);
+    }
+    function animateHops() {
+      if (!valid()) return;
+      if (!hops.length || reducedMotion()) { finish(); return; }
+      let step = 0;
+      drawPosition(hops[0].actor, 'departure');
+      function advance() {
+        if (!valid()) return;
+        const hop = hops[step++];
+        positions[hop.actor] = hop.to;
+        const done = step === hops.length;
+        drawPosition(hop.actor, done ? 'arrival' : null);
+        onlineAnimationTimer = setTimeout(done ? finish : advance, done ? 160 : 125);
+      }
+      onlineAnimationTimer = setTimeout(advance, 160);
+    }
+    const { actor } = event;
+    const name = state.participants[actor].name;
+    if (event.roll) {
+      rollView.play({ ...event.roll, participant: actor, name, colorActor: accentActor(actor) }, animateHops);
+    } else if (event.card && cardsById[event.card.cardId]) {
+      const card = { actor, name, instanceId: event.card.instanceId, definition: cardsById[event.card.cardId],
+        colorActor: accentActor(actor) };
+      if (event.type === 'summon') summonView.play({ ...card, spaceId: event.destination.id }, animateHops);
+      else summonView.playSpell({ ...card, target: event.destination }, animateHops, () => drawPosition());
+    } else animateHops();
+  }
+  renderOnlineMatch = state => {
+    latestOnlineState = state;
+    const event = state.presentation;
+    const fresh = presentedOnlineMatch !== state.matchId;
+    presentedOnlineMatch = state.matchId;
+    if (fresh || state.pvpCatchUp || !state.pvpConnected || multiplayerSetup?.active || matchMenu.open) {
+      if (playingOnlineEvent) cancelOnlineAnimation();
+      lastOnlineEvent = event?.id;
+      renderMatchView(state);
+      return;
+    }
+    if (event?.id !== lastOnlineEvent) {
+      if (playingOnlineEvent) cancelOnlineAnimation();
+      lastOnlineEvent = event?.id;
+      if (event) { playOnlineEvent(state, event); return; }
+    }
+    if (!playingOnlineEvent) renderMatchView(state);
+  };
   const shuffleSample = new Uint32Array(1);
   const shuffleRng = () => crypto.getRandomValues(shuffleSample)[0] / 0x100000000;
-  session = createSession({ decksById, cardsById, deckCardsById, shuffleRng, fastRival, reducedMotion, rollView, summonView, animateTokens: true, chunkRival: true,
-    render(state, tokenPulse) {
-    gameplayAudio.observeMovement(state, tokenPulse);
+  renderMatchView = function render(state, tokenPulse) {
+    gameplayAudio.observeMovement(state, tokenPulse, { quiet: state.pvpCatchUp });
     // Move the token into view, but don't expose any new landing controls yet.
     if (tokenPulse?.stage === 'arrival') {
       turnControls.hidden = true;
@@ -757,7 +965,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     }
     const fresh = matchId !== state.matchId;
     matchId = state.matchId;
-    if (!state.setup || state.setup.status === 'finalized') gameplayAudio.observe(state);
+    if (!state.setup || state.setup.status === 'finalized') gameplayAudio.observe(state, { quiet: state.pvpCatchUp });
     currentState = state;
     for (const button of viewButtons) button.disabled = !state.participants[button.dataset.inspectHand].hand.length;
     if (fresh || state.matchResult) {
@@ -765,7 +973,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
       cardViewer.reset();
       summonCostView.reset();
     }
-    if (concessionToken && concessionToken.matchId !== matchId) {
+    if (concessionToken && (concessionToken.matchId !== matchId || state.matchResult)) {
       concessionToken = null;
       concedeDialog.close();
     }
@@ -773,18 +981,19 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     if ((fresh || state.matchResult) && participantDialog.open) participantDialog.close();
     if (resultDialog.open && !state.matchResult) resultDialog.close();
     if (territoryPicker.open) territoryPicker.close();
-    commandsView.reset();
     renderBoard(boardEl, state, selectSpace, cardsById, tokenPulse);
+    commandsView.reset(state);
+    if (state.pvpCatchUp) territoryUpgradeView.reset();
     territoryUpgradeView.observe(state);
     presentBoardCreatureMovement(state, fresh);
     renderParticipantPanels(statusEl, state);
     renderMenuTurn(menuTurn, state);
     const presenting = session.isActionPresentationPending();
     inspectorScroll.inert = handsEl.inert = presenting;
-    actions = playerTurnActions(state, cardsById, presenting);
+    actions = playerTurnActions(state, cardsById, presenting || (online() && !onlineSession.canPlay()), localActor());
     const legalSpells = new Set([...actions.spells].flatMap(([id, quote]) => quote.ok ? [id] : []));
     const summonable = new Set(actions.summons.keys());
-    const publicHands = Object.values(state.participants).map(({ id, name, hand, drawPile }) => ({ id, name, hand, remaining: drawPile.length }));
+    const publicHands = Object.values(state.participants).map(({ id, name, hand, drawPile, drawCount }) => ({ id, name, hand, remaining: drawCount ?? drawPile.length }));
     renderInspection(state, publicHands);
     updateHand = () => {
       const owner = publicHands.find(p => p.id === selectedHand);
@@ -802,7 +1011,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
         renderHandActions();
       }, summonable);
     };
-    const handPrompt = actions.discard ?? (state.equipmentDecision?.actor === 'player' ? state.equipmentDecision : null) ??
+    const handPrompt = actions.discard ?? (state.equipmentDecision?.actor === localActor() ? state.equipmentDecision : null) ??
       (actions.landing || summonable.size ? state.lastLanding : null) ?? (actions.passSpell ? state.phase : null);
     if (fresh || (handPrompt && handPrompt !== lastHandPrompt)) showPlayerHand();
     else updateHand();
@@ -824,32 +1033,42 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
       closeProfileDialogs();
       const showResult = () => {
         if (presentedResultFor !== result.matchId || resultDialog.open || gameScreen.hidden) return;
-        renderMatchResult(resultDialog, result);
+        renderMatchResult(resultDialog, result, state.localParticipant);
         resultDialog.showModal();
         document.getElementById('match-result-title').focus();
       };
       // Result phrase once per match ID (this block never re-runs for the same result).
-      audio.playSfx(result.winner === 'player' ? 'victory' : result.winner ? 'defeat' : 'draw');
-      if (matchProfileId && isRewardEligible(result)) {
+      if (!state.pvpCatchUp) audio.playSfx(result.winner === localActor() ? 'victory' : result.winner ? 'defeat' : 'draw');
+      if (!online() && matchProfileId && isRewardEligible(result)) {
         const profileId = matchProfileId;
         const claim = () => claimVictoryReward(profileId, result);
         rewardView.present(claim(), { retry: claim }).then(showResult);
       } else showResult();
     }
     if (!state.matchResult) presentedResultFor = null;
-  } });
-  commandsView = createTerritoryView(document.getElementById('territory-dialog'), session, cardsById, inspectorScroll, showBoardTargets);
-  directionView = createMovementDirectionView(document.getElementById('movement-direction-dialog'), session, showBoardTargets);
-  liquidationView = createLiquidationView(document.getElementById('liquidation-panel'), session, cardsById, endBtn);
-  exchangeView = createExchangeView(document.getElementById('exchange-dialog'), session);
-  combatView = createCombatView(document.getElementById('combat-dialog'), session, cardsById, {
+  };
+  offlineSession = createSession({ decksById, cardsById, deckCardsById, shuffleRng, fastRival, reducedMotion, rollView, summonView,
+    animateTokens: true, chunkRival: true, render: renderMatchView });
+  session = offlineSession;
+  const gameplayDialogs = ['territory-dialog', 'movement-direction-dialog', 'exchange-dialog', 'combat-dialog', 'spell-dialog']
+    .map(id => document.getElementById(id));
+  const viewSession = new Proxy(offlineSession, {
+    get: (target, key) => typeof session[key] === 'function' || typeof target[key] === 'function' ?
+      (...args) => session[key]?.(...args) : session[key],
+  });
+  commandsView = createTerritoryView(document.getElementById('territory-dialog'), viewSession, cardsById, inspectorScroll, showBoardTargets);
+  directionView = createMovementDirectionView(document.getElementById('movement-direction-dialog'), viewSession, showBoardTargets);
+  liquidationView = createLiquidationView(document.getElementById('liquidation-panel'), viewSession, cardsById, endBtn);
+  exchangeView = createExchangeView(document.getElementById('exchange-dialog'), viewSession);
+  combatView = createCombatView(document.getElementById('combat-dialog'), viewSession, cardsById, {
     fastRival,
     focusLanding: focusTurn,
     schedule: (fn, ms) => setTimeout(session.guardWork(fn), ms),
     sfx: id => audio.playSfx(id),
+    onConcede: requestConcession,
   });
   spellView = createSpellView(document.getElementById('spell-dialog'), castBtn, passBtn,
-    rollBtn, endBtn, session, cardsById, showPlayerHand, showBoardTargets, { inspectedId: playerSelection, focusTurn });
+    rollBtn, endBtn, viewSession, cardsById, showPlayerHand, showBoardTargets, { inspectedId: playerSelection, focusTurn });
   const commandKind = document.getElementById('command-kind');
   commandKind.addEventListener('change', () => {
     if (commandKind.value === 'exchange') showPlayerHand();

@@ -1,5 +1,6 @@
 import { CHAIN_ELEMENTS, deriveEconomy } from './economy.js';
 import { cardNode as node } from './card-detail.js';
+import { createMatchConnectionNotice, matchViewActor, matchViewInputBlocked, sameOnlineDecision } from './match-view-state.js';
 
 export function createLiquidationView(panel, session, cardsById, endButton) {
   const field = panel.querySelector('#release-space');
@@ -14,6 +15,7 @@ export function createLiquidationView(panel, session, cardsById, endButton) {
   quantity.step = '1';
   quantityField.append(quantity);
   details.before(quantityField);
+  const showConnection = createMatchConnectionNotice(panel);
   let debt = null;
   let quote = null;
   let holdings = {};
@@ -26,7 +28,7 @@ export function createLiquidationView(panel, session, cardsById, endButton) {
     if (selling) quantity.max = holdings[selected];
     quote = selling ? session.previewDebtShareSale(selected, quantity.valueAsNumber) :
       session.previewRelease(field.value === '' ? null : Number(field.value));
-    confirm.disabled = !quote?.ok;
+    confirm.disabled = !quote?.ok || matchViewInputBlocked(currentState);
     confirm.textContent = selling ? 'Confirm share sale' : 'Confirm release';
     details.replaceChildren();
     if (!quote?.ok) {
@@ -62,13 +64,14 @@ export function createLiquidationView(panel, session, cardsById, endButton) {
 
   function refreshAssets(state) {
     const { territories, market } = deriveEconomy(state);
-    holdings = state.participants.player.shares;
+    const actor = matchViewActor(state);
+    holdings = state.participants[actor].shares;
     field.replaceChildren(new Option('Select an asset…', ''));
     for (const element of CHAIN_ELEMENTS) {
       if (holdings[element] > 0) field.add(new Option(`${element} shares · ${holdings[element]} owned · ${market[element].price} C each`, `shares:${element}`));
     }
     for (const [id, land] of Object.entries(territories)) {
-      if (land.owner !== 'player') continue;
+      if (land.owner !== actor) continue;
       const tile = state.territories[id];
       field.add(new Option(`Space ${id} · ${tile.element} · Lv ${tile.level} · ${land.value} C`, id));
     }
@@ -79,7 +82,7 @@ export function createLiquidationView(panel, session, cardsById, endButton) {
   field.addEventListener('change', () => { quantity.value = '1'; updatePreview(); });
   quantity.addEventListener('input', updatePreview);
   confirm.addEventListener('click', () => {
-    if (!quote?.ok) return;
+    if (!quote?.ok || matchViewInputBlocked(currentState)) return;
     if (session.confirmRelease(quote)) {
       if (!panel.hidden) field.focus();
       else if (!endButton.disabled) endButton.focus();
@@ -90,14 +93,19 @@ export function createLiquidationView(panel, session, cardsById, endButton) {
     }
   });
   return { render(state) {
+    const unchanged = sameOnlineDecision(currentState, state);
     currentState = state;
     const obligation = state.tollObligation;
     const pending = !state.combatResult && obligation?.status === 'pending';
-    const next = pending && obligation.debtor === 'player' ? obligation : null;
+    const next = pending && obligation.debtor === matchViewActor(state) ? obligation : null;
     panel.hidden = !next;
     panel.parentElement.classList.toggle('liquidating', Boolean(next));
     panel.parentElement.classList.toggle('debt-active', pending);
-    if (next === debt) return;
+    showConnection(state);
+    if (next === debt || (unchanged && next && debt?.id === next.id)) {
+      if (next) confirm.disabled = !quote?.ok || matchViewInputBlocked(state);
+      return;
+    }
     debt = next;
     quote = null;
     confirm.disabled = true;
