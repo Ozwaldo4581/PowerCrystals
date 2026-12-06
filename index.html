@@ -44,6 +44,7 @@
         <div id="game-screen" hidden>
           <header class="match-bar">
             <span>Foundation <i></i> Crystal Circuit</span>
+            <div id="territory-upgrade-notice" role="status" aria-atomic="true"></div>
             <button class="btn small" id="match-menu-btn" type="button" aria-haspopup="dialog" aria-controls="match-menu" data-match-menu>Menu</button>
           </header>
           <div id="board" role="region" aria-label="24-space Crystal Circuit">
@@ -56,13 +57,22 @@
                 <section class="panel turn-panel" aria-labelledby="turn-title">
                   <h3 id="turn-title">TURN CONTROLS</h3>
                   <div id="turn-info" tabindex="0" role="region" aria-label="Current turn information"></div>
-                  <div class="btns">
-                    <button class="btn small" id="spells-btn" type="button" aria-haspopup="dialog" hidden disabled>Spells</button>
-                    <button class="btn small" id="pass-spells-btn" type="button" hidden>Pass spells</button>
-                    <button class="btn small" id="roll-btn" type="button" aria-haspopup="dialog" aria-controls="dice-roll-dialog" disabled>Roll</button>
-                    <button class="btn small" id="end-btn" type="button" disabled>End Turn</button>
-                    <button class="btn small" id="quick-command-btn" type="button" aria-haspopup="dialog" aria-controls="territory-dialog" hidden>Quick command</button>
-                    <button class="btn small" id="decline-quick-btn" type="button" hidden>Decline Quick action</button>
+                  <div class="btns" id="turn-controls" hidden>
+                    <button class="btn small" id="spells-btn" type="button" aria-haspopup="dialog" aria-controls="spell-dialog" hidden disabled>Cast Spell</button>
+                    <button class="btn small" id="pass-spells-btn" type="button" hidden>Pass Spells</button>
+                    <button class="btn small" id="roll-btn" type="button" aria-haspopup="dialog" aria-controls="dice-roll-dialog" hidden disabled>Roll Dice</button>
+                    <button class="btn small" id="turn-discard" type="button" hidden>Choose Discard</button>
+                    <button class="btn small" id="turn-summon" type="button" aria-haspopup="dialog" hidden>Summon Creature</button>
+                    <button class="btn small" id="turn-invade" type="button" aria-haspopup="dialog" aria-controls="combat-dialog" hidden>Invade</button>
+                    <button class="btn small" id="turn-toll" type="button" hidden>Pay Toll</button>
+                    <button class="btn small" id="turn-commands" type="button" aria-haspopup="dialog" hidden>Territory Commands</button>
+                    <button class="btn small" id="turn-upgrade" type="button" aria-haspopup="dialog" hidden>Upgrade Territory</button>
+                    <button class="btn small" id="turn-ability" type="button" aria-haspopup="dialog" hidden>Territory Ability</button>
+                    <button class="btn small" id="turn-move-creature" type="button" aria-haspopup="dialog" hidden>Move Creature</button>
+                    <button class="btn small" id="quick-command-btn" type="button" aria-haspopup="dialog" aria-controls="territory-dialog" hidden>Quick Action</button>
+                    <button class="btn small" id="decline-quick-btn" type="button" hidden>Decline Quick Action</button>
+                    <button class="btn small" id="finish-board-actions-btn" type="button" hidden>Finish Board Actions</button>
+                    <button class="btn small" id="end-btn" type="button" hidden disabled>End Turn</button>
                   </div>
                 </section>
                 <section class="panel" id="liquidation-panel" aria-labelledby="liquidation-title" hidden>
@@ -102,7 +112,9 @@
                   <p id="discard-note"></p>
                 </div>
                 <div class="inspector-action-row" id="summon-panel" hidden>
-                  <button class="btn small" id="summon-btn" type="button" aria-describedby="summon-note" disabled>Summon</button>
+                  <button class="btn small" id="summon-btn" type="button" aria-describedby="summon-note" aria-haspopup="dialog" aria-controls="summon-cost-dialog" hidden disabled>Summon Creature</button>
+                  <button class="btn small" id="inspector-invade" type="button" aria-haspopup="dialog" aria-controls="combat-dialog" hidden>Invade</button>
+                  <button class="btn small" id="inspector-cast-spell" type="button" aria-haspopup="dialog" aria-controls="spell-dialog" hidden>Cast Spell</button>
                   <p id="summon-note" role="status"></p>
                 </div>
                 <div id="inspector"></div>
@@ -172,12 +184,23 @@
     </dialog>
     <dialog class="match-dialog" id="summon-cost-dialog" aria-labelledby="summon-cost-title" aria-describedby="summon-cost">
       <h2 id="summon-cost-title">Confirm summon</h2>
+      <label id="summon-choice" hidden>Creature
+        <select class="deck-control" id="summon-card"></select>
+      </label>
       <p id="summon-cost"></p>
       <div id="summon-discard-choices"></div>
       <p id="summon-cost-feedback" role="status"></p>
       <div class="command-buttons">
         <button class="deck-control" id="summon-cost-cancel" type="button">Cancel</button>
         <button class="deck-control" id="summon-cost-confirm" type="button" disabled>Summon</button>
+      </div>
+    </dialog>
+    <dialog class="match-dialog" id="turn-action-picker" aria-labelledby="turn-action-title">
+      <h2 id="turn-action-title"></h2>
+      <label>Territory <select class="deck-control" id="turn-action-site"></select></label>
+      <div class="command-buttons">
+        <button class="deck-control" id="turn-action-cancel" type="button">Cancel</button>
+        <button class="deck-control" id="turn-action-proceed" type="button">Continue</button>
       </div>
     </dialog>
     <dialog id="combat-dialog" aria-labelledby="combat-title">
@@ -281,7 +304,7 @@
       </header>
       <div class="rules-grid">
         <section><h3>Win at Base</h3><p>Reach 5,000 Total Power (wallet + owned territory value + share market value), then reach or pass Base on your turn. Lap effects settle first; you do not need both checkpoints to win. Standing at Base is not an arrival. If neither side wins there, compare Total Power after both turns of round 100. A tie is a draw.</p></section>
-        <section><h3>Board setup and turn order</h3><p>The Crystal Circuit starts with five randomly arranged territories of each element. A coin flip sets turn order, then each side places one token in reverse order. After setup, draw and resolve overflow, cast or pass spells, resolve movement and landing, then take up to one board action and end the turn.</p></section>
+        <section><h3>Board setup and turn order</h3><p>The Crystal Circuit starts with five randomly arranged territories of each element. A coin flip sets turn order, then each side places one token in reverse order. Draw and resolve any overflow, then cast or pass your first spell. Resolve movement and landing, take an optional board action, and finish any Quick actions. Select Finish Board Actions to cast or pass your second spell, then end the turn.</p></section>
         <section><h3>Setup tokens</h3><p>An elemental token converts one random territory of a different element. The first token protects every territory of its chosen element from the second conversion. The second placer can shuffle the elements among ordinary territories while keeping their counts. Either side can Skip to raise its starting wallet from 200 C to 250 C.</p></section>
         <section><h3>Movement and transportation</h3><p>Follow the die result in your current direction. Effects can change the result, reverse your next route or stop you early. A zero resolves your current space. Teleporting goes directly to the destination. Moving the other participant on your turn gives them no income, trade, board action, toll or victory.</p></section>
         <section><h3>Checkpoints and laps</h3><p>Passing or landing on each checkpoint (6 and 18) pays 50 C once until you complete a lap. Reach or pass Base with both markers to clear them, heal each deployed creature by up to 20% of its max Health, and earn 200 C plus 20 C per prior lap and 20 C per owned territory, before any share dividends.</p></section>
@@ -289,7 +312,7 @@
         <section><h3>Elemental chains</h3><p>Your territories of the same element form a chain even when they are not adjacent. A larger chain increases the value and toll of its lands. Territory and shares count toward Total Power but only wallet crystals pay for voluntary actions.</p></section>
         <section><h3>Territory commands</h3><p>Command an owned territory you entered this turn. Base, checkpoint landings and Remote command extend this to any owned territory. Improve, change terrain, exchange creatures, move a creature to legal land, or pay the printed activation cost to use an ability. Each uses your board action. Creature movement leaves your token in place.</p></section>
         <section><h3>Combat and equipment</h3><p>Both sides privately choose legal equipment or pass, then reveal together. Some creatures can take a creature assist instead. Initiative determines who strikes first; a defeated creature cannot strike back. Matching defenders gain terrain Health; friendly neighboring lands add Attack. Surviving occupants keep persistent injuries.</p></section>
-        <section><h3>Spells and cards</h3><p>Before rolling, pay a legal spell’s printed cost and choose its target if required, or pass. Extra cast can let you cast again. Opening hands have four cards; the active side draws once at the start of its turn and discards down to six before spells. Hands are public, draw order is hidden. An empty draw pile is rebuilt from the full fixed recipe when a draw is due.</p></section>
+        <section><h3>Spells and cards</h3><p>Each spell phase allows one legal spell or a pass. Pay its cost and choose a target if required. Extra cast can let you cast again within the same phase. Opening hands have four cards. The active side draws at the start of its turn and discards down to six before spells. Hands are public and draw order is hidden. An empty draw pile is rebuilt from the full fixed recipe when a draw is due.</p></section>
         <section><h3>Tolls and bankruptcy</h3><p>Mandatory tolls use wallet crystals first. Sell shares or release owned territory to cover a shortfall; the debt amount does not reprice. If assets run out, the remainder is forgiven and the debtor returns to Base with 200 C, clear markers and no movement status. Bankruptcy does not end the match.</p></section>
         <section><h3>Exchange and shares</h3><p>Only ending movement on space 12 offers one trade or a pass, without spending your board action. Passing through does not stop movement or allow a trade. Buy up to 50 shares of one element or sell some you hold. Starting prices reflect the final setup board and follow matching land values before chains. On a qualified lap, each element you strictly lead pays 10% of your holdings’ market value, rounded down.</p></section>
       </div>

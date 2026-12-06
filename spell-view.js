@@ -5,7 +5,10 @@ import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
 import { cardNode as node } from './card-detail.js';
 import { renderCardFace } from './card-face.js';
 
-export function createSpellView(dialog, opener, pass, roll, end, session, cardsById, onOpen = () => {}, showTargets = () => {}) {
+export function createSpellView(dialog, opener, pass, roll, end, session, cardsById, onOpen = () => {}, showTargets = () => {}, {
+  inspectedId,
+  focusTurn = () => [opener, pass, roll, end].find(button => !button.hidden && !button.disabled)?.focus(),
+} = {}) {
   const cardInput = dialog.querySelector('#spell-card');
   const targetInput = dialog.querySelector('#spell-target');
   const targetField = dialog.querySelector('#spell-target-field');
@@ -28,6 +31,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   const pileError = dialog.querySelector('#spell-pile-error');
   const pileConfirm = dialog.querySelector('#spell-pile-confirm');
   let state;
+  let available;
   let spells = [];
   let targets = [];
   let blockedNotes = '';
@@ -87,7 +91,8 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     if (!preview.ok) { note.textContent = preview.reason; return; }
     const cost = preview.discards.length ? ` Cost includes ${preview.discards.length} discard(s).` : '';
     const payment = preview.automaticProtection ? ' Confirming still plays the card and pays the listed cost.' : '';
-    const next = preview.extraCast ? 'Extra cast: cast again or pass.' : preview.spell.skipRoll && !preview.negated ? '' : 'This ends your Spell phase.';
+    const next = preview.extraCast ? 'Extra cast: cast again or pass.' : state.phase === PHASES.SECOND_SPELL ?
+      'This completes your second spell phase.' : preview.spell.skipRoll && !preview.negated ? '' : 'This completes your first spell phase.';
     note.textContent = `Target: ${preview.target.label}. ${preview.summary}${cost}${payment}${next ? ` ${next}` : ''}${blockedNotes}`;
     const total = preview.cost + (preview.negated ? 0 : preview.target.deployment?.cost ?? 0);
     confirm.textContent = `Confirm cast · ${total} C`;
@@ -220,22 +225,25 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     if (dialog.open) dialog.close();
   }
 
-  opener.onclick = () => {
+  function open(instanceId = inspectedId ? inspectedId() : state?.selectedInstanceId) {
     if (!state || !canUseSpellPhase(state, 'player') || dialog.open) return;
-    spells = state.participants.player.hand.flatMap((copy, slot) => cardsById[copy.cardId]?.kind === 'spell' ? [{ ...copy, slot }] : []);
-    cardInput.replaceChildren(option('Choose a spell…', ''), ...spells.map((copy, i) => {
+    spells = state.participants.player.hand.flatMap((copy, slot) =>
+      cardsById[copy.cardId]?.kind === 'spell' && (!available || available.has(copy.instanceId)) ? [{ ...copy, slot }] : []);
+    if (!spells.length) return;
+    cardInput.replaceChildren(option('Choose a spell…', ''), ...spells.map(copy => {
       const card = cardsById[copy.cardId];
       const price = quoteCardCost(state, 'player', card, cardsById, CARD_USE.SPELL);
-      return option(`Slot ${copy.slot + 1} · ${card.name} · ${cardPriceLabel(price, card.costCrystals)}`, String(i));
+      return option(`Slot ${copy.slot + 1} · ${card.name} · ${cardPriceLabel(price, card.costCrystals)}`, copy.instanceId);
     }));
-    const inspected = spells.findIndex(copy => copy.instanceId === state.selectedInstanceId);
+    const inspected = spells.findIndex(copy => copy.instanceId === instanceId);
     if (inspected >= 0) cardInput.selectedIndex = inspected + 1;
     else if (spells.length === 1) cardInput.selectedIndex = 1;
     onOpen();
     refreshCard();
     dialog.showModal();
-  };
-  pass.onclick = () => { if (session.passSpell()) roll.focus(); };
+  }
+  opener.onclick = () => open();
+  pass.onclick = () => { if (session.passSpell()) focusTurn(); };
   cardInput.onchange = refreshCard;
   targetInput.onchange = () => {
     note.textContent = `Choose the target to preview the effect.${blockedNotes}`;
@@ -252,10 +260,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     // Close the picker without canceling its quote before opening the reveal.
     showTargets();
     dialog.close();
-    if (session.confirmSpell(current, () => {
-      const nextButton = current.extraCast ? (opener.disabled ? pass : opener) : roll;
-      nextButton.focus();
-    })) {
+    if (session.confirmSpell(current, focusTurn)) {
       quote = null;
     } else {
       refreshCard();
@@ -276,12 +281,15 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   };
 
   return {
-    render(next) {
+    open,
+    render(next, legalInstanceIds) {
       state = next;
+      available = legalInstanceIds;
       const pending = session.getPrivatePileDecision('player');
       if (pending) renderPileChoice(pending);
       else if (shownPileChoice) clearPileChoice();
       else if (dialog.open) cancel();
+      if (available) return;
       const active = canUseSpellPhase(state, 'player');
       opener.hidden = pass.hidden = !active;
       opener.disabled = !active || !state.participants.player.hand.some(copy => cardsById[copy.cardId]?.kind === 'spell');

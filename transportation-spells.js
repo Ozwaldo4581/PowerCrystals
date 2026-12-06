@@ -24,7 +24,7 @@ function qualifies(state, spell, space) {
   }
 }
 
-function destinationTarget(state, actor, id, participant, spaceId, distance) {
+function destinationTarget(state, actor, id, participant, spaceId, distance, afterBoardActions) {
   const recipient = state.participants[participant];
   const tile = state.territories[spaceId];
   const terrain = tile?.element ?? SPACE_TYPES[MAP.spaces[spaceId].type].label;
@@ -32,22 +32,24 @@ function destinationTarget(state, actor, id, participant, spaceId, distance) {
   const square = `Space ${spaceId} · ${terrain}${occupancy}`;
   const label = distance === undefined ? `${recipient.name} → ${square}` :
     `${square} · ${distance} circuit ${distance === 1 ? 'edge' : 'edges'}`;
-  const summary = participant === actor ? `Teleport to space ${spaceId} and resolve that landing. Skip your die roll.` :
-    `Relocate ${recipient.name} to Base. Skip your die roll and resolve the board-action phase from your current space.`;
+  const ownArrival = participant === actor;
+  let summary = ownArrival ? `Teleport to space ${spaceId} and resolve that landing.` : `Relocate ${recipient.name} to Base.`;
+  if (!afterBoardActions) summary += ownArrival ? ' Skip your die roll.' :
+    ' Skip your die roll and resolve the board-action phase from your current space.';
   const commitKey = JSON.stringify([recipient.position, state.participants[actor].position, recipient.checkpoints,
     tile?.element, tile?.owner, tile?.creature?.instance?.instanceId, recipient.status]);
   return { id, participant, spaceId, distance, label, summary, commitKey,
     destination: { kind: 'territory', id: spaceId } };
 }
 
-export function transportationTargets(state, actor, spell) {
+export function transportationTargets(state, actor, spell, { afterBoardActions = false } = {}) {
   if (spell.search === 'base') {
-    return Object.keys(state.participants).map(id => destinationTarget(state, actor, id, id, 0));
+    return Object.keys(state.participants).map(id => destinationTarget(state, actor, id, id, 0, undefined, afterBoardActions));
   }
   const origin = state.participants[actor].position;
   const eligible = MAP.spaces.filter(space => space.id !== origin && qualifies(state, spell, space));
   const distances = eligible.map(space => circuitDistance(origin, space.id));
   const nearest = Math.min(...distances);
   return eligible.flatMap((space, index) => distances[index] === nearest ?
-    [destinationTarget(state, actor, space.id, actor, space.id, nearest)] : []);
+    [destinationTarget(state, actor, space.id, actor, space.id, nearest, afterBoardActions)] : []);
 }

@@ -17,6 +17,8 @@ const metricNames = { summons: 'summons', improvements: 'improvements', landingI
   movementInvasions: 'movement invasions', captures: 'captures', equipment: 'equipment uses', spells: 'spells cast',
   liquidations: 'liquidations', bankruptcies: 'bankruptcies', trades: 'Exchange trades' };
 const describe = stats => Object.entries(metricNames).map(([key, label]) => `${stats[key]} ${label}`).join(' · ');
+const spellFlow = ({ first, second }) =>
+  `First spells ${first.casts} cast, ${first.passes} passed · Second spells ${second.casts} cast, ${second.passes} passed`;
 
 function addMatch(match) {
   const failure = match.failure !== null;
@@ -33,7 +35,10 @@ function addMatch(match) {
     details.append(diagnostic);
     for (const line of match.trace) details.append(el('p', line));
   }
-  for (const side of Object.keys(names)) details.append(el('p', `${names[side]}: ${describe(match.stats[side])}`));
+  for (const side of Object.keys(names)) {
+    details.append(el('p', `${names[side]}: ${describe(match.stats[side])}`));
+    if (match.spells) details.append(el('p', spellFlow(match.spells[side])));
+  }
   const row = document.createElement('li');
   row.append(details);
   list.append(row);
@@ -73,7 +78,7 @@ form.addEventListener('submit', async event => {
       const matchSeed = (seed + i) >>> 0;
       status.textContent = `Match ${i + 1}/${count} · seed ${matchSeed}`;
       await pause();
-      const runner = simulateMatch(matchSeed, reference);
+      const runner = simulateMatch(matchSeed, reference, undefined, { initialization: 'randomized' });
       let step = runner.next();
       while (!step.done) {
         status.textContent = `Match ${i + 1}/${count} · seed ${matchSeed} · round ${step.value.round} · ${step.value.operations} operations`;

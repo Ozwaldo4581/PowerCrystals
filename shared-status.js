@@ -118,13 +118,14 @@ export function statusDeadline(status, participants) {
 const beforeOrAtMove = new Set(['Start', 'Draw', 'Spell', 'Move']);
 
 /** Read the status at a projected roll without advancing the match or consuming the slot. */
-export function statusAtProjectedRoll(state, participant, status = state.participants[participant].status, offset = 0) {
+export function statusAtProjectedRoll(state, participant, status = state.participants[participant].status, offset = 0,
+  currentRollComplete = false) {
   const expiry = status?.expiry;
   if (!expiry) return status;
   if (expiry.kind === 'next-roll') return offset && status.target === participant ? null : status;
   const rollIndex = state.turnOrder.indexOf(participant);
   const expiryIndex = state.turnOrder.indexOf(expiry.participant);
-  const rollRound = state.round + Number(rollIndex < state.turnIndex) + offset;
+  const rollRound = state.round + Number(rollIndex < state.turnIndex || (currentRollComplete && rollIndex === state.turnIndex)) + offset;
   const expiredEarlier = expiry.round < rollRound || (expiry.round === rollRound && expiryIndex < rollIndex);
   if (expiry.kind === 'next-complete-turn') return expiredEarlier ? null : status;
   if (expiry.kind !== 'phase') return status;

@@ -43,7 +43,7 @@ function run(reference) {
     return creature;
   }
   function setup({ space = 1, options, crystals = 200, start = 0, steps = 1 } = {}) {
-    const s = createInitialState();
+    const s = createInitialState({ legacySingleSpellPhase: true });
     claim(s, space, options);
     Object.assign(s.participants.player, { crystals, position: start });
     chooseTurnOrder(s, () => 0);
@@ -73,7 +73,7 @@ function run(reference) {
     assert(stepMovement(skipped).done && checkCommandSite(skipped, 'player', 1).ok, 'zero-step on owned land');
   });
   check('Passing two owned lands records both and resets on handoff', () => {
-    const s = createInitialState(); claim(s, 1); claim(s, 2); claim(s, 5);
+    const s = createInitialState({ legacySingleSpellPhase: true }); claim(s, 1); claim(s, 2); claim(s, 5);
     chooseTurnOrder(s, () => 0); roll(s, 3);
     equal(s.commandSpaces, [1, 2], 'visited only');
     assert(endTurn(s, 'player').ok, 'pass'); equal(s.commandSpaces, [], 'reset');

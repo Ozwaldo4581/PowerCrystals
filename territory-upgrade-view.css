@@ -1,0 +1,41 @@
+#territory-upgrade-notice[data-actor="player"], #board .space[data-upgraded-by="player"] {
+  --territory-upgrade-color: #5fd3f3;
+}
+#territory-upgrade-notice[data-actor="rival"], #board .space[data-upgraded-by="rival"] {
+  --territory-upgrade-color: #ff8e8e;
+}
+#territory-upgrade-notice:empty { position: absolute; }
+#territory-upgrade-notice:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: .7em;
+  box-sizing: border-box;
+  padding: .28em .65em;
+  border: 1px solid var(--territory-upgrade-color);
+  border-radius: 6px;
+  background: #171f2c;
+  color: #eef4fb;
+  font-size: .85em;
+  line-height: 1.15;
+  pointer-events: none;
+}
+#territory-upgrade-notice strong { color: var(--territory-upgrade-color); }
+@media (max-width: 620px) {
+  .match-bar { position: relative; }
+  .match-bar:has(#territory-upgrade-notice:not(:empty)) > span { visibility: hidden; }
+  #territory-upgrade-notice:not(:empty) {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    max-inline-size: calc(100% - 8em);
+  }
+}
+#board .space[data-upgraded-by]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 3px var(--territory-upgrade-color), inset 0 0 12px var(--territory-upgrade-color);
+  pointer-events: none;
+}

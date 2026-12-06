@@ -1,11 +1,11 @@
 import { MAP, SPACE_TYPES, CONFIG, RULES_PROFILE } from './config.js';
 import { CHAIN_ELEMENTS, deriveEconomy, ownedTerritoryCount, territoryOwner } from './economy.js';
-import { checkCommandSite, checkSummon, checkSummonSite, commandSpacesFor, getLandingDecision, previewTerritoryCommand, HAND_LIMIT, PHASES } from './rules.js';
-import { territoryCommandOptions } from './territory-view.js';
+import { checkCommandSite, checkSummon, checkSummonSite, getLandingDecision, HAND_LIMIT, PHASES } from './rules.js';
+import { legalTerritoryCommands, TERRITORY_ACTIONS } from './territory-view.js';
 import { cardNode as node } from './card-detail.js';
 import { movementRule } from './movement-status.js';
 import { statusDeadline, statusDefinition } from './shared-status.js';
-import { creatureCardUseReason, enteringCombatStatus, equipmentSelectionBlockReason } from './status-rule-gates.js';
+import { enteringCombatStatus, equipmentSelectionBlockReason } from './status-rule-gates.js';
 import { affinityLabel } from './affinities.js';
 import { activeGlobalEffects } from './deployed-effects.js';
 
@@ -145,6 +145,12 @@ function renderParticipantStatus(container, state, participant, cardsById) {
   appendStatusDetails(container, details);
 }
 
+function displayPhase(phase) {
+  if (phase === PHASES.SPELL) return 'First spell phase';
+  if (phase === PHASES.SECOND_SPELL) return 'Second spell phase';
+  return phase;
+}
+
 export function renderTurn(el, state) {
   const obligation = state.tollObligation;
   const die = state.lastRoll ? `${state.lastRoll.value} · ${movementRule(state.lastRoll.source).name} (${state.participants[state.lastRoll.participant].name})` : '—';
@@ -181,7 +187,7 @@ export function renderTurn(el, state) {
   } else if (state.phase === PHASES.COMBAT) needs = 'Resolving invasion…';
   else if (state.phase === PHASES.LANDING_DECISION) {
     const decision = getLandingDecision(state, active?.id);
-    needs = decision.ok && !decision.toll ? 'Enemy territory · No toll due' : 'Enemy territory: Invade or Pay Toll';
+    needs = decision.ok && !decision.toll ? 'Enemy territory · No toll due' : 'Resolve the enemy landing';
   }
   else if (state.exchangeVisit) needs = state.exchangeVisit.actor === 'player' ? 'Exchange: trade or pass' : 'Rival is considering a trade';
   else if (state.movement?.kind === 'choosing-direction') needs = active.id === 'player' ? 'Choose your movement direction' : 'Rival is choosing a route';
@@ -189,29 +195,25 @@ export function renderTurn(el, state) {
   else if (state.movement?.kind === 'skipped') needs = 'Die roll skipped';
   else if (state.movement?.kind === 'route' && state.movement.path.length === 0) needs = 'Resolving current space…';
   else if (state.movement) needs = 'Moving…';
-  else if (state.pendingDiscard?.actor === 'player') needs = `Click a creature or use Select below another card, then confirm discard (${state.participants.player.hand.length}/${HAND_LIMIT}).`;
+  else if (state.pendingDiscard?.actor === 'player') needs = `Choose a card, then confirm discard (${state.participants.player.hand.length}/${HAND_LIMIT}).`;
   else if (state.pendingDiscard?.actor === 'rival') needs = 'Rival is choosing a discard';
   else if (state.phase === PHASES.SPELL_CHOICE) needs = state.activeParticipant === 'rival' ? 'Rival is resolving a private choice' : 'Choose a card to resolve your spell';
-  else if (state.phase === PHASES.SPELL) needs = state.activeParticipant === 'rival' ? 'Rival is choosing a spell' : 'Cast a spell or pass to movement';
+  else if (state.phase === PHASES.SPELL || state.phase === PHASES.SECOND_SPELL) needs = state.activeParticipant === 'rival' ?
+    'Rival is choosing a spell' : state.phase === PHASES.SPELL ? 'Cast or pass before movement' : 'Cast or pass before ending your turn';
   else if (state.quickAction) needs = state.quickAction.actor === 'player' ?
     `Quick action · Command space ${state.quickAction.spaceId} or decline` : `Rival has a Quick action at space ${state.quickAction.spaceId}`;
   else if (state.activeParticipant === 'rival') needs = 'Rival is acting automatically';
-  else if (state.phase === 'Move') needs = 'Your input: Roll';
+  else if (state.phase === PHASES.MOVE) needs = 'Roll to move';
+  else if (state.phase === PHASES.END) needs = 'Ready to end your turn';
   else if (state.phase === PHASES.LANDING) {
-    const owner = territoryOwner(state, active.position);
-    const vacant = state.territories[active.position] && !owner;
-    const summonBlock = vacant && !state.boardActionUsed && creatureCardUseReason(active);
-    const canSummonHere = vacant && !summonBlock;
-    const action = commandSpacesFor(state, active.id).length ? (canSummonHere ? 'Summon or inspect a marked land' : 'Inspect a marked land') : (canSummonHere ? 'Summon a creature' : '');
-    const choice = state.boardActionUsed ? 'Board action used · End Turn' : (action ? `${action} · or End Turn` : 'End Turn to pass');
     const toll = obligation?.status === 'paid' && obligation.landingId === state.lastLanding?.id ? `Toll paid: ${obligation.amount} C · ` : '';
-    needs = `${toll}${choice}${summonBlock ? ` · ${summonBlock}` : ''}`;
+    needs = `${toll}${state.boardActionUsed ? 'Board action used' : 'Board action optional'}`;
   }
   const order = state.turnOrder.map((id) => state.participants[id].name).join(' → ');
   el.innerHTML = `
     <div class="row"><span>Active</span><b style="color:${active ? TOKEN_COLORS[active.id] : '#fff'}">${active ? active.name : '—'}</b></div>
     <div class="row"><span>Round</span><b>${state.round}</b></div>
-    <div class="row"><span>Phase</span><b>${state.phase}</b></div>
+    <div class="row"><span>Phase</span><b>${displayPhase(state.phase)}</b></div>
     <div class="row"><span>Last die</span><b>${die}</b></div>
     <div class="row"><span>Turn order</span><b>${order}</b></div>
     <div class="needs">${needs}</div>`;
@@ -297,7 +299,7 @@ export function renderMenuTurn(el, state) {
   const roll = state.lastRoll;
   const status = statusDefinition(active?.status?.id);
   const fields = [
-    ['Active participant', active?.name ?? '—'], ['Current round', state.round], ['Current phase', state.phase],
+    ['Active participant', active?.name ?? '—'], ['Current round', state.round], ['Current phase', displayPhase(state.phase)],
     ['Last committed die', roll ? `${roll.value} · ${state.participants[roll.participant].name}` : '—'],
     ['Die source', roll ? movementRule(roll.source).name : '—'],
     ...(status ? [[status.classification === 'movement' ? 'Movement modifier' : 'Status', status.name]] : []),
@@ -334,7 +336,7 @@ export function renderMatchResult(dialog, result) {
   }));
 }
 
-export function renderInspector(el, state, cardsById, onCommands) {
+export function renderInspector(el, state, cardsById, onCommands, commandsBySpace) {
   const id = state.selectedSpaceId;
   const globals = activeGlobalEffects(state, cardsById);
   if (id === null) {
@@ -395,22 +397,23 @@ export function renderInspector(el, state, cardsById, onCommands) {
     if (onCommands) {
       const site = checkCommandSite(state, 'player', id);
       if (site.ok) {
-        const button = node('button', 'Territory commands', 'deck-control territory-open');
-        button.type = 'button';
-        button.setAttribute('aria-haspopup', 'dialog');
-        button.onclick = () => onCommands(state, id);
-        const names = { improve: 'Improve', terrain: 'Change terrain', exchange: 'Exchange', move: 'Move', activate: 'Activated Ability' };
-        const actions = [];
-        if (cardsById) for (const [kind, options] of Object.entries(territoryCommandOptions(state, id, cardsById))) {
-          const costs = new Set(options.flatMap(({ value: target }) => {
-            const quote = previewTerritoryCommand(state, 'player', { kind, spaceId: id, target }, cardsById);
-            return quote.ok ? [quote.cost] : [];
-          }));
-          if (costs.size) actions.push(`${names[kind]}: ${[...costs].sort((a, b) => a - b).join(' / ')} C`);
+        const actions = commandsBySpace ? commandsBySpace.get(id) ?? [] : legalTerritoryCommands(state, id, cardsById);
+        if (actions.length) {
+          const row = node('div', undefined, 'inspector-action-row inspector-actions');
+          for (const [kind, label] of Object.entries(TERRITORY_ACTIONS)) {
+            const action = actions.find(action => action.kind === kind);
+            if (kind !== 'commands' && !action) continue;
+            const button = node('button', label, kind === 'commands' ? 'deck-control territory-open' : 'deck-control');
+            button.type = 'button';
+            button.dataset.territoryAction = kind;
+            button.setAttribute('aria-haspopup', 'dialog');
+            button.setAttribute('aria-controls', 'territory-dialog');
+            if (action) button.title = `${action.costs.join(' / ')} C`;
+            button.onclick = () => onCommands(state, id, kind);
+            row.append(button);
+          }
+          grid.before(row);
         }
-        const row = node('div', undefined, 'inspector-action-row inspector-actions');
-        row.append(button, node('p', actions.length ? actions.join(' · ') : 'Eligible site; no legal commands available.', 'hint'));
-        grid.before(row);
       } else {
         const summon = checkSummonSite(state, 'player');
         const costs = summon.ok && summon.spaceId === id && cardsById ? new Set(state.participants.player.hand.flatMap(({ instanceId }) => {

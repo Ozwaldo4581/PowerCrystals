@@ -10,7 +10,7 @@ import { deriveShareMarket } from '../shares.js';
 import { pickRival } from '../rival-evaluator.js';
 import { rivalPublicState } from '../rival-public.js';
 import {
-  PHASES, checkSpell, chooseTurnOrder, commitExchange, commitRoll, commitSpell, endTurn,
+  PHASES, checkSpell, chooseTurnOrder, commitExchange, commitRoll, commitSpell, endTurn, finishBoardActions,
   passSpell, previewSpell, stepMovement,
 } from '../rules.js';
 
@@ -58,6 +58,8 @@ function finishTurn(s, rng = () => 0) {
     assert(step.ok);
     if (step.exchangeVisit) assert(commitExchange(s, actor, step.exchangeVisit, null).ok);
   }
+  assert(finishBoardActions(s, actor).ok);
+  assert(passSpell(s, actor).ok);
   assert(endTurn(s, actor).ok);
   return roll;
 }

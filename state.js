@@ -21,7 +21,7 @@ function createParticipant(id, name) {
 
 let matchSequence = 0;
 
-export function createInitialState() {
+export function createInitialState({ legacySingleSpellPhase = false } = {}) {
   const territories = {};
   for (const space of MAP.spaces) {
     if (!SPACE_TYPES[space.type].special) {
@@ -38,6 +38,7 @@ export function createInitialState() {
     rulesProfile: RULES_PROFILE,
     matchId: globalThis.crypto?.randomUUID?.() ?? `match-${Date.now()}-${++matchSequence}`,
     matchResult: null,
+    ...(legacySingleSpellPhase && { legacySingleSpellPhase }),
     round: 1,
     marketAdjustments: Object.freeze(emptyHoldings()),
     phase: 'Start',
@@ -46,11 +47,13 @@ export function createInitialState() {
     turnIndex: 0,
     hasRolled: false,
     boardActionUsed: false,
+    boardActionsFinished: false,
     quickAction: null,
     commandSpaces: [],
     lastRoll: null,
     movement: null,
     exchangeVisit: null,
+    spellLanding: null,
     log: [],
     participants: {
       player: createParticipant('player', 'Player'),
@@ -70,6 +73,7 @@ export function createInitialState() {
     combatChoice: null,
     combatResult: null,
     battleHistory: [],
+    territoryUpgrades: [],
     creatureDeaths: [],
     destructionCount: 0,
     destructionHistory: [],

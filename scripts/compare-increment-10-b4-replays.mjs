@@ -10,7 +10,17 @@ import { createGunzip, createGzip } from 'node:zlib';
 import { createObligationAudit, obligationRecipes } from './simulation-obligations.mjs';
 
 function normalizedTerminalState(state) {
-  const serialized = JSON.stringify(state).replaceAll(state.matchId, 'match-identity');
+  const terminal = { ...state };
+  if (state.legacySingleSpellPhase) {
+    assert.equal(terminal.spellLanding, null, 'Legacy replays must never settle a late spell landing.');
+    assert(!terminal.boardActionsFinished, 'Legacy replays must never enter a second spell phase.');
+    // Phase 36 had no mode switch, late-turn continuation fields, or upgrade journal.
+    delete terminal.legacySingleSpellPhase;
+    delete terminal.spellLanding;
+    delete terminal.boardActionsFinished;
+    delete terminal.territoryUpgrades;
+  }
+  const serialized = JSON.stringify(terminal).replaceAll(state.matchId, 'match-identity');
   const namespace = /\b([a-f0-9]{32})-\d+\b/.exec(serialized)?.[1];
   if (!namespace) return JSON.parse(serialized);
   const instances = new RegExp(`\\b${namespace}-(\\d+)\\b`, 'g');
@@ -38,7 +48,7 @@ function removeAdditivePlayback(terminal) {
   return terminal;
 }
 
-async function capture(checkout, profile, seed, count, output, initialization = 'legacy') {
+async function capture(checkout, profile, seed, count, output, initialization = 'legacy', { twoSpellPhases = false } = {}) {
   assert(['fixed', 'obligations'].includes(profile), 'Choose fixed or obligations.');
   assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Expected a 32-bit unsigned starting seed.');
   assert(Number.isSafeInteger(count) && count > 0, 'Expected a positive match count.');
@@ -63,7 +73,8 @@ async function capture(checkout, profile, seed, count, output, initialization = 
   async function write(row) {
     if (!gzip.write(JSON.stringify(row) + '\n')) await once(gzip, 'drain');
   }
-  const metadata = { revision, workingTree, profile, seed, count, ...(initialization === 'randomized' && { initialization }) };
+  const metadata = { revision, workingTree, profile, seed, count, ...(initialization === 'randomized' && { initialization }),
+    ...(twoSpellPhases && { twoSpellPhases }) };
   await write(metadata);
   const winners = { player: 0, rival: 0, draw: 0 };
   const reasons = {};
@@ -75,7 +86,7 @@ async function capture(checkout, profile, seed, count, output, initialization = 
     const runner = simulateMatch(matchSeed, reference, state => {
       audit?.observe(state);
       if (state.matchResult) terminal = state;
-    }, { initialization });
+    }, { initialization, legacySingleSpellPhase: !twoSpellPhases });
     let step = runner.next();
     while (!step.done) step = runner.next();
     const result = step.value;
@@ -142,8 +153,10 @@ async function compare(baselinePath, candidatePath, { exact = false } = {}) {
 }
 
 const [command, ...args] = process.argv.slice(2);
+const twoSpellPhases = command === 'capture' && args.at(-1) === '--two-spell-phases';
+if (twoSpellPhases) args.pop();
 if (command === 'capture' && (args.length === 5 || (args.length === 6 && args[5] === 'randomized')))
-  await capture(args[0], args[1], Number(args[2]), Number(args[3]), args[4], args[5]);
+  await capture(args[0], args[1], Number(args[2]), Number(args[3]), args[4], args[5], { twoSpellPhases });
 else if (command === 'compare' && args.length === 2) await compare(...args);
 else if (command === 'compare-exact' && args.length === 2) await compare(...args, { exact: true });
-else throw new Error('Usage: capture <checkout> <fixed|obligations> <seed> <count> <output.gz> [randomized] | compare|compare-exact <baseline.gz> <candidate.gz>');
+else throw new Error('Usage: capture <checkout> <fixed|obligations> <seed> <count> <output.gz> [randomized] [--two-spell-phases] | compare|compare-exact <baseline.gz> <candidate.gz>');

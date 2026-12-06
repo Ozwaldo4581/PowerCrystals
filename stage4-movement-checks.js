@@ -37,7 +37,7 @@ function run({ cardsById }) {
     return { s, origin, destination, creature: origin.creature, p: s.participants[actor] };
   }
   function landed(options = {}) {
-    const f = seed(createInitialState(), options);
+    const f = seed(createInitialState({ legacySingleSpellPhase: true }), options);
     chooseTurnOrder(f.s, () => options.actor === 'rival' ? .8 : 0);
     roll(f.s, options.steps ?? 1);
     return f;

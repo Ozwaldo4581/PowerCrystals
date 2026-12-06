@@ -6,8 +6,8 @@ import { expandRecipe } from '../opening-deal.js';
 import { createPlayableCatalog, validateExpansionCards } from '../playable-catalog.js';
 import { pickRival } from '../rival-evaluator.js';
 import { rivalPublicState } from '../rival-public.js';
-import { chooseMovementDirection, commitRoll, PHASES, previewTerritoryCommand, stepMovement } from '../rules.js';
-import { makeStatus } from '../shared-status.js';
+import { chooseMovementDirection, commitRoll, commitSpell, PHASES, previewSpell, previewTerritoryCommand, stepMovement } from '../rules.js';
+import { makeStatus, statusAtProjectedRoll } from '../shared-status.js';
 import { createInitialState } from '../state.js';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -45,6 +45,40 @@ test('Rival compares tied transportation destinations using projected checkpoint
   const choice = pickRival(rivalPublicState(state), 'spell', cardsById, action => action.type === 'spell');
   assert.deepEqual([choice.quote.definition.id, choice.targetId], ['card_463', 6]);
   assert.deepEqual([rival.position, rival.crystals, rival.checkpoints.A], [9, 200, false]);
+});
+
+test('Rival evaluates Base Recall after movement using the shared discard quote without touching live state', () => {
+  const state = fixture(PHASES.SECOND_SPELL);
+  state.hasRolled = true;
+  state.boardActionUsed = true;
+  const rival = state.participants.rival;
+  const [recall, discard] = expandRecipe({ card_480: 1, card_94: 1 });
+  Object.assign(rival, { position: 4, crystals: 5500, hand: [recall, discard] });
+  const before = JSON.stringify(state);
+
+  const choice = pickRival(rivalPublicState(state), 'spell', cardsById);
+  assert.deepEqual([choice.type, choice.instanceId, choice.targetId, choice.discardInstanceIds],
+    ['spell', recall.instanceId, 'rival', [discard.instanceId]]);
+  assert.equal(JSON.stringify(state), before);
+
+  const quote = previewSpell(state, 'rival', choice.instanceId, choice.targetId, cardsById, choice.discardInstanceIds);
+  assert.equal(quote.cost, choice.quote.cost);
+  const result = commitSpell(state, 'rival', recall.instanceId, 'rival', cardsById, quote,
+    { rng: () => assert.fail('Base Recall should not sample RNG.') });
+  assert(result.ok);
+  assert.deepEqual([state.matchResult?.winner, rival.position, rival.crystals, state.hasRolled, state.boardActionUsed],
+    ['rival', 0, 5420, true, true]);
+  assert.deepEqual(rival.spent, [recall, discard]);
+});
+
+test('Projected roll timing skips the completed movement window without consuming a next-roll status', () => {
+  const state = fixture(PHASES.SECOND_SPELL);
+  const nextRoll = makeStatus('roll-one', 'card_389', 'rival', 'rival', state);
+  const endingNow = { ...nextRoll, expiry: { kind: 'phase', participant: 'rival', round: 1, phase: PHASES.SECOND_SPELL } };
+  assert.strictEqual(statusAtProjectedRoll(state, 'rival', endingNow), endingNow);
+  assert.equal(statusAtProjectedRoll(state, 'rival', endingNow, 0, true), null);
+  assert.strictEqual(statusAtProjectedRoll(state, 'rival', nextRoll, 0, true), nextRoll);
+  assert.equal(statusAtProjectedRoll(state, 'rival', nextRoll, 1, true), null);
 });
 
 test('Rival picks a legal direction that avoids Water Horse and gains a checkpoint', () => {

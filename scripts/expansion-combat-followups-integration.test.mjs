@@ -161,6 +161,10 @@ for (const visitor of ['player', 'rival']) {
     const result = settle(f);
     assert.deepEqual([result.outcome, f.tile.level, result.toll], ['defended', 5, landingToll(f.state, visitor, f.spaceId)]);
     assert.deepEqual(result.record.events.filter(event => event.effect === 'territory-level').map(event => [event.from, event.to]), [[3, 4], [4, 5]]);
+    assert.deepEqual(f.state.territoryUpgrades, [3, 4].map((previousLevel, index) => ({ id: index + 1, actor: f.holder,
+      spaceId: f.spaceId, element: f.tile.element, previousLevel, level: previousLevel + 1 })));
+    assert.equal(completeInvasion(f.state, f.encounter).ok, false);
+    assert.equal(f.state.territoryUpgrades.length, 2);
 
     const sapper = invasion('card_210', 'card_16', { visitor, level: 3, defenderStats: { attack: 0, health: 75, maxHealth: 75 } });
     assert.equal(settle(sapper).outcome, 'retreat');

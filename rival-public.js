@@ -42,7 +42,8 @@ export function publicBattle(battle) {
     ...(statusTiming && { statusTiming: { round: statusTiming.round, phase: statusTiming.phase } }),
     ...(setupSnapshot && { setupSnapshot }) };
 }
-const copyLanding = landing => landing && { id: landing.id, visitor: landing.visitor, spaceId: landing.spaceId };
+const copyLanding = landing => landing && { id: landing.id, visitor: landing.visitor, spaceId: landing.spaceId,
+  ...(landing.spellPhase && { spellPhase: landing.spellPhase }) };
 
 function copyObligation(debt) {
   if (!debt) return debt;
@@ -55,11 +56,13 @@ function copyObligation(debt) {
 }
 
 export function rivalPublicState(state) {
-  const { round, phase, activeParticipant, turnIndex, turnOrder, hasRolled, boardActionUsed, commandSpaces,
-    pendingDiscard, lastLanding, tollObligation, pendingObligations, movement, exchangeVisit, equipmentDecision, quickAction } = state;
+  const { round, phase, activeParticipant, turnIndex, turnOrder, hasRolled, boardActionUsed, commandSpaces, legacySingleSpellPhase,
+    pendingDiscard, lastLanding, tollObligation, pendingObligations, movement, exchangeVisit, equipmentDecision, quickAction,
+    spellLanding } = state;
   const latestDeath = lastDestroyedCreature(state);
   return {
     round, phase, activeParticipant, turnIndex, turnOrder: [...turnOrder], hasRolled, boardActionUsed,
+    ...(legacySingleSpellPhase && { legacySingleSpellPhase }),
     destructionCount: state.destructionCount ?? state.creatureDeaths.length,
     ...(latestDeath && { lastDestroyedCreature: copyCard(latestDeath) }),
     marketAdjustments: { ...state.marketAdjustments },
@@ -68,10 +71,12 @@ export function rivalPublicState(state) {
       actor: pendingDiscard.actor, drawId: pendingDiscard.drawId, resumePhase: pendingDiscard.resumePhase,
     },
     ...(quickAction && { quickAction: { actor: quickAction.actor, spaceId: quickAction.spaceId, instanceId: quickAction.instanceId } }),
+    ...(spellLanding && { spellLanding: { resumePhase: spellLanding.resumePhase } }),
     lastLanding: copyLanding(lastLanding), tollObligation: copyObligation(tollObligation),
     pendingObligations: (pendingObligations ?? []).map(copyObligation),
     movement: movement && { participant: movement.participant, index: movement.index, path: [...movement.path],
       kind: movement.kind, value: movement.value, direction: movement.direction,
+      ...(movement.spellResumePhase && { spellResumePhase: movement.spellResumePhase }),
       ...(movement.directions && { directions: [...movement.directions] }) },
     exchangeVisit: exchangeVisit && { ...exchangeVisit }, combatResult: Boolean(state.combatResult),
     equipmentDecision: equipmentDecision && { actor: equipmentDecision.actor, role: equipmentDecision.role,

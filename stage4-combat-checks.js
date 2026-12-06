@@ -21,7 +21,7 @@ function run({ cardsById }) {
     return creature;
   }
   function setup({ space = 1, defender = 'card_16', level = 1, health, crystals = 200, invader = 'card_18', friendly = [] } = {}) {
-    const s = createInitialState();
+    const s = createInitialState({ legacySingleSpellPhase: true });
     const deployed = claim(s, space, defender, 'rival', level, health);
     for (const id of friendly) claim(s, id, 'card_16', 'player');
     const instance = copy(invader);

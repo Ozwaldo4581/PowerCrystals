@@ -17,8 +17,8 @@ function memory(seed = {}) {
     get writes() { return writes; }, raw: k => data.get(k) };
 }
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function until(predicate, label) {
-  for (let i = 0; i < 150; i++) { if (await predicate()) return; await delay(40); }
+async function until(predicate, label, attempts = 150) {
+  for (let i = 0; i < attempts; i++) { if (await predicate()) return; await delay(40); }
   throw new Error(label);
 }
 
@@ -237,10 +237,14 @@ async function run({ decksById, cardsById }) {
       return values;
     };
     async function finishSetup() {
-      await until(() => doc.querySelector('#setup-token-dialog')?.dataset.stage === 'selection', 'Player token selection did not open');
+      await until(() => {
+        const error = doc.querySelector('#start-message');
+        if (!error.hidden && error.textContent.trim()) throw new Error(error.textContent);
+        return doc.querySelector('#setup-token-dialog[open]')?.dataset.stage === 'selection';
+      }, 'Player token selection did not open', 300);
       doc.querySelector('#setup-token-dialog input[value="skip"]').click();
       doc.querySelector('#setup-confirm-token').click();
-      await until(() => !doc.querySelector('#spells-btn').hidden, 'first Player turn did not start');
+      await until(() => !doc.querySelector('#pass-spells-btn').hidden, 'first Player turn did not start', 300);
     }
     doc.querySelector('#play-btn').click();
     await finishSetup();

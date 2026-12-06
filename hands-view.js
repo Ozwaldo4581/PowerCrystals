@@ -22,7 +22,7 @@ export function createHandsView(container, inspector, costLabel) {
       return card.width && card.height && card.right > view.left && card.left < view.right &&
         card.bottom > view.top && card.top < view.bottom ? button : null;
     },
-    show({ id, name, hand, remaining }, cardsById, selectedId, onInspect, summonable, selection, inspectedId = selectedId) {
+    show({ id, name, hand, remaining }, cardsById, inspectedId, onInspect, summonable) {
       const label = `${name} Hand`;
       if (title.textContent !== label) title.textContent = label;
       count.textContent = `${hand.length} in hand · ${remaining} in draw pile`;
@@ -38,14 +38,7 @@ export function createHandsView(container, inspector, costLabel) {
           button.type = 'button';
           button.setAttribute('aria-label', `${name} hand slot ${index + 1}: ${card.name}, ${KIND_LABEL[card.kind]}, ${card.costCrystals} crystals`);
           slot.append(button);
-          let select = null;
-          if (id === 'player' && card.kind !== 'creature') {
-            select = node('button', 'Select', 'deck-control hand-select');
-            select.type = 'button';
-            select.hidden = true;
-            slot.append(select);
-          }
-          return { slot, button, select, instanceId: copy.instanceId, cardName: card.name };
+          return { slot, button, instanceId: copy.instanceId };
         });
         const empty = Array.from({ length: Math.max(0, 6 - hand.length) }, () => {
           const slot = node('span', '◇', 'hand-empty');
@@ -55,21 +48,13 @@ export function createHandsView(container, inspector, costLabel) {
         grid.replaceChildren(...buttons.map(({ slot }) => slot), ...empty);
         grid.scrollLeft = 0;
       }
-      for (const { button, select, instanceId, cardName } of buttons) {
+      for (const { button, instanceId } of buttons) {
         button.onclick = () => onInspect(instanceId);
         const active = instanceId === inspectedId;
         if (active) button.setAttribute('aria-haspopup', 'dialog');
         else button.removeAttribute('aria-haspopup');
         button.setAttribute('aria-pressed', String(active));
         button.classList.toggle('summonable', summonable.has(instanceId));
-        if (!select) continue;
-        const selectable = selection?.mode === 'discard';
-        const selected = active && instanceId === selectedId;
-        select.hidden = !selectable;
-        select.textContent = selected ? 'Selected' : 'Select';
-        select.setAttribute('aria-label', `Select ${cardName} for discard`);
-        select.setAttribute('aria-pressed', String(selected));
-        select.onclick = selectable ? () => selection.onSelect(instanceId) : null;
       }
     },
 

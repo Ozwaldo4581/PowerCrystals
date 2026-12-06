@@ -4,7 +4,7 @@ import test from 'node:test';
 import { circuitDistance, CONFIG } from '../config.js';
 import { expandRecipe } from '../opening-deal.js';
 import { checkCommandSite, checkInvasion, checkSpell, checkSummon, checkSummonSite, chooseMovementDirection, chooseTurnOrder,
-  commitExchange, commitRoll, commitSpell, endTurn, getLandingDecision, liquidateShares, passSpell, payLandingToll, PHASES,
+  commitExchange, commitRoll, commitSpell, endTurn, finishBoardActions, getLandingDecision, liquidateShares, passSpell, payLandingToll, PHASES,
   planMovementRoute, previewDebtShareSale, previewSpell, stepMovement, summonCreature, traverse } from '../rules.js';
 import { applyStatus, expirePhaseStatuses, makeStatus } from '../shared-status.js';
 import { createInitialState } from '../state.js';
@@ -223,6 +223,8 @@ for (const actor of ['player', 'rival']) {
     assert.equal(summonCreature(state, actor, summon, cards).ok, true);
     assert.equal(state.territories[2].creature.instance.cardId, 'card_126');
     assert.deepEqual(planMovementRoute(state, actor, 3, { startId: 1 }).path, [2, 3, 4]);
+    assert(finishBoardActions(state, actor).ok);
+    assert(passSpell(state, actor).ok);
     assert.equal(endTurn(state, actor).ok, true);
     state.participants[enemy].position = 1;
     assert.equal(passSpell(state, enemy).ok, true);
@@ -318,7 +320,9 @@ test('Snare survives non-traversal arrival and is consumed even on the last roll
   commitRoll(state, 'player', noRng);
   walk(state);
   assert.equal(state.territories[2].status.id, 'snare');
-  endTurn(state, 'player');
+  assert(finishBoardActions(state, 'player').ok);
+  assert(passSpell(state, 'player').ok);
+  assert(endTurn(state, 'player').ok);
   state.participants.rival.position = 1;
   passSpell(state, 'rival');
   assert.equal(commitRoll(state, 'rival', () => 0).stopSpaceId, 2);

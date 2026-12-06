@@ -8,7 +8,7 @@ import { checkEquipment } from '../equipment.js';
 import { validateFixedDecks } from '../fixed-decks.js';
 import { expandRecipe } from '../opening-deal.js';
 import { checkInvasion, checkSummon, chooseTurnOrder, commandSpacesFor, commitEquipment, commitInvasion, commitRoll, commitSpell,
-  completeInvasion, endTurn, executeTerritoryCommand, getLandingDecision, liquidateShares, passSpell, payLandingToll, PHASES,
+  completeInvasion, endTurn, executeTerritoryCommand, finishBoardActions, getLandingDecision, liquidateShares, passSpell, payLandingToll, PHASES,
   previewDebtShareSale, previewSpell, previewTerritoryCommand, processArrival, stepMovement } from '../rules.js';
 import { clearStatus } from '../shared-status.js';
 import { createInitialState } from '../state.js';
@@ -64,6 +64,8 @@ function commandReady(state, id) {
 
 function finishBoardTurn(state, actor) {
   commandReady(state, 1);
+  assert(finishBoardActions(state, actor).ok);
+  assert(passSpell(state, actor).ok);
   assert.equal(endTurn(state, actor).ok, true);
 }
 
@@ -286,6 +288,8 @@ for (const actor of ['player', 'rival']) {
     cast(state, actor, 'card_365', enemy);
     assert.equal(receiver.crystals, 200);
     commandReady(state, 1);
+    assert(finishBoardActions(state, actor).ok);
+    assert(passSpell(state, actor).ok);
     assert.equal(endTurn(state, actor, { decksById }).ok, true);
     assert.equal(receiver.crystals, 230);
     assert.equal(receiver.hand.length, 4);

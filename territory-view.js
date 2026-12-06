@@ -29,6 +29,25 @@ export function territoryCommandOptions(state, id, cardsById) {
   };
 }
 
+export const TERRITORY_ACTIONS = {
+  commands: 'Territory Commands',
+  improve: 'Upgrade Territory',
+  activate: 'Territory Ability',
+  move: 'Move Creature',
+};
+
+export function legalTerritoryCommands(state, id, cardsById) {
+  if (!checkCommandSite(state, 'player', id).ok) return [];
+  return Object.entries(territoryCommandOptions(state, id, cardsById)).flatMap(([kind, options]) => {
+    const quotes = options.flatMap(({ value: target, ok }) => {
+      if (ok === false) return [];
+      const quote = previewTerritoryCommand(state, 'player', { kind, spaceId: id, target }, cardsById);
+      return quote.ok ? [quote] : [];
+    });
+    return quotes.length ? [{ kind, costs: [...new Set(quotes.map(({ cost }) => cost))].sort((a, b) => a - b) }] : [];
+  });
+}
+
 export function createTerritoryView(dialog, session, cardsById, inspector, showTargets = () => {}) {
   const heading = dialog.querySelector('#territory-title');
   const quickLimit = dialog.querySelector('#quick-command-limit');
@@ -231,7 +250,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     }
     if (!options.length) target.add(new Option('No choices available', ''));
     target.disabled = !options.length;
-    if (!needsChoice && (kind.value === 'activate' || state.quickAction)) {
+    if (!needsChoice && (kind.value === 'activate' || state.quickAction || kind.value === selection.preferredKind)) {
       const legal = options.findIndex(option => previewTerritoryCommand(state, 'player',
         { kind: kind.value, spaceId: id, target: option.value }, cardsById).ok);
       if (legal >= 0) target.selectedIndex = legal;
@@ -255,9 +274,9 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     }
   });
   return {
-    open(state, id) {
+    open(state, id, preferredKind) {
       if (dialog.open || !checkCommandSite(state, 'player', id).ok) return;
-      selection = { state, id };
+      selection = { state, id, preferredKind };
       const { level, element, creature } = state.territories[id];
       const quick = state.quickAction?.actor === 'player';
       if (quickLimit) quickLimit.hidden = !quick;
@@ -270,13 +289,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
         activation.textContent = ability ? `Activated Ability · ${ability.cost} C` : 'Activated Ability';
       }
       heading.textContent = `${quick ? 'Quick action · ' : ''}Space ${id} · ${element} · Level ${level}`;
-      kind.value = 'improve';
-      if (quick) {
-        const options = territoryCommandOptions(state, id, cardsById);
-        const available = Object.keys(options).find(kind => options[kind].some(({ value: target }) =>
-          previewTerritoryCommand(state, 'player', { kind, spaceId: id, target }, cardsById).ok));
-        if (available) kind.value = available;
-      }
+      kind.value = preferredKind ?? (quick ? legalTerritoryCommands(state, id, cardsById)[0]?.kind : null) ?? 'improve';
       fillTargets();
       dialog.showModal();
     },

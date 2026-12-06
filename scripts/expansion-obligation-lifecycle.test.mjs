@@ -9,7 +9,7 @@ import { expandRecipe } from '../opening-deal.js';
 import { createProfile, loadProfile, PROFILE_KEY, saveDeck, selectDeck } from '../profile.js';
 import { legacyRewardProfile } from './legacy-reward-fixture.mjs';
 import { forkPublic, rivalPublicState } from '../rival-public.js';
-import { canEndTurn, commitRoll, discardCard, enqueueObligations, executeTerritoryCommand, liquidateShares, liquidateTerritory,
+import { canFinishBoardActions, commitRoll, discardCard, enqueueObligations, executeTerritoryCommand, liquidateShares, liquidateTerritory,
   PHASES, previewDebtShareSale, previewLiquidation, previewTerritoryCommand, settleObligations } from '../rules.js';
 import { applyStatus, makeStatus } from '../shared-status.js';
 import { createInitialState } from '../state.js';
@@ -59,7 +59,7 @@ test('Bank and participant obligations settle in order and can fund another debt
   assert.equal(entries[1].continuation.phase, PHASES.LANDING);
   assert.equal(new Set(entries.map(entry => entry.id)).size, 3);
   assert([entries[1], entries[1].source, entries[1].trigger, entries[1].continuation].every(Object.isFrozen));
-  assert.equal(canEndTurn(state, 'player'), false);
+  assert.equal(canFinishBoardActions(state, 'player'), false);
 
   const projected = forkPublic(rivalPublicState(state));
   const forecast = projectObligations(projected, projected.pendingObligations);
@@ -73,7 +73,7 @@ test('Bank and participant obligations settle in order and can fund another debt
     entries.map(entry => [entry.id, entry.amount, 0]));
   assert.deepEqual(state.pendingObligations, []);
   assert.equal(state.phase, PHASES.LANDING);
-  assert.equal(canEndTurn(state, 'player'), true);
+  assert.equal(canFinishBoardActions(state, 'player'), true);
   assert.deepEqual(settleObligations(state).outcomes, []);
   assert.deepEqual(wallets(state), [15, 0]);
 });

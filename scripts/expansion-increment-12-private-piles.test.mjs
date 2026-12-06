@@ -6,7 +6,7 @@ import { createMatchCard, startingDecks } from '../opening-deal.js';
 import { forkPublic, rivalPublicState } from '../rival-public.js';
 import { pickRival } from '../rival-evaluator.js';
 import { PHASES, canRoll, canUseSpellPhase, checkSpell, commitPrivatePileChoice, commitSpell, discardCard,
-  endTurn, getPrivatePileDecision, passSpell, previewSpell } from '../rules.js';
+  endTurn, finishBoardActions, getPrivatePileDecision, passSpell, previewSpell } from '../rules.js';
 import { createSession } from '../session.js';
 import { applyStatus, makeStatus } from '../shared-status.js';
 import { createInitialState } from '../state.js';
@@ -157,6 +157,8 @@ test('Fate Cut leaves the immutable recipe intact for the opposing normal turn-s
 
   let samples = 0;
   state.phase = PHASES.LANDING;
+  assert.ok(finishBoardActions(state, caster.id).ok);
+  assert.ok(passSpell(state, caster.id).ok);
   assert.ok(endTurn(state, caster.id, { decksById, shuffleRng: () => { samples++; return 0; } }).ok);
   assert.equal(state.activeParticipant, other);
   assert.equal(samples, 49);

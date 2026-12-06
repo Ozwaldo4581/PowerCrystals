@@ -21,7 +21,7 @@ const value = (s, actor = P) => deriveEconomy(s).participants[actor].shareValue;
 const buy = quantity => ({ kind: 'buy', element: FIRE, quantity });
 const sell = quantity => ({ kind: 'sell', element: FIRE, quantity });
 function fresh(position = 11, actor = P) {
-  const s = createInitialState();
+  const s = createInitialState({ legacySingleSpellPhase: true });
   chooseTurnOrder(s, () => actor === P ? 0 : .9);
   s.participants[actor].position = position;
   return s;

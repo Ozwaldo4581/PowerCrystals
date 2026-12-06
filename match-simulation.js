@@ -1,6 +1,6 @@
 // Development-only driver. The real session owns setup, Rival, timers, and all commitments.
 import { createSession } from './session.js';
-import { PHASES, canDiscard, checkSpell, previewSpell, checkSummon, checkInvasion, previewTerritoryCommand,
+import { PHASES, isSpellPhase, canDiscard, canEndTurn, canFinishBoardActions, checkSpell, previewSpell, checkSummon, checkInvasion, previewTerritoryCommand,
   previewLiquidation, previewDebtShareSale, previewExchange, commandSpacesFor, creatureNeighbors,
   activatedAbilityOptions, creatureMovementTargets } from './rules.js';
 import { checkEquipment } from './equipment.js';
@@ -70,7 +70,7 @@ function playerAction(s, game, cards, rng, exchangePolicy) {
       release !== undefined && game.confirmRelease(game.previewRelease(release)));
   }
   if (s.activeParticipant !== PLAYER) return;
-  if (s.phase === PHASES.SPELL) {
+  if (isSpellPhase(s.phase)) {
     const choices = hand.flatMap(copy => {
       const initial = checkSpell(s, PLAYER, copy.instanceId, cards);
       if (!initial.ok) return [];
@@ -111,6 +111,7 @@ function playerAction(s, game, cards, rng, exchangePolicy) {
     });
     return run('pay Player landing toll', () => game.payToll(s.lastLanding));
   }
+  if (s.phase === PHASES.END && canEndTurn(s, PLAYER)) return run('end Player turn', game.end);
   if (s.phase !== PHASES.LANDING || s.movement) return;
   if (s.quickAction?.actor === PLAYER) {
     const decision = s.quickAction;
@@ -150,15 +151,16 @@ function playerAction(s, game, cards, rng, exchangePolicy) {
       return game.confirmCommand(game.previewCommand(command));
     });
   }
-  return run('end Player turn', game.end);
+  if (canFinishBoardActions(s, PLAYER)) return run('finish Player board actions', game.finishBoardActions);
+  if (canEndTurn(s, PLAYER)) return run('end Player turn', game.end);
 }
 
 // Yield to the browser regularly without changing the order of engine callbacks.
 export function* simulateMatch(seed, { cardsById, decksById }, observe, {
   exchangePolicy, observeMatchRandom, initialization = 'legacy', setupSeed = (seed ^ 0xb7e15162) >>> 0,
-  setupPolicySeed = (seed ^ 0x85a308d3) >>> 0,
+  setupPolicySeed = (seed ^ 0x85a308d3) >>> 0, legacySingleSpellPhase = false,
 } = {}) {
-  const audit = createMatchAudit(cardsById), queue = [], recent = [];
+  const audit = createMatchAudit(cardsById, { twoSpellPhases: !legacySingleSpellPhase }), queue = [], recent = [];
   const setupAudit = initialization === 'randomized' ? createRandomizedAudit() : null;
   const policyRng = randomStream(seed ^ 0x3c6ef372);
   const matchRng = randomStream(seed);
@@ -171,7 +173,7 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
     observeMatchRandom?.(value, state?.log.length ?? 0);
     return value;
   } : matchRng;
-  const game = createSession({ cardsById, decksById, rng,
+  const game = createSession({ cardsById, decksById, rng, legacySingleSpellPhase,
     setupRng: setupAudit ? randomStream(setupSeed) : undefined,
     shuffleRng: setupAudit ? () => { shuffleSamples++; return shuffleRng(); } : shuffleRng,
     schedule: fn => queue.push(fn), render(s) {
@@ -241,14 +243,15 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
       requireState(++operations <= MAX_OPERATIONS, 'Watchdog: post-result callbacks did not drain');
       queue.shift()();
     }
-    requireState(!game.roll() && !game.end() && !game.requestConcession() && JSON.stringify(state) === snapshot,
+    requireState(!game.roll() && !game.end() && !game.finishBoardActions() && !game.requestConcession() && JSON.stringify(state) === snapshot,
       'Completed match accepted another action or changed after the result');
     return { seed, winner: final.winner, reason: final.reason, finalRound: final.finalRound,
       completedRounds: audit.completedRounds, power: [final.participants.player.totalPower, final.participants.rival.totalPower],
-      stats: audit.stats, operations, failure: null,
+      stats: audit.stats, operations, failure: null, ...(audit.spells && { spells: audit.spells }),
       ...(setupAudit && { setup: { seed: setupSeed, policySeed: setupPolicySeed, ...setupAudit.summary } }) };
   } catch (error) {
-    return { seed, operations, stats: audit.stats, failure: `${error.message}\nStep: ${action} · Round ${state?.round ?? '—'} · ${state?.activeParticipant ?? 'no actor'} · ${state?.phase ?? 'no phase'} · queued ${queue.length}`,
+    return { seed, operations, stats: audit.stats, ...(audit.spells && { spells: audit.spells }),
+      failure: `${error.message}\nStep: ${action} · Round ${state?.round ?? '—'} · ${state?.activeParticipant ?? 'no actor'} · ${state?.phase ?? 'no phase'} · queued ${queue.length}`,
       trace: [...recent, ...state?.log.slice(-10).map(e => `R${e.round} ${e.text}`) ?? []] };
   } finally { game.stop(); }
 }

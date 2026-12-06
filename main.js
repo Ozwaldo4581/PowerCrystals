@@ -1,15 +1,17 @@
-import { HAND_LIMIT, PHASES, canRoll, canEndTurn, canDiscard, checkCommandSite, checkSummon, checkSummonSite, canUseSpellPhase } from './rules.js';
+import { HAND_LIMIT, canDiscard, checkSummon } from './rules.js';
 import { createSession } from './session.js';
 import { loadPlayableCatalog } from './playable-catalog.js';
 import { createHandsView } from './hands-view.js';
 import { createCardViewer } from './card-viewer.js';
-import { createTerritoryView } from './territory-view.js';
+import { createTerritoryView, TERRITORY_ACTIONS } from './territory-view.js';
+import { playerTurnActions } from './turn-action-options.js';
 import { createLiquidationView } from './liquidation-view.js';
 import { createCombatView } from './combat-view.js';
 import { createDiceRollView } from './dice-roll-view.js';
 import { createSetupView } from './setup-view.js';
 import { createMovementDirectionView } from './movement-direction-view.js';
 import { createSummonView, pulseTerritory } from './summon-view.js';
+import { createTerritoryUpgradeView } from './territory-upgrade-view.js';
 import { createSummonCostView } from './deployment-cost-view.js';
 import { cardPriceExplanation } from './card-price-view.js';
 import { createSpellView } from './spell-view.js';
@@ -163,11 +165,28 @@ const statusEl = document.getElementById('status');
 const inspectorEl = document.getElementById('inspector');
 const inspectorScroll = document.getElementById('inspector-scroll');
 const turnEl = document.getElementById('turn-info');
+const turnControls = document.getElementById('turn-controls');
 const logEl = document.getElementById('log');
 const rollBtn = document.getElementById('roll-btn');
 const endBtn = document.getElementById('end-btn');
+const finishBtn = document.getElementById('finish-board-actions-btn');
+const castBtn = document.getElementById('spells-btn');
+const passBtn = document.getElementById('pass-spells-btn');
 const quickBtn = document.getElementById('quick-command-btn');
 const declineQuickBtn = document.getElementById('decline-quick-btn');
+const turnDiscardBtn = document.getElementById('turn-discard');
+const turnSummonBtn = document.getElementById('turn-summon');
+const turnInvadeBtn = document.getElementById('turn-invade');
+const turnTollBtn = document.getElementById('turn-toll');
+const territoryButtons = {
+  commands: document.getElementById('turn-commands'),
+  improve: document.getElementById('turn-upgrade'),
+  activate: document.getElementById('turn-ability'),
+  move: document.getElementById('turn-move-creature'),
+};
+const territoryPicker = document.getElementById('turn-action-picker');
+const territoryPickerSite = document.getElementById('turn-action-site');
+const territoryPickerProceed = document.getElementById('turn-action-proceed');
 const playBtn = document.getElementById('play-btn');
 const startMessage = document.getElementById('start-message');
 const handsEl = document.getElementById('public-hands');
@@ -177,6 +196,8 @@ const discardBtn = document.getElementById('confirm-discard');
 const discardNote = document.getElementById('discard-note');
 const summonPanel = document.getElementById('summon-panel');
 const summonBtn = document.getElementById('summon-btn');
+const inspectorInvadeBtn = document.getElementById('inspector-invade');
+const inspectorCastBtn = document.getElementById('inspector-cast-spell');
 const summonNote = document.getElementById('summon-note');
 const summonCostView = createSummonCostView(document.getElementById('summon-cost-dialog'));
 
@@ -186,48 +207,13 @@ function confirmHandAction(state, instanceId, confirm) {
   return confirm();
 }
 
-function renderSummon(state, cardsById, site, legalIds, selectedId) {
-  summonPanel.hidden = !site.ok;
-  summonBtn.hidden = true;
-  summonBtn.disabled = true;
-  summonBtn.onclick = null;
-  if (!site.ok) {
-    summonNote.textContent = '';
-    return;
-  }
-  const quote = checkSummon(state, 'player', selectedId, cardsById);
-  summonBtn.textContent = quote.ok ? `Summon · ${quote.cost} C` : 'Summon';
-  if (quote.ok) {
-    const extra = quote.discardCount;
-    const modifiers = cardPriceExplanation(quote.price);
-    const entryStatus = statusDefinition(quote.entryStatusId);
-    summonNote.textContent = `${quote.definition.name} claims space ${site.spaceId} (${site.territory.element}).` +
-      (extra ? ` Discard ${extra} other hand ${extra === 1 ? 'card' : 'cards'}.` : '') +
-      (modifiers ? ` Printed ${quote.price.printedCost} C · ${modifiers}.` : '') +
-      (entryStatus ? ` Entry Status · ${entryStatus.name}.` : '') +
-      (quote.grantsQuickAction ? ' Quick action offers one immediate command here.' : '');
-    if (extra) summonBtn.textContent += ` + ${extra} discard${extra === 1 ? '' : 's'}`;
-    summonBtn.hidden = false;
-    summonBtn.disabled = false;
-    summonBtn.onclick = () => {
-      const confirm = (ids, approved = quote) => confirmHandAction(state, selectedId,
-        () => session.summon(selectedId, site.spaceId, ids, approved));
-      if (extra) {
-        summonCostView.open(quote, state.participants.player.hand, cardsById,
-          ids => checkSummon(state, 'player', selectedId, cardsById, ids), confirm);
-      } else {
-        inspectorScroll.focus({ preventScroll: true });
-        if (!confirm()) summonNote.textContent = 'The summon changed. Review the creature and its cost again.';
-      }
-    };
-  } else {
-    summonNote.textContent = selectedId ? quote.reason : legalIds.size
-      ? 'Click a marked creature to select it, or End Turn to pass.'
-      : 'No legal summon. You can end your turn.';
-  }
+function showAction(button, visible, run) {
+  button.hidden = button.disabled = !visible;
+  button.onclick = visible ? run : null;
 }
 let session;
 let setupView;
+let territoryUpgradeView;
 let concessionToken = null;
 const concedeDialog = document.getElementById('concede-dialog');
 const resultDialog = document.getElementById('match-result-dialog');
@@ -378,8 +364,7 @@ createProfileResetView({
   },
 });
 
-rollBtn.addEventListener('click', () => session?.roll());
-endBtn.addEventListener('click', () => session?.end());
+document.getElementById('turn-action-cancel').onclick = () => territoryPicker.close();
 
 // ---- Selected deck and pre-match setup ----
 let matchProfileId;
@@ -415,6 +400,9 @@ function returnToTitle() {
   dialogGeneration++;
   releaseLaunch();
   setupView?.cancel();
+  territoryUpgradeView?.reset();
+  if (territoryPicker.open) territoryPicker.close();
+  summonCostView.reset();
   if (!setupId || !session.cancelSetup(setupId).ok) session?.stop();
   matchProfileId = null;
   concessionToken = null;
@@ -480,6 +468,7 @@ async function launchMatch(button) {
   if (matchLaunch || button.disabled) return;
   const launch = { button };
   matchLaunch = launch;
+  territoryUpgradeView?.reset();
   dialogGeneration++;
   titleScreen.inert = true;
   button.disabled = true;
@@ -550,8 +539,9 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   let commandsView, liquidationView, combatView, spellView, exchangeView, directionView;
   let matchId, lastHandPrompt = null, selectedHand = 'player';
   let presentedLogLength = 0;
-  // The highlighted creature is the UI selection; browsing the viewer never changes it.
+  // Browsing the full-card viewer leaves the match inspection selection intact.
   let inspectedCopy = null;
+  let actions;
   let updateHand = () => {};
   const cardViewer = createCardViewer(cardsById, { openModal: openPausedModal, closeModal: closePausedModal });
   const rewardView = createRewardView();
@@ -561,7 +551,128 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     const owner = publicHands.find(hand => hand.id === inspectedCopy?.ownerId);
     if (handsView.inspect(owner ? [owner] : [], cardsById, inspectedCopy?.instanceId, state)) return;
     inspectedCopy = null;
-    renderInspector(inspectorEl, state, cardsById, commandsView.open);
+    renderInspector(inspectorEl, state, cardsById, openTerritory, actions.territory);
+  }
+  const playerSelection = () => inspectedCopy?.ownerId === 'player' ? inspectedCopy.instanceId : null;
+  const inputBlocked = () => gameScreen.inert || session.isActionPresentationPending();
+  const focusTurn = () => {
+    if (document.querySelector('dialog[open]')) return;
+    const button = turnControls.hidden ? null : turnControls.querySelector('button:not([hidden]):not(:disabled)');
+    (button ?? turnEl).focus({ preventScroll: true });
+  };
+  function openSummon(instanceId = playerSelection()) {
+    if (inputBlocked()) return;
+    const state = currentState;
+    const quote = actions.summons.get(instanceId);
+    const available = quote ? [quote] : [...actions.summons.values()];
+    showPlayerHand();
+    summonCostView.open(available, state.participants.player.hand, cardsById,
+      (ids, selectedId) => checkSummon(state, 'player', selectedId, cardsById, ids), (ids, approved) => {
+        if (state !== currentState || inputBlocked()) return false;
+        const { instance, spaceId } = approved;
+        inspectedCopy = { ownerId: 'player', instanceId: instance.instanceId };
+        return confirmHandAction(state, instance.instanceId,
+          () => session.summon(instance.instanceId, spaceId, ids, approved));
+      });
+  }
+  function openInvasion(instanceId = playerSelection()) {
+    if (!inputBlocked() && actions.invasions.size) {
+      combatView.openInvasion(currentState, actions.invasions.has(instanceId) ? instanceId : null);
+    }
+  }
+  function openTerritory(state, id, kind) {
+    if (state !== currentState || inputBlocked()) return;
+    const options = actions.territory.get(id);
+    const command = kind === 'commands' ? options?.[0] : options?.find(option => option.kind === kind);
+    if (!command) return;
+    if (inspectedCopy || state.selectedSpaceId !== id) selectSpace(id);
+    commandsView.open(currentState, id, command.kind);
+  }
+  function eligibleSites(kind) {
+    return [...actions.territory].flatMap(([id, commands]) =>
+      kind === 'commands' || commands.some(command => command.kind === kind) ? [id] : []);
+  }
+  function chooseTerritory(kind, sites) {
+    if (inputBlocked() || territoryPicker.open) return;
+    const state = currentState;
+    const selected = inspectedCopy ? null : state.selectedSpaceId;
+    if (sites.includes(selected) || sites.length === 1) {
+      openTerritory(state, sites.includes(selected) ? selected : sites[0], kind);
+      return;
+    }
+    document.getElementById('turn-action-title').textContent = TERRITORY_ACTIONS[kind];
+    territoryPickerSite.replaceChildren(...sites.map(id => {
+      const { element, level, creature } = state.territories[id];
+      return new Option(`Space ${id} · ${element} · Level ${level} · ${cardsById[creature.instance.cardId].name}`, String(id));
+    }));
+    territoryPickerProceed.onclick = () => {
+      const id = Number(territoryPickerSite.value);
+      territoryPicker.close();
+      openTerritory(state, id, kind);
+    };
+    territoryPicker.showModal();
+    territoryPickerSite.focus();
+  }
+  function renderHandActions() {
+    const state = currentState;
+    const id = playerSelection();
+    const summon = actions.summons.get(id);
+    const invade = actions.invasions.get(id);
+    const spell = actions.spells.get(id);
+    showAction(summonBtn, summon, () => openSummon(id));
+    showAction(inspectorInvadeBtn, invade, () => openInvasion(id));
+    showAction(inspectorCastBtn, spell?.ok, () => spellView.open(id));
+    summonPanel.hidden = !(summon || invade || spell);
+    summonNote.textContent = spell?.reason ?? '';
+    summonNote.hidden = !summonNote.textContent;
+    if (summon) {
+      const { cost, discardCount, definition, spaceId, territory, price, entryStatusId, grantsQuickAction } = summon;
+      const modifiers = cardPriceExplanation(price);
+      const entryStatus = statusDefinition(entryStatusId);
+      summonBtn.textContent = `Summon Creature · ${cost} C` + (discardCount ? ` + ${discardCount} discard${discardCount === 1 ? '' : 's'}` : '');
+      summonNote.textContent = `${definition.name} claims space ${spaceId} (${territory.element}).` +
+        (modifiers ? ` Printed ${price.printedCost} C · ${modifiers}.` : '') +
+        (entryStatus ? ` Entry Status · ${entryStatus.name}.` : '') +
+        (grantsQuickAction ? ' Quick action offers one immediate command here.' : '');
+      summonNote.hidden = false;
+    }
+    if (invade) inspectorInvadeBtn.textContent = `Invade · ${invade.cost} C`;
+    if (spell?.ok) inspectorCastBtn.textContent = `Cast Spell · ${spell.cost} C`;
+
+    const drawId = actions.discard?.drawId;
+    const canConfirm = drawId && canDiscard(state, 'player', id, drawId);
+    discardPanel.hidden = !canConfirm;
+    showAction(discardBtn, canConfirm, () =>
+      confirmHandAction(state, id, () => session.confirmDiscard(id, drawId)));
+    if (canConfirm) {
+      const copy = state.participants.player.hand.find(copy => copy.instanceId === id);
+      discardBtn.textContent = `Confirm Discard · ${cardsById[copy.cardId].name}`;
+      discardNote.textContent = state.participants.player.hand.length - HAND_LIMIT > 1 ?
+        'Discard this copy, then choose another.' : 'Discard this copy to return to six cards in hand.';
+    }
+  }
+  function renderTurnActions(legalSpells) {
+    const { roll, end, pass, discard, landing, quick, finish } = actions;
+    showAction(rollBtn, roll, () => session.roll());
+    showAction(endBtn, end, () => session.end());
+    showAction(castBtn, legalSpells.size > 0, () => spellView.open());
+    showAction(passBtn, pass, () => { if (session.passSpell()) focusTurn(); });
+    showAction(turnSummonBtn, actions.summons.size > 0, () => openSummon());
+    showAction(turnInvadeBtn, actions.invasions.size > 0, () => openInvasion());
+    showAction(turnTollBtn, landing, () => session.payToll(landing.landing));
+    if (landing) turnTollBtn.textContent = landing.toll ? `Pay Toll · ${landing.toll} C` : 'Continue · No toll';
+    showAction(turnDiscardBtn, discard, () => {
+      showPlayerHand();
+      (handsEl.querySelector('.hand-card[aria-pressed="true"]') ?? handsEl.querySelector('.hand-card'))?.focus();
+    });
+    showAction(finishBtn, finish, () => { if (session.finishBoardActions()) focusTurn(); });
+    showAction(quickBtn, quick && actions.territory.has(quick.spaceId), () => openTerritory(currentState, quick.spaceId, 'commands'));
+    showAction(declineQuickBtn, quick, () => { if (session.declineQuickAction(quick)) focusTurn(); });
+    for (const [kind, button] of Object.entries(territoryButtons)) {
+      const sites = quick ? [] : eligibleSites(kind);
+      showAction(button, sites.length > 0, () => chooseTerritory(kind, sites));
+    }
+    turnControls.hidden = !turnControls.querySelector('button:not([hidden])');
   }
   const viewButtons = [...document.querySelectorAll('[data-inspect-hand]')];
   for (const button of viewButtons) {
@@ -590,6 +701,10 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   }
   const showPlayerHand = () => selectHand('player');
   const fastRival = () => fastRivalInput.checked || reducedMotion();
+  const territoryCell = id => boardEl.querySelector(`[data-space-id="${id}"]`);
+  territoryUpgradeView = createTerritoryUpgradeView(document.getElementById('territory-upgrade-notice'), {
+    territoryCell, fastRival, reducedMotion,
+  });
   setupView = createSetupView({ boardElement: boardEl, playCue: id => audio.playSfx(id),
     onCancel: () => { if (matchLaunch) returnToTitle(); } });
   const rollView = createDiceRollView(cardsById, { fastRival, reducedMotion, sfx: id => audio.playSfx(id) });
@@ -602,7 +717,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     },
     handCard: handsView.visibleCard,
     participantPanel: actor => panels.find(panel => panel.dataset.participant === actor),
-    territoryCell: id => boardEl.querySelector(`[data-space-id="${id}"]`),
+    territoryCell,
     participantToken: id => boardEl.querySelector(`.token[data-participant="${id}"]`),
     boardCenter: () => boardEl.querySelector('.center'),
   });
@@ -642,7 +757,10 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     gameplayAudio.observeMovement(state, tokenPulse);
     // Move the token into view, but don't expose any new landing controls yet.
     if (tokenPulse?.stage === 'arrival') {
+      turnControls.hidden = true;
+      inspectorScroll.inert = handsEl.inert = true;
       renderBoard(boardEl, state, selectSpace, cardsById, tokenPulse);
+      territoryUpgradeView.observe(state);
       return;
     }
     const fresh = matchId !== state.matchId;
@@ -662,47 +780,25 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     if ((fresh || state.matchResult) && matchMenu.open) matchMenu.close();
     if ((fresh || state.matchResult) && participantDialog.open) participantDialog.close();
     if (resultDialog.open && !state.matchResult) resultDialog.close();
+    if (territoryPicker.open) territoryPicker.close();
     commandsView.reset();
     renderBoard(boardEl, state, selectSpace, cardsById, tokenPulse);
+    territoryUpgradeView.observe(state);
     presentBoardCreatureMovement(state, fresh);
     renderParticipantPanels(statusEl, state);
     renderMenuTurn(menuTurn, state);
-    const site = checkSummonSite(state, 'player');
-    const legalIds = new Set();
-    if (site.ok) for (const { instanceId } of state.participants.player.hand) {
-      if (checkSummon(state, 'player', instanceId, cardsById).ok) legalIds.add(instanceId);
-    }
+    const presenting = session.isActionPresentationPending();
+    inspectorScroll.inert = handsEl.inert = presenting;
+    actions = playerTurnActions(state, cardsById, presenting);
+    const legalSpells = new Set([...actions.spells].flatMap(([id, quote]) => quote.ok ? [id] : []));
+    const summonable = new Set(actions.summons.keys());
     const publicHands = Object.values(state.participants).map(({ id, name, hand, drawPile }) => ({ id, name, hand, remaining: drawPile.length }));
-    const prompt = state.pendingDiscard?.actor === 'player' ? state.pendingDiscard : null;
-    const selection = prompt ? { mode: 'discard', onSelect(id) {
-      inspectedCopy = { ownerId: 'player', instanceId: id };
-      inspectorScroll.scrollTop = 0;
-      session.inspectCard(id);
-    } } : null;
-    function renderCardActions() {
-      const selectedCopy = inspectedCopy?.ownerId === 'player'
-        ? state.participants.player.hand.find(copy => copy.instanceId === inspectedCopy.instanceId) : null;
-      const creatureSelected = selectedCopy && cardsById[selectedCopy.cardId].kind === 'creature';
-      renderSummon(state, cardsById, site, legalIds, creatureSelected ? selectedCopy.instanceId : null);
-      const drawId = prompt?.drawId ?? null;
-      const selectedId = selectedCopy && (creatureSelected || selectedCopy.instanceId === state.selectedInstanceId)
-        ? selectedCopy.instanceId : null;
-      discardPanel.hidden = drawId === null;
-      discardBtn.disabled = !canDiscard(state, 'player', selectedId, drawId);
-      discardBtn.textContent = discardBtn.disabled ? 'Confirm discard' : `Confirm discard · ${cardsById[selectedCopy.cardId].name}`;
-      const remaining = state.participants.player.hand.length - HAND_LIMIT;
-      discardNote.textContent = remaining > 1 ?
-        (discardBtn.disabled ? `Choose a card to discard. ${remaining} discards are required.` : `Discard this copy, then choose another.`) :
-        (discardBtn.disabled ? 'Choose a card to return to six cards in hand.' : 'Discard this copy to return to six cards in hand.');
-      discardBtn.onclick = discardBtn.disabled ? null : () =>
-        confirmHandAction(state, selectedId, () => session.confirmDiscard(selectedId, drawId));
-    }
     renderInspection(state, publicHands);
     updateHand = () => {
       const owner = publicHands.find(p => p.id === selectedHand);
       const inspectedId = inspectedCopy?.ownerId === owner.id ? inspectedCopy.instanceId : null;
-      handsView.show(owner, cardsById, state.selectedInstanceId, id => {
-        if (session.isTokenPulsing()) return;
+      handsView.show(owner, cardsById, inspectedId, id => {
+        if (inputBlocked()) return;
         if (id === inspectedId) {
           cardViewer.open(owner, id);
           return;
@@ -711,38 +807,20 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
         inspectorScroll.scrollTop = 0;
         renderInspection(state, publicHands);
         updateHand();
-        renderCardActions();
-      }, legalIds, selection, inspectedId);
+        renderHandActions();
+      }, summonable);
     };
-    const handPrompt = prompt ?? (state.equipmentDecision?.actor === 'player' ? state.equipmentDecision : null) ??
-      (state.activeParticipant === 'player' && (state.phase === PHASES.LANDING_DECISION || legalIds.size) ? state.lastLanding : null) ??
-      (canUseSpellPhase(state, 'player') ? 'spell' : null);
+    const handPrompt = actions.discard ?? (state.equipmentDecision?.actor === 'player' ? state.equipmentDecision : null) ??
+      (actions.landing || summonable.size ? state.lastLanding : null) ?? (actions.pass ? state.phase : null);
     if (fresh || (handPrompt && handPrompt !== lastHandPrompt)) showPlayerHand();
     else updateHand();
     lastHandPrompt = handPrompt;
-    renderCardActions();
+    renderHandActions();
     renderTurn(turnEl, state);
     liquidationView.render(state);
     if (matchMenu.open) renderLog(logEl, state);
-    rollBtn.disabled = !canRoll(state, 'player');
-    endBtn.disabled = !canEndTurn(state, 'player');
-    spellView.render(state);
-    const quick = state.quickAction?.actor === 'player' ? state.quickAction : null;
-    const quickReady = quick && !state.combatResult && !state.pendingDiscard && state.phase === PHASES.LANDING;
-    quickBtn.hidden = declineQuickBtn.hidden = !quickReady;
-    if (quickReady) {
-      rollBtn.hidden = endBtn.hidden = true;
-      const commandSite = checkCommandSite(state, 'player', quick.spaceId);
-      quickBtn.disabled = !commandSite.ok;
-      quickBtn.title = commandSite.reason ?? '';
-      quickBtn.onclick = () => {
-        selectSpace(quick.spaceId);
-        commandsView.open(currentState, quick.spaceId);
-      };
-      declineQuickBtn.onclick = () => { if (session.declineQuickAction(quick)) endBtn.focus(); };
-    } else {
-      quickBtn.onclick = declineQuickBtn.onclick = null;
-    }
+    spellView.render(state, legalSpells);
+    renderTurnActions(legalSpells);
     directionView.render(state);
     combatView.render(state);
     exchangeView.render(state);
@@ -774,11 +852,12 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   exchangeView = createExchangeView(document.getElementById('exchange-dialog'), session);
   combatView = createCombatView(document.getElementById('combat-dialog'), session, cardsById, {
     fastRival,
+    focusLanding: focusTurn,
     schedule: (fn, ms) => setTimeout(session.guardWork(fn), ms),
     sfx: id => audio.playSfx(id),
   });
-  spellView = createSpellView(document.getElementById('spell-dialog'), document.getElementById('spells-btn'),
-    document.getElementById('pass-spells-btn'), rollBtn, endBtn, session, cardsById, showPlayerHand, showBoardTargets);
+  spellView = createSpellView(document.getElementById('spell-dialog'), castBtn, passBtn,
+    rollBtn, endBtn, session, cardsById, showPlayerHand, showBoardTargets, { inspectedId: playerSelection, focusTurn });
   const commandKind = document.getElementById('command-kind');
   commandKind.addEventListener('change', () => {
     if (commandKind.value === 'exchange') showPlayerHand();

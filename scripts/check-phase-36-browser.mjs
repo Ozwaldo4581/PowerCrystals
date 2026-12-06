@@ -422,7 +422,7 @@ try {
       await page.locator('#pass-spells-btn').click();
       await page.locator('#roll-btn').click();
       await page.waitForFunction(() => document.querySelector('#board .token[data-participant="player"]').closest('.space').dataset.spaceId !== '0');
-      await waitEnabled(page, '#end-btn');
+      await waitEnabled(page, '#finish-board-actions-btn');
       await concede(page);
       assert.deepEqual(await readProfile(page), before);
       const rematch = await begin(page, { first: 'rival', shuffle: shiftedShuffle, control: '#result-restart' });
