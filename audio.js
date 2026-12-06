@@ -14,7 +14,7 @@ export function createAudioManager({
   let ctx = null; // Web Audio context for synthesized fallbacks, created on unlock (user gesture)
   let noiseBuffer = null;
   function synthesize(spec, volume) {
-    if (!ctx) return 0;
+    if (!ctx) return null;
     try {
       if (ctx.state === 'suspended') ctx.resume?.();
       const t0 = ctx.currentTime + 0.005;
@@ -65,8 +65,8 @@ export function createAudioManager({
         end = Math.max(end, n.t + n.d);
       }
       setTimeout(() => { try { out.disconnect(); node.disconnect(); } catch { /* ignore */ } }, (end + 0.1) * 1000);
-      return end;
-    } catch { return 0; }
+      return { gain: out.gain, duration: end };
+    } catch { return null; }
   }
   let settings = { ...DEFAULT_AUDIO_SETTINGS };
   let unlocked = false;
@@ -76,7 +76,7 @@ export function createAudioManager({
   const warned = new Set();
   const preloaded = new Map(); // sfx ID -> template element
   const lastStart = new Map();
-  const voices = new Set(); // currently playing SFX elements
+  const voices = new Set(); // playing recorded and synthesized SFX, with writable volume
 
   const warnOnce = (id, why) => {
     if (warned.has(id)) return;
@@ -162,12 +162,15 @@ export function createAudioManager({
       const same = [...voices].filter(v => v.__audioId === id);
       if (same.length >= (entry.maxVoices ?? 1) || voices.size >= maxVoices) return false;
       if (useSynth) {
-        const length = synthesize(entry.synth, volume);
-        if (!length) return false;
-        const voice = { __audioId: id, volume };
+        const output = synthesize(entry.synth, volume);
+        if (!output?.duration) return false;
+        const voice = {
+          __audioId: id,
+          set volume(value) { output.gain.value = value; },
+        };
         voices.add(voice);
         lastStart.set(id, t);
-        setTimeout(() => voices.delete(voice), length * 1000 + 20);
+        setTimeout(() => voices.delete(voice), output.duration * 1000 + 20);
         return true;
       }
       const template = preloaded.get(id);

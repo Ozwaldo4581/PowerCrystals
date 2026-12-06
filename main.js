@@ -177,11 +177,7 @@ const turnDiscardBtn = document.getElementById('turn-discard');
 const turnSummonBtn = document.getElementById('turn-summon');
 const turnInvadeBtn = document.getElementById('turn-invade');
 const turnTollBtn = document.getElementById('turn-toll');
-const territoryButtons = {
-  commands: document.getElementById('turn-commands'),
-  improve: document.getElementById('turn-upgrade'),
-  activate: document.getElementById('turn-ability'),
-};
+const territoryBtn = document.getElementById('turn-commands');
 const territoryPicker = document.getElementById('turn-action-picker');
 const territoryPickerSite = document.getElementById('turn-action-site');
 const territoryPickerProceed = document.getElementById('turn-action-proceed');
@@ -587,19 +583,15 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     if (inspectedCopy || state.selectedSpaceId !== id) selectSpace(id);
     commandsView.open(currentState, id, command.kind);
   }
-  function eligibleSites(kind) {
-    return [...actions.territory].flatMap(([id, commands]) =>
-      kind === 'commands' || commands.some(command => command.kind === kind) ? [id] : []);
-  }
-  function chooseTerritory(kind, sites) {
+  function chooseTerritory() {
     if (inputBlocked() || territoryPicker.open) return;
     const state = currentState;
+    const sites = [...actions.territory.keys()];
     const selected = inspectedCopy ? null : state.selectedSpaceId;
     if (sites.includes(selected) || sites.length === 1) {
-      openTerritory(state, sites.includes(selected) ? selected : sites[0], kind);
+      openTerritory(state, sites.includes(selected) ? selected : sites[0], 'commands');
       return;
     }
-    document.getElementById('turn-action-title').textContent = territoryButtons[kind].textContent;
     territoryPickerSite.replaceChildren(...sites.map(id => {
       const { element, level, creature } = state.territories[id];
       return new Option(`Space ${id} · ${element} · Level ${level} · ${cardsById[creature.instance.cardId].name}`, String(id));
@@ -607,7 +599,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     territoryPickerProceed.onclick = () => {
       const id = Number(territoryPickerSite.value);
       territoryPicker.close();
-      openTerritory(state, id, kind);
+      openTerritory(state, id, 'commands');
     };
     territoryPicker.showModal();
     territoryPickerSite.focus();
@@ -671,10 +663,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     });
     showAction(quickBtn, quick && actions.territory.has(quick.spaceId), () => openTerritory(currentState, quick.spaceId, 'commands'));
     showAction(declineQuickBtn, quick, () => { if (session.declineQuickAction(quick)) focusTurn(); });
-    for (const [kind, button] of Object.entries(territoryButtons)) {
-      const sites = quick ? [] : eligibleSites(kind);
-      showAction(button, sites.length > 0, () => chooseTerritory(kind, sites));
-    }
+    showAction(territoryBtn, !quick && actions.territory.size > 0, chooseTerritory, postMove && !quick);
     turnControls.hidden = !turnControls.querySelector('button:not([hidden])');
   }
   const viewButtons = [...document.querySelectorAll('[data-inspect-hand]')];

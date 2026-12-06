@@ -12,6 +12,7 @@ const pass = '#pass-spells-btn';
 const end = '#end-btn';
 const summon = '#turn-summon';
 const spell = '#spells-btn';
+const territory = '#turn-controls #turn-commands';
 let failed = 0;
 const space = id => `#board [data-space-id="${id}"]`;
 const tokenPosition = (page, actor = 'player') => page.locator(`#board .token[data-participant="${actor}"]`)
@@ -246,14 +247,17 @@ try {
     });
     await page.locator('#pass-spells-btn').click();
     await roll(page);
-    await page.locator('#turn-upgrade').click();
+    await page.locator(territory).click();
     await page.locator('#territory-dialog[open]').waitFor();
+    assert.equal(await page.locator('#command-kind').inputValue(), 'improve');
     await choice(page, '#command-target', 'Level 3');
     assert.equal(await page.locator(`${notice}[data-actor="player"]`).isVisible(), false);
     await page.locator('#command-confirm').click();
     await waitText(page, notice, '1 → 3');
     await page.locator(`${space(1)}[data-upgraded-by="player"]`).waitFor();
     await postActions(page, { canSummon: false, canCast: true, canPass: true });
+    assert.equal(await page.locator(territory).isVisible(), true);
+    assert.equal(await page.locator(territory).isEnabled(), false);
     await cast(page, 'Raise Land', { target: 'Space 2' });
     await page.locator('#end-btn').waitFor();
     await waitText(page, notice, '1 → 2');
@@ -364,7 +368,7 @@ try {
     await roll(page);
     await cast(page, 'Roll 1', { target: 'Player' });
     await postActions(page, { canSummon: false, canCast: false, canPass: true });
-    await page.locator('#turn-upgrade').click();
+    await page.locator(territory).click();
     await choice(page, '#command-target', 'Level 2');
     await page.locator('#command-confirm').click();
     await waitText(page, notice, '1 → 2');
@@ -455,8 +459,9 @@ try {
     });
     await page.locator('#pass-spells-btn').click();
     await roll(page);
-    await page.locator('#turn-ability').click();
+    await page.locator(territory).click();
     await page.locator('#territory-dialog[open]').waitFor();
+    await page.locator('#command-kind').selectOption('activate');
     assert.equal(await page.locator('#command-kind').inputValue(), 'activate');
     await page.locator('#command-confirm').click();
     await waitText(page, notice, '1 → 3');
@@ -672,21 +677,124 @@ try {
     });
     await page.locator(pass).click();
     await roll(page);
-    assert.equal(await page.locator('#turn-controls').getByRole('button', { name: 'Move Creature', exact: true }).count(), 0);
-    assert.equal(await page.locator('#turn-upgrade').isVisible(), false);
-    assert.equal(await page.locator('#turn-ability').isVisible(), false);
+    const controls = page.locator('#turn-controls');
+    const central = controls.getByRole('button', { name: 'Territory', exact: true });
+    assert.equal(await central.count(), 1);
+    assert.equal(await central.isEnabled(), true);
+    assert.equal(await controls.getByRole('button', { name: /^(Upgrade Territory|Territory Ability|Move Creature)$/, includeHidden: true }).count(), 0);
+    assert.equal(await controls.locator('#turn-upgrade, #turn-ability, #turn-move').count(), 0);
     await page.locator(space(2)).click();
     assert.equal(await page.locator('#inspector [data-territory-action="move"]').count(), 0);
     await page.locator(space(1)).click();
-    await page.locator('#inspector [data-territory-action="move"]').waitFor();
-    await page.locator('#turn-controls').getByRole('button', { name: 'Territory', exact: true }).press('Enter');
-    await page.locator('#territory-dialog[open]').waitFor();
+    const dialog = page.locator('#territory-dialog[open]');
+    await page.locator('#inspector [data-territory-action="move"]').click();
+    await dialog.waitFor();
+    assert.equal(await page.locator('#command-kind').inputValue(), 'move');
+    assert.equal(await page.locator('#command-confirm').isEnabled(), true);
+    await page.locator('#command-cancel').click();
+    await central.press('Enter');
+    await dialog.waitFor();
     assert.equal(await page.locator('#command-kind').inputValue(), 'move');
     await page.locator('#command-confirm').click();
     await page.locator(`${space(2)}.owned`).waitFor();
     assert.equal(await tokenPosition(page), 1);
     assert.equal(await page.locator(`${space(1)}.owned`).count(), 0);
     await page.getByRole('button', { name: 'End Turn', exact: true }).waitFor();
+  });
+
+  await scenario('Territory opens an activated ability when it is the only legal territory command', {}, async page => {
+    await seedState(page, (state, copy, statuses) => {
+      state.participants.player.crystals = 30;
+      state.participants.player.hand = [];
+      state.participants.player.statuses = statuses;
+      Object.assign(state.territories[1], { owner: 'player', level: 5,
+        creature: { instance: copy('card_98', 'storyteller'), attack: 20, health: 30, maxHealth: 30 } });
+      Object.assign(state.territories[2], { owner: 'player',
+        creature: { instance: copy('card_18', 'rat'), attack: 20, health: 10, maxHealth: 10 } });
+    }, activeStatuses('player', [['war-chant', 'card_336']]));
+    await page.locator(pass).click();
+    await roll(page);
+    await page.locator(space(1)).click();
+    assert.deepEqual(await page.locator('#inspector [data-territory-action]').evaluateAll(actions =>
+      actions.map(action => action.dataset.territoryAction)), ['commands', 'activate']);
+    await page.locator(territory).click();
+    await page.locator('#territory-dialog[open]').waitFor();
+    assert.equal(await page.locator('#command-kind').inputValue(), 'activate');
+    await page.getByRole('button', { name: 'Activate · 30 C', exact: true }).click();
+    await readParticipantStatuses(page, 'Player', 0);
+    await postActions(page, { canSummon: false, canCast: false, canPass: false });
+    assert.equal(await page.locator(territory).isEnabled(), false);
+  });
+
+  await scenario('Territory selects between eligible sites and exchanges a creature on mobile', {
+    viewport: { width: 320, height: 568 },
+  }, async page => {
+    await seedState(page, (state, copy, statuses) => {
+      state.participants.player.crystals = 500;
+      state.participants.player.hand = [copy('card_18', 'incoming')];
+      state.participants.player.statuses = statuses;
+      for (const id of [1, 3]) Object.assign(state.territories[id], { owner: 'player',
+        creature: { instance: copy('card_16', id), attack: 40, health: 40, maxHealth: 40 } });
+    }, activeStatuses('player', [['far-command', 'card_439']]));
+    await page.locator(pass).click();
+    await roll(page);
+    await page.locator(space(0)).click();
+    await page.locator(territory).click();
+    const picker = page.locator('#turn-action-picker[open]');
+    await picker.waitFor();
+    assert.deepEqual(await picker.locator('#turn-action-site option').evaluateAll(options => options.map(option => option.value)), ['1', '3']);
+    await picker.locator('#turn-action-site').selectOption('3');
+    await picker.getByRole('button', { name: 'Continue', exact: true }).click();
+    assert.match(await page.locator('#territory-dialog[open] h2').textContent(), /^Space 3 /);
+    await page.locator('#command-kind').selectOption('exchange');
+    await choice(page, '#command-target', 'Rat');
+    await page.locator('#command-confirm').click();
+    await waitText(page, `${space(3)} .cell-creature`, 'Rat');
+    assert.equal(await page.locator(`${space(1)} .cell-creature`).textContent(), 'Mercenary');
+    await postActions(page, { canSummon: false, canCast: false, canPass: false });
+  });
+
+  await scenario('Territory opens the selected eligible site directly and changes terrain', {}, async page => {
+    await seedState(page, (state, copy, statuses) => {
+      state.participants.player.crystals = 500;
+      state.participants.player.hand = [];
+      state.participants.player.statuses = statuses;
+      for (const id of [1, 3]) Object.assign(state.territories[id], { owner: 'player', element: 'Fire',
+        creature: { instance: copy('card_18', id), attack: 20, health: 10, maxHealth: 10 } });
+    }, activeStatuses('player', [['far-command', 'card_439']]));
+    await page.locator(pass).click();
+    await roll(page);
+    await page.locator(space(3)).click();
+    await page.locator(territory).click();
+    assert.equal(await page.locator('#turn-action-picker').isVisible(), false);
+    assert.match(await page.locator('#territory-dialog[open] h2').textContent(), /^Space 3 · Fire /);
+    await page.locator('#command-kind').selectOption('terrain');
+    await choice(page, '#command-target', 'Water');
+    await page.locator('#command-confirm').click();
+    await postActions(page, { canSummon: false, canCast: false, canPass: false });
+    assert.match(await page.locator(space(3)).getAttribute('aria-label'), /^Space 3, Water, Player/);
+  });
+
+  await scenario('Quick action retains its dedicated command and decline controls', {}, async page => {
+    await seedState(page, (state, copy) => {
+      state.participants.player.crystals = 500;
+      state.participants.player.hand = [copy('card_62', 'raider'), copy('card_18', 'rat')];
+    });
+    await page.locator(pass).click();
+    await roll(page);
+    await page.locator(summon).click();
+    await choice(page, '#summon-card', 'Raider');
+    await page.locator('#summon-cost-confirm').click();
+    const quick = page.locator('#quick-command-btn');
+    await quick.waitFor();
+    assert.equal(await page.locator(territory).isVisible(), false);
+    assert.equal(await page.locator('#decline-quick-btn').isEnabled(), true);
+    await quick.click();
+    assert.match(await page.locator('#territory-dialog[open] h2').textContent(), /^Quick action · Space 1 /);
+    assert.equal(await page.locator('#command-kind option[value="exchange"]').isEnabled(), false);
+    await page.locator('#command-cancel').click();
+    await page.locator('#decline-quick-btn').click();
+    await postActions(page, { canSummon: false, canCast: false, canPass: false });
   });
 
   for (const viewport of [{ width: 320, height: 568 }, { width: 852, height: 393 }]) {

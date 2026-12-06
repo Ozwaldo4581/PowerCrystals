@@ -1,6 +1,6 @@
 import { createCheckReport } from './check-report.js';
 import { loadFixedDecks } from './fixed-decks.js';
-import { createAudioManager } from './audio.js';
+import { createAudioManager, unlockOnFirstGesture } from './audio.js';
 import { createAudioSettingsView } from './audio-settings-view.js';
 import { BGM, SFX } from './audio-registry.js';
 import { classifyControl, installUiSounds } from './ui-sounds.js';
@@ -27,7 +27,7 @@ function fakeFactory({ reject = false, throwOn = null } = {}) {
     if (src === throwOn) throw new Error('boom');
     const listeners = {};
     const el = {
-      src, volume: 1, loop: false, paused: true, preload: '', plays: 0,
+      src, volume: 1, loop: false, paused: true, preload: '', plays: 0, currentTime: 0,
       addEventListener: (e, f) => ((listeners[e] ??= []).push(f)),
       emit: e => (listeners[e] ?? []).forEach(f => f()),
       play() { this.plays++; if (reject) return Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })); this.paused = false; return Promise.resolve(); },
@@ -173,7 +173,11 @@ async function run({ decksById }) {
   check('Restore Defaults applies, renders and persists', () => {
     equal(manager.getSettings(), { ...DEFAULT_AUDIO_SETTINGS }, 'manager');
     equal([slider.value, mute.checked], [String(DEFAULT_AUDIO_SETTINGS.music * 100), false], 'controls');
+    equal([slider.value, dialog.querySelector('#audio-music-value').textContent,
+      dialog.querySelector('#audio-sfx').value, dialog.querySelector('#audio-sfx-value').textContent],
+      ['60', '60%', '100', '100%'], 'new category values and labels');
     equal(saves.at(-1), { ...DEFAULT_AUDIO_SETTINGS }, 'saved');
+    equal(changedFields.at(-1), ['test-profile', ['master', 'music', 'sfx', 'muted']], 'all settings are saved');
   });
   const failing = createAudioSettingsView({ dialog, manager, persist: async () => { throw new Error('disk'); } });
   await failing.flush();
@@ -422,7 +426,95 @@ async function run({ decksById }) {
   });
   packViews.close();
 
+  check('A fresh profile has the new mix, saved category values still load', () => {
+    const storage = memory();
+    const base = createProfile(decksById);
+    equal(base.audioSettings, { master: 0.8, music: 0.6, sfx: 1, muted: false }, 'fresh profile');
+    const saved = setAudioSettings(base, { master: 0.8, music: 0.6, sfx: 0.8, muted: false });
+    saveProfile(saved, storage, KEY);
+    equal(loadProfile(storage, KEY).profile, saved, 'saved previous defaults preserved');
+  });
+
+  check('The bundled music starts at zero, loops and shares playback across match and rematch', () => {
+    const factory = fakeFactory();
+    const manager = createAudioManager({ createElement: factory.create });
+    const target = new EventTarget();
+    unlockOnFirstGesture(manager, target);
+    manager.playMusic('bgm.title');
+    equal(factory.made.length, 0, 'gesture still needed');
+    target.dispatchEvent(new Event('pointerdown'));
+    const [track] = factory.made;
+    equal([track.currentTime, track.loop, track.plays], [0, true, 1], 'start and native loop');
+    equal(Math.round(track.volume * 1000), 192, 'default track gain');
+    track.currentTime = 12;
+    manager.playMusic('bgm.match');
+    manager.playMusic('bgm.match');
+    manager.playMusic('bgm.title');
+    equal([factory.made.length, track.currentTime, track.plays], [1, 12, 1], 'one uninterrupted stream');
+    equal(Math.round(track.volume * 1000), 192, 'title and match use the same gain');
+  });
+
+  check('An active file-backed cue follows master, category and mute', () => {
+    const factory = fakeFactory();
+    const manager = createAudioManager({ bgm: {},
+      sfx: { 'sfx.file': { src: 'recorded.mp3', gain: 0.5, synth: {} } },
+      createElement: factory.create });
+    manager.unlock();
+    assert(manager.playSfx('sfx.file'), 'the file takes precedence over the synth');
+    const [cue] = factory.made;
+    equal(cue.volume, 0.4, 'default master, category and cue gain');
+    manager.applySettings({ master: 0.5, music: 1, sfx: 0.5, muted: false });
+    equal(cue.volume, 0.125, 'master and SFX update, music is independent');
+    manager.applySettings({ ...manager.getSettings(), muted: true });
+    equal(cue.volume, 0, 'mute silences the active cue');
+    manager.applySettings({ ...manager.getSettings(), muted: false });
+    equal(cue.volume, 0.125, 'unmute restores the same voice at the saved level');
+  });
+
+  const synthPeaks = await renderSynthVolumeChanges();
+  check('An active synthesized cue follows master, category and mute', () => {
+    assert(synthPeaks.started, 'both synth voices started');
+    equal(synthPeaks.relative, [1, 0.25, 0, 0.5], 'rendered gain across settings changes');
+  });
+
   finish('Live: open Audio from the title and Match Menu, adjust, refresh, and confirm persistence.');
+}
+
+async function renderSynthVolumeChanges() {
+  const sampleRate = 48000;
+  const full = { master: 1, music: 1, sfx: 1, muted: false };
+  const sfx = { 'sfx.synth': { gain: 0.5, synth: { notes: [{ f: 440, t: 0, d: 0.55 }] } } };
+  const changes = [
+    [0.1, { ...full, master: 0.5, sfx: 0.5 }],
+    [0.2, { ...full, master: 0.5, sfx: 0.5, muted: true }],
+    [0.3, { ...full, sfx: 0.5 }],
+  ];
+  async function render(updates) {
+    const context = new OfflineAudioContext(1, sampleRate / 2, sampleRate);
+    // An offline context needs its graph ready before it can render.
+    Object.defineProperty(context, 'resume', { configurable: true, value: undefined });
+    const manager = createAudioManager({ bgm: {}, sfx, createContext: () => context });
+    manager.applySettings(full);
+    manager.unlock();
+    const scheduled = updates.map(([time, settings]) => ({ settings, paused: context.suspend(time) }));
+    const started = manager.playSfx('sfx.synth');
+    delete context.resume;
+    const rendering = context.startRendering();
+    for (const { settings, paused } of scheduled) {
+      await paused;
+      manager.applySettings(settings);
+      await context.resume();
+    }
+    const samples = (await rendering).getChannelData(0);
+    const peaks = [0.03, 0.13, 0.23, 0.33].map(start => {
+      const segment = samples.subarray(start * sampleRate, (start + 0.03) * sampleRate);
+      return segment.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+    });
+    return { started, peaks };
+  }
+  const [reference, adjusted] = await Promise.all([render([]), render(changes)]);
+  const relative = adjusted.peaks.map((peak, i) => Math.round(100 * peak / reference.peaks[i]) / 100);
+  return { started: reference.started && adjusted.started, relative };
 }
 
 loadFixedDecks().then(run).catch(fail);
