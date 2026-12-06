@@ -16,16 +16,18 @@ import { createExchangeView } from './exchange-view.js';
 import { statusDefinition } from './shared-status.js';
 import { renderBoard, renderParticipantPanels, renderParticipantDetails, renderStaticStatus, renderMenuTurn, renderInspector, renderTurn, renderLog, renderMatchResult } from './ui.js';
 
-import { initializeProfile, loadProfile, saveProfile, validateProfile, rollRewardCards, grantVictoryReward, isRewardEligible } from './profile.js';
+import { isRewardEligible, setAudioSettings } from './profile.js';
+import { createProfileStore, getUnopenedPacks } from './profile-store.js';
 import { createRewardView } from './reward-view.js';
+import { createPackViews } from './pack-view.js';
 import { createCollectionView } from './collection-view.js';
 import { createDeckEditor } from './deck-editor.js';
 import { createDeckSelectView } from './deck-select-view.js';
 import { resolveSelectedDeck } from './match-deck.js';
-import { setAudioSettings } from './profile.js';
 import { createAudioManager, unlockOnFirstGesture } from './audio.js';
 import { createGameplayAudio } from './gameplay-audio.js';
 import { createAudioSettingsView } from './audio-settings-view.js';
+import { createProfileResetView } from './profile-reset-view.js';
 import { installUiSounds } from './ui-sounds.js';
 
 // Keep native context menus for form controls while suppressing browser gestures on the game surface.
@@ -36,36 +38,31 @@ document.addEventListener('contextmenu', event => {
 }, { capture: true });
 document.addEventListener('dragstart', event => event.preventDefault(), { capture: true });
 
-// Hidden local profile: created once and never overwritten. Matches read only a frozen copy of the selected deck's recipe.
-let playerProfile = null;
-let profilePersisted = false;
+let profileStore;
 const profileReady = loadPlayableCatalog()
-  .then(({ decksById }) => {
-    const result = initializeProfile(decksById);
-    playerProfile = result.profile;
-    profilePersisted = result.persisted;
+  .then(async catalog => {
+    const { decksById, deckCardsById } = catalog;
+    profileStore = createProfileStore({ decksById, deckCardsById });
+    const result = await profileStore.initialize();
     if (!result.persisted) console.warn(`Player profile not saved (${result.status}).`, result.error ?? '');
+    return catalog;
   })
   .catch(error => console.warn('Player profile could not be initialized.', error));
 
-// Card Collection reads the saved profile each time it opens; the unsaved fallback
-// is used only when stored data is missing, unreadable or unavailable.
-const collectionDialog = document.getElementById('collection-dialog');
+async function readProfileState() {
+  await profileReady;
+  return profileStore ? profileStore.readLatest() : { profile: null, persisted: false };
+}
+
 const profileAccess = {
   async getProfile() {
-    await profileReady;
-    const saved = loadProfile();
-    if (saved.status === 'loaded') return saved.profile;
-    if (playerProfile) return playerProfile;
-    throw new Error('No player profile');
+    const { profile } = await readProfileState();
+    if (!profile) throw new Error('No player profile is available.');
+    return profile;
   },
-  // Deck editor saves. Stored data that became unreadable is never overwritten;
-  // without usable storage, edits live only in the in-memory fallback profile.
-  async persistProfile(profile) {
+  async updateProfile(expectedProfile, update) {
     await profileReady;
-    if (!profilePersisted) return (playerProfile = validateProfile(profile));
-    if (loadProfile().status !== 'loaded') throw new Error('the saved profile is unreadable, so it was left unchanged');
-    return (playerProfile = saveProfile(profile));
+    return profileStore.update(expectedProfile, update);
   },
 };
 // One deck editor shared by Card Collection and Select Deck.
@@ -76,30 +73,62 @@ async function getEditor() {
   return sharedEditor;
 }
 const loadDeckCards = async () => (await loadPlayableCatalog()).deckCardsById;
-const collectionView = createCollectionView(collectionDialog, {
+const collectionView = createCollectionView(document.getElementById('collection-dialog'), {
   ...profileAccess, getEditor, loadCards: loadDeckCards,
+  destructionQuote: (...args) => profileStore.destructionQuote(...args),
+  destroyCards: (...args) => profileStore.destroyCards(...args),
+  onChange: profileChanged,
 });
 const deckSelectView = createDeckSelectView({ ...profileAccess, getEditor, loadDeckCards,
-  onChange: () => { audio.playSfx('deck_select'); profileChanged(); } });
-const currentDeckName = document.getElementById('current-deck-name');
-async function renderCurrentDeck() {
-  try {
-    const profile = await profileAccess.getProfile();
-    currentDeckName.textContent = profile.decks[profile.selectedDeckId].name;
-  } catch { currentDeckName.textContent = 'Unavailable'; }
+  onChange: () => { audio.playSfx('deck_select'); profileChanged(); }, onManaged: profileChanged });
+let packViews;
+async function getPackViews() {
+  const catalog = await profileReady;
+  if (!catalog) throw new Error('The card catalogue is unavailable.');
+  packViews ??= createPackViews(catalog.cardsById, {
+    getProfile: profileAccess.getProfile,
+    purchasePack: (...args) => profileStore.purchase(...args),
+    openPack: (...args) => profileStore.openPack(...args),
+    onChange: profileChanged,
+    sfx: id => audio.playSfx(id),
+  });
+  return packViews;
 }
-function profileChanged() {
-  renderCurrentDeck();
+const currentDeckName = document.getElementById('current-deck-name');
+const shardCount = document.querySelector('[data-crystal-shards]');
+const unopenedPackCount = document.querySelector('[data-unopened-packs]');
+const profileStorageStatus = document.getElementById('profile-storage-status');
+async function renderProfileSummary() {
+  const catalog = await profileReady;
+  const { profile, persisted } = await readProfileState();
+  const selected = profile && catalog && resolveSelectedDeck(profile, catalog.deckCardsById);
+  currentDeckName.textContent = selected?.ok ? selected.deck.name : profile ? 'Choose a legal deck' : 'Unavailable';
+  shardCount.textContent = persisted ? profile.crystalShards : '—';
+  unopenedPackCount.textContent = persisted ? getUnopenedPacks(profile).length : '—';
+  profileStorageStatus.textContent = 'Saved profile is unavailable. Progress cannot be saved.';
+  profileStorageStatus.hidden = Boolean(persisted);
   // Clear a "can't start" explanation once the selected deck is playable again.
-  if (playableCatalog && !deckProblemActions.hidden && resolveSelectedDeck(readProfileNow(), playableCatalog.deckCardsById).ok) {
+  if (selected?.ok && !deckProblemActions.hidden) {
     hideDeckProblem();
     startMessage.hidden = true;
   }
+}
+function profileChanged() {
+  renderProfileSummary();
   collectionView.refresh();
   deckSelectView.refresh();
+  sharedEditor?.refresh();
+  packViews?.refresh();
 }
-renderCurrentDeck();
+renderProfileSummary();
 document.getElementById('select-deck-btn').addEventListener('click', () => deckSelectView.open());
+document.getElementById('manage-decks-btn').addEventListener('click', () => deckSelectView.open({ manage: true }));
+for (const [id, method] of [['pack-store-btn', 'openStore'], ['open-packs-btn', 'openPacks']]) {
+  document.getElementById(id).addEventListener('click', async () => {
+    try { await (await getPackViews())[method](); }
+    catch (error) { startMessage.textContent = error.message; startMessage.hidden = false; }
+  });
+}
 for (const button of document.querySelectorAll('[data-card-collection]')) {
   button.addEventListener('click', () => collectionView.open());
 }
@@ -107,6 +136,7 @@ function closeProfileDialogs() {
   sharedEditor?.close();
   deckSelectView.close();
   collectionView.close();
+  packViews?.close();
 }
 
 const titleScreen = document.getElementById('title-screen');
@@ -238,8 +268,17 @@ document.getElementById('concede-cancel').onclick = () => resolveConcession(fals
 document.getElementById('concede-confirm').onclick = () => resolveConcession(true);
 concedeDialog.addEventListener('cancel', event => { event.preventDefault(); resolveConcession(false); });
 resultDialog.addEventListener('cancel', event => event.preventDefault());
-// Rematch re-reads the selected deck so it always gets a fresh match copy.
-document.getElementById('result-restart').onclick = () => { if (resultDialog.open) startMatch(); };
+const rematchBtn = document.getElementById('result-restart');
+rematchBtn.onclick = async () => {
+  if (!resultDialog.open || rematchBtn.disabled) return;
+  rematchBtn.disabled = true;
+  try {
+    const { profile } = await readProfileState();
+    if (resultDialog.open) startMatch(profile);
+  } finally {
+    rematchBtn.disabled = false;
+  }
+};
 document.getElementById('result-title-btn').onclick = () => {
   if (!resultDialog.open) return;
   session.stop();
@@ -257,22 +296,27 @@ audio.preload();
 unlockOnFirstGesture(audio);
 audio.playMusic('bgm.title');
 const uiSounds = installUiSounds(audio);
-// Attempt music on load (after saved volume/mute apply); if the browser blocks it, the first gesture starts it.
-profileReady.then(() => audio.applySettings(readProfileNow()?.audioSettings)).finally(() => audio.tryAutoplay());
 let audioSaveChain = Promise.resolve();
+let audioSettingsProfileId;
 // Serialized so rapid changes never interleave read-modify-write cycles. Shared by
 // Audio Settings and the Match Menu Sound modal (one audio manager, one profile field).
-const persistAudioSettings = settings => (audioSaveChain = audioSaveChain.catch(() => {}).then(async () => {
+const persistAudioSettings = (settings, profileId) => (audioSaveChain = audioSaveChain.catch(() => {}).then(async () => {
   const latest = await profileAccess.getProfile();
-  await profileAccess.persistProfile(setAudioSettings(latest, settings));
+  if (latest.profileId !== profileId) throw new Error('The profile changed. Reopen Audio Settings to try again.');
+  await profileAccess.updateProfile(latest, profile => setAudioSettings(profile, settings));
 }));
 const audioSettingsView = createAudioSettingsView({
   dialog: document.getElementById('audio-dialog'),
   manager: audio,
   persist: persistAudioSettings,
+  getSaveContext: () => audioSettingsProfileId,
 });
 for (const opener of document.querySelectorAll('[data-audio-settings]')) {
-  opener.addEventListener('click', () => audioSettingsView.open());
+  opener.addEventListener('click', async () => {
+    const { profile } = await readProfileState();
+    audioSettingsProfileId = profile?.profileId;
+    audioSettingsView.open();
+  });
 }
 
 for (const opener of document.querySelectorAll('[data-reference-dialog]')) {
@@ -283,17 +327,52 @@ const titleFastRival = document.getElementById('title-fast-rival');
 fastRivalInput.addEventListener('change', () => { titleFastRival.checked = fastRivalInput.checked; });
 titleFastRival.addEventListener('change', () => { fastRivalInput.checked = titleFastRival.checked; });
 
+let settingsProfileId;
+function applyProfileSettings(profile) {
+  audio.applySettings(profile?.audioSettings);
+  if (settingsProfileId && settingsProfileId !== profile?.profileId) {
+    titleFastRival.checked = fastRivalInput.checked = false;
+    closeProfileDialogs();
+    if (audioSettingsView.dialog.open) audioSettingsView.dialog.close();
+  }
+  settingsProfileId = profile?.profileId;
+  if (audioSettingsView.dialog.open) audioSettingsView.render();
+}
+async function refreshExternalProfile() {
+  const { profile } = await readProfileState();
+  if (!audioSettingsView.dialog.open || profile?.profileId !== settingsProfileId) applyProfileSettings(profile);
+  profileChanged();
+}
+// Restore saved volume before attempting browser autoplay.
+profileReady.then(async () => {
+  profileStore?.subscribe(refreshExternalProfile);
+  await refreshExternalProfile();
+}).finally(() => audio.tryAutoplay());
+window.addEventListener('focus', refreshExternalProfile);
+
+createProfileResetView({
+  dialog: document.getElementById('delete-profile-dialog'),
+  opener: document.getElementById('delete-profile-btn'),
+  getProfile: profileAccess.getProfile,
+  resetProfile: profile => profileStore.reset(profile),
+  onReset(profile) {
+    applyProfileSettings(profile);
+    document.getElementById('settings-dialog').close();
+    startMessage.hidden = true;
+    hideDeckProblem();
+    profileChanged();
+    playBtn.focus();
+  },
+});
+
 rollBtn.addEventListener('click', () => session?.roll());
 endBtn.addEventListener('click', () => session?.end());
 
 // ---- Selected deck → match deck ----
 let playableCatalog = null;
+let matchProfileId;
 const deckProblemActions = document.getElementById('deck-problem-actions');
 const deckProblemEdit = document.getElementById('deck-problem-edit');
-function readProfileNow() {
-  const saved = loadProfile();
-  return saved.status === 'loaded' ? saved.profile : playerProfile;
-}
 function hideDeckProblem() { deckProblemActions.hidden = true; }
 function showDeckProblem(result) {
   const name = result.deck ? `“${result.deck.name}”` : 'Your selected deck';
@@ -306,9 +385,9 @@ function showDeckProblem(result) {
   deckProblemActions.hidden = false;
   uiSounds.invalid();
 }
-/** Validate the selected deck and start a fresh match with a copy of it. Synchronous once loaded. */
-function startMatch() {
-  const result = resolveSelectedDeck(readProfileNow(), playableCatalog.deckCardsById);
+/** Validate the latest selected deck and start a fresh match with a copy of it. */
+function startMatch(profile) {
+  const result = resolveSelectedDeck(profile, playableCatalog.deckCardsById);
   if (!result.ok) {
     // Never initialize a match from an invalid deck; return to the title with an explanation.
     session?.stop();
@@ -322,32 +401,24 @@ function startMatch() {
     return false;
   }
   hideDeckProblem();
+  closeProfileDialogs();
+  for (const id of ['rules-dialog', 'settings-dialog', 'audio-dialog']) {
+    const dialog = document.getElementById(id);
+    if (dialog.open) dialog.close();
+  }
+  titleScreen.hidden = true;
+  gameScreen.hidden = false;
   audio.playMusic('bgm.match'); // same track on Rematch/Restart: keeps playing, never stacks
+  matchProfileId = profile.profileId;
   session.start({ playerDeck: result.deck });
   return true;
 }
 // ---- Victory rewards ----
-// One claim per match ID per page; the profile's matchRewards record also makes
-// the grant idempotent across refreshes and repeated result handling.
-const rewardClaims = new Map();
-function claimVictoryReward(matchId) {
-  if (!rewardClaims.has(matchId)) {
-    rewardClaims.set(matchId, (async () => {
-      const latest = readProfileNow();
-      if (!latest) throw new Error('No player profile is available.');
-      const result = grantVictoryReward(latest, matchId, rollRewardCards(playableCatalog.rewardCardIds));
-      if (result.granted) {
-        await profileAccess.persistProfile(result.profile);
-        profileChanged();
-      }
-      return { cards: result.cards, already: !result.granted };
-    })());
-    // A failed save may be retried by a later presentation of the same match.
-    rewardClaims.get(matchId).catch(() => rewardClaims.delete(matchId));
-  }
-  return rewardClaims.get(matchId);
+async function claimVictoryReward(profileId, matchResult) {
+  const receipt = await profileStore.rewardVictory(profileId, matchResult);
+  profileChanged();
+  return receipt;
 }
-const isRewardedVictory = isRewardEligible;
 
 document.getElementById('deck-problem-select').addEventListener('click', () => deckSelectView.open());
 deckProblemEdit.addEventListener('click', async () => {
@@ -362,10 +433,10 @@ playBtn.addEventListener('click', async () => {
   startMessage.hidden = true;
   hideDeckProblem();
   try {
-    await profileReady;
     playableCatalog = await loadPlayableCatalog();
-    if (!readProfileNow()) throw new Error('No player profile is available.');
+    const profile = await profileAccess.getProfile();
     if (!session) setupSession(playableCatalog);
+    startMatch(profile);
   } catch (error) {
     startMessage.textContent = `Could not start the match. Select Play Match to retry. ${error.message}`;
     startMessage.hidden = false;
@@ -374,21 +445,10 @@ playBtn.addEventListener('click', async () => {
     playBtn.disabled = false;
     playBtn.textContent = 'Play Match';
   }
-  // A reference may have opened while the fixed decks were loading.
-  closeProfileDialogs();
-  for (const id of ['rules-dialog', 'settings-dialog', 'audio-dialog']) {
-    const dialog = document.getElementById(id);
-    if (dialog.open) dialog.close();
-  }
-  const check = resolveSelectedDeck(readProfileNow(), playableCatalog.deckCardsById);
-  if (!check.ok) { showDeckProblem(check); return; }
-  titleScreen.hidden = true;
-  gameScreen.hidden = false;
-  startMatch();
 });
 
 // Build the views once so restarting never stacks listeners on shared dialogs.
-function setupSession({ cardsById, decksById }) {
+function setupSession({ cardsById, deckCardsById, decksById }) {
   let commandsView, liquidationView, combatView, spellView, exchangeView, directionView;
   let matchId, lastHandPrompt = null, selectedHand = 'player';
   let presentedLogLength = 0;
@@ -396,7 +456,7 @@ function setupSession({ cardsById, decksById }) {
   let inspectedCopy = null;
   let updateHand = () => {};
   const cardViewer = createCardViewer(cardsById, { openModal: openPausedModal, closeModal: closePausedModal });
-  const rewardView = createRewardView(cardsById, { sfx: id => audio.playSfx(id) });
+  const rewardView = createRewardView();
   let presentedResultFor = null;
   const gameplayAudio = createGameplayAudio(audio);
   function renderInspection(state, publicHands) {
@@ -476,7 +536,7 @@ function setupSession({ cardsById, decksById }) {
       }
     }
   }
-  session = createSession({ decksById, cardsById, fastRival, reducedMotion, rollView, summonView, animateTokens: true, chunkRival: true,
+  session = createSession({ decksById, cardsById, deckCardsById, fastRival, reducedMotion, rollView, summonView, animateTokens: true, chunkRival: true,
     render(state, tokenPulse) {
     gameplayAudio.observeMovement(state, tokenPulse);
     // Move the token into view, but don't expose any new landing controls yet.
@@ -599,9 +659,11 @@ function setupSession({ cardsById, decksById }) {
       };
       // Result phrase once per match ID (this block never re-runs for the same result).
       audio.playSfx(result.winner === 'player' ? 'victory' : result.winner ? 'defeat' : 'draw');
-      // Reward open follows the victory phrase's main chord (~1.1 s in).
-      if (isRewardedVictory(result)) rewardView.present(claimVictoryReward(result.matchId), { soundDelayMs: 1100 }).then(showResult);
-      else showResult();
+      if (isRewardEligible(result)) {
+        const profileId = matchProfileId;
+        const claim = () => claimVictoryReward(profileId, result);
+        rewardView.present(claim(), { retry: claim }).then(showResult);
+      } else showResult();
     }
     if (!state.matchResult) presentedResultFor = null;
   } });
@@ -621,19 +683,3 @@ function setupSession({ cardsById, decksById }) {
     if (commandKind.value === 'exchange') showPlayerHand();
   });
 }
-
-function fitStage() {
-  // Title stage only (the match screen is a responsive CSS layout). Pure presentation:
-  // resizing/rotating never touches session state.
-  const stage = document.getElementById('stage');
-  const portrait = portraitQuery.matches;
-  stage.classList.toggle('portrait-stage', portrait);
-  const [w, h] = portrait ? [1080, 1920] : [1920, 1080];
-  const scale = Math.min(window.innerWidth / w, window.innerHeight / h);
-  stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
-}
-const portraitQuery = window.matchMedia('(orientation: portrait)');
-portraitQuery.addEventListener?.('change', fitStage);
-window.addEventListener('resize', fitStage);
-window.addEventListener('orientationchange', fitStage);
-fitStage();

@@ -85,8 +85,8 @@ Each table below lists the ID, its current source and gain, its trigger and the 
 | `victory` | synth, 0.55 (~1.4 s) | Player wins, once per match ID | Triumphant but restrained fanfare |
 | `defeat` | synth, 0.48 (~1.8 s) | Rival wins (incl. concession); once per match ID | Subdued descending phrase |
 | `draw` | synth, 0.45 (~1.25 s) | Match drawn; once per match ID | Gentle neutral resolution |
-| `reward_open` | synth, 0.45 | Reward pack presentation, 1.1 s after `victory` | Crystalline build-up and release |
-| `reward_reveal` | synth, 0.5 | Nine cards shown together: ONE combined cue, ≥ 650 ms after open; silent if already claimed | Satisfying layered glass chime |
+| `reward_open` | synth, 0.45 | The Open Packs screen presents a newly committed opening | Crystalline build-up and release |
+| `reward_reveal` | synth, 0.5 | First card reveal or Reveal All for a newly opened pack | Layered glass chime |
 | `deck_save` | synth, 0.4 | Deck editor save succeeded | Soft positive confirmation |
 | `deck_select` | synth, 0.38 | Selected deck successfully changed | Delicate selection chime |
 

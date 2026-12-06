@@ -1,8 +1,12 @@
 import { createCheckReport } from './check-report.js';
 import { loadFixedDecks } from './fixed-decks.js';
+import { loadPlayableCatalog } from './playable-catalog.js';
 import { createSession } from './session.js';
 import { PROFILE_KEY, PROFILE_VERSION, STARTER_DECK_ID, initializeProfile, loadProfile, saveProfile,
   saveDeck, selectDeck, recordMatchReward, hasMatchReward } from './profile.js';
+import { createIndexedProfileStorage } from './profile-indexed-db.js';
+import { createProfileResetView } from './profile-reset-view.js';
+import { createProfileStore, getUnopenedPacks } from './profile-store.js';
 
 const { check, assert, equal, finish, fail } = createCheckReport();
 const KEY = 'test-profile';
@@ -14,8 +18,22 @@ function memory(seed = {}) {
 }
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(predicate, label) {
-  for (let i = 0; i < 150; i++) { if (predicate()) return; await delay(40); }
+  for (let i = 0; i < 150; i++) { if (await predicate()) return; await delay(40); }
   throw new Error(label);
+}
+
+function removeFixtureProfile(key) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('power-crystals');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const database = open.result;
+      const transaction = database.transaction('profiles', 'readwrite');
+      transaction.objectStore('profiles').delete(key);
+      transaction.oncomplete = () => { database.close(); resolve(); };
+      transaction.onabort = () => { database.close(); reject(transaction.error); };
+    };
+  });
 }
 
 async function run({ decksById, cardsById }) {
@@ -28,6 +46,7 @@ async function run({ decksById, cardsById }) {
     equal(profile.collection, { ...recipe }, 'owned quantities equal the Player deck');
     equal(profile.decks[STARTER_DECK_ID], { id: STARTER_DECK_ID, name: 'Starter Deck', cards: { ...recipe } }, 'Starter Deck recipe');
     equal([Object.values(profile.collection).reduce((a, b) => a + b, 0), profile.matchRewards], [50, {}], '50 owned copies, no rewards');
+    equal([profile.crystalShards, getUnopenedPacks(profile).length], [200, 2], 'starting economy');
     assert(Object.keys(profile.collection).every(id => cardsById[id]), 'stable catalog card IDs');
     equal(JSON.parse(store.raw(KEY)), profile, 'written to storage');
   });
@@ -51,6 +70,24 @@ async function run({ decksById, cardsById }) {
       equal([result.status, result.persisted, store.raw(KEY), store.writes], ['invalid', false, text, 0], 'untouched');
       equal(result.profile.selectedDeckId, STARTER_DECK_ID, 'game still gets an unsaved starter profile');
     }
+  });
+
+  check('Version 1 migration preserves existing progress and initializes zero Crystal Shards and packs', () => {
+    const original = initializeProfile(decksById, memory(), KEY).profile;
+    const { profileId, revision, crystalShards, packs, economyTransactions, ...data } = original;
+    const legacy = { ...data, version: 1, collection: { ...data.collection, card_16: 11 },
+      audioSettings: { master: 0.25, music: 0.3, sfx: 0.61, muted: true },
+      matchRewards: { old: { matchId: 'old', completedAt: '2025-01-01T00:00:00.000Z',
+        reward: { type: 'victory', cards: Array(9).fill('card_16') } } } };
+    const store = memory({ [KEY]: JSON.stringify(legacy) });
+    const result = initializeProfile(decksById, store, KEY);
+    equal([result.status, result.persisted, result.profile.crystalShards, getUnopenedPacks(result.profile).length],
+      ['migrated', true, 0, 0], 'migration grants no currency or packs');
+    for (const key of ['createdAt', 'collection', 'decks', 'selectedDeckId', 'audioSettings', 'matchRewards']) {
+      equal(result.profile[key], legacy[key], `${key} preserved`);
+    }
+    equal(initializeProfile(decksById, store, KEY).status, 'loaded', 'subsequent startup uses migrated profile');
+    equal(store.writes, 1, 'one durable migration write');
   });
 
   check('Saving and loading round-trips multiple uniquely identified decks and selection', () => {
@@ -102,19 +139,91 @@ async function run({ decksById, cardsById }) {
     equal([store.raw(KEY), profile.collection], [saved, { ...recipe }], 'collection untouched by match state');
   });
 
-  // Real browser-local storage and real page reloads of the shipped game.
-  const before = localStorage.getItem(PROFILE_KEY);
+  const markup = await fetch('./index.html').then(response => response.text());
+  const template = new DOMParser().parseFromString(markup, 'text/html');
+  const resetDialog = document.importNode(template.getElementById('delete-profile-dialog'), true);
+  const resetButton = document.importNode(template.getElementById('delete-profile-btn'), true);
+  document.body.append(resetButton, resetDialog);
+  const resetStorage = memory({ unrelated: 'leave intact' });
+  const resetStore = createProfileStore({ decksById, deckCardsById: cardsById, storage: resetStorage, key: KEY });
+  const { profile: initial } = await resetStore.initialize();
+  const progressed = await resetStore.purchase(initial, 'profile-checks-purchase');
+  const withDeck = await resetStore.update(progressed.profile, current =>
+    saveDeck(current, { id: 'saved-custom', name: 'Saved Deck', cards: { card_16: 1 } }));
+  let replacement;
+  createProfileResetView({ dialog: resetDialog, opener: resetButton, getProfile: () => resetStore.read(),
+    resetProfile: expected => resetStore.reset(expected), onReset: fresh => { replacement = fresh; } });
+  const beforeReset = resetStorage.raw(KEY);
+  const showReset = async () => {
+    resetButton.click();
+    await until(() => resetDialog.open, 'profile confirmation did not open');
+  };
+  try {
+    await showReset();
+    check('Cancelling the first Delete Profile confirmation preserves the entire profile', () => {
+      assert(resetDialog.querySelector('[data-delete-profile-final]').hidden, 'final action unavailable before first confirmation');
+      resetDialog.querySelector('[data-delete-profile-first] [data-delete-profile-cancel]').click();
+      equal(resetStorage.raw(KEY), beforeReset, 'persistent bytes unchanged');
+    });
+    await showReset();
+    resetDialog.querySelector('[data-delete-profile-next]').click();
+    check('Cancelling the final Delete Profile confirmation preserves the entire profile', () => {
+      assert(!resetDialog.querySelector('[data-delete-profile-final]').hidden, 'separate final action visible');
+      resetDialog.querySelector('[data-delete-profile-final] [data-delete-profile-cancel]').click();
+      equal(resetStorage.raw(KEY), beforeReset, 'persistent bytes unchanged');
+    });
+    await showReset();
+    resetDialog.querySelector('[data-delete-profile-next]').click();
+    resetDialog.querySelector('[data-delete-profile-confirm]').click();
+    await until(() => replacement, 'confirmed deletion did not commit');
+    check('Two explicit confirmations replace the profile and preserve unrelated browser storage', () => {
+      assert(replacement.profileId !== withDeck.profileId, 'replacement identity');
+      equal(Object.keys(replacement.decks), [STARTER_DECK_ID], 'original starter deck only');
+      equal(replacement.collection, { ...recipe }, 'original starter quantities');
+      equal([replacement.crystalShards, getUnopenedPacks(replacement).length], [200, 2], 'fresh economy');
+      equal(resetStorage.raw('unrelated'), 'leave intact', 'unrelated key preserved');
+    });
+  } finally {
+    resetButton.remove();
+    resetDialog.remove();
+  }
+
+  const concurrencyKey = `phase35-browser-test-${crypto.randomUUID()}`;
+  const { deckCardsById } = await loadPlayableCatalog();
+  const clients = [0, 0.999999].map(random => createProfileStore({
+    decksById, deckCardsById, key: concurrencyKey, rng: () => random,
+  }));
+  try {
+    const started = await Promise.all(clients.map(client => client.initialize()));
+    const packId = getUnopenedPacks(started[0].profile)[0].id;
+    const opened = await Promise.all(clients.map((client, index) => client.openPack(started[index].profile, packId)));
+    const durable = await createIndexedProfileStorage(indexedDB, concurrencyKey).read();
+    check('Two native IndexedDB clients initialize once and serialize opening the same pack', () => {
+      equal(started.map(result => result.status).sort(), ['created', 'loaded'], 'one starting grant');
+      equal(started[0].profile, started[1].profile, 'same starting receipt');
+      equal(opened.map(result => result.already).sort(), [false, true], 'one opening commits');
+      equal(opened[0].opening, opened[1].opening, 'same cards even though clients would draw differently');
+      equal([getUnopenedPacks(durable).length, Object.values(durable.collection).reduce((sum, copies) => sum + copies, 0)],
+        [1, 59], 'one pack consumed and nine cards granted');
+    });
+  } finally {
+    await removeFixtureProfile(concurrencyKey);
+  }
+
+  // The shipped game and real browser storage, including reload.
+  const storage = createIndexedProfileStorage(indexedDB, PROFILE_KEY);
+  const before = await storage.read();
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:absolute;left:-10000px;width:1280px;height:720px';
   document.body.append(frame);
   const load = () => new Promise(resolve => { frame.addEventListener('load', resolve, { once: true }); frame.src = `./index.html?refresh=${Math.random()}`; });
   try {
     await load();
-    await until(() => localStorage.getItem(PROFILE_KEY) !== null, 'game startup did not create or keep a profile');
-    const first = localStorage.getItem(PROFILE_KEY);
+    await until(() => storage.read(), 'game startup did not create or keep a profile');
+    const first = await storage.read();
     check('Game startup creates the profile only when absent', () => {
-      if (before !== null) equal(first, before, 'existing profile unchanged');
-      else equal(loadProfile(localStorage).profile.collection, { ...recipe }, 'new profile matches starter recipe');
+      if (before) equal(first, before, 'existing profile unchanged');
+      else equal(first.collection, { ...recipe }, 'new profile matches starter recipe');
     });
     await load();
     const doc = frame.contentDocument;
@@ -122,8 +231,9 @@ async function run({ decksById, cardsById }) {
     doc.querySelector('#play-btn').click();
     await until(() => doc.querySelector('.space'), 'match did not start');
     await delay(300);
+    const afterMatchStart = await storage.read();
     check('Browser refresh, match start and rematch leave the saved profile untouched', () => {
-      equal(localStorage.getItem(PROFILE_KEY), first, 'byte-identical after reload and restart');
+      equal(afterMatchStart, first, 'identical persistent data after reload and restart');
     });
   } catch (error) {
     check('Real browser refresh fixture', () => { throw error; });

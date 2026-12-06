@@ -31,7 +31,7 @@ The direct board, economy and hand registries quote effects from current state a
 
 `Power_Crystals_Fixed_Decks.json` and `fixed-decks.js` preserve the foundation definitions and both fixed recipes. `playable-catalog.js` loads the verified expansion definitions and supplies the runtime definition map, starting-deck map, reward pool, and separate Rival-only and named generated availability. `match-deck.js` resolves the saved Player recipe. Preserve stable IDs, including generated IDs such as `card_23_1`, and the existing deck recipe IDs.
 
-`index.html` and `main.js` provide the shell and bootstrap. `ui.js`, the view modules, and CSS handle presentation. The title stage scales to fit and `match-layout.css` reflows the match between landscape and portrait. Test changes to dialogs and animations during relevant pending decisions as well as at rest. Keep audio registrations in `audio-registry.js` and preserve the first-gesture playback behavior.
+`index.html` and `main.js` provide the shell and bootstrap. `ui.js`, the view modules, and CSS handle presentation. The title menu and match layout reflow between landscape and portrait. Test changes to dialogs and animations during relevant pending decisions as well as at rest. Keep audio registrations in `audio-registry.js` and preserve the first-gesture playback behavior.
 
 To exercise the core loop, choose **Play Match**, resolve any required discard, cast or pass, then roll. A landing on space 12 offers an Exchange trade or pass. Inspect spaces or public hand cards, take an available board action, and end the turn. Reach 5,000 Total Power and reach or pass Base, or finish round 100 ahead. **Concede Match** requires confirmation, and **Rematch** creates a fresh session.
 
@@ -46,7 +46,7 @@ The master catalog is design data and stays outside the game bundle. [Catalog or
 
 ## Profile
 
-`profile.js` owns the version 1 `power-crystals.profile` key in `localStorage`. Keep the collection, saved decks, deck selection, reward history, and audio settings separate from match state. Preserve existing data and stable saved deck IDs. Initialize a stored Starter Deck profile only when the key is missing. Use `migrateProfile` for any future schema upgrade and preserve unreadable or newer stored data.
+`profile.js` defines version 2 of `power-crystals.profile`. The browser uses IndexedDB and imports earlier localStorage profiles. Route profile writes through `profile-store.js` so currency, pack inventory, opening results, collection, decks, selection and settings commit together where required. Capture the profile identity at match launch and the expected revision when quoting a player transaction. Keep profile randomness and match randomness independent. Initialize starter grants only when creating a fresh profile. Use `migrateProfile` for schema upgrades and preserve unreadable or newer saved data. [Phase 35 completion](docs/PHASE_35_COMPLETION.md)
 
 ## Verification
 

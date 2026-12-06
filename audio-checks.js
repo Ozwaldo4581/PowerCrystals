@@ -6,7 +6,10 @@ import { BGM, SFX } from './audio-registry.js';
 import { classifyControl, installUiSounds } from './ui-sounds.js';
 import { diffCues, movementCue, createGameplayAudio } from './gameplay-audio.js';
 import { createDiceRollView } from './dice-roll-view.js';
+import { createPackViews } from './pack-view.js';
+import { loadPlayableCatalog } from './playable-catalog.js';
 import { createRewardView } from './reward-view.js';
+import { createProfileStore } from './profile-store.js';
 import { createProfile, saveProfile, loadProfile, setAudioSettings, saveDeck, DEFAULT_AUDIO_SETTINGS,
   normalizeAudioSettings, STARTER_DECK_ID } from './profile.js';
 
@@ -368,25 +371,46 @@ async function run({ decksById }) {
     ga.observe({ ...mk('c'), matchResult: { winner: 'player' } });
     equal(played, ['match_start', 'match_start'], 'two matches');
   });
-  // Reward view with fake timers: one open + one combined reveal; revisits silent.
-  async function rewardSounds(claim) {
-    const heard = [], timers = [];
-    const view = createRewardView({}, { sfx: id => heard.push(id), schedule: (fn, ms) => (timers.push({ fn, ms }), timers.length), cancel: () => {} });
-    view.present(Promise.resolve(claim), { soundDelayMs: 1100 });
-    await tick(); await tick();
-    const order = [...timers].sort((x, y) => x.ms - y.ms);
-    order.forEach(t => t.fn());
-    const delays = order.map(t => Math.round(t.ms / 100) * 100);
-    view.reset(); view.dialog.remove();
-    return { heard, delays };
-  }
-  const fresh = await rewardSounds({ cards: Array(9).fill('missing-card'), already: false });
-  check('Victory rewards: one open (after the victory lead-in) and ONE combined reveal for nine cards', () => {
-    equal(fresh.heard, ['reward_open', 'reward_reveal'], 'two cues');
-    assert(fresh.delays[0] >= 1000 && fresh.delays[1] > fresh.delays[0], 'open after victory, reveal after open');
+  const catalog = await loadPlayableCatalog();
+  const store = createProfileStore({ ...catalog, storage: memory(), rng: () => 0 });
+  const { profile: beforeVictory } = await store.initialize();
+  const victory = await store.rewardVictory(beforeVictory.profileId, { matchId: 'audio-victory', winner: 'player', reason: 'base-victory' });
+  const packSounds = [];
+  const victoryView = createRewardView();
+  const victoryShown = victoryView.present(Promise.resolve(victory));
+  await tick();
+  const victoryReceiptQuiet = victoryView.dialog.dataset.sfx === 'none';
+  victoryView.dialog.querySelector('.reward-continue').click();
+  await victoryShown;
+  victoryView.dialog.remove();
+
+  const packViews = createPackViews(catalog.cardsById, {
+    getProfile: () => store.read(),
+    openPack: (profile, id) => store.openPack(profile, id),
+    sfx: id => packSounds.push(id),
   });
-  const revisit = await rewardSounds({ cards: Array(9).fill('missing-card'), already: true });
-  check('Already-claimed reward pack is silent', () => equal(revisit.heard, [], 'silent'));
+  await packViews.openPacks();
+  const packs = document.getElementById('open-packs-dialog');
+  packs.querySelector('#open-pack-btn').click();
+  for (let attempt = 0; attempt < 30 && !packs.querySelector('.pack-card-back'); attempt++) await delay(10);
+  const beforeReveal = [...packSounds];
+  packs.querySelector('.pack-card-back')?.click();
+  packs.querySelector('#reveal-all-btn').click();
+  check('Victory summary stays quiet, then opening and revealing a pack each sound once', () => {
+    assert(victoryReceiptQuiet, 'victory summary is quiet');
+    equal(beforeReveal, ['reward_open'], 'open cue follows acquisition');
+    equal(packSounds, ['reward_open', 'reward_reveal'], 'only one reveal cue after individual reveal and Reveal All');
+  });
+
+  packViews.close();
+  packSounds.length = 0;
+  await packViews.openPacks();
+  packs.querySelector('#pack-results-btn').click();
+  check('Opening saved pack results is silent', () => {
+    equal(packs.querySelectorAll('.pack-card-face').length, 9, 'all committed cards recovered');
+    equal(packSounds, [], 'silent');
+  });
+  packViews.close();
 
   finish('Live: open Audio from the title and Match Menu, adjust, refresh, and confirm persistence.');
 }

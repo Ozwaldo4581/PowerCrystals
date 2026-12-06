@@ -56,8 +56,13 @@ export function installUiSounds(audio, root = document) {
     if (!el || isDisabled(el) && el.getAttribute('aria-disabled') !== 'true') return;
     const cue = classifyControl(el);
     if (!cue) return;
-    pending = { cue };
-    setTimeout(() => { if (pending?.cue === cue) play(cue); pending = null; }, 0);
+    const activation = { cue };
+    pending = activation;
+    setTimeout(() => {
+      if (pending !== activation) return;
+      pending = null;
+      play(activation.cue);
+    }, 0);
   }, { passive: true });
 
   // Modals: one open/close cue, replacing an ordinary click that caused it.

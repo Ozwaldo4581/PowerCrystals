@@ -6,7 +6,8 @@ import { deriveEconomy } from '../economy.js';
 import { validateFixedDecks } from '../fixed-decks.js';
 import { projectObligations } from '../obligations.js';
 import { expandRecipe } from '../opening-deal.js';
-import { createProfile, grantVictoryReward, loadProfile, PROFILE_KEY, saveDeck, selectDeck } from '../profile.js';
+import { createProfile, loadProfile, PROFILE_KEY, saveDeck, selectDeck } from '../profile.js';
+import { legacyRewardProfile } from './legacy-reward-fixture.mjs';
 import { forkPublic, rivalPublicState } from '../rival-public.js';
 import { canEndTurn, commitRoll, discardCard, enqueueObligations, executeTerritoryCommand, liquidateShares, liquidateTerritory,
   PHASES, previewDebtShareSale, previewLiquidation, previewTerritoryCommand, settleObligations } from '../rules.js';
@@ -261,7 +262,7 @@ test('A Base victory check waits for the frozen obligation and the required disc
 
 test('Obligation settlement leaves saved collection, deck selection and recorded rewards isolated', () => {
   const initial = createProfile(fixed.decksById, 100);
-  const rewarded = grantVictoryReward(initial, 'older-match', Array(9).fill('card_16'), 200).profile;
+  const rewarded = legacyRewardProfile(initial, 'older-match', 'card_16');
   const starter = rewarded.decks[rewarded.selectedDeckId];
   const custom = { ...starter, id: 'a-saved-deck', name: 'Saved Deck' };
   const selected = selectDeck(saveDeck(rewarded, custom), custom.id, fixed.cardsById);

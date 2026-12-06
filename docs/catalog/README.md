@@ -30,7 +30,7 @@ The browser loads the 32 foundation definitions, both original 50-card recipes, 
 | --- | --- |
 | `cardsById` | Definitions available to the match rules and presentation. |
 | `deckCardsById` | Ordinary registered cards available for the collection and Player deckbuilding. The editor, selection dialog, and match start use this eligibility alongside ownership and deck size. |
-| `rewardCardIds` | The 471 ordinary IDs, with the foundation IDs first. A Player victory samples nine times with replacement at equal odds. |
+| `rewardCardIds` | Inventory of the 471 ordinary IDs. Standard pack draws use the registered ordinary definitions in `deckCardsById`, grouped by rarity. |
 | `rivalOnlyCardIds` | Eleven supported Specials for explicit Rival recipe inclusion. The original fixed recipes preserve their printed compositions. |
 | `generatedCardIds` | Reed Stalker is available through Shape Belt. Twin Golem, Titan Golem, Flame Dragon and Sword Queen have permanent named paths. Both original starting recipes exclude these match-only definitions. |
 
