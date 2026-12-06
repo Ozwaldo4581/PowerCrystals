@@ -8,7 +8,7 @@ import { FIRST_SIMULATION_SEED, simulateMatch } from '../match-simulation.js';
 import { startingDecks } from '../opening-deal.js';
 import { createPlayableCatalog, validateExpansionCards, validateGeneratedCards, validateRivalOnlyCards } from '../playable-catalog.js';
 import { rivalPublicState } from '../rival-public.js';
-import { checkSpell, PHASES } from '../rules.js';
+import { checkSpell, isSpellPhase } from '../rules.js';
 import { createRandomizedSummary } from './phase-36-audit.mjs';
 
 const sides = ['player', 'rival'];
@@ -169,7 +169,7 @@ function observer(pair, samples) {
       }
     }
     const { activeParticipant: actor } = state;
-    if (actor && state.phase === PHASES.SPELL) {
+    if (actor && isSpellPhase(state.phase)) {
       const { hand } = state.participants[actor];
       for (const copy of hand) {
         const key = `${actor}:${copy.instanceId}`;
@@ -182,7 +182,7 @@ function observer(pair, samples) {
         count(actor, reason.startsWith('Sanctuary') ? 'Sanctuary Stone denied Fate Cut' : 'Solitude Stone denied duplicate hand definition');
       }
     }
-    const publicState = !previous || state.phase === PHASES.SPELL || state.equipmentDecision ? rivalPublicState(state) : null;
+    const publicState = !previous || isSpellPhase(state.phase) || state.equipmentDecision ? rivalPublicState(state) : null;
     for (const side of sides) {
       if (publicState) {
         assert(!Object.hasOwn(publicState.participants[side], 'drawPile'));

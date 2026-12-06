@@ -20,7 +20,7 @@ const give = (s, actor, id) => {
 const statuses = s => [s.participants.player.status, s.participants.rival.status];
 const logs = (s, kind) => s.log.filter(e => e.kind === kind);
 function fresh(first = 'player', round = 1) {
-  const s = createInitialState();
+  const s = createInitialState({ legacySingleSpellPhase: true });
   chooseTurnOrder(s, () => first === 'player' ? 0 : .9);
   s.round = round;
   return s;

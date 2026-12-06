@@ -35,7 +35,7 @@ The direct board, economy and hand registries quote effects from current state a
 
 `index.html` and `main.js` provide the shell and bootstrap. `ui.js`, the view modules, and CSS handle presentation. The title menu and match layout reflow between landscape and portrait. Test changes to dialogs and animations during relevant pending decisions as well as at rest. Keep audio registrations in `audio-registry.js` and preserve the first-gesture playback behavior.
 
-To exercise the core loop, choose **Play Match** and confirm a setup token when prompted. Once the first turn begins, resolve any required discard, cast or pass, then roll. A landing on space 12 offers an Exchange trade or pass. Inspect spaces or public hand cards, take an available board action, and end the turn. Reach 5,000 Total Power and reach or pass Base, or finish round 100 ahead. **Concede Match** requires confirmation. **Rematch** creates a fresh board and setup.
+To exercise the core loop, choose **Play Match** and confirm a setup token when prompted. Once the first turn begins, resolve any required discard, cast or pass in the first spell phase, then roll. A landing on space 12 offers an Exchange trade or pass. Inspect spaces or public hand cards, take an available board action and choose **Finish Board Actions**. Cast or pass in the second spell phase before ending the turn. The phase that started a spell owns its continuations and any extra cast. Reach 5,000 Total Power and reach or pass Base, or finish round 100 ahead. **Concede Match** requires confirmation. **Rematch** creates a fresh board and setup. [Phase 37 rules](docs/RULES_OVERRIDES.md#phase-37-turn-and-spell-timing)
 
 ## Expanding playable cards
 

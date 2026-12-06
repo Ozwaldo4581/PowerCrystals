@@ -150,7 +150,7 @@ function run(reference) {
     }
   });
   check('First qualified lap with two claims pays 240 separately from checkpoints', () => {
-    const s = createInitialState(); chooseTurnOrder(s, () => 0);
+    const s = createInitialState({ legacySingleSpellPhase: true }); chooseTurnOrder(s, () => 0);
     claim(s, 1); claim(s, 5);
     const p = s.participants.player;
     p.position = 5; roll(s, 1); eq([p.crystals, p.checkpoints.A], [250, true], 'checkpoint A paid');
@@ -237,7 +237,8 @@ function run(reference) {
   check('Both turn orders: draw, movement, summons, toll, checkpoint, chains, command and renewal', () => {
     const options = { decksById, shuffleRng: () => 0.9999 };
     for (const [first, second, coin] of [['player', 'rival', 0], ['rival', 'player', 0.9]]) {
-      const s = createInitialState(); dealOpeningHands(s, decksById, options.shuffleRng); chooseTurnOrder(s, () => coin, options);
+      const s = createInitialState({ legacySingleSpellPhase: true });
+      dealOpeningHands(s, decksById, options.shuffleRng); chooseTurnOrder(s, () => coin, options);
       const actor = s.participants[first], other = s.participants[second];
       const end = id => assert(endTurn(s, id, options).ok, 'turn handoff');
       function summonRat(spaceId) {

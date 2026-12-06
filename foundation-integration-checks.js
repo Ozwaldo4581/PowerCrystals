@@ -23,7 +23,7 @@ const ordered = object => Object.entries(object).sort(([a], [b]) => a.localeComp
 
 function run({ cardsById, decksById, catalogCounts }, markup) {
   const fresh = (first = P) => {
-    const s = createInitialState();
+    const s = createInitialState({ legacySingleSpellPhase: true });
     chooseTurnOrder(s, () => first === P ? 0 : .99);
     return s;
   };
@@ -321,7 +321,7 @@ function run({ cardsById, decksById, catalogCounts }, markup) {
   });
 
   check('Renewal leaves existing hand and deployed copies untouched; ordinary discard is not a death', () => {
-    const s = createInitialState();
+    const s = createInitialState({ legacySingleSpellPhase: true });
     const opts = { decksById, shuffleRng: () => .999 };
     dealOpeningHands(s, decksById, () => .37);
     const zones = p => [...p.hand, ...p.drawPile];

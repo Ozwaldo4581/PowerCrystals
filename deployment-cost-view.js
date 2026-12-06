@@ -31,6 +31,8 @@ export function createDeploymentDiscardPicker(quote, hand, cardsById, onSelectio
 }
 
 export function createSummonCostView(dialog) {
+  const choice = dialog.querySelector('#summon-choice');
+  const cardInput = dialog.querySelector('#summon-card');
   const cost = dialog.querySelector('#summon-cost');
   const choices = dialog.querySelector('#summon-discard-choices');
   const feedback = dialog.querySelector('#summon-cost-feedback');
@@ -39,6 +41,8 @@ export function createSummonCostView(dialog) {
   function reset() {
     if (dialog.open) dialog.close();
     confirm.onclick = null;
+    cardInput.onchange = null;
+    cardInput.replaceChildren();
     confirm.disabled = true;
     choices.replaceChildren();
   }
@@ -47,24 +51,45 @@ export function createSummonCostView(dialog) {
   dialog.addEventListener('cancel', event => { event.preventDefault(); reset(); });
 
   return {
-    open(quote, hand, cardsById, recheck, submit) {
+    open(quoteOrChoices, hand, cardsById, recheck, submit) {
+      const available = Array.isArray(quoteOrChoices) ? quoteOrChoices : [quoteOrChoices];
+      if (dialog.open || !available.length) return;
       let selection;
-      const renderCost = ({ price }) => {
-        const modifiers = cardPriceExplanation(price);
-        cost.textContent = `${quote.definition.name} · Space ${quote.spaceId} (${quote.territory.element}) · ${cardPriceLabel(price, quote.definition.costCrystals)}` +
-          (modifiers ? ` · ${modifiers}` : '');
-      };
-      renderCost(quote);
-      feedback.textContent = '';
-      confirm.disabled = true;
-      const picker = createDeploymentDiscardPicker(quote, hand, cardsById, ids => {
-        const current = ids && recheck(ids);
-        selection = current?.ok && !current.awaitingDiscards ? { ids, quote: current } : undefined;
-        renderCost(selection?.quote ?? quote);
-        confirm.disabled = !selection;
-        feedback.textContent = current?.reason ?? '';
-      });
-      choices.replaceChildren(picker);
+      function render(quote) {
+        selection = undefined;
+        choices.replaceChildren();
+        feedback.textContent = '';
+        confirm.disabled = true;
+        cost.textContent = '';
+        if (!quote) return;
+        const renderCost = ({ price }) => {
+          const modifiers = cardPriceExplanation(price);
+          cost.textContent = `${quote.definition.name} · Space ${quote.spaceId} (${quote.territory.element}) · ${cardPriceLabel(price, quote.definition.costCrystals)}` +
+            (modifiers ? ` · ${modifiers}` : '');
+        };
+        renderCost(quote);
+        const picker = createDeploymentDiscardPicker(quote, hand, cardsById, ids => {
+          const current = ids && recheck(ids, quote.instance.instanceId);
+          selection = current?.ok && !current.awaitingDiscards ? { ids, quote: current } : undefined;
+          renderCost(selection?.quote ?? quote);
+          confirm.disabled = !selection;
+          feedback.textContent = current?.reason ?? '';
+        });
+        if (picker) choices.append(picker);
+        else {
+          selection = { ids: undefined, quote };
+          confirm.disabled = false;
+        }
+      }
+      choice.hidden = available.length < 2;
+      if (!choice.hidden) {
+        cardInput.replaceChildren(new Option('Choose a creature…', ''), ...available.map(quote => {
+          const slot = hand.findIndex(copy => copy.instanceId === quote.instance.instanceId) + 1;
+          return new Option(`Slot ${slot} · ${quote.definition.name} · ${quote.cost} C`, quote.instance.instanceId);
+        }));
+        cardInput.onchange = () => render(available.find(quote => quote.instance.instanceId === cardInput.value));
+      }
+      render(choice.hidden ? available[0] : null);
       confirm.onclick = () => {
         if (!selection) return;
         if (submit(selection.ids, selection.quote)) reset();
@@ -75,7 +100,7 @@ export function createSummonCostView(dialog) {
         }
       };
       dialog.showModal();
-      picker.querySelector('input')?.focus();
+      (choice.hidden ? choices.querySelector('input') ?? confirm : cardInput).focus();
     },
     reset,
   };

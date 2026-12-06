@@ -21,6 +21,7 @@ import { applyCombatShareChange, applyCombatShareGrants, combatShareChangeForOpt
   quoteVictoryShareOptions, resolveVictoryShareRewards, victoryShareChoiceSource } from './combat-victory-shares.js';
 import { applyStatus, clearStatus, statusDefinition } from './shared-status.js';
 import { enteringCombatStatus, hasBareKnuckles, isParalyzed, territoryLevelRestriction } from './status-rule-gates.js';
+import { recordTerritoryUpgrade } from './territory-upgrades.js';
 
 export { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, survivingHealth, defenderTerrainHealth,
   combatAttackBlockReason, combatSuppressionSource };
@@ -1101,12 +1102,30 @@ export function commitCombatProgress(state, encounter, fight, progress = { death
   return progress;
 }
 
+function recordCombatTerritoryUpgrades(state, spaceId, previousLevel, fight) {
+  const committedLevel = state.territories[spaceId].level;
+  if (committedLevel <= previousLevel) return;
+  // Credit the last effect to cross each level that survives settlement.
+  const upgrades = [];
+  for (let level = previousLevel + 1; level <= committedLevel; level++) {
+    const effect = fight.events.findLast(event => event.effect === 'territory-level' && event.from < level && event.to >= level);
+    if (!effect) continue;
+    const last = upgrades.at(-1);
+    if (last?.effect === effect) last.level = level;
+    else upgrades.push({ effect, previousLevel: level - 1, level });
+  }
+  for (const upgrade of upgrades) {
+    recordTerritoryUpgrade(state, fight[upgrade.effect.role].controller, spaceId, upgrade.previousLevel, { level: upgrade.level });
+  }
+}
+
 // Apply the final survival states, independent of how the attack stage produced them.
 // The rules coordinator owns reservations, one-time commits, logs, and toll settlement.
 export function settleCombat(state, encounter, fight, handLimit, rng = Math.random, progress) {
   const { invader, defender, relocations } = fight;
   const { spaceId } = encounter;
   const tile = state.territories[spaceId];
+  const previousLevel = tile.level;
   const { deaths } = commitCombatProgress(state, encounter, fight, progress);
   const newGrants = fight.shareGrants?.slice(fight.committedShareGrants ?? 0) ?? [];
   const rewarded = applyCombatShareGrants(state.participants, newGrants);
@@ -1127,6 +1146,7 @@ export function settleCombat(state, encounter, fight, handLimit, rng = Math.rand
   else tile.creature = creature;
   if (status && (status !== encounter.territoryStatus || !defender.alive)) applyStatus(state, status);
   else if (!status) clearStatus(state, 'territory', spaceId, 'during combat');
+  recordCombatTerritoryUpgrades(state, spaceId, previousLevel, fight);
   let outcome, returned = null, returnedCopy = null;
   if (defender.alive) {
     outcome = invader.alive ? 'retreat' : 'defended';

@@ -25,6 +25,12 @@ Open the URL printed by Vite, normally `http://localhost:5173/`. Choose **Play M
 
 Select a token to see its effect, then use **Confirm Token** to commit it. **Cancel Setup** returns to the title menu and leaves saved progress intact. After both tokens resolve, the market uses the resulting territory counts, both sides receive four opening cards, and the coin-flip winner takes the first normal turn. [Phase 36 rules and verification](docs/PHASE_36_COMPLETION.md)
 
+## Taking a turn
+
+Draw and resolve any required discard. Cast or pass in the first spell phase, then resolve movement and the landing. Take any available ordinary board action and choose **Finish Board Actions**. You can finish board actions even when there is no summon or command to take. Cast or pass in the second spell phase, then end the turn after the spell and all its decisions resolve. Each phase has one ordinary cast, with any card-granted extra casts used in that phase.
+
+Choose a card directly to highlight it and see its contextual actions in the Inspector. A mandatory discard still requires **Confirm Discard**. The board-center controls show the actions available this turn even before you select a card or territory. A committed territory upgrade highlights the space and shows who upgraded it and how far its level increased. [Phase 37 rules and verification](docs/PHASE_37_COMPLETION.md)
+
 ## Production build
 
 ```sh
@@ -43,17 +49,17 @@ Start the development server or preview the production build, then open these pa
 | Page | How to use it |
 | --- | --- |
 | [`verification.html`](./verification.html) | Select **Run All Tests** for the 32 deterministic suites. Each fixture link also opens its own page with results and any live checklist. |
-| [`layout-checks.html`](./layout-checks.html) | Runs match layout checks at 1280×720 and 1920×1080, with a separate live checklist. |
+| [`layout-checks.html`](./layout-checks.html) | Runs desktop match assertions and participant panel checks across five desktop and mobile viewport sizes. |
 | [`inspection-checks.html`](./inspection-checks.html) | Runs in-game inspection and card viewer checks at the same desktop sizes, with a separate live checklist. |
 | [`deployment-cost-checks.html`](./deployment-cost-checks.html) | Exercises the exact discard picker in summon, landing invasion and hand exchange. |
 | [`layered-combat-view-checks.html`](./layered-combat-view-checks.html) | Exercises setup previews, Health pools, initiative overrides, consecutive strikes and replay. |
 | [`phase-34-final-smoke.html`](./phase-34-final-smoke.html) | Runs the final catalog's production smoke cases. Use `?gate=A`, `?gate=B`, `?gate=C` or `?gate=D` to run one cohort. |
 
-On `verification.html`, use **Seeded match simulation** to exercise the legacy fixed-board start and normal gameplay with a seeded Player policy. Choose a start seed and match count, then select **Run Simulation**. The default is ten matches starting at seed `20270701`. Replay a reported seed by setting the count to one. Run `node scripts/phase-36-audit.mjs 20270701 100` to audit the randomized production setup with the fixed recipes. [Randomized audit commands](docs/PHASE_36_COMPLETION.md#randomized-board-simulation)
+On `verification.html`, use **Seeded match simulation** to exercise randomized setup and both spell phases with a seeded Player policy. Choose a start seed and match count, then select **Run Simulation**. The default is ten matches starting at seed `20270701`. Replay a reported seed by setting the count to one. Run `node scripts/phase-36-audit.mjs 20270701 100` to audit the randomized production setup with the fixed recipes. [Randomized audit commands](docs/PHASE_37_COMPLETION.md#randomized-simulation)
 
 The verification runner also links to the manual liquidation, Exchange, and match-ending checks. The independent catalog comparison on `stage2-checks.html` requires the original approved catalog JSON supplied by the tester.
 
-Run `npm run validate:catalog` to verify the design catalog, reference IDs, and current playable definitions and recipes. Run `npm run test:expansion` for deterministic coverage of expanded abilities, prerequisites, the persistent economy, saved decks and pre-match setup. [Design references](docs/README.md) · [Phase 36 verification](docs/PHASE_36_COMPLETION.md#verification)
+Run `npm run validate:catalog` to verify the design catalog, reference IDs, and current playable definitions and recipes. Run `npm run test:expansion` for deterministic coverage of expanded abilities, prerequisites, the persistent economy, saved decks, pre-match setup and both spell phases. [Design references](docs/README.md) · [Phase 37 verification](docs/PHASE_37_COMPLETION.md#verification)
 
 Run `node scripts/simulate-expansion-a.mjs 20270701 100` to exercise the Prompt 33A additions in two test-only 50-card recipes. The simulator alternates recipes between the Player and Rival and reports which additions each participant draws and plays.
 

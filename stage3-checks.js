@@ -10,7 +10,7 @@ import { createCheckReport } from './check-report.js';
 
 const { assert, equal, check, finish, fail } = createCheckReport();
 function fresh(actor = 'player') {
-  const state = createInitialState();
+  const state = createInitialState({ legacySingleSpellPhase: true });
   chooseTurnOrder(state, () => actor === 'player' ? 0 : 0.5);
   return state;
 }

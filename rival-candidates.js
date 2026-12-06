@@ -1,4 +1,4 @@
-import { canDiscard, canEndTurn, canUseSpellPhase, checkSpell, previewSpell, checkSummon, checkInvasion,
+import { canDiscard, canEndTurn, canFinishBoardActions, canUseSpellPhase, checkSpell, previewSpell, checkSummon, checkInvasion,
   getLandingDecision, checkCommandSite, commandSpacesFor, previewTerritoryCommand, creatureMovementTargets,
   activatedAbilityOptions, previewLiquidation,
   canTradeAtExchange, previewExchange, previewDebtShareSale } from './rules.js';
@@ -89,7 +89,8 @@ export function* candidates(s, kind, cards, { economy, reserve, discardValue = (
       const quote = discardInstanceIds ? checkInvasion(s, R, instanceId, cards, discardInstanceIds) : check;
       if (quote.ok) yield { type: 'invade', instanceId, discardInstanceIds, battle: quote.encounter, quote };
     }
-  } else if ((kind === 'board' && canEndTurn(s, R)) || (kind === 'quick' && s.quickAction?.actor === R)) {
+  } else if ((kind === 'board' && (canFinishBoardActions(s, R) || canEndTurn(s, R))) ||
+    (kind === 'quick' && s.quickAction?.actor === R)) {
     const quick = kind === 'quick';
     yield { type: 'pass' };
     if (!quick && s.boardActionUsed) return;

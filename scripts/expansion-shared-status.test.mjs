@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { expandRecipe } from '../opening-deal.js';
 import {
-  PHASES, chooseTurnOrder, commitRoll, commitSpell, endTurn, executeTerritoryCommand, lapPayment, passSpell,
+  PHASES, chooseTurnOrder, commitRoll, commitSpell, endTurn, executeTerritoryCommand, finishBoardActions, lapPayment, passSpell,
   previewTerritoryCommand, processArrival, stepMovement,
 } from '../rules.js';
 import { applyStatus, clearStatus, consumeStatus, makeStatus, statusDeadline, statusDefinition } from '../shared-status.js';
@@ -49,7 +49,13 @@ function arrive(state) {
 
 function completeTurn(state) {
   arrive(state);
-  assert(endTurn(state, state.activeParticipant).ok);
+  endBoardTurn(state, state.activeParticipant);
+}
+
+function endBoardTurn(state, actor) {
+  assert(finishBoardActions(state, actor).ok);
+  assert(passSpell(state, actor).ok);
+  assert(endTurn(state, actor).ok);
 }
 
 test('Shared status records keep source, clock and target with one slot per scope', () => {
@@ -108,7 +114,7 @@ for (const first of players) {
       assert.deepEqual([state.activeParticipant, state.round], [target, expiryRound]);
       arrive(state);
       assert.equal(state.participants[target].status, command);
-      assert(endTurn(state, target).ok);
+      endBoardTurn(state, target);
       assert.equal(state.participants[target].status, null);
       assert.equal(state.log.filter(event => event.text.includes('Remote command expired')).length, 1);
     });
@@ -171,7 +177,7 @@ test('All Roll 1 is consumed independently by the real roll of each participant'
     assert.equal(state.participants[caster].status, null);
     assert.equal(state.participants[second].status.id, 'roll-one');
     assert(stepMovement(state).ok);
-    assert(endTurn(state, caster).ok);
+    endBoardTurn(state, caster);
     assert(passSpell(state, second).ok);
     assert.equal(commitRoll(state, second, failRng).value, 1);
     assert.equal(state.participants[second].status, null);

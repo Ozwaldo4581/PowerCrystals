@@ -202,7 +202,7 @@ function followupCue(event) {
 
 export function createCombatView(dialog, session, cardsById, {
   schedule = setTimeout, cancel = clearTimeout, reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
-  fastRival = () => false, sfx = () => {},
+  fastRival = () => false, sfx = () => {}, focusLanding,
 } = {}) {
   // Combat audio: voiced once per battle, in sync with presentation frames. Replays,
   // result review and manual dismissal stay silent.
@@ -504,7 +504,7 @@ export function createCombatView(dialog, session, cardsById, {
     const feedback = node('div', reason ?? '', 'combat-notice');
     feedback.setAttribute('role', 'status');
     body.append(feedback);
-    button(toll ? `Pay Toll · ${toll} C` : 'Continue · No toll', () => session.payToll(landing));
+    const pay = button(toll ? `Pay Toll · ${toll} C` : 'Continue · No toll', () => session.payToll(landing));
     const invade = button('Invade', () => {
       const quote = session.previewInvasion(picker.value);
       if (quote.ok) showPreview(state, decision, quote);
@@ -512,7 +512,11 @@ export function createCombatView(dialog, session, cardsById, {
     }, true);
     invade.disabled = true;
     picker.onchange = () => { invade.disabled = !picker.value; };
-    return legal.length ? picker : controls.children[1];
+    if (focusLanding) {
+      cancelPreview = () => { session.cancelInvasion(); dialog.close(); focusLanding(); };
+      button('Back to Board', cancelPreview);
+    }
+    return legal.length ? picker : pay;
   }
 
   function showPreview(state, decision, quote) {
@@ -937,7 +941,21 @@ export function createCombatView(dialog, session, cardsById, {
   }
 
   dialog.addEventListener('cancel', event => { event.preventDefault(); cancelPreview?.(); });
-  return { render(state) {
+  return { openInvasion(state, instanceId) {
+    const decision = getLandingDecision(state, 'player');
+    if (!decision.ok || dialog.open) return;
+    const quote = instanceId && session.previewInvasion(instanceId);
+    dialog.dataset.sfx = '';
+    if (quote?.ok) {
+      dialog.showModal();
+      showPreview(state, decision, quote);
+    } else {
+      const focus = showDecision(state, decision);
+      dialog.showModal();
+      focus.focus({ preventScroll: true });
+    }
+    body.scrollTop = dialog.scrollTop = 0;
+  }, render(state) {
     const { combatResult: result, combatChoice: choice, combatEncounter, equipmentDecision } = state;
     const awaitingDiscard = state.pendingDiscard?.resumePhase === PHASES.COMBAT;
     const decision = getLandingDecision(state, 'player');

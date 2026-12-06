@@ -1,11 +1,15 @@
 import { createCheckReport } from './check-report.js';
 import { createHandsView } from './hands-view.js';
 import { loadFixedDecks } from './fixed-decks.js';
+import { makeStatus } from './shared-status.js';
+import { createInitialState } from './state.js';
+import { renderParticipantPanels } from './ui.js';
 
 const { check, assert, equal, finish, fail } = createCheckReport();
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function until(predicate, label) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+async function until(predicate, label, timeout = 4000) {
+  const deadline = performance.now() + timeout;
+  while (performance.now() < deadline) {
     if (predicate()) return;
     await delay(40);
   }
@@ -17,7 +21,7 @@ function bounds(el) {
   return [x, y, width, height].map(value => Math.round(value * 4) / 4);
 }
 
-async function verify(width, height, { cardsById, decksById }) {
+async function verify(width, height, { cardsById, decksById }, { hudOnly = false } = {}) {
   const size = `${width}×${height}`;
   const frame = document.createElement('iframe');
   frame.width = String(width);
@@ -81,13 +85,72 @@ async function verify(width, height, { cardsById, decksById }) {
     win.Math.random = () => 0;
     await doc.fonts.load('700 24px Oxanium').catch(() => {});
     $('#play-btn').click();
-    await until(() => $('#setup-token-dialog')?.dataset.stage === 'selection', `${size} setup did not reach Player placement`);
+    await until(() => $('#setup-token-dialog')?.dataset.stage === 'selection' || !$('#start-message').hidden,
+      `${size} setup did not reach Player placement`, 12000);
+    if (!$('#start-message').hidden) throw new Error($('#start-message').textContent);
     words.splice(0, words.length, Math.floor(wordScale * (pile.indexOf('card_389') + .5) / pile.length));
     $('#setup-token-dialog input[value="skip"]').click();
     $('#setup-confirm-token').click();
-    await until(() => !$('#spells-btn').hidden, `${size} first Player turn did not start`);
+    await until(() => !$('#spells-btn').hidden, `${size} first Player turn did not start`, 12000);
     await doc.fonts.ready;
     const baseline = layout();
+    check(`${size}: fixed participant panels fit large wallet and power values`, () => {
+      const status = $('#status');
+      const panels = [...status.querySelectorAll('.participant-panel')];
+      const before = panels.map(bounds);
+      equal(before[0].slice(2), before[1].slice(2), 'both participant panels have equal dimensions');
+      const previousHeight = width < height ? Math.max(58, Math.min(width * .1, 96))
+        : height <= 560 ? 52 : Math.max(58, Math.min(height * .084, 92));
+      assert(before[0][3] >= previousHeight * 1.75 && before[0][3] <= previousHeight * 2, 'participant panels are approximately 80% taller');
+      panels[1].querySelector('.participant-select').click();
+      try {
+        sameLayout(baseline, 'selecting Rival does not resize the shell');
+        equal(panels[1].querySelector('.participant-select').getAttribute('aria-pressed'), 'true', 'Rival selection remains indicated');
+      } finally { panels[0].querySelector('.participant-select').click(); }
+
+      const fixture = status.cloneNode(true);
+      const state = createInitialState();
+      state.participants.player.crystals = 1_234_567_890;
+      state.participants.rival.crystals = 2_345_678_901;
+      state.participants.rival.status = makeStatus('spell-guard', null, 'rival', 'rival', state);
+      status.replaceWith(fixture);
+      try {
+        renderParticipantPanels(fixture, state);
+        const updated = [...fixture.querySelectorAll('.participant-panel')];
+        equal(updated.map(bounds), before, 'large numbers and status leave panel dimensions fixed');
+        equal($$('.participant-stats .row b').map(el => el.textContent),
+          ['1,234,567,890 C', '1,234,567,890', '2,345,678,901 C', '2,345,678,901'], 'complete values and currency displayed');
+        assert(details('rival').classList.contains('has-status') && details('rival').getAttribute('aria-label').includes('Spell Guard'), 'status is visible and announced');
+        for (const el of $$('.participant-panel, .participant-stats')) {
+          const style = win.getComputedStyle(el);
+          assert(style.overflowY === 'visible' && el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1, 'summary fits with no internal scrolling');
+        }
+        for (const el of $$('.participant-stats .row > *')) {
+          const panel = el.closest('.participant-panel').getBoundingClientRect();
+          const range = doc.createRange();
+          range.selectNodeContents(el);
+          for (const text of range.getClientRects()) {
+            assert(text.left >= panel.left && text.right <= panel.right && text.top >= panel.top && text.bottom <= panel.bottom, 'each label and value stays inside its panel');
+          }
+        }
+        const stage = $('#stage');
+        assert(stage.scrollWidth <= width + 1, 'match has no horizontal page overflow');
+        const board = $('#board').getBoundingClientRect(), player = updated[0].getBoundingClientRect();
+        const inspector = $('.inspector-panel').getBoundingClientRect(), handRect = hand.getBoundingClientRect();
+        if (width < height) {
+          assert(player.bottom <= board.top && board.bottom <= inspector.top && inspector.bottom <= handRect.top, 'portrait panels follow the board without overlapping');
+        } else {
+          assert(board.right <= player.left && player.bottom <= inspector.top && inspector.bottom <= handRect.top, 'landscape keeps a separate board and sidebar');
+        }
+        const scrollTop = stage.scrollTop;
+        try {
+          stage.scrollTop = stage.scrollHeight - stage.clientHeight;
+          const visibleHand = hand.getBoundingClientRect();
+          assert(visibleHand.top >= 0 && visibleHand.bottom <= height + 1, 'the full hand is reachable');
+        } finally { stage.scrollTop = scrollTop; }
+      } finally { fixture.replaceWith(status); }
+    });
+    if (hudOnly) return;
     check(`${size}: centered crystal, title and Turn Controls fit without scrolling`, () => {
       equal($$('#turn-info .row > span').map(el => el.textContent), ['Active', 'Round', 'Phase', 'Last die', 'Turn order'], 'all five labels rendered');
       assert($('#turn-info .needs')?.textContent, 'turn prompt is present');
@@ -99,7 +162,7 @@ async function verify(width, height, { cardsById, decksById }) {
       const panel = $('.turn-panel');
       const initialHeight = panel.offsetHeight;
       try {
-        prompt.textContent = 'Click a creature or use Select below another card, then confirm discard (7/6).';
+        prompt.textContent = 'Choose a card in your hand, review the selected card in the Inspector, then confirm discard (7/6).';
         assert(panel.offsetHeight > initialHeight, 'panel grows to fit a wrapped prompt');
         checkBoardCenter();
         sameLayout(baseline, 'shell stays fixed as the prompt wraps');
@@ -202,9 +265,12 @@ async function verify(width, height, { cardsById, decksById }) {
       assert(!modal.open, 'Escape dismisses Details');
     });
     if (modal.open) $('#participant-close').click();
-    await until(() => position() === '1' && !$('#end-btn').disabled, `${size} movement or arrival presentation did not finish after Details`);
+    const finishBoardActions = () => $('#finish-board-actions-btn:not([hidden]):not(:disabled)');
+    await until(() => position() === '1' && finishBoardActions(), `${size} movement or arrival presentation did not finish after Details`);
     check(`${size}: resumed landing retains a stable, scrollable Inspector`, () => {
-      assert($('#turn-info').textContent.includes('Landing') && !$('#summon-panel').hidden, 'resumed into a pending board decision');
+      assert($('#turn-info').textContent.includes('Landing') && $('#turn-summon:not([hidden]):not(:disabled)'), 'resumed into a pending board decision');
+      $('.hand-card.summonable').click();
+      assert(!$('#summon-panel').hidden, 'selected creature offers Summon in the Inspector');
       sameLayout(baseline, 'landing geometry');
       const decision = $('#summon-note').textContent;
       details('player').click();
@@ -223,7 +289,7 @@ async function verify(width, height, { cardsById, decksById }) {
         equal(region.scrollTop, 0, 'new territory selection starts at the top');
       } finally { longContent.remove(); }
     });
-    check(`${size}: seventh slot and discard controls do not resize the hand`, () => {
+    check(`${size}: seventh slot and direct discard selection do not resize the hand`, () => {
       const fixture = hand.cloneNode(true);
       fixture.querySelector('.hand-cards').remove();
       hand.replaceWith(fixture);
@@ -231,21 +297,32 @@ async function verify(width, height, { cardsById, decksById }) {
         const view = createHandsView(fixture, $('#inspector'));
         const cards = ['card_18', 'card_16', 'card_347', 'card_261', 'card_193', 'card_308', 'card_392']
           .map((cardId, index) => ({ cardId, instanceId: `fixture-${index}` }));
-        const show = (size, selection) => view.show({ id: 'player', name: 'Player', hand: cards.slice(0, size), remaining: 40 }, cardsById, null, () => {}, new Set(), selection);
+        let selectedId = null;
+        const show = size => view.show({ id: 'player', name: 'Player', hand: cards.slice(0, size), remaining: 40 }, cardsById, selectedId, instanceId => {
+          selectedId = instanceId;
+          show(size);
+        }, new Set());
         const faces = () => [...fixture.querySelectorAll('.hand-card')].map(bounds);
         show(6);
         const six = faces();
-        show(7, { mode: 'discard', onSelect() {} });
+        show(7);
         equal(faces().slice(0, 6), six, 'first six faces unchanged in size and position');
         assert(faces().length === 7, 'all seven copies shown');
         sameLayout(baseline, 'hand and Inspector unchanged by overflow');
         const grid = fixture.querySelector('.hand-cards');
-        assert(grid.scrollWidth <= grid.clientWidth + 1 && grid.scrollHeight <= grid.clientHeight + 1, 'seven cards and Select controls fit');
+        assert(grid.scrollWidth <= grid.clientWidth + 1 && grid.scrollHeight <= grid.clientHeight + 1, 'all seven direct card controls fit');
+        equal(grid.querySelectorAll('button').length, 7, 'one direct control per card');
+        const seventh = grid.querySelector('.hand-slot:nth-child(7) .hand-card');
+        seventh.click();
+        equal(selectedId, cards[6].instanceId, 'seventh card click selects the exact copy');
+        assert(seventh.getAttribute('aria-pressed') === 'true' && faces().length === 7, 'selected seventh card remains highlighted in the hand');
+        sameLayout(baseline, 'highlighting the seventh card preserves geometry');
       } finally { fixture.replaceWith(hand); }
     });
 
     // Use the shipped Play wiring, not a test session with an injected presenter.
     const summon = $('.summon-dialog');
+    const summonCost = $('#summon-cost-dialog');
     let creatureName;
     check(`${size}: the Play Summon button opens the summon presentation before ownership changes`, () => {
       const card = $('#public-hands .hand-card.summonable');
@@ -255,6 +332,8 @@ async function verify(width, height, { cardsById, decksById }) {
       const button = $('#summon-btn');
       assert(!button.hidden && !button.disabled, 'Summon is available');
       button.click();
+      assert(summonCost.open && !summon.open && !space(1).classList.contains('owned'), 'first click opens payment confirmation without committing');
+      $('#summon-cost-confirm').click();
       assert(summon?.open, 'live session opens the summon modal');
       assert(!space(1).classList.contains('owned'), 'ownership stays hidden during playback');
       equal(summon.querySelector('.hand-name').textContent, creatureName, 'modal shows the summoned creature');
@@ -268,8 +347,22 @@ async function verify(width, height, { cardsById, decksById }) {
       });
       await until(() => !summon.open, `${size} summon did not dismiss`);
       check(`${size}: the live summon dismisses and reveals the claimed territory`, () => {
-        assert(space(1).classList.contains('owned') && !$('#end-btn').disabled, 'owned territory is visible and play resumes');
+        assert(space(1).classList.contains('owned') && finishBoardActions(), 'owned territory is visible and play resumes');
         equal(space(1).querySelector('.cell-creature').textContent, creatureName, 'deployed creature matches the reveal');
+      });
+      check(`${size}: finishing board actions preserves the shell through the second spell phase`, () => {
+        assert(!$('#end-btn:not([hidden]):not(:disabled)'), 'End Turn cannot bypass the second spell phase');
+        finishBoardActions().click();
+        assert($('#turn-info').textContent.includes('Second spell phase'), 'second spell phase is named');
+        assert(!$('#roll-btn:not([hidden]):not(:disabled)') && !$('#turn-summon:not([hidden]):not(:disabled)'), 'normal roll and summon stay used');
+        sameLayout(baseline, 'second spell phase geometry');
+        checkBoardCenter();
+        const pass = $('#pass-spells-btn:not([hidden]):not(:disabled)');
+        assert(pass, 'second spell phase can be passed');
+        pass.click();
+        assert($('#end-btn:not([hidden]):not(:disabled)'), 'End Turn is available after the second spell phase');
+        sameLayout(baseline, 'End Turn geometry');
+        checkBoardCenter();
       });
     }
   } finally { frame.remove(); }
@@ -279,6 +372,10 @@ try {
   const reference = await loadFixedDecks();
   for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     try { await verify(width, height, reference); }
+    catch (error) { check(`${width}×${height}: fixture completion`, () => { throw error; }); }
+  }
+  for (const [width, height] of [[393, 852], [852, 393], [320, 568]]) {
+    try { await verify(width, height, reference, { hudOnly: true }); }
     catch (error) { check(`${width}×${height}: fixture completion`, () => { throw error; }); }
   }
   finish('Live acceptance is listed separately below.');

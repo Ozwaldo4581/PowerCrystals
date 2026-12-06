@@ -19,7 +19,7 @@ import { HAND_LIMIT, PHASES, checkSummon, commandSpacesFor, commitSpell, summonC
 import { forkPublic } from './rival-public.js';
 import { candidates, commandCandidates, loadouts, R, P } from './rival-candidates.js';
 import { quoteCardUseRequirements } from './card-use-requirements.js';
-import { statusAtProjectedRoll as statusAtRoll, statusDefinition } from './shared-status.js';
+import { statusAtProjectedRoll, statusDefinition } from './shared-status.js';
 import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
 import { boardEffectDamage, creatureCardUseReason, creatureRuleGates, deploymentRequirements, enteringCombatStatus,
   invasionBlockReason, territoryLevelChangeReason, tollShareCredit } from './status-rule-gates.js';
@@ -55,6 +55,13 @@ const baseDistance = (position, direction) => direction === 'counterclockwise' ?
 const liquidity = wallet => -W.lowCash * Math.max(0, W.reserve - wallet);
 const directionFor = controller => controller === R ? 1 : -W.rivalDenial;
 const UNKNOWN_DRAW_VALUE = 34;
+
+function statusAtRoll(state, participant, status, offset) {
+  const currentRollComplete = state.phase === PHASES.SECOND_SPELL ||
+    state.phase === PHASES.SPELL_MOVE || Boolean(state.spellLanding) ||
+    (state.phase === PHASES.END && !state.legacySingleSpellPhase);
+  return statusAtProjectedRoll(state, participant, status, offset, currentRollComplete);
+}
 
 // Strategic signal only. Prompt 26 owns victory timing and match termination.
 function objective(power, position, direction) {
@@ -414,17 +421,26 @@ function changedStopScore(s, after, ctx) {
 
 function transportationScore(s, after, resolution, ctx) {
   if (resolution.spell.skipRoll && after.matchResult?.winner === R) return CONFIG.victoryTarget;
-  if (!resolution.movement) return 0;
+  const { transport } = resolution.effectResult ?? {};
+  const second = s.phase === PHASES.SECOND_SPELL;
+  if (!transport || (!second && !resolution.movement)) return 0;
   const { cards, economy } = ctx;
   const afterEconomy = deriveEconomy(after);
-  const arrived = routeScore(after, R, 0, cards, afterEconomy, { landingOnly: true }).score;
-  const ordinary = routeExpectation(s, R, s.participants[R].status, cards, economy, 1);
-  const { transport } = resolution.effectResult ?? {};
-  const enemy = transport?.participant === P ? W.rivalDenial * (
+  const enemy = transport.participant === P ? W.rivalDenial * (
     routeExpectation(s, P, s.participants[P].status, cards, economy, 2) -
     routeExpectation(after, P, after.participants[P].status, cards, afterEconomy, 2)) : 0;
-  const exchange = transport?.participant === R && MAP.spaces[transport.to].type === 'exchange' &&
+  const exchange = transport.participant === R && MAP.spaces[transport.to].type === 'exchange' &&
     after.participants[R].crystals > W.reserve ? W.commandAccess : 0;
+  if (second) {
+    if (transport.participant === P) return enemy;
+    const creditor = territoryOwner(after, transport.to);
+    const toll = landingToll(after, R, transport.to, afterEconomy);
+    const checkpoints = p => Number(p.checkpoints.A) + Number(p.checkpoints.B);
+    return cashAfterToll(after, toll, afterEconomy, creditor) + exchange +
+      W.checkpoint * (checkpoints(after.participants[R]) - checkpoints(s.participants[R]));
+  }
+  const arrived = routeScore(after, R, 0, cards, afterEconomy, { landingOnly: true }).score;
+  const ordinary = routeExpectation(s, R, s.participants[R].status, cards, economy, 1);
   return arrived - ordinary + enemy + exchange;
 }
 

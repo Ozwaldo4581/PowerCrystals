@@ -12,9 +12,12 @@ const sides = ['player', 'rival'];
 const natural = n => Number.isSafeInteger(n) && n >= 0;
 const metrics = () => ({ summons: 0, improvements: 0, landingInvasions: 0, movementInvasions: 0,
   captures: 0, equipment: 0, spells: 0, liquidations: 0, bankruptcies: 0, trades: 0 });
+const phaseMetrics = () => ({ casts: 0, passes: 0, extraCasts: 0, participantMovements: 0, creatureMovements: 0, combats: 0 });
+const spellMetrics = () => ({ first: phaseMetrics(), second: phaseMetrics(), bankruptcyShortenedTurns: 0 });
 
-export function createMatchAudit(cards) {
+export function createMatchAudit(cards, { twoSpellPhases = false } = {}) {
   const stats = { player: metrics(), rival: metrics() };
+  const spells = twoSpellPhases ? { player: spellMetrics(), rival: spellMetrics() } : null;
   const debts = new Map(), tolls = new Set(), encounters = new Set(), exchanges = new WeakSet();
   const pendingBattles = [];
   // Raise Land and Forge Giant can improve an already-vacant territory.
@@ -23,6 +26,7 @@ export function createMatchAudit(cards) {
   let occupiedTerritories = new Set();
   let logIndex = 0, battleIndex = 0, landingSerial = 0, turnActions = 0, turnLandings = 0, turnRolls = 0;
   let turnsEnded = 0, endings = 0, result, previousExchange, quickGrant, turnQuickActions = 0;
+  let turnActor, turnDraws, turnBankrupt, firstSpellClosed, secondSpellClosed, firstExtra, secondExtra, lateLanding;
 
   function observe(s) {
     const check = requireState;
@@ -41,7 +45,8 @@ export function createMatchAudit(cards) {
         const { drawId, resumePhase, subsequentDrawIds } = s.pendingDiscard;
         check(s.phase === PHASES.DRAW && typeof drawId === 'string' && drawId.length > 0, `Invalid discard choice for ${side}`);
         if (resumePhase) {
-          check(p.hand.length > HAND_LIMIT && [PHASES.SPELL, PHASES.MOVE, PHASES.LANDING, PHASES.COMBAT].includes(resumePhase),
+          check(p.hand.length > HAND_LIMIT && [PHASES.SPELL, PHASES.SECOND_SPELL, PHASES.MOVE, PHASES.LANDING,
+            PHASES.COMBAT, PHASES.END].includes(resumePhase),
             `Invalid card-effect overflow for ${side}`);
         } else if (subsequentDrawIds) {
           const decisions = [drawId, ...subsequentDrawIds];
@@ -142,7 +147,7 @@ export function createMatchAudit(cards) {
     }
     if (s.exchangeVisit) {
       const { actor, spaceId } = s.exchangeVisit;
-      check(actor === s.activeParticipant && s.phase === PHASES.MOVE && MAP.spaces[spaceId]?.type === 'exchange' &&
+      check(actor === s.activeParticipant && [PHASES.MOVE, PHASES.SPELL_MOVE].includes(s.phase) && MAP.spaces[spaceId]?.type === 'exchange' &&
         s.participants[actor].position === spaceId, 'Exchange visit is detached from the active landing');
       check(s.exchangeVisit === previousExchange || !exchanges.has(s.exchangeVisit), 'A resolved Exchange visit reopened');
       exchanges.add(s.exchangeVisit);
@@ -161,24 +166,70 @@ export function createMatchAudit(cards) {
       if (kind === 'turn') {
         check(!quickGrant, 'Turn changed with an unresolved Quick action');
         turnActions = turnLandings = turnRolls = turnQuickActions = 0;
+        turnActor = /: (Player|Rival)'s turn begins\./.exec(text)?.[1].toLowerCase();
+        turnDraws = 0;
+        turnBankrupt = firstSpellClosed = secondSpellClosed = firstExtra = secondExtra = lateLanding = false;
       }
-      if (kind === 'end') turnsEnded++;
-      if (kind === 'roll') check(++turnRolls === 1, 'More than one roll committed in a turn');
+      if (kind === 'draw' && / drew a card /.test(text)) {
+        check(side === turnActor && turnLandings === 0 && !firstSpellClosed && ++turnDraws <= 2,
+          'Turn-start draw was repeated after the normal draw step');
+      }
+      if (kind === 'end') {
+        turnsEnded++;
+        if (spells) {
+          check(side === turnActor && (turnBankrupt || (firstSpellClosed && secondSpellClosed)),
+            'Normal turn ended before both spell phases resolved');
+          if (turnBankrupt && !secondSpellClosed) spells[side].bankruptcyShortenedTurns++;
+        }
+      }
+      if (kind === 'roll') check(++turnRolls === 1 && !lateLanding && (!spells || (firstSpellClosed && !secondSpellClosed)),
+        'Normal roll was repeated or committed outside the primary movement phase');
       if (kind === 'land') {
-        check(++turnLandings === 1, 'More than one landing settled in a turn');
+        lateLanding = entry.spellPhase === PHASES.SECOND_SPELL;
+        if (lateLanding) check(turnLandings === 1, 'Spell landing occurred before ordinary movement ended');
+        else check(++turnLandings === 1, 'More than one ordinary landing settled in a turn');
         landingSerial++;
+      }
+      if (spells && (entry.spellEvent === 'cast' || entry.spellEvent === 'pass')) {
+        const first = entry.spellPhase === PHASES.SPELL;
+        check(side === entry.spellActor && side === turnActor && (first ? !firstSpellClosed && !turnLandings :
+          entry.spellPhase === PHASES.SECOND_SPELL && firstSpellClosed && !secondSpellClosed && turnLandings === 1 && !quickGrant),
+        'Spell cast or pass occurred outside its own phase');
+        const phase = spells[side][first ? 'first' : 'second'];
+        if (entry.spellEvent === 'pass') phase.passes++;
+        else {
+          phase.casts++;
+          if (first ? firstExtra : secondExtra) phase.extraCasts++;
+          if (entry.spellMovement === 'participant') phase.participantMovements++;
+          if (entry.spellMovement === 'creature') phase.creatureMovements++;
+          if (entry.spellCombat) phase.combats++;
+        }
+        if (first) {
+          firstExtra = Boolean(entry.spellExtra);
+          firstSpellClosed = !firstExtra;
+        } else {
+          secondExtra = Boolean(entry.spellExtra);
+          secondSpellClosed = !secondExtra;
+        }
       }
       const bankruptcy = kind === 'bankruptcy' && /went bankrupt/.test(text);
       if (kind === 'toll' || (bankruptcy && /went bankrupt at space \d+/.test(text))) {
         check(landingSerial > 0 && !tolls.has(landingSerial), `Landing ${landingSerial} charged more than once`);
         tolls.add(landingSerial);
       }
-      if (bankruptcy) profile.bankruptcies++;
+      if (bankruptcy) {
+        profile.bankruptcies++;
+        if (side === turnActor) turnBankrupt = true;
+      }
       if (kind === 'summon') profile.summons++;
       if (kind === 'command' && / improved space /.test(text)) profile.improvements++;
       const invasion = kind === 'combat' && (/^(?:Player|Rival) invaded space /.test(text) ? 'landingInvasions' :
         /^(?:Player|Rival) (?:sent|activated) .+ to invade space /.test(text) ? 'movementInvasions' : null);
-      if (invasion) { profile[invasion]++; pendingBattles.push({ side, invasion }); }
+      if (invasion) {
+        profile[invasion]++;
+        if (spells && lateLanding && invasion === 'landingInvasions') spells[side].second.combats++;
+        pendingBattles.push({ side, invasion });
+      }
       if (entry.spellCombat) {
         const { controller, instanceId } = entry.spellCombat;
         const invader = stats[controller];
@@ -251,7 +302,7 @@ export function createMatchAudit(cards) {
       }
     } else check(!endings && !result, 'Result ledger disagrees with live match');
   }
-  return { observe, stats, get completedRounds() { return Math.floor(turnsEnded / 2); } };
+  return { observe, stats, spells, get completedRounds() { return Math.floor(turnsEnded / 2); } };
 }
 
 const layoutOf = territories => Object.fromEntries(Object.entries(territories).map(([id, tile]) => [id, tile.element]));

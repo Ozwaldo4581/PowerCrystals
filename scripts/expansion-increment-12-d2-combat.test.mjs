@@ -11,7 +11,7 @@ import { createPlayableCatalog, validateExpansionCards, validateGeneratedCards, 
 import { equipmentPlan } from '../rival-evaluator.js';
 import { publicBattle, rivalPublicState } from '../rival-public.js';
 import { acknowledgeCombat, checkInvasion, checkSummon, commitCombatChoice, commitEquipment, commitInvasion, completeInvasion, endTurn,
-  executeTerritoryCommand, HAND_LIMIT, PHASES, previewTerritoryCommand, summonCreature } from '../rules.js';
+  executeTerritoryCommand, finishBoardActions, HAND_LIMIT, passSpell, PHASES, previewTerritoryCommand, summonCreature } from '../rules.js';
 import { applyStatus, makeStatus } from '../shared-status.js';
 import { createInitialState } from '../state.js';
 
@@ -194,6 +194,8 @@ for (const actor of ['player', 'rival']) {
     assert.deepEqual([result.deaths[0].instance.cardId, result.deaths[0].instance.instanceId], [ids.figure, originalDefender.instanceId]);
     assert.equal(state.destructionCount, 1);
     acknowledgeCombat(state, result);
+    assert(finishBoardActions(state, actor).ok);
+    assert(passSpell(state, actor).ok);
     assert(endTurn(state, actor, { cardsById: cards, rng: () => 0 }).ok);
     const renewed = [...defender.hand.slice(1), ...defender.drawPile];
     assert.equal(renewed.length, 50);

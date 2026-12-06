@@ -16,7 +16,7 @@ const P = 'player', R = 'rival', GOAL = CONFIG.victoryTarget, LAST = CONFIG.roun
 const copy = id => expandRecipe({ [id]: 1 })[0];
 
 function fresh(first = P) {
-  const s = createInitialState();
+  const s = createInitialState({ legacySingleSpellPhase: true });
   chooseTurnOrder(s, () => first === P ? 0 : .99);
   return s;
 }

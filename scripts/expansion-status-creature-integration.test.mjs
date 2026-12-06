@@ -6,7 +6,7 @@ import { validateFixedDecks } from '../fixed-decks.js';
 import { dealOpeningHands } from '../opening-deal.js';
 import { createPlayableCatalog, validateExpansionCards } from '../playable-catalog.js';
 import { checkInvasion, checkSummon, chooseTurnOrder, commitEquipment, commitInvasion, commitRoll,
-  completeInvasion, endTurn, getLandingDecision, passSpell, stepMovement, summonCreature } from '../rules.js';
+  completeInvasion, endTurn, finishBoardActions, getLandingDecision, passSpell, stepMovement, summonCreature } from '../rules.js';
 import { applyStatus, makeStatus } from '../shared-status.js';
 import { createMatchAudit } from '../simulation-audit.js';
 import { createInitialState } from '../state.js';
@@ -98,8 +98,12 @@ for (const actor of ['player', 'rival']) {
       }
       assert(summonCreature(state, actor, pioneer.instanceId, cardsById).ok);
       audit.observe(state);
+      assert(finishBoardActions(state, actor).ok);
+      assert(passSpell(state, actor).ok);
       assert(endTurn(state, actor, drawOptions).ok);
       land(state, attacker, 6);
+      assert(finishBoardActions(state, attacker).ok);
+      assert(passSpell(state, attacker).ok);
       assert(endTurn(state, attacker, drawOptions).ok);
 
       land(state, actor, defenderSpace);
@@ -123,6 +127,8 @@ for (const actor of ['player', 'rival']) {
       }
       if (card.id === 'card_93') owner.spent.push(...owner.drawPile.splice(-3));
       audit.observe(state);
+      assert(finishBoardActions(state, actor).ok);
+      assert(passSpell(state, actor).ok);
       assert(endTurn(state, actor, drawOptions).ok);
       land(state, attacker, defenderSpace);
       const invasionCopy = challenger.hand.find(copy => copy.cardId === enemyCardId);

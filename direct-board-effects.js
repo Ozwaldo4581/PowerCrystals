@@ -13,6 +13,7 @@ import { changePermanentStat, trainPermanentStats } from './permanent-stats.js';
 import { clearStatus, statusDefinition } from './shared-status.js';
 import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
 import { boardEffectDamage, territoryLevelChangeReason, territoryTransformationReason } from './status-rule-gates.js';
+import { recordTerritoryUpgrade } from './territory-upgrades.js';
 
 export const BOARD_PROTECTION = Object.freeze({
   SELECTION: 'selection', ATTACK: 'attack', HEALTH: 'health', MAX_HEALTH: 'max-health',
@@ -642,7 +643,12 @@ export function applyBoardSpell(state, playerId, spell, target, ops) {
     switch (change.kind) {
       case 'destroy': ops.destroyCreature(change.id); break;
       case 'stats': Object.assign(tile.creature, change.after); break;
-      case 'land': Object.assign(tile, change.after); break;
+      case 'land': {
+        const previousLevel = tile.level;
+        Object.assign(tile, change.after);
+        if (!ops.project) recordTerritoryUpgrade(state, playerId, change.id, previousLevel);
+        break;
+      }
       case 'release': ops.releaseTerritory(change.id, change.proceeds); break;
       case 'return': {
         const returned = ops.returnCreature(change.id);

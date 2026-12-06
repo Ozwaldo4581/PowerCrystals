@@ -5,7 +5,7 @@ import { applyBoardSpell } from '../direct-board-effects.js';
 import { validateFixedDecks } from '../fixed-decks.js';
 import { expandRecipe } from '../opening-deal.js';
 import { createPlayableCatalog, validateExpansionCards } from '../playable-catalog.js';
-import { acknowledgeCombat, canEndTurn, checkInvasion, checkSummon, commandSpacesFor, commitEquipment, commitInvasion,
+import { acknowledgeCombat, canFinishBoardActions, checkInvasion, checkSummon, commandSpacesFor, commitEquipment, commitInvasion,
   commitSpell, completeInvasion, declineQuickAction, executeTerritoryCommand, PHASES, previewSpell,
   previewTerritoryCommand, summonCreature } from '../rules.js';
 import { createSession } from '../session.js';
@@ -66,7 +66,7 @@ function assertEntry(state, actor, cardId, statusId) {
 function assertQuick(state, actor, instance, spaceId = source) {
   assert.deepEqual(state.quickAction, { actor, spaceId, instanceId: instance.instanceId });
   assert.deepEqual(commandSpacesFor(state, actor), [spaceId]);
-  assert.equal(canEndTurn(state, actor), false);
+  assert.equal(canFinishBoardActions(state, actor), false);
   assert.equal(state.boardActionUsed, true);
   assert.equal(state.log.filter(entry => entry.quickActionEvent === 'granted').length, 1);
 }
@@ -105,7 +105,7 @@ for (const actor of ['player', 'rival']) {
       assert.equal(declineQuickAction(state, actor, { ...decision }).ok, false);
       assert(declineQuickAction(state, actor, decision).ok);
       assert.equal(declineQuickAction(state, actor, decision).ok, false);
-      assert.equal(canEndTurn(state, actor), true);
+      assert.equal(canFinishBoardActions(state, actor), true);
       assert.match(previewTerritoryCommand(state, actor, improve, cards).reason, /already been used/);
     });
   }
@@ -146,7 +146,7 @@ for (const actor of ['player', 'rival']) {
     assert.equal(state.territories[source].level, 2);
     assert.equal(participant.crystals, 500 - cards.card_62.costCrystals - 100);
     assert.equal(state.quickAction, null);
-    assert.equal(canEndTurn(state, actor), true);
+    assert.equal(canFinishBoardActions(state, actor), true);
     assert.equal(executeTerritoryCommand(state, actor, improve, cards, { expected: quote }).ok, false);
     assert.equal(state.log.filter(entry => entry.quickAction).length, 1);
   });
@@ -169,7 +169,7 @@ for (const actor of ['player', 'rival']) {
       assert.equal(result.outcome, 'captured');
       assert.equal(state.territories[source].creature.instance, incoming);
       assert.equal(participant.crystals, 500 - cards[cardId].costCrystals);
-      assert.equal(canEndTurn(state, actor), false);
+      assert.equal(canFinishBoardActions(state, actor), false);
       if (cardId === 'card_127') assertEntry(state, actor, cardId, 'long-march');
       else {
         assertQuick(state, actor, incoming);
@@ -177,7 +177,7 @@ for (const actor of ['player', 'rival']) {
       }
       assert(acknowledgeCombat(state, result));
       if (cardId === 'card_62') assert(declineQuickAction(state, actor, state.quickAction).ok);
-      assert.equal(canEndTurn(state, actor), true);
+      assert.equal(canFinishBoardActions(state, actor), true);
     });
   }
 
@@ -195,7 +195,7 @@ for (const actor of ['player', 'rival']) {
     assert(acknowledgeCombat(state, result));
     assert.equal(state.territories[destination].creature.instance, incoming);
     assert.equal(state.quickAction, null);
-    assert.equal(canEndTurn(state, actor), true);
+    assert.equal(canFinishBoardActions(state, actor), true);
     assert.equal(state.log.filter(entry => entry.quickActionEvent === 'granted').length, 1);
     assert.equal(state.log.filter(entry => entry.quickAction && entry.kind === 'combat').length, 1);
   });
@@ -276,7 +276,7 @@ test('A successful Quick terrain change pays the existing command price and spen
   assert.equal(state.territories[source].element, 'Fire');
   assert.equal(participant.crystals, 500 - cards.card_62.costCrystals - 300);
   assert.equal(state.quickAction, null);
-  assert.equal(canEndTurn(state, actor), true);
+  assert.equal(canFinishBoardActions(state, actor), true);
 });
 
 function session(t, { startRival = false, summonView } = {}) {

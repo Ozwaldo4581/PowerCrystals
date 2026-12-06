@@ -3,6 +3,14 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 37 FINAL — Second spell phase, action controls and HUD refinement
+
+Phase 37 starts from merged PR #25 at `442022d3eb8212ddb1468895faa57d325969aff6`. Player and Rival receive their own spell window before movement and another after board actions. The rules retain each spell’s originating phase through extra casts and mandatory continuations. The Rival evaluates the two windows independently using the current public match state.
+
+Turn Controls offer legal action categories independently of inspection. The Inspector shows actions for the selected card instance or territory. The hand uses direct card selection, including for a confirmed mandatory discard. Committed territory increases produce an actor-colored notification and a board highlight. Fixed-height participant panels give Wallet and Total Power more room alongside Details. [Rules](docs/RULES_OVERRIDES.md#phase-37-turn-and-spell-timing) · [Implementation and verification](docs/PHASE_37_COMPLETION.md)
+
+All 2,499 deterministic cases, 33 layout checks and ten focused production workflows passed. The 32 carried Chromium suites matched the 13 historical failure IDs. All 264 legacy replays matched Phase 36, 16 two-phase replays reproduced exactly, and the 860 production-flow audit matches completed with zero failures. [Verification](docs/PHASE_37_COMPLETION.md#verification)
+
 ## Prompt 36 FINAL — Randomized boards and pre-match tokens
 
 Phase 36 branches from merged PR #24 at `275653fab4169a33fb27f4dbd0a165ca47d3aeac`. Play Match and Rematch shuffle the twenty ordinary territory elements and keep the four special spaces in place. An animated coin flip reveals normal turn order, then each participant commits one token in reverse order. A conversion changes one eligible random territory, Skip adds 50 starting C, and the second placer can reroll the current terrain distribution.

@@ -6,7 +6,7 @@ import { CONFIG } from '../config.js';
 import { landingToll } from '../economy.js';
 import { expandRecipe } from '../opening-deal.js';
 import { HAND_LIMIT, PHASES, acknowledgeCombat, commitEquipment, commitInvasion, completeInvasion, discardCard, endTurn,
-  liquidateTerritory, previewLiquidation } from '../rules.js';
+  finishBoardActions, liquidateTerritory, passSpell, previewLiquidation } from '../rules.js';
 import { makeStatus } from '../shared-status.js';
 import { createInitialState } from '../state.js';
 
@@ -238,6 +238,8 @@ test('An off-turn defender can recover from combat bankruptcy and still receive 
     [CONFIG.startingCrystals + toll, 0, 'clockwise', false]);
   assert.equal(state.activeParticipant, invader.id);
   assert.equal(state.destructionCount, 0);
+  assert(finishBoardActions(state, invader.id).ok);
+  assert(passSpell(state, invader.id).ok);
   assert(endTurn(state, invader.id, options).ok);
   assert.equal(state.activeParticipant, defender.id);
 });

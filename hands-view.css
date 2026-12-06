@@ -13,7 +13,6 @@
 .hand-kind { color: #d3deeb; font-size: .94em; }
 .hand-slot { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .hand-slot > .hand-card { width: 100%; }
-.hand-select.deck-control { font-size: .8em; padding: 2px 3px; }
 .hand-art { position: relative; flex: 1 1 0; min-height: 16px; border: 1px solid #ffffff24; border-radius: 5px; background: #141c27; }
 .hand-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
 .hand-slot .hand-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .88em; }

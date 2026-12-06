@@ -53,6 +53,7 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
   /* Floor keeps Turn Controls readable on small boards; the center scrolls rather than clipping. */
   --center-unit: max(calc(var(--board-size) * .026), 9px);
   min-height: 0; min-width: 0; margin: 0; padding-block: calc(var(--center-unit) * .5);
+  justify-content: safe center;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
   gap: var(--center-unit); border-radius: calc(var(--center-unit) * 1.35);
   background: radial-gradient(ellipse at top, #1c293b, #141c27 76%); border: 1px solid #455570;
@@ -68,8 +69,9 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
 #game-screen .turn-panel { padding: .7em .94em; border-radius: .7em; }
 #game-screen .turn-panel h3 { font-size: 1.08em; line-height: 1.15; text-align: center; }
 #game-screen #turn-info .row { padding-block: .13em; overflow-wrap: anywhere; }
-#turn-info .needs { margin-top: .5em; }
+#turn-info .needs { margin-top: .5em; line-height: 1.22; }
 #game-screen .turn-panel .btns { justify-content: center; margin-top: .6em; gap: .45em; }
+#turn-controls[hidden] { display: none; }
 #game-screen .turn-panel .btn.small { font-size: .94em; line-height: 1.1; padding: .64em .9em; border-radius: .6em; }
 #game-screen .board-actions.debt-active .turn-panel .btns { display: none; }
 /* During mandatory liquidation, only the sale preview scrolls. */
@@ -85,9 +87,14 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
 
 /* Area names and viewport-driven tracks keep content from influencing the landscape shell. */
 .match-side { grid-area: sidebar; container-type: inline-size; display: grid; min-height: 0; min-width: 0; grid-template: "participants" var(--participants-h) "inspector" minmax(var(--inspector-min), 1fr) "hand" auto / minmax(0, 1fr); gap: var(--gap); }
-#game-screen { --participants-h: clamp(58px, 8.4dvh, 92px); --inspector-min: 0px; }
+#game-screen { --participants-h: clamp(104px, 15.12dvh, 166px); --inspector-min: 0px; }
 #status { grid-area: participants; display: grid; grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); gap: var(--gap); min-height: 0; min-width: 0; }
-#game-screen .participant-panel { --side-accent: #5fd3f3; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 3px; padding-block: clamp(5px, .65vw, 12px); cursor: pointer; border-color: color-mix(in srgb, var(--side-accent) 55%, var(--border)); }
+#game-screen .participant-panel {
+  --side-accent: #5fd3f3;
+  display: grid; grid-template-rows: auto minmax(0, 1fr); container-type: inline-size;
+  gap: clamp(5px, .5vw, 10px); padding-block: clamp(9px, .9vw, 17px);
+  cursor: pointer; border-color: color-mix(in srgb, var(--side-accent) 55%, var(--border));
+}
 #game-screen .participant-panel[data-participant="rival"], #participant-dialog[data-participant="rival"] { --side-accent: #f57878; }
 #game-screen .participant-panel:has(.participant-select[aria-pressed="true"]) { border-color: var(--side-accent); box-shadow: inset 0 0 0 1px var(--side-accent), 0 0 12px color-mix(in srgb, var(--side-accent) 18%, transparent); }
 .participant-heading { display: flex; align-items: center; justify-content: space-between; gap: .3em; }
@@ -95,9 +102,18 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
 .participant-details.deck-control { padding: .12em .65em; font-size: .83em; }
 .participant-details.has-status { color: #e0ceff; border-color: #bca7e8; }
 .participant-panel:hover .participant-select { filter: brightness(1.23); }
-#status .row { font-size: .95em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-#status .row b { overflow-wrap: anywhere; }
-:is(.participant-stats, #inspector-scroll, #participant-info, #log) { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #495d78 #191f2a; touch-action: pan-y; }
+.participant-stats { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); min-inline-size: 0; }
+#status .participant-stats .row {
+  display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content); align-content: center; align-items: baseline;
+  gap: 0 .5em; font-size: .95em; line-height: 1.12;
+}
+.participant-stats .row span { color: #b1bed1; }
+#status .participant-stats .row b { font-size: clamp(16px, 1.3em, 26px); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@container (max-width: 174px) {
+  #status .participant-stats .row { grid-template-columns: minmax(0, 1fr); font-size: .88em; }
+  #status .participant-stats .row b { font-size: clamp(12px, 10cqi, 17px); text-align: left; }
+}
+:is(#inspector-scroll, #participant-info, #log) { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #495d78 #191f2a; touch-action: pan-y; }
 :is(#inspector-scroll, #participant-info) { scrollbar-gutter: stable; }
 .inspector-panel { grid-area: inspector; display: grid; grid-template-rows: 1.65em minmax(0, 1fr); }
 #inspector-scroll { padding: 3px 4px; overflow-wrap: anywhere; overflow-anchor: none; }
@@ -134,23 +150,21 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
   --hand-gap: clamp(6px, .55vw, 11px);
   --hand-padding-inline: clamp(10px, 1.1vw, 21px);
   --hand-padding-block: clamp(8px, .86vw, 16px);
-  /* Six normal slots fit the hand width; height-capped so short screens keep the Inspector visible. */
-  --mini-width: clamp(44px, min(calc((100cqw - 2 * var(--hand-padding-inline) - 8px - 5 * var(--hand-gap)) / 6), 17dvh), 132px);
+  /* Reserve the seventh slot without changing the size of the usual six cards. */
+  --mini-width: clamp(44px, min(calc((100cqw - 2 * var(--hand-padding-inline) - 8px - 6 * var(--hand-gap)) / 7), 17dvh), 132px);
   --mini-height: calc(var(--mini-width) * 1.5);
   grid-area: hand; display: grid; grid-template-rows: 1.35em minmax(0, 1fr); gap: .3em;
-  block-size: calc(1.65em + 2 * var(--hand-padding-block) + var(--mini-height) + 32px);
+  block-size: calc(1.65em + 2 * var(--hand-padding-block) + var(--mini-height) + 8px);
 }
 #game-screen #public-hands header { align-items: center; margin: 0; }
 #game-screen #public-hands h3 { margin: 0; }
 #public-hands .hand-cards { grid-template-columns: repeat(6, var(--mini-width)); gap: var(--hand-gap); min-height: 0; overflow: auto; align-items: start; }
-#public-hands .hand-cards.overflow-hand { grid-template-columns: repeat(7, var(--mini-width)); } /* 7th card: scrolls horizontally */
+#public-hands .hand-cards.overflow-hand { grid-template-columns: repeat(7, var(--mini-width)); }
 #public-hands .hand-card, #public-hands .hand-empty { block-size: var(--mini-height); flex: none; }
 #public-hands .hand-card { gap: clamp(2px, .16vw, 3px); font-size: clamp(9px, calc(var(--mini-width) * .13), 17px); }
 #public-hands .hand-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-height: 0; }
 #public-hands .hand-kind { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #public-hands .hand-art { min-height: 10px; }
-#public-hands .hand-select { line-height: 1.12; }
-#public-hands .hand-select[hidden] { display: none; }
 
 #participant-dialog {
   --side-accent: #5fd3f3;
@@ -203,7 +217,7 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
     --gap: clamp(6px, 1.6vw, 14px);
     --bar-height: clamp(34px, 5.5vw, 48px);
     --board-size: calc(100vw - var(--frame) * 2);
-    --participants-h: clamp(58px, 10vw, 96px);
+    --participants-h: clamp(112px, 18vw, 173px);
     position: relative; inset: auto; min-height: 100%; box-sizing: border-box;
     border: 0; border-radius: 0; padding: var(--gap) var(--frame) var(--frame);
     grid-template:
@@ -217,7 +231,7 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
   /* Lift the sidebar's panels into the portrait grid without changing their markup. */
   #game-screen .match-side { display: contents; }
   #game-screen #board { block-size: auto; aspect-ratio: 1; }
-  #public-hands { --mini-width: clamp(44px, calc((100vw - 2 * var(--frame) - 2 * var(--hand-padding-inline) - 8px - 5 * var(--hand-gap)) / 6), 132px); }
+  #public-hands { --mini-width: clamp(44px, calc((100vw - 2 * var(--frame) - 2 * var(--hand-padding-inline) - 8px - 6 * var(--hand-gap)) / 7), 132px); }
   #game-screen .panel h3 { font-size: clamp(13px, 2.4vw, 22px); }
 }
 
@@ -226,7 +240,7 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
   #stage:has(#game-screen:not([hidden])) { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
   #game-screen:not([hidden]) {
     --frame: 6px; --gap: 6px; --bar-height: 30px;
-    --participants-h: 52px; --inspector-min: 140px;
+    --participants-h: 94px; --inspector-min: 140px;
     --board-size: min(calc((100vw - var(--frame) * 2 - var(--gap)) / 2), calc(100dvh - var(--frame) * 2 - var(--gap) * 2 - var(--bar-height)));
     position: relative; inset: auto; min-height: 100%; box-sizing: border-box;
     border: 0; border-radius: 0; padding: var(--gap) var(--frame) var(--frame);
