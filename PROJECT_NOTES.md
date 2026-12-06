@@ -3,6 +3,12 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 38 FINAL — Private online head-to-head
+
+Phase 38 starts at the merged Phase 38A revision `af32f076652cfe155d6f30f04dd53138c75852b7`. Private PvP uses the production catalogue and shared rules with a two-human command runtime. A SQLite-backed Cloudflare Durable Object owns each room, commits gameplay, and sends each authenticated seat a tailored view. Versioned checkpoints preserve live decisions and replay a single suspended combat when the room wakes.
+
+Both players use legal local saved decks. The room pauses when a player disconnects, allows either player to concede, and starts a fresh match when both agree to a rematch with ready decks. PvP leaves the local profile economy intact. [Architecture and verification](docs/PHASE_38_FINAL_COMPLETION.md) · [Worker operations](multiplayer/README.md)
+
 ## Prompt 37B — Multiple participant statuses and streamlined Turn Controls
 
 Phase 37B starts from the Phase 37A merge at `c8fab5ab19292fe63ce78839b0d7b8ade9fc6c2f`. Each participant can hold a collection of distinct statuses with independent lifecycles. A successful application replaces only an identical status. Lift Curse and Storyteller clear all statuses within their existing participant scopes. Creature and territory mechanics still use a single status slot.
