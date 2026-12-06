@@ -147,7 +147,7 @@ test('Rival projects a Bounty award for lethal reflection and none for its oppon
   const reflecting = board();
   occupy(reflecting, 'rival', 'card_16', { attack: 0 }).status = makeStatus('mirror-ward', 'card_432', spaceId, 'rival', reflecting);
   const withoutBounty = forecast(reflecting, battle(reflecting, 'card_16'), 'defender');
-  reflecting.participants.rival.status = makeStatus('bounty', 'card_394', 'rival', 'rival', reflecting);
+  reflecting.participants.rival.statuses = [makeStatus('bounty', 'card_394', 'rival', 'rival', reflecting)];
   const encounter = battle(reflecting, 'card_16');
   const projection = resolveCombat(prepareCombat(publicBattle(encounter)));
   assert.deepEqual(projection.cashGains, [{ controller: 'rival', amount: 200, deathInstanceId: encounter.invader.instanceId }]);
@@ -158,7 +158,7 @@ test('Rival projects a Bounty award for lethal reflection and none for its oppon
   occupy(recoiling, 'player', 'card_16', { health: 1 }).status = makeStatus('confusion', 'card_226', spaceId, 'rival', recoiling);
   const invaderStats = { attack: 0, health: 100, maxHealth: 100 };
   const baseline = forecast(recoiling, battle(recoiling, 'card_16', invaderStats), 'invader');
-  recoiling.participants.rival.status = makeStatus('bounty', 'card_394', 'rival', 'rival', recoiling);
+  recoiling.participants.rival.statuses = [makeStatus('bounty', 'card_394', 'rival', 'rival', recoiling)];
   const rematch = battle(recoiling, 'card_16', invaderStats);
   const forecastRecoil = resolveCombat(prepareCombat(publicBattle(rematch)));
   assert.deepEqual(forecastRecoil.cashGains, []);
@@ -224,10 +224,10 @@ test('Rival values compulsory activation losses and preserves a targeted Spell G
 
   assert.equal(choose().command?.kind, 'activate');
   const player = state.participants.player;
-  player.status = makeStatus('spell-guard', 'card_329', 'player', 'player', state);
-  const protectedStatus = player.status;
+  player.statuses = [makeStatus('spell-guard', 'card_329', 'player', 'player', state)];
+  const protectedStatus = (player.statuses[0] ?? null);
   assert.equal(choose().type, 'pass');
-  assert.equal(player.status, protectedStatus);
+  assert.equal((player.statuses[0] ?? null), protectedStatus);
   assert.deepEqual([player.crystals, player.shares.Fire, state.participants.rival.crystals], [0, 40, 500]);
 });
 
@@ -326,7 +326,7 @@ test('Rival prices Harvest Plow using the reserved level and the landing-only to
   assert.equal(landingPlan.instanceId, plow.instanceId);
   assert.equal(remotePlan.instanceId, plow.instanceId);
   assert(landingPlan.score > remotePlan.score);
-  state.participants.rival.status = makeStatus('land-freeze', 'card_390', 'rival', 'player', state);
+  state.participants.rival.statuses = [makeStatus('land-freeze', 'card_390', 'rival', 'player', state)];
   assert.equal(forecast(state, battle(state, 'card_16', stats), 'defender').instanceId, null);
 });
 

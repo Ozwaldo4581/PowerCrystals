@@ -8,6 +8,8 @@
 // While a combat window is active (equipment choice, reveal or result), economy and territory
 // changes are absorbed silently: the combat view voices them in sync with its presentation.
 
+import { getParticipantStatuses } from './shared-status.js';
+
 const CUE_GAP_MS = 150;
 
 function statusKey(status) {
@@ -21,7 +23,7 @@ function snapshot(state) {
   for (const [id, p] of Object.entries(state.participants)) {
     crystals[id] = p.crystals;
     route[id] = { a: Boolean(p.checkpoints?.A), b: Boolean(p.checkpoints?.B), laps: p.lapsCompleted ?? 0 };
-    statuses[`p:${id}`] = statusKey(p.status);
+    for (const status of getParticipantStatuses(p)) statuses[`p:${id}:${status.identity ?? status.id}`] = status;
   }
   for (const [id, t] of Object.entries(state.territories)) {
     territories[id] = { owner: t.owner, level: t.level };

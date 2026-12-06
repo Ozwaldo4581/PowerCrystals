@@ -110,7 +110,7 @@ function verify(cardsById, markup) {
       const scatter = give(h.player, ids.scatter);
       const target = h.place(1, 'rival', reflected ? ids.mirror : ids.mercenary,
         { element: 'Fire', attack: 0, health: 12, maxHealth: 23, level: 2 });
-      if (temporary) h.rival.status = makeStatus('beast-form', 'card_413', 'rival', 'rival', h.state);
+      if (temporary) h.rival.statuses = [makeStatus('beast-form', 'card_413', 'rival', 'rival', h.state)];
       const defender = target.creature.instance;
       const record = h.invade(attacker, scatter);
       let displacement;

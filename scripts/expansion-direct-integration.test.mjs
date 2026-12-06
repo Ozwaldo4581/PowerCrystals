@@ -135,7 +135,7 @@ function prepareSeededSpell(cardId, actor) {
     participant.position = id === 'player' ? 1 : 5;
     participant.crystals = 500;
     Object.assign(participant.shares, { Fire: 3, Water: 7, Earth: 5, Air: 11 });
-    participant.status = makeMovementStatus('sprint', 'card_384', id, actor, state.round, state.phase);
+    participant.statuses = [makeMovementStatus('sprint', 'card_384', id, actor, state.round, state.phase)];
     for (const [spaceId, creatureId] of scenarioCreatures[id]) {
       const definition = cardsById[creatureId];
       const [instance] = expandRecipe({ [creatureId]: 1 });

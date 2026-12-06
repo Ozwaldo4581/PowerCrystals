@@ -100,7 +100,7 @@ for (const actor of sides) {
     assert.deepEqual([result.defender.combatAttack, result.defender.exposedBaseHealth, result.defender.suppressedBaseHealth], [0, 25, 0]);
 
     setStatus(state, 'heavy-toll', 'card_383', 2);
-    for (const participant of Object.values(state.participants)) participant.status = null;
+    for (const participant of Object.values(state.participants)) participant.statuses = [];
     result = prepareCombat(battle());
     assert.deepEqual([result.defender.exposedBaseHealth, result.defender.suppressedBaseHealth, survivingHealth(result.defender)], [15, 10, 25]);
     const heavyBattle = battle();
@@ -172,7 +172,7 @@ for (const actor of sides) {
     const reply = resolveCombat(prepareCombat(odd)).strikes.find(x => x.role === 'defender');
     assert(reply);
     assert.equal(reply.gentleChant, undefined);
-    assert.equal(state.participants[actor].status.id, 'gentle-chant');
+    assert.equal(state.participants[actor].statuses[0].id, 'gentle-chant');
   });
 
   test(`${actor} Wild Form forecasts seven joint outcomes and samples once after both equipment commitments`, () => {

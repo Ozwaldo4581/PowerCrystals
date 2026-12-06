@@ -42,7 +42,7 @@ function matchup(role, { sourceId = 'card_16', targetId = 'card_16', source, tar
   const defender = fighter(enemy, targetId, { permanentAttack: 0, permanentCurrentHealth: 90, permanentMaxHealth: 90, ...target });
   const battle = { [role]: attacker, [enemy]: defender, spaceId: 2, level, terrain, statusTiming: { round: 4, phase: 'combat' },
     setupSnapshot: { deployed, participants: Object.fromEntries(['player', 'rival'].map(id => [id,
-      { crystals: 500, ...(playerStatuses[id] && { statusId: playerStatuses[id] }) }])) } };
+      { crystals: 500, ...(playerStatuses[id] && { statuses: [{ id: playerStatuses[id] }] }) }])) } };
   battle.defender.terrainBonusHealth = defenderTerrainHealth(battle.defender, terrain, level, battle.defender.combatStatus);
   const loadout = { [role]: equip(attacker, item), [enemy]: equip(defender, armor) };
   const prepared = prepareCombat(battle, loadout);

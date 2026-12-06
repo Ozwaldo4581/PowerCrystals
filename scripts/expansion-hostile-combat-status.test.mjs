@@ -199,7 +199,7 @@ for (const actor of ['player', 'rival']) {
     assert.equal(result.quote.target.statusChanges.length, 2);
     assert.deepEqual([stone.health, warded.health, state.territories[1].status.id,
       state.territories[2].status.id, state.territories[3].status], [70, 40, 'poison', 'poison', undefined]);
-    assert.equal(state.participants[enemy].status, ward);
+    assert.equal((state.participants[enemy].statuses[0] ?? null), ward);
     assert.equal(state.destructionCount, 0);
   });
 

@@ -283,7 +283,7 @@ test('Bone Mage respects activated-ability suppression while Spell Guard does no
   clearStatus(state, 'territory', sourceSpace);
   applyStatus(state, makeStatus('spell-guard', 'card_248', actor, actor, state));
   restore(fixture, record);
-  assert.equal(caster.status.id, 'spell-guard');
+  assert.equal(caster.statuses[0].id, 'spell-guard');
 });
 
 test('Rival forecasts Bone Mage using only the last public death identity and exact hand capacity', () => {

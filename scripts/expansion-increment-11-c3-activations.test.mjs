@@ -193,7 +193,7 @@ for (const actor of ['player', 'rival']) {
     assert.equal(result.effectResult.transformation.clearedStatusId, 'paralysis');
     assert.equal(target.instance.cardId, 'card_151');
     assert.equal(participant.crystals, 0);
-    assert.equal(participant.status.id, 'free-casting');
+    assert.equal(participant.statuses[0].id, 'free-casting');
   });
 }
 

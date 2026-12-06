@@ -27,7 +27,7 @@ function setup(invader, defender, { left, right, territoryStatus, statuses, hand
   Object.assign(state.territories[spaceId], { owner, element, level, status: territoryStatus,
     creature: creature(defender, owner, right) });
   for (const [controller, participant] of Object.entries(state.participants)) {
-    participant.status = statuses?.[controller];
+    participant.statuses = statuses?.[controller] ? [statuses[controller]] : [];
     participant.hand = Array.from({ length: handCounts[controller] ?? 4 }, (_, index) => ({
       cardId: 'card_18', instanceId: `${controller}/hand/${index}`,
     }));

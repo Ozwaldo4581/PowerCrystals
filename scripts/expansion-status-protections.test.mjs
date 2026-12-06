@@ -147,7 +147,7 @@ for (const side of ['player', 'rival']) {
     cast(state, actor, 'card_405', 1);
     cast(state, actor, 'card_412', 'area');
     assert.deepEqual([1, 3].map(id => state.territories[id].status.id), ['life-ward', 'life-ward']);
-    assert.equal(state.participants[enemy].status.id, 'curse-ward');
+    assert.equal(state.participants[enemy].statuses[0].id, 'curse-ward');
   });
 
   test(`${side} resolves Gem Golem, Wicker Doll, Sanctum and Life Ward Health protection by mutation type`, () => {
@@ -253,26 +253,26 @@ for (const side of ['player', 'rival']) {
   test(`${side} Spell Guard intercepts one player-targeted effect and survives previews and other scopes`, () => {
     const { state, actor, enemy, caster } = fixture(side);
     cast(state, actor, 'card_329', enemy);
-    const protect = state.participants[enemy].status;
+    const protect = (state.participants[enemy].statuses[0] ?? null);
     const share = drawSpell(state, actor, 'card_376');
     state.participants[enemy].shares.Fire = 2;
     const quote = previewSpell(state, actor, share, `${enemy}/Fire`, cards);
     assert.equal(quote.negated, true);
-    assert.equal(state.participants[enemy].status, protect);
+    assert.equal((state.participants[enemy].statuses[0] ?? null), protect);
     cast(state, actor, 'card_369', 'area');
-    assert.equal(state.participants[enemy].status, protect);
+    assert.equal((state.participants[enemy].statuses[0] ?? null), protect);
     const gear = copy('card_286');
     state.participants[enemy].hand.push(gear);
     cast(state, actor, 'card_347', gear.instanceId);
     assert.equal(state.participants[enemy].spent.includes(gear), true);
-    assert.equal(state.participants[enemy].status, protect);
+    assert.equal((state.participants[enemy].statuses[0] ?? null), protect);
     state.phase = PHASES.SPELL;
     const before = caster.crystals;
     const resolved = commitSpell(state, actor, share, `${enemy}/Fire`, cards);
     assert.equal(resolved.effectResult.negated, true);
     assert.equal(caster.crystals, before - cards.card_376.costCrystals);
     assert.equal(state.participants[enemy].shares.Fire, 2);
-    assert.equal(state.participants[enemy].status, null);
+    assert.deepEqual(state.participants[enemy].statuses, []);
     cast(state, actor, 'card_356', enemy);
     assert.ok(state.participants[enemy].crystals < 1000);
     cast(state, actor, 'card_329', actor);

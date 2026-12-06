@@ -48,6 +48,76 @@ function removeAdditivePlayback(terminal) {
   return terminal;
 }
 
+function removeParticipantStatusPresentation(match) {
+  delete match.result.participantStatuses;
+  const { terminal } = match;
+  if (terminal.lastRoll) {
+    delete terminal.lastRoll.dieSource;
+    delete terminal.lastRoll.directionStatusId;
+  }
+  for (const participant of Object.values(terminal.participants)) {
+    if (!Object.hasOwn(participant, 'statuses')) continue;
+    const latest = participant.statuses.at(-1);
+    if (latest) {
+      const { identity, ...legacy } = latest;
+      participant.status = legacy;
+    } else participant.status = null;
+    delete participant.statuses;
+  }
+
+  function normalizeFighters(node) {
+    if (!node || typeof node !== 'object') return;
+    if (node.playerStatuses) {
+      const latest = node.playerStatuses.at(-1);
+      if (latest) node.playerStatusId = latest.id;
+      delete node.playerStatuses;
+    }
+    for (const value of Object.values(node)) normalizeFighters(value);
+  }
+  normalizeFighters(terminal.battleHistory);
+
+  if (terminal.lastLanding) {
+    // Landing numbers advance across matches in a capture. Compare this match's numbering even when a prior match diverged.
+    const landingCount = terminal.log.filter(entry => entry.kind === 'land').length;
+    const offset = terminal.lastLanding.id - landingCount;
+    terminal.lastLanding.id = landingCount;
+    function rebaseLandings(node) {
+      if (!node || typeof node !== 'object') return;
+      for (const [key, value] of Object.entries(node)) {
+        if (key === 'landingId' && Number.isInteger(value)) node[key] = value - offset;
+        else if (typeof value === 'string' && /^toll-\d+$/.test(value)) node[key] = `toll-${Number(value.slice(5)) - offset}`;
+        else rebaseLandings(value);
+      }
+    }
+    rebaseLandings(terminal);
+  }
+
+  const movement = new Set(['sprint', 'drag', 'roll-zero', 'roll-one', 'roll-two', 'roll-three', 'roll-five',
+    'roll-six', 'roll-eight', 'reverse-step', 'direction-choice']);
+  const active = { player: new Set(), rival: new Set() };
+  let firstOverlap;
+  terminal.log = terminal.log.flatMap(entry => {
+    const { statusEvent, movementModifiers, ...legacy } = entry;
+    if (movementModifiers?.direction.length && !movementModifiers.die.length) {
+      legacy.text = legacy.text.replace(/ · [^)]+\)\.$/, ').');
+    }
+    if (statusEvent?.scope !== 'player') return [legacy];
+    const { action, target, statusIds, sourceCardIds } = statusEvent;
+    const statuses = active[target];
+    for (const id of statusIds) {
+      if (action === 'apply' || action === 'replace') statuses.add(id);
+      else statuses.delete(id);
+    }
+    if (!firstOverlap && statuses.size > 1) firstOverlap = { round: entry.round, target, statusIds: [...statuses] };
+    // The old roller logged movement separately and omitted these lifecycle messages.
+    if ((action === 'apply' || action === 'consume') && statusIds.every(id => movement.has(id)) &&
+        !sourceCardIds?.includes('card_382')) return [];
+    if (action === 'replace') legacy.text = legacy.text.replace(/'s (.+) was replaced\.$/, "'s $1 was replaced by $1.");
+    return [legacy];
+  });
+  return firstOverlap;
+}
+
 async function capture(checkout, profile, seed, count, output, initialization = 'legacy', { twoSpellPhases, postMovementActions }) {
   assert(['fixed', 'obligations'].includes(profile), 'Choose fixed or obligations.');
   assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Expected a 32-bit unsigned starting seed.');
@@ -126,7 +196,7 @@ function readCapture(path) {
   return createInterface({ input: createReadStream(path).pipe(createGunzip()), crlfDelay: Infinity })[Symbol.asyncIterator]();
 }
 
-async function compare(baselinePath, candidatePath, { exact = false } = {}) {
+async function compare(baselinePath, candidatePath, { exact = false, phase37b = false } = {}) {
   const baseline = readCapture(baselinePath);
   const candidate = readCapture(candidatePath);
   const { revision: baselineRevision, workingTree: baselineWorkingTree, ...expected } = JSON.parse((await baseline.next()).value);
@@ -142,8 +212,18 @@ async function compare(baselinePath, candidatePath, { exact = false } = {}) {
       removeAdditivePlayback(expectedMatch.terminal);
       removeAdditivePlayback(actualMatch.terminal);
     }
+    const firstOverlap = phase37b ? removeParticipantStatusPresentation(actualMatch) : undefined;
+    if (phase37b) removeParticipantStatusPresentation(expectedMatch);
     const changed = difference(expectedMatch, actualMatch);
-    if (changed) mismatches.push({ seed: (expected.seed + i) >>> 0, ...changed });
+    if (changed) {
+      const firstLogChange = phase37b ? difference(expectedMatch.terminal.log, actualMatch.terminal.log) : undefined;
+      if (firstLogChange) {
+        const index = Number(firstLogChange.path.split('/')[1]);
+        firstLogChange.round = actualMatch.terminal.log[index]?.round ?? expectedMatch.terminal.log[index]?.round;
+      }
+      mismatches.push({ seed: (expected.seed + i) >>> 0, ...changed,
+        ...(phase37b && { firstOverlap, firstLogChange }) });
+    }
   }
   assert((await baseline.next()).done && (await candidate.next()).done, 'Unexpected extra replays.');
   console.log(JSON.stringify({ baselineRevision, baselineWorkingTree, candidateRevision, candidateWorkingTree, ...expected,
@@ -160,4 +240,5 @@ if (command === 'capture' && (args.length === 5 || (args.length === 6 && args[5]
   await capture(args[0], args[1], Number(args[2]), Number(args[3]), args[4], args[5], { twoSpellPhases, postMovementActions });
 else if (command === 'compare' && args.length === 2) await compare(...args);
 else if (command === 'compare-exact' && args.length === 2) await compare(...args, { exact: true });
-else throw new Error('Usage: capture <checkout> <fixed|obligations> <seed> <count> <output.gz> [randomized] [--two-spell-phases|--flexible-post-movement] | compare|compare-exact <baseline.gz> <candidate.gz>');
+else if (command === 'compare-phase-37b' && args.length === 2) await compare(...args, { exact: true, phase37b: true });
+else throw new Error('Usage: capture <checkout> <fixed|obligations> <seed> <count> <output.gz> [randomized] [--two-spell-phases|--flexible-post-movement] | compare|compare-exact|compare-phase-37b <baseline.gz> <candidate.gz>');

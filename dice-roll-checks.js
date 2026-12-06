@@ -39,7 +39,7 @@ function run({ cardsById }) {
     try {
       game.start();
       const status = roll.cardId ? makeMovementStatus(roll.source, roll.cardId, actor, actor, 1, PHASES.SPELL) : null;
-      state.participants[actor].status = status;
+      state.participants[actor].statuses = status ? [status] : [];
       if (actor === 'player') assert(game.passSpell() && game.roll(), 'Player commits a legal roll');
       else turns.shift()();
       test({ game, dialog, frames, turns, status, get state() { return state; }, get renders() { return renders; },
@@ -64,8 +64,8 @@ function run({ cardsById }) {
       assert(cancel.defaultPrevented && dialog.open, 'Escape cannot dismiss an in-flight roll');
       equal([dialog.querySelector('.dice-card').textContent, dialog.querySelector('#dice-roll-effect').textContent],
         [card?.name ?? '', card?.printedText ?? 'Normal roll'], 'modifier copy uses the card definition, including consumed fixed spells');
-      equal([state.lastRoll, state.movement.path.length, state.movement.index, state.participants[actor].status, t.rngCalls],
-        [{ participant: actor, value: roll.value, source: roll.source }, roll.value, 0, fixed && !roll.lasting ? null : t.status, fixed ? 1 : 2],
+      equal([state.lastRoll, state.movement.path.length, state.movement.index, state.participants[actor].statuses, t.rngCalls],
+        [{ participant: actor, value: roll.value, source: roll.source }, roll.value, 0, t.status && (!fixed || roll.lasting) ? [t.status] : [], fixed ? 1 : 2],
         'one authoritative result and route; only random rolls sample the die RNG');
       assert(!game.roll() && !game.end() && !game.pauseForMenu() && !game.requestConcession(), 'no duplicate roll or turn/menu interruption');
 

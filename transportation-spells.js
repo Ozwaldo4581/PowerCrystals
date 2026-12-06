@@ -1,4 +1,5 @@
 import { MAP, SPACE_TYPES, circuitDistance } from './config.js';
+import { getParticipantStatuses } from './shared-status.js';
 
 function jump(search, label, element) {
   return Object.freeze({ effect: 'transport', scope: 'movement-destination', search, targetLabel: label, element, skipRoll: true });
@@ -39,7 +40,7 @@ function destinationTarget(state, actor, id, participant, spaceId, distance, pos
     summary += ownArrival ? ' Skip your die roll.' : ` Skip your die roll and ${landing} from your current space.`;
   }
   const commitKey = JSON.stringify([recipient.position, state.participants[actor].position, recipient.checkpoints,
-    tile?.element, tile?.owner, tile?.creature?.instance?.instanceId, recipient.status]);
+    tile?.element, tile?.owner, tile?.creature?.instance?.instanceId, getParticipantStatuses(recipient)]);
   return { id, participant, spaceId, distance, label, summary, commitKey,
     destination: { kind: 'territory', id: spaceId } };
 }

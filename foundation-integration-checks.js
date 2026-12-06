@@ -137,29 +137,30 @@ function run({ cardsById, decksById, catalogCounts }, markup) {
     assert(events(s, 'income')[0]?.text.includes('Checkpoint B') && events(s, 'income')[1]?.text.includes('completed lap') && events(s, 'income').length === 2, 'event order and cardinality');
   });
 
-  check('Roll 6 replaces Drag and consumes on the committed roll', () => {
+  check('Roll 6 takes precedence over Drag and consumes on the committed roll', () => {
     const s = fresh(R);
-    cast(s, DRAG, P); move(s); end(s);
+    const drag = cast(s, DRAG, P).status;
+    move(s); end(s);
     cast(s, SIX, P);
     const roll = move(s, 0);
-    equal([roll.value, roll.source, s.participants.player.status], [6, 'roll-six', null], 'no stacking or early consumption');
-    assert(events(s, 'status').some(row => row.text.includes('Drag was replaced by Roll 6')), 'replacement logged');
+    equal([roll.value, roll.source, s.participants.player.statuses], [6, 'roll-six', [drag]], 'only Roll 6 expires on the roll');
+    assert(events(s, 'status-consumed').some(row => row.text.includes('Roll 6')), 'consumption logged');
   });
 
   check('A newly applied status affects only the intended participant', () => {
     const s = fresh(); const fixed = cast(s, ONE, R).status;
-    equal([move(s, .99).value, s.participants.player.status, s.participants.rival.status], [6, null, fixed], 'caster uses normal die');
+    equal([move(s, .99).value, s.participants.player.statuses, s.participants.rival.statuses], [6, [], [fixed]], 'caster uses normal die');
     end(s);
-    equal([move(s, .99).value, s.participants.rival.status], [1, null], 'only target uses and consumes the spell');
+    equal([move(s, .99).value, s.participants.rival.statuses], [1, []], 'only target uses and consumes the spell');
   });
 
   check('Bankruptcy clears the debtor’s timed status without Base income or a new roll', () => {
     const s = fresh(), p = s.participants.player;
     claim(s, 1, R, MERC); p.crystals = 20; p.checkpoints.A = p.checkpoints.B = true;
     cast(s, DRAG, P); move(s);
-    assert(p.status?.id === 'drag' && payLandingToll(s, P, s.lastLanding).bankruptcy, 'actual debt recovery clears the status');
-    equal([p.position, p.crystals, p.lapsCompleted, p.status, p.checkpoints, events(s, 'income').length, events(s, 'roll').length],
-      [0, 200, 0, null, { A: false, B: false }, 0, 1], 'direct relocation is not die or arrival');
+    assert(p.statuses[0]?.id === 'drag' && payLandingToll(s, P, s.lastLanding).bankruptcy, 'actual debt recovery clears the status');
+    equal([p.position, p.crystals, p.lapsCompleted, p.statuses, p.checkpoints, events(s, 'income').length, events(s, 'roll').length],
+      [0, 200, 0, [], { A: false, B: false }, 0, 1], 'direct relocation is not die or arrival');
   });
 
   check('Skeleton Guard regenerates in battle and uses ordinary 20% healing on a later lap', () => {

@@ -238,7 +238,7 @@ for (const actor of ['player', 'rival']) {
     const result = cast(state, actor, fate, enemy);
     assert(result.effectResult.negated);
     assert.equal(state.participants[actor].crystals, 980);
-    assert.equal(foe.status, null);
+    assert.deepEqual(foe.statuses, []);
     assert.equal(foe.drawPile, hidden);
     assert.equal(getPrivatePileDecision(state, actor), null);
     assert.equal(state.phase, PHASES.SECOND_SPELL);
@@ -471,19 +471,19 @@ test('A second-phase next-roll spell waits through the other turn and is consume
   const player = state.participants[actor];
   enterSecond(state, actor);
   cast(state, actor, give(state, actor, 'card_389'), actor);
-  const pending = player.status;
+  const pending = (player.statuses[0] ?? null);
   assert.equal(pending.id, 'roll-one');
   assert.equal(pending.expiry.kind, 'next-roll');
   assert(endTurn(state, actor).ok);
-  assert.equal(player.status, pending);
+  assert.equal((player.statuses[0] ?? null), pending);
   enterSecond(state, enemy);
   assert(passSpell(state, enemy).ok);
   assert(endTurn(state, enemy).ok);
   assert.equal(state.round, 2);
-  assert.equal(player.status, pending);
+  assert.equal((player.statuses[0] ?? null), pending);
   assert(passSpell(state, actor).ok);
   assert.equal(commitRoll(state, actor, noRandom).value, 1);
-  assert.equal(player.status, null);
+  assert.deepEqual(player.statuses, []);
   finishMovement(state);
   assert.equal(player.position, 2);
   assert.equal(state.log.filter(({ kind }) => kind === 'roll').length, 3);
@@ -495,24 +495,24 @@ test('A timed status cast after board actions expires at the matching second spe
   const player = state.participants[actor];
   enterSecond(state, actor);
   cast(state, actor, give(state, actor, 'card_384'), actor);
-  const sprint = player.status;
+  const sprint = (player.statuses[0] ?? null);
   assert.deepEqual([sprint.expiry.round, sprint.expiry.phase, sprint.expiry.participant], [3, PHASES.SECOND_SPELL, actor]);
   assert(endTurn(state, actor).ok);
   for (const active of ['rival', 'player', 'rival']) {
     state.participants[active].position = 0;
     enterSecond(state, active);
-    assert.equal(player.status, sprint);
+    assert.equal((player.statuses[0] ?? null), sprint);
     assert(passSpell(state, active).ok);
     assert(endTurn(state, active).ok);
   }
   assert.equal(state.round, 3);
-  assert.equal(player.status, sprint);
+  assert.equal((player.statuses[0] ?? null), sprint);
   player.position = 0;
   assert(passSpell(state, actor).ok);
   assert.equal(commitRoll(state, actor, () => .5).value, 7);
   finishMovement(state);
   assert(finishBoardActions(state, actor).ok);
-  assert.equal(player.status, null);
+  assert.deepEqual(player.statuses, []);
   assert.equal(state.log.filter(({ text }) => text.includes('Sprint expired')).length, 1);
 });
 
@@ -521,13 +521,13 @@ test('A late timed status reaches its expiry deadline when bankruptcy skips the 
   const { player, rival } = state.participants;
   enterSecond(state, 'player');
   cast(state, 'player', give(state, 'player', 'card_384'), 'rival');
-  const sprint = rival.status;
+  const sprint = (rival.statuses[0] ?? null);
   assert.deepEqual(sprint.expiry, { kind: 'phase', round: 3, phase: PHASES.SECOND_SPELL, participant: 'player' });
   assert(endTurn(state, 'player').ok);
   for (const actor of ['rival', 'player', 'rival']) {
     state.participants[actor].position = 0;
     enterSecond(state, actor);
-    assert.equal(rival.status, sprint);
+    assert.equal((rival.statuses[0] ?? null), sprint);
     assert(passSpell(state, actor).ok);
     assert(endTurn(state, actor).ok);
   }
@@ -545,7 +545,7 @@ test('A late timed status reaches its expiry deadline when bankruptcy skips the 
   assert.equal(state.activeParticipant, 'rival');
   assert.equal(state.phase, PHASES.SPELL);
   assert.equal(state.round, 3);
-  assert.equal(rival.status, null);
+  assert.deepEqual(rival.statuses, []);
   assert.equal(state.log.filter(({ text }) => text.includes('Sprint expired')).length, 1);
 });
 
@@ -556,12 +556,12 @@ test('Second-phase Remote Command lasts through the caster’s next complete tur
   enterSecond(state, 'player');
   const source = give(state, 'player', 'card_461');
   cast(state, 'player', source, 'player');
-  const status = player.status;
+  const status = (player.statuses[0] ?? null);
   assert.equal(status.id, 'quick-command');
   assert.deepEqual(status.expiry, { kind: 'next-complete-turn', round: 2, participant: 'player' });
   assert.deepEqual(player.drawPile, [source]);
   assert(endTurn(state, 'player').ok);
-  assert.equal(player.status, status);
+  assert.equal((player.statuses[0] ?? null), status);
   enterSecond(state, 'rival');
   assert(passSpell(state, 'rival').ok);
   assert(endTurn(state, 'rival').ok);
@@ -571,9 +571,9 @@ test('Second-phase Remote Command lasts through the caster’s next complete tur
   assert.equal(state.territories[9].level, 2);
   assert(finishBoardActions(state, 'player').ok);
   assert(passSpell(state, 'player').ok);
-  assert.equal(player.status, status);
+  assert.equal((player.statuses[0] ?? null), status);
   assert(endTurn(state, 'player').ok);
-  assert.equal(player.status, null);
+  assert.deepEqual(player.statuses, []);
   assert.equal(state.log.filter(({ text }) => text.includes('Remote command expired')).length, 1);
 });
 

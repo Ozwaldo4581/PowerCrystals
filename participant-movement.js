@@ -1,5 +1,5 @@
 import { MAP, nextSpaceId } from './config.js';
-import { movementDirectionOptions } from './movement-status.js';
+import { movementDirectionOptions, movementDirectionStatus } from './movement-status.js';
 
 const opposingRouteStops = Object.freeze({ card_126: { terrain: 'Water', name: 'Water Horse' } });
 
@@ -20,24 +20,25 @@ export function traverse(startId, total, direction = 'clockwise') {
   return path;
 }
 
-function forcedStop(state, actor, spaceId) {
+function forcedStop(state, actor, spaceId, isSnareActive) {
   const tile = state.territories[spaceId];
   if (!tile?.creature || !tile.owner) return null;
-  if (tile.status?.id === 'snare') return { kind: 'snare', label: 'Snare' };
+  if (tile.status?.id === 'snare' && (!isSnareActive || isSnareActive(tile.status))) return { kind: 'snare', label: 'Snare' };
   const ability = opposingRouteStops[tile.creature.instance.cardId];
   return tile.owner !== actor && ability?.terrain === tile.element ? { kind: 'creature', label: ability.name } : null;
 }
 
 /** Build the same edge-limited route for commitment, forecasts and public previews. */
 export function planMovementRoute(state, actor, total, {
-  status = state.participants[actor].status, startId = state.participants[actor].position,
-  direction = movementDirectionOptions(state.participants[actor].direction, status?.id)[0],
+  status, startId = state.participants[actor].position, direction, isSnareActive,
 } = {}) {
-  const path = traverse(startId, total, direction);
+  const chosenDirection = direction ?? movementDirectionOptions(state.participants[actor].direction,
+    (status === undefined ? movementDirectionStatus(state, actor) : status)?.id)[0];
+  const path = traverse(startId, total, chosenDirection);
   for (let index = 0; index < path.length; index++) {
     const spaceId = path[index];
-    const reason = forcedStop(state, actor, spaceId);
-    if (reason) return { path: path.slice(0, index + 1), destination: spaceId, direction, stopSpaceId: spaceId, stopReason: reason };
+    const reason = forcedStop(state, actor, spaceId, isSnareActive);
+    if (reason) return { path: path.slice(0, index + 1), destination: spaceId, direction: chosenDirection, stopSpaceId: spaceId, stopReason: reason };
   }
-  return { path, destination: path.at(-1) ?? startId, direction, stopSpaceId: null, stopReason: null };
+  return { path, destination: path.at(-1) ?? startId, direction: chosenDirection, stopSpaceId: null, stopReason: null };
 }

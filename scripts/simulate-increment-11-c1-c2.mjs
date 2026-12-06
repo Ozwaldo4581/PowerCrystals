@@ -142,7 +142,7 @@ function auditBattle({ encounter, fight, record }, deaths) {
           assert.equal(event.sourceInstanceId, instanceId);
         }
         if (sourceCardId === BEAST_FORM) {
-          assert.equal(encounter.setupSnapshot.participants[controller].statusId, 'beast-form');
+          assert(encounter.setupSnapshot.participants[controller].statuses.some(({ id }) => id === 'beast-form'));
           assert.equal(event.statusId, 'beast-form');
         }
         if (sourceCardId === SHAPE_BELT) {

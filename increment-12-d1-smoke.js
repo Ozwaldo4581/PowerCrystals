@@ -126,12 +126,12 @@ function verify(cardsById, markup) {
       const spell = copy(FATE_CUT);
       h.player.hand = [spell];
       const top = seedPile(h.rival, ['card_14', 'card_16', 'card_18']);
-      h.rival.status = makeStatus('spell-guard', 'card_329', 'rival', 'rival', h.state);
+      h.rival.statuses = [makeStatus('spell-guard', 'card_329', 'rival', 'rival', h.state)];
       const wallet = h.player.crystals;
       openSpell(h);
       assert(h.get('spell-note').textContent.includes('Spell Guard'), 'the production cast previews the active protection');
       h.click(h.spell, 'Confirm cast · 20 C');
-      equal([privateRenders, h.player.crystals, h.player.spent, h.rival.status, order(h.rival), h.rival.spent, h.state.phase],
+      equal([privateRenders, h.player.crystals, h.player.spent, (h.rival.statuses[0] ?? null), order(h.rival), h.rival.spent, h.state.phase],
         [0, wallet - 20, [spell], null, top, [], PHASES.SPELL], 'Spell Guard consumes the paid cast without a private choice and Extra cast remains available');
       equal([h.spell.open, options(h.spell).length, resolution(h.state, spell)], [false, 0, []], 'the protected pile is never rendered or logged');
       h.get('pass-spells-btn').click();

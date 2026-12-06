@@ -387,7 +387,7 @@ test('Beast Form supplies its current affinity and Attack after the underlying i
   assert.deepEqual(change.currentTo.affinities, ['Neutral']);
   assert.equal(fight.strikes[1].outgoing, 50);
   assert.equal(frame(record, 'temporary_reversion').to.cardId, 'card_189');
-  assert.equal(defender.status.id, 'beast-form');
+  assert.equal(defender.statuses[0].id, 'beast-form');
 });
 
 test('Removing Paralysis restores the transformed opponent’s already scheduled opportunity', () => {

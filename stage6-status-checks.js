@@ -17,7 +17,7 @@ const give = (s, actor, id) => {
   s.participants[actor].hand.push(card);
   return card;
 };
-const statuses = s => [s.participants.player.status, s.participants.rival.status];
+const statuses = s => [s.participants.player.statuses, s.participants.rival.statuses];
 const logs = (s, kind) => s.log.filter(e => e.kind === kind);
 function fresh(first = 'player', round = 1) {
   const s = createInitialState({ legacySingleSpellPhase: true });
@@ -59,10 +59,10 @@ function run({ cardsById, decksById }) {
     // Midpoints from equally spaced samples exercise every equal-width bucket.
     for (let i = 0; i < size * 6; i++) {
       const s = fresh();
-      const applied = id ? cast(s, id, 'player').status : null;
+      const applied = id ? cast(s, id, 'player').status : undefined;
       if (!id) passSpell(s, 'player');
       const roll = commitRoll(s, 'player', () => { calls++; return (i + .5) / (size * 6); });
-      if (!roll.ok || roll.source !== source || !Object.hasOwn(counts, roll.value) || s.participants.player.status !== applied) {
+      if (!roll.ok || roll.source !== source || !Object.hasOwn(counts, roll.value) || s.participants.player.statuses[0] !== applied) {
         throw new Error(`Unexpected roll or status at sample ${i}: ${JSON.stringify(roll)}`);
       }
       counts[roll.value]++;
@@ -75,7 +75,7 @@ function run({ cardsById, decksById }) {
     const made = cast(s, id, 'player');
     equal([made.status.expiry, s.lastRoll], [{ kind: 'next-roll' }, null], 'untimed status, no early roll');
     const roll = commitRoll(s, 'player', () => { throw new Error('fixed roll sampled RNG'); });
-    equal([roll.value, roll.source, roll.path.length, ...statuses(s)], [amount, source, amount, null, null], 'fixed result and immediate consumption');
+    equal([roll.value, roll.source, roll.path.length, ...statuses(s)], [amount, source, amount, [], []], 'fixed result and immediate consumption');
     hops(s);
     assert(endTurn(s, 'player').ok, 'end first turn');
     finishTurn(s);
@@ -88,45 +88,45 @@ function run({ cardsById, decksById }) {
   check('Roll 1 commits exactly 1 and is consumed', () => fixed(ONE, 1, 'roll-one'));
   check('Roll 6 commits exactly 6 and is consumed', () => fixed(SIX, 6, 'roll-six'));
 
-  check('Roll 6 replaces Sprint without changing the other slot', () => {
+  check('Roll 6 takes precedence over Sprint without removing it or changing the other participant', () => {
     const s = fresh('rival');
     const other = cast(s, DRAG, 'rival').status;
     finishTurn(s);
-    cast(s, SPRINT, 'player');
+    const sprint = cast(s, SPRINT, 'player').status;
     finishTurn(s); finishTurn(s);
     const newStatus = cast(s, SIX, 'player').status;
-    equal(statuses(s), [newStatus, other], 'independent slots and one newest effect per target');
-    assert(logs(s, 'status').some(e => e.text.includes('Sprint was replaced by Roll 6')), 'replacement record');
+    equal(statuses(s), [[sprint, newStatus], [other]], 'independent collections preserve both movement effects');
     finishTurn(s); finishTurn(s);
-    equal(statuses(s), [null, null], 'fixed consumed and only original Rival Drag expires');
-    assert(!logs(s, 'status').some(e => e.text.includes('Sprint expired')), 'no old expiry event left behind');
+    equal(statuses(s), [[], []], 'fixed result is consumed and both timed modifiers expire on their own boundaries');
+    assert(logs(s, 'status-consumed').some(e => e.text.includes('Roll 6')), 'fixed status consumption was logged');
+    assert(logs(s, 'status').some(e => e.text.includes('Sprint expired')), 'Sprint expiration was logged');
   });
 
-  check('Drag replaces Sprint when beneficial and harmful effects conflict', () => {
+  check('The newer Drag controls the result while Sprint remains active', () => {
     const s = fresh();
-    cast(s, SPRINT, 'rival'); finishTurn(s);
+    const sprint = cast(s, SPRINT, 'rival').status;
+    finishTurn(s);
     const drag = cast(s, DRAG, 'rival').status;
     const roll = commitRoll(s, 'rival', () => .99);
-    equal([roll.value, roll.source, ...statuses(s)], [3, 'drag', null, drag], 'only Drag affects this roll');
-    assert(logs(s, 'status').some(e => e.text.includes('Sprint was replaced by Drag')), 'replacement record');
+    equal([roll.value, roll.source, ...statuses(s)], [3, 'drag', [], [sprint, drag]], 'only Drag affects this roll');
   });
 
   check('Round 4 Player Sprint expires immediately before Player’s round 6 Spell, after any discard', () => {
     const s = fresh('player', 4);
     const status = cast(s, SPRINT, 'player').status;
-    equal(status, { id: 'sprint', sourceCardId: SPRINT, target: 'player', appliedBy: 'player', round: 4, phase: PHASES.SPELL,
+    equal(status, { id: 'sprint', identity: 'sprint', sourceCardId: SPRINT, target: 'player', appliedBy: 'player', round: 4, phase: PHASES.SPELL,
       expiry: { kind: 'phase', round: 6, phase: PHASES.SPELL, participant: 'player' } }, 'status carries complete clock metadata');
     finishTurn(s); finishTurn(s);
-    equal([s.round, s.activeParticipant, s.phase, s.participants.player.status], [5, 'player', PHASES.SPELL, status], 'round 5 Spell does not expire it');
+    equal([s.round, s.activeParticipant, s.phase, (s.participants.player.statuses[0] ?? null)], [5, 'player', PHASES.SPELL, status], 'round 5 Spell does not expire it');
     finishTurn(s);
-    equal([s.lastRoll.source, s.participants.player.status], ['sprint', status], 'second Sprint roll retains status');
+    equal([s.lastRoll.source, (s.participants.player.statuses[0] ?? null)], ['sprint', status], 'second Sprint roll retains status');
     for (let i = 0; i < 6; i++) give(s, 'player', RAT);
     s.participants.player.drawPile.push(copy(RAT));
     finishTurn(s, { decksById });
-    equal([s.round, s.activeParticipant, s.phase, s.participants.player.status], [6, 'player', PHASES.DRAW, status], 'round advance and Draw do not expire it');
+    equal([s.round, s.activeParticipant, s.phase, (s.participants.player.statuses[0] ?? null)], [6, 'player', PHASES.DRAW, status], 'round advance and Draw do not expire it');
     const pending = s.pendingDiscard;
     assert(discardCard(s, 'player', pending.drawId, pending.drawId).ok, 'finish mandatory discard');
-    equal([s.phase, s.participants.player.status, logs(s, 'status').length], [PHASES.SPELL, null, 1], 'expires on entry once');
+    equal([s.phase, (s.participants.player.statuses[0] ?? null), logs(s, 'status').length], [PHASES.SPELL, null, 1], 'expires on entry once');
     assert(passSpell(s, 'player').ok && commitRoll(s, 'player', () => 0).source === 'normal', 'round 6 roll after expiry');
   });
 
@@ -138,7 +138,7 @@ function run({ cardsById, decksById }) {
       const timed = cast(s, SPRINT, target).status;
       let affected = 0;
       for (let turn = 0; turn < 4; turn++) {
-        equal(s.participants[target].status, timed, 'status survives every earlier phase boundary');
+        equal((s.participants[target].statuses[0] ?? null), timed, 'status survives every earlier phase boundary');
         const active = s.activeParticipant;
         const round = s.round;
         finishTurn(s);
@@ -147,7 +147,7 @@ function run({ cardsById, decksById }) {
           affected++;
         }
       }
-      equal([affected, s.round, s.activeParticipant, s.phase, s.participants[target].status, logs(s, 'status').length],
+      equal([affected, s.round, s.activeParticipant, s.phase, (s.participants[target].statuses[0] ?? null), logs(s, 'status').length],
         [2, 6, caster, PHASES.SPELL, null, 1], 'only the applying participant’s due Spell expires the effect');
     }
   });
@@ -181,18 +181,18 @@ function run({ cardsById, decksById }) {
     const card = give(s, 'player', ONE);
     const quote = game.previewSpell(card.instanceId, 'rival');
     assert(quote.ok && game.confirmSpell(quote), 'give Rival the next-roll status');
-    const pending = s.participants.rival.status;
+    const [pending] = s.participants.rival.statuses;
     game.inspect(12); game.inspect(0);
     assert(!commitRoll(s, 'rival', () => { throw new Error('wrong turn sampled RNG'); }).ok, 'Rival is not eligible to roll');
-    equal([s.participants.rival.status, s.lastRoll, logs(s, 'roll').length], [pending, null, 0], 'all views and attempts are non-consuming');
+    equal([(s.participants.rival.statuses[0] ?? null), s.lastRoll, logs(s, 'roll').length], [pending, null, 0], 'all views and attempts are non-consuming');
     const rivalCard = statusPanel.querySelectorAll('.pcard')[1];
     assert(rivalCard.textContent.includes('RIVAL') && rivalCard.textContent.includes('Next roll is exactly 1') && rivalCard.textContent.includes('Consumed on next roll'), 'Rival status, effect and deadline are visible');
     s.round = 4; // Simulate elapsed rounds with no eligible Rival roll.
     finishTurn(s);
-    equal(s.participants.rival.status, pending, 'no timed expiry on the target’s eventual Spell entry');
+    equal((s.participants.rival.statuses[0] ?? null), pending, 'no timed expiry on the target’s eventual Spell entry');
     assert(passSpell(s, 'rival').ok && commitRoll(s, 'rival', () => { throw new Error('fixed roll sampled RNG'); }).value === 1,
       'the eventual committed roll still uses the fixed result');
-    equal(s.participants.rival.status, null, 'consumed only by the actual roll');
+    equal(s.participants.rival.statuses, [], 'consumed only by the actual roll');
   });
 
   check('Bankruptcy clears only the debtor’s status, with no die or arrival on direct relocation', () => {
@@ -203,16 +203,16 @@ function run({ cardsById, decksById }) {
     p.crystals = 0;
     assert(commitRoll(s, 'player', () => 0).ok && stepMovement(s).done, 'ordinary roll to enemy land');
     // Seed a pending fixed status after that real roll, to isolate the no-die relocation path.
-    p.status = makeMovementStatus('roll-six', SIX, 'player', 'rival', 1, PHASES.SPELL);
+    p.statuses = [makeMovementStatus('roll-six', SIX, 'player', 'rival', 1, PHASES.SPELL)];
     const lastRoll = s.lastRoll;
     const result = payLandingToll(s, 'player', s.lastLanding);
     assert(result.ok && result.bankruptcy, 'recovery through the actual debt resolver');
     equal([p.position, ...statuses(s), s.lastRoll, logs(s, 'roll').length, logs(s, 'land').length, logs(s, 'income').length],
-      [0, null, rivalStatus, lastRoll, 1, 1, 0], 'cleared by bankruptcy, never consumed by a relocation roll');
+      [0, [], [rivalStatus], lastRoll, 1, 1, 0], 'cleared by bankruptcy without a relocation roll');
     assert(logs(s, 'status').some(e => e.text.includes('cleared by bankruptcy')), 'explicit clear is visible');
   });
 
-  check('Restart clears both slots, stale previews and old scheduled movement', () => {
+  check('Restart clears both collections, stale previews and old scheduled movement', () => {
     let s;
     const queue = [];
     const game = createSession({ cardsById, rng: () => 0, schedule: fn => queue.push(fn), render: next => { s = next; } });
@@ -220,17 +220,17 @@ function run({ cardsById, decksById }) {
     const old = s;
     cast(s, SPRINT, 'rival');
     assert(game.roll(), 'queue a movement hop');
-    s.participants.player.status = makeMovementStatus('roll-one', ONE, 'player', 'rival', 1, PHASES.SPELL);
-    assert(statuses(s).every(Boolean), 'both slots filled before restart');
+    s.participants.player.statuses = [makeMovementStatus('roll-one', ONE, 'player', 'rival', 1, PHASES.SPELL)];
+    assert(statuses(s).every(active => active.length === 1), 'both participants have a status before restart');
     game.start();
     queue.shift()();
-    equal([s === old, ...statuses(s), s.lastRoll, s.movement, logs(s, 'status').length], [false, null, null, null, null, 0], 'fresh state ignores old work');
+    equal([s === old, ...statuses(s), s.lastRoll, s.movement, logs(s, 'status').length], [false, [], [], null, null, 0], 'fresh state ignores old work');
     const card = give(s, 'player', SPRINT);
     const stale = game.previewSpell(card.instanceId, 'rival');
     game.start();
     assert(stale.ok && !game.confirmSpell(stale), 'pre-restart quote cannot apply a status');
     for (let i = 0; i < 5; i++) finishTurn(s);
-    equal([s.round, ...statuses(s), logs(s, 'status').length], [3, null, null, 0], 'old expiry cannot fire in the new match');
+    equal([s.round, ...statuses(s), logs(s, 'status').length], [3, [], [], 0], 'old expiry cannot fire in the new match');
   });
 
   check('Movement spells spend printed cost and the spell allowance, not the board action', () => {
@@ -263,11 +263,11 @@ function run({ cardsById, decksById }) {
     const live = game.previewSpell(card.instanceId, 'player');
     assert(first.ok && live.ok && !game.confirmSpell(first), 'superseded preview is rejected');
     assert(game.confirmSpell(live) && !game.confirmSpell(live), 'one successful confirmation');
-    assert(game.roll() && !game.roll() && s.participants.player.status === null, 'one successful fixed roll and consumption');
+    assert(game.roll() && !game.roll() && s.participants.player.statuses.length === 0, 'one successful fixed roll and consumption');
     while (queue.length) { const hop = queue.shift(); hop(); hop(); }
     assert(!game.roll(), 'no post-landing roll');
     equal([s.participants.player.position, s.participants.player.crystals, s.participants.player.spent, calls, logs(s, 'spell').length,
-      logs(s, 'roll').length, logs(s, 'income').length, logs(s, 'land').length], [6, 240, [card], 1, 1, 1, 1], 'one cost, six hops, one income, one landing; only coin samples RNG');
+      logs(s, 'roll').length, logs(s, 'income').length, logs(s, 'land').length], [6, 240, [card], 1, 1, 1, 1, 1], 'one cost, six hops, one income, one landing; only coin samples RNG');
     const turn = document.createElement('div'); renderTurn(turn, s);
     assert(turn.textContent.includes('6 · Roll 6 (Player)'), 'consumed spell remains the visible source of the committed result');
   });

@@ -266,7 +266,7 @@ async function run({ decksById }) {
   check('Observer plays committed cues once and never on identical redraws', () => {
     const played = [];
     const ga = createGameplayAudio({ playSfx: id => played.push(id) }, { schedule: fn => fn() });
-    const state = { matchId: 'm', participants: { player: { crystals: 100, status: null }, rival: { crystals: 100, status: null } }, territories: {} };
+    const state = { matchId: 'm', participants: { player: { crystals: 100, statuses: [] }, rival: { crystals: 100, statuses: [] } }, territories: {} };
     ga.observe(state); ga.observe(state);
     state.participants.rival.crystals = 130;
     ga.observe(state); ga.observe(state);
@@ -288,7 +288,7 @@ async function run({ decksById }) {
     equal(diffCues(snap(), { ...snap(), newLogKinds: ['discard', 'info'] }), ['card_discard'], 'discard');
     const played = [];
     const ga = createGameplayAudio({ playSfx: id => played.push(id) }, { schedule: fn => fn() });
-    const state = { matchId: 'm', log: [], participants: { player: { crystals: 1, status: null }, rival: { crystals: 1, status: null } }, territories: {} };
+    const state = { matchId: 'm', log: [], participants: { player: { crystals: 1, statuses: [] }, rival: { crystals: 1, statuses: [] } }, territories: {} };
     ga.observe(state);
     state.log.push({ kind: 'draw', text: 'Rival drew a card' });
     ga.observe(state); ga.observe(state);
@@ -299,14 +299,14 @@ async function run({ decksById }) {
   check('Summon/spell payoff absorbs the duplicate territory/status cue', () => {
     const played = [];
     const ga = createGameplayAudio({ playSfx: id => played.push(id) }, { schedule: fn => fn() });
-    const state = { matchId: 'm', log: [], participants: { player: { crystals: 100, status: null }, rival: { crystals: 100, status: null } },
+    const state = { matchId: 'm', log: [], participants: { player: { crystals: 100, statuses: [] }, rival: { crystals: 100, statuses: [] } },
       territories: { 3: { owner: null, level: 1 } } };
     ga.observe(state);
     ga.absorb('territory');
     state.territories[3].owner = 'rival'; state.participants.rival.crystals = 60;
     ga.observe(state);
     ga.absorb('status');
-    state.participants.player.status = { id: 'drag' }; state.participants.rival.crystals = 40;
+    state.participants.player.statuses = [{ id: 'drag' }]; state.participants.rival.crystals = 40;
     ga.observe(state);
     equal(played, ['match_start', 'crystal_loss', 'crystal_loss'], 'claim and status absorbed; cost still heard');
   });
@@ -375,7 +375,7 @@ async function run({ decksById }) {
   check('Match start plays once per new match ID (Rematch too), never on redraws or results', () => {
     const played = [];
     const ga = createGameplayAudio({ playSfx: id => played.push(id) }, { schedule: fn => fn() });
-    const mk = id => ({ matchId: id, log: [], participants: { player: { crystals: 1, status: null }, rival: { crystals: 1, status: null } }, territories: {} });
+    const mk = id => ({ matchId: id, log: [], participants: { player: { crystals: 1, statuses: [] }, rival: { crystals: 1, statuses: [] } }, territories: {} });
     const a = mk('a'); ga.observe(a); ga.observe(a);
     const b = mk('b'); ga.observe(b);
     ga.observe({ ...mk('c'), matchResult: { winner: 'player' } });

@@ -85,7 +85,7 @@ test('Rival picks a legal direction that avoids Water Horse and gains a checkpoi
   const state = fixture(PHASES.MOVE);
   const rival = state.participants.rival;
   rival.position = 7;
-  rival.status = makeStatus('direction-choice', 'card_10', 'rival', 'player', state);
+  rival.statuses = [makeStatus('direction-choice', 'card_10', 'rival', 'player', state)];
   place(state, 8, 'player', 'card_126');
   assert.equal(commitRoll(state, 'rival', () => .34).value, 3);
   const choice = pickRival(rivalPublicState(state), 'direction', cardsById);
@@ -105,7 +105,7 @@ test('Rival finds a remote ability target with the shared legality and cost quot
   place(state, 9, 'player', 'card_94', 10).status = makeStatus('land-ward', 'card_405', 9, 'player', state);
   const activate = action => action.command?.kind === 'activate';
   assert.equal(pickRival(rivalPublicState(state), 'board', cardsById, activate), undefined);
-  rival.status = makeStatus('far-command', 'card_439', 'rival', 'rival', state);
+  rival.statuses = [makeStatus('far-command', 'card_439', 'rival', 'rival', state)];
   const choice = pickRival(rivalPublicState(state), 'board', cardsById, activate);
   assert.deepEqual(choice.command, { kind: 'activate', spaceId: 4, target: 8 });
   assert.equal(previewTerritoryCommand(state, 'rival', choice.command, cardsById).cost, 30);

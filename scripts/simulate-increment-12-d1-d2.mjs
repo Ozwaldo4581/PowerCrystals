@@ -7,6 +7,7 @@ import { createPlayableCatalog, validateExpansionCards, validateGeneratedCards, 
 import { pickRival } from '../rival-evaluator.js';
 import { rivalPublicState } from '../rival-public.js';
 import { getPrivatePileDecision, HAND_LIMIT, PHASES } from '../rules.js';
+import { getParticipantStatuses } from '../shared-status.js';
 
 const FORETELL = 'card_374';
 const FATE_CUT = 'card_424';
@@ -65,8 +66,9 @@ function snapshot(state) {
     battles: state.battleHistory.length, deathCount: state.destructionHistory.length, destructionCount: state.destructionCount,
     lastDeath: state.destructionHistory.at(-1), choices: bySide(side => getPrivatePileDecision(state, side)),
     participants: bySide(side => {
-      const { drawPile, hand, spent, crystals, status } = state.participants[side];
-      return { drawPile: [...drawPile], hand: [...hand], spent: [...spent], crystals, status };
+      const { drawPile, hand, spent, crystals } = state.participants[side];
+      return { drawPile: [...drawPile], hand: [...hand], spent: [...spent], crystals,
+        statuses: getParticipantStatuses(state.participants[side]) };
     }),
   };
 }
@@ -187,7 +189,7 @@ function matchObserver(samples, recipes) {
           casts.add(sourceInstanceId);
           count(usage, actor, `${cardsById[sourceCardId].name} cast`);
           const owner = sourceCardId === FORETELL ? actor : other(actor);
-          const protectedTarget = sourceCardId === FATE_CUT && before.participants[owner].status?.id === 'spell-guard';
+          const protectedTarget = sourceCardId === FATE_CUT && before.participants[owner].statuses.some(({ id }) => id === 'spell-guard');
           if (protectedTarget || !before.participants[owner].drawPile.length) {
             assert(!current.choices[actor]);
             assert.deepEqual(current.participants[owner].drawPile, before.participants[owner].drawPile);

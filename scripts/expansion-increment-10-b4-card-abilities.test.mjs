@@ -91,7 +91,7 @@ for (const role of ['invader', 'defender']) {
     assert.equal(participant.crystals, 0);
     assert.equal(state.territories[landWardSpace].status, undefined);
     assert.strictEqual(state.territories[untargetableSpace].status, untargetableStatus);
-    assert.strictEqual(state.participants[enemy].status, spellGuard);
+    assert.strictEqual((state.participants[enemy].statuses[0] ?? null), spellGuard);
     assert.equal(state.boardActionUsed, true);
     assert.equal(executeTerritoryCommand(state, actor, request(landWardSpace), cards).ok, false);
   });

@@ -1,4 +1,5 @@
 import { lastDestroyedCreature } from './destruction.js';
+import { getParticipantStatuses } from './shared-status.js';
 
 // This is the only adapter allowed to read live match state for the evaluator.
 // Copy fields explicitly: do not pass the state, UI selection, RNG, card piles,
@@ -6,8 +7,8 @@ import { lastDestroyedCreature } from './destruction.js';
 const copyCard = ({ instanceId, cardId }) => ({ instanceId, cardId });
 function copyStatus(status) {
   if (!status) return status;
-  const { id, sourceCardId, target, appliedBy, round, phase, expiry } = status;
-  return { id, sourceCardId, target, appliedBy, round, phase, expiry: expiry && {
+  const { id, identity, sourceCardId, target, appliedBy, round, phase, expiry } = status;
+  return { id, ...(identity && { identity }), sourceCardId, target, appliedBy, round, phase, expiry: expiry && {
     kind: expiry.kind, ...(expiry.participant !== undefined && { participant: expiry.participant }),
     ...(expiry.round !== undefined && { round: expiry.round }), ...(expiry.phase !== undefined && { phase: expiry.phase }),
   } };
@@ -92,7 +93,11 @@ export function rivalPublicState(state) {
     })),
     participants: Object.fromEntries(Object.entries(state.participants).map(([key, p]) => [key, {
       id: p.id, name: p.name, position: p.position, direction: p.direction, crystals: p.crystals, shares: { ...p.shares },
-      checkpoints: { ...p.checkpoints }, lapsCompleted: p.lapsCompleted, status: copyStatus(p.status),
+      checkpoints: { ...p.checkpoints }, lapsCompleted: p.lapsCompleted,
+      statuses: Object.freeze(getParticipantStatuses(p).map(status => {
+        const copied = copyStatus(status);
+        return Object.freeze({ ...copied, expiry: Object.freeze(copied.expiry) });
+      })),
       hand: p.hand.map(copyCard), drawCount: p.drawPile.length,
     }])),
   };
@@ -108,5 +113,6 @@ export function forkPublic(state) {
     territories: Object.fromEntries(Object.entries(state.territories).map(([id, tile]) => [id,
       { ...tile, creature: tile.creature && { ...tile.creature } }])),
     participants: Object.fromEntries(Object.entries(state.participants).map(([id, p]) => [id,
-      { ...p, shares: { ...p.shares }, hand: [...p.hand], spent: [], checkpoints: { ...p.checkpoints } }])) };
+      { ...p, statuses: [...getParticipantStatuses(p)], shares: { ...p.shares }, hand: [...p.hand], spent: [],
+        checkpoints: { ...p.checkpoints } }])) };
 }

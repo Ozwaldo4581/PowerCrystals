@@ -152,7 +152,7 @@ test('Active bankruptcy finishes queued payments and mandatory hand overflow bef
   assert.equal(first.turnEnded, false);
   assert.deepEqual(first.outcomes[0].bankruptcy, { paid: 7, forgiven: 18 });
   assert.deepEqual(wallets(state), [200, 0]);
-  assert.deepEqual([player.position, player.direction, player.checkpoints, player.status], [0, 'clockwise', { A: false, B: false }, null]);
+  assert.deepEqual([player.position, player.direction, player.checkpoints, (player.statuses[0] ?? null)], [0, 'clockwise', { A: false, B: false }, null]);
   assert.equal(state.tollObligation.paid, 7);
   assert.equal(state.tollObligation.remaining, 33);
   assert.equal(discardCard(state, 'rival', drawn, drawn).ok, false);

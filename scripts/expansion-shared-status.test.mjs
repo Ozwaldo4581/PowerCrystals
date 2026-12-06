@@ -58,21 +58,21 @@ function endBoardTurn(state, actor) {
   assert(endTurn(state, actor).ok);
 }
 
-test('Shared status records keep source, clock and target with one slot per scope', () => {
+test('Shared status records keep scope, source, clock and target with independent participant collections', () => {
   const state = start();
   const tile = place(state, 8, 'rival');
   const war = status(state, 'war-chant', 'card_336', 'player');
   const stipend = status(state, 'hand-stipend', 'card_365', 'rival');
   const terrain = status(state, 'terrain-bond', 'card_414', 8);
   const area = status(state, 'land-lock', 'card_351', 'land-lock');
-  assert.deepEqual(war, { id: 'war-chant', sourceCardId: 'card_336', target: 'player', appliedBy: 'player', round: 1,
+  assert.deepEqual(war, { id: 'war-chant', identity: 'war-chant', sourceCardId: 'card_336', target: 'player', appliedBy: 'player', round: 1,
     phase: PHASES.SPELL, expiry: { kind: 'phase', round: 5, phase: PHASES.SPELL, participant: 'player' } });
   assert(Object.isFrozen(war) && Object.isFrozen(war.expiry));
   assert.deepEqual([war, terrain, area].map(value => statusDefinition(value.id).scope), ['player', 'territory', 'area']);
   assert.equal(statusDefinition(war.id).classification, 'combat');
   const life = status(state, 'life-ward', 'card_421', 8);
   assert.equal(tile.status, life);
-  assert.deepEqual([state.participants.player.status, state.participants.rival.status, state.areaStatuses['land-lock']], [war, stipend, area]);
+  assert.deepEqual([state.participants.player.statuses, state.participants.rival.statuses, state.areaStatuses['land-lock']], [[war], [stipend], area]);
   assert.equal(applyStatus(state, makeStatus('life-ward', 'card_421', 9, 'player', state)), false);
   assert.equal(clearStatus(state, 'territory', 8, 'by cleansing'), life);
   assert.equal(clearStatus(state, 'territory', 8, 'by cleansing'), null);
@@ -91,13 +91,13 @@ for (const first of players) {
       const area = status(state, 'land-lock', 'card_351', 'land-lock');
       // Round-based statuses do not influence or consume the recipient's ordinary rolls.
       for (let pass = 0; pass < 4; pass++) {
-        assert.equal(state.participants[target].status, truce);
+        assert.equal((state.participants[target].statuses[0] ?? null), truce);
         assert.equal(state.areaStatuses['land-lock'], area);
         completeTurn(state);
         assert.equal(state.lastRoll.source, 'normal');
       }
       assert.deepEqual([state.activeParticipant, state.round, state.phase], [caster, 3, PHASES.SPELL]);
-      assert.equal(state.participants[target].status, null);
+      assert.deepEqual(state.participants[target].statuses, []);
       assert.deepEqual(state.areaStatuses, {});
       assert.equal(state.log.filter(event => event.text.includes('expired')).length, 2);
     });
@@ -110,12 +110,12 @@ for (const first of players) {
       assert.equal(command.expiry.round, expiryRound);
       assert.match(statusDeadline(command, state.participants), /end of/);
       completeTurn(state);
-      assert.equal(state.participants[target].status, command);
+      assert.equal((state.participants[target].statuses[0] ?? null), command);
       assert.deepEqual([state.activeParticipant, state.round], [target, expiryRound]);
       arrive(state);
-      assert.equal(state.participants[target].status, command);
+      assert.equal((state.participants[target].statuses[0] ?? null), command);
       endBoardTurn(state, target);
-      assert.equal(state.participants[target].status, null);
+      assert.deepEqual(state.participants[target].statuses, []);
       assert.equal(state.log.filter(event => event.text.includes('Remote command expired')).length, 1);
     });
   }
@@ -127,9 +127,9 @@ test('A participant applying its own next-complete-turn status keeps it through 
   completeTurn(state);
   completeTurn(state);
   assert.equal(state.round, 2);
-  assert.equal(state.participants.player.status, command);
+  assert.equal((state.participants.player.statuses[0] ?? null), command);
   completeTurn(state);
-  assert.equal(state.participants.player.status, null);
+  assert.deepEqual(state.participants.player.statuses, []);
 });
 
 test('Until-Base expiry happens on real arrival after any qualifying payout', () => {
@@ -141,10 +141,10 @@ test('Until-Base expiry happens on real arrival after any qualifying payout', ()
     player.position = 23;
     player.checkpoints = { A: true, B: qualifies };
     assert(passSpell(state, 'player').ok && commitRoll(state, 'player', () => 0).ok);
-    assert.equal(player.status, stipend);
+    assert.equal((player.statuses[0] ?? null), stipend);
     assert(stepMovement(state).ok);
-    assert.equal(player.status, null);
-    assert.equal(state.participants.rival.status, otherStatus);
+    assert.deepEqual(player.statuses, []);
+    assert.equal((state.participants.rival.statuses[0] ?? null), otherStatus);
     assert.equal(player.crystals, 200 + (qualifies ? lapPayment(1, 0) : 0));
     const arrival = state.log.findIndex(event => /at Base|passed Base/.test(event.text));
     const expiry = state.log.findIndex(event => event.kind === 'status-consumed');
@@ -156,7 +156,7 @@ test('Single-event status consumption ignores unrelated events and happens only 
   const state = start();
   const guard = status(state, 'spell-guard', 'card_329', 'player');
   assert.equal(consumeStatus(state, 'player', 'player', 'untouched-area-effect'), false);
-  assert.equal(state.participants.player.status, guard);
+  assert.equal((state.participants.player.statuses[0] ?? null), guard);
   assert.equal(consumeStatus(state, 'player', 'player', 'negated-target-effect'), true);
   assert.equal(consumeStatus(state, 'player', 'player', 'negated-target-effect'), false);
   assert.equal(state.log.filter(event => event.kind === 'status-consumed').length, 1);
@@ -169,18 +169,18 @@ test('All Roll 1 is consumed independently by the real roll of each participant'
     const spell = give(state, caster, 'card_382');
     const result = commitSpell(state, caster, spell.instanceId, 'all', cards);
     assert(result.ok, result.reason);
-    for (const id of players) assert.equal(state.participants[id].status.sourceCardId, 'card_382');
+    for (const id of players) assert.equal(state.participants[id].statuses[0].sourceCardId, 'card_382');
     processArrival(state, second, 0, { forcedRelocation: true });
-    assert.equal(state.participants[second].status.expiry.kind, 'next-roll');
+    assert.equal(state.participants[second].statuses[0].expiry.kind, 'next-roll');
     const failRng = () => assert.fail('A fixed roll must not draw randomness');
     assert.equal(commitRoll(state, caster, failRng).value, 1);
-    assert.equal(state.participants[caster].status, null);
-    assert.equal(state.participants[second].status.id, 'roll-one');
+    assert.deepEqual(state.participants[caster].statuses, []);
+    assert.equal(state.participants[second].statuses[0].id, 'roll-one');
     assert(stepMovement(state).ok);
     endBoardTurn(state, caster);
     assert(passSpell(state, second).ok);
     assert.equal(commitRoll(state, second, failRng).value, 1);
-    assert.equal(state.participants[second].status, null);
+    assert.deepEqual(state.participants[second].statuses, []);
     assert.equal(state.log.filter(event => event.kind === 'status-consumed').length, 2);
   }
 });

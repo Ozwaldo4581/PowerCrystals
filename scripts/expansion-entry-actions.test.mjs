@@ -124,7 +124,7 @@ for (const actor of ['player', 'rival']) {
     assert(executeTerritoryCommand(state, actor, request, cards, { expected: quote }).ok);
     assertEntry(state, actor, 'card_140', 'heavy-toll');
     assert.deepEqual(participant.hand, [outgoing]);
-    assert.equal(participant.status.id, 'curse-ward');
+    assert.equal(participant.statuses[0].id, 'curse-ward');
     assert.equal(state.log.filter(entry => /was cleared when the creature left/.test(entry.text)).length, 1);
   });
 

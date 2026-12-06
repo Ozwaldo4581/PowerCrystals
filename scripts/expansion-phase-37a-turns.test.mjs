@@ -593,13 +593,13 @@ test('The second-spell status boundary follows mandatory landing and does not re
   const state = fixture();
   enterActions(state, 'player');
   cast(state, 'player', give(state, 'player', 'card_384'), 'rival');
-  const sprint = state.participants.rival.status;
+  const sprint = (state.participants.rival.statuses[0] ?? null);
   assert.deepEqual(sprint.expiry, { kind: 'phase', round: 3, phase: PHASES.SECOND_SPELL, participant: 'player' });
   assertEndsOnce(state, 'player');
   for (const actor of ['rival', 'player', 'rival']) {
     state.participants[actor].position = 0;
     enterActions(state, actor);
-    assert.equal(state.participants.rival.status, sprint);
+    assert.equal((state.participants.rival.statuses[0] ?? null), sprint);
     assertEndsOnce(state, actor);
   }
   assert.equal(state.round, 3);
@@ -609,11 +609,11 @@ test('The second-spell status boundary follows mandatory landing and does not re
   roll(state, 'player');
   const decision = getLandingDecision(state, 'player');
   assert(decision.ok, decision.reason);
-  assert.equal(state.participants.rival.status, sprint);
+  assert.equal((state.participants.rival.statuses[0] ?? null), sprint);
   assertPending(state, 'player');
   assert(payLandingToll(state, 'player', decision.landing).ok);
   assert.equal(state.phase, PHASES.POST_MOVE);
-  assert.equal(state.participants.rival.status, null);
+  assert.deepEqual(state.participants.rival.statuses, []);
   assert.equal(state.log.filter(({ text }) => text.includes('Sprint expired')).length, 1);
 
   // A due fixture installed after entry would disappear if a late arrival replayed the boundary.
@@ -623,7 +623,7 @@ test('The second-spell status boundary follows mandatory landing and does not re
   cast(state, 'player', give(state, 'player', 'card_480'), 'player', [payment.instanceId]);
   finishMovement(state);
   assert.equal(state.phase, PHASES.POST_MOVE);
-  assert.equal(state.participants.rival.status, due);
+  assert.equal((state.participants.rival.statuses[0] ?? null), due);
   assertEndsOnce(state, 'player');
 });
 
@@ -639,10 +639,10 @@ test('A skipped combined phase still reaches the scheduled expiry on bankruptcy'
   roll(state, 'player');
   const decision = getLandingDecision(state, 'player');
   assert(decision.ok, decision.reason);
-  assert.equal(rival.status, sprint);
+  assert.equal((rival.statuses[0] ?? null), sprint);
   assert(payLandingToll(state, 'player', decision.landing).turnEnded);
   assert.equal(state.activeParticipant, 'rival');
-  assert.equal(rival.status, null);
+  assert.deepEqual(rival.statuses, []);
   assert.equal(state.log.filter(({ text }) => text.includes('Sprint expired')).length, 1);
 });
 
@@ -650,15 +650,15 @@ test('A post-movement next-roll status waits for the next eligible roll', () => 
   const state = fixture();
   enterActions(state, 'player');
   cast(state, 'player', give(state, 'player', 'card_389'), 'player');
-  const status = state.participants.player.status;
+  const status = (state.participants.player.statuses[0] ?? null);
   assert.equal(status.expiry.kind, 'next-roll');
   assertEndsOnce(state, 'player');
   enterActions(state, 'rival');
   assertEndsOnce(state, 'rival');
-  assert.equal(state.participants.player.status, status);
+  assert.equal((state.participants.player.statuses[0] ?? null), status);
   assert(passSpell(state, 'player').ok);
   assert.equal(commitRoll(state, 'player', noRandom).value, 1);
-  assert.equal(state.participants.player.status, null);
+  assert.deepEqual(state.participants.player.statuses, []);
   finishMovement(state);
   assert.equal(state.phase, PHASES.POST_MOVE);
 });
@@ -671,18 +671,18 @@ test('Late Remote Command opens an ordinary command and lasts through its caster
   enterActions(state, 'player');
   assert.equal(previewTerritoryCommand(state, 'player', upgrade(9), cards).ok, false);
   cast(state, 'player', remote, 'player');
-  const status = player.status;
+  const status = (player.statuses[0] ?? null);
   assert.deepEqual(status.expiry, { kind: 'next-complete-turn', round: 2, participant: 'player' });
   command(state, 'player', upgrade(9));
   assertEndsOnce(state, 'player');
-  assert.equal(player.status, status);
+  assert.equal((player.statuses[0] ?? null), status);
   enterActions(state, 'rival');
   assertEndsOnce(state, 'rival');
   enterActions(state, 'player');
   command(state, 'player', { ...upgrade(9), target: 3 });
-  assert.equal(player.status, status);
+  assert.equal((player.statuses[0] ?? null), status);
   assertEndsOnce(state, 'player');
-  assert.equal(player.status, null);
+  assert.deepEqual(player.statuses, []);
 });
 
 test('Late Base victory settles immediately from the transported arrival and blocks optional actions', () => {

@@ -39,13 +39,13 @@ export function replacementSnapshot(instance, definition) {
 
 /** A new combat occupant has only its printed base components and the controller's ongoing player status. */
 export function revivedFighter(previous, instance, definition, snapshot) {
-  const { controller, combatEffectsDisabled, playerStatusId } = previous;
+  const { controller, combatEffectsDisabled, playerStatuses } = previous;
   const { cardId, cardName, instanceId, attack, health, maxHealth, affinities } = snapshot;
   return withCreatureIdentity({
     controller, cardId, cardName, instanceId, instance, affinities, affinity: affinities.join(' + '),
     permanentAttack: attack, permanentCurrentHealth: health, permanentMaxHealth: maxHealth,
     combatAttack: attack, exposedBaseHealth: health, suppressedBaseHealth: 0, temporaryBonusHealth: 0, terrainBonusHealth: 0,
     combatStatus: null, equipment: null, equipmentAtReveal: null, attackCount: 0, revived: true, alive: health > 0,
-    ...(combatEffectsDisabled && { combatEffectsDisabled }), ...(playerStatusId && { playerStatusId }),
+    ...(combatEffectsDisabled && { combatEffectsDisabled }), ...(playerStatuses && { playerStatuses }),
   }, captureCreatureIdentity(definition));
 }

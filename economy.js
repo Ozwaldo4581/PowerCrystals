@@ -1,6 +1,7 @@
 import { MAP, SPACE_TYPES } from './config.js';
 import { SHARE_ELEMENTS, deriveShareMarket, shareValue } from './shares.js';
 import { territoryTollMultiplier } from './status-rule-gates.js';
+import { hasParticipantStatus } from './shared-status.js';
 
 export const CHAIN_ELEMENTS = SHARE_ELEMENTS;
 const CHAIN_TENTHS = [10, 15, 18, 20, 22];
@@ -64,7 +65,8 @@ export function deriveEconomy(state) {
 /** Actual amount due from this visitor, including participant-specific exemptions. */
 export function landingToll(state, visitor, spaceId, economy = deriveEconomy(state)) {
   const land = economy.territories[spaceId];
-  const statusId = state.participants[visitor]?.status?.id;
-  if (!land || land.owner === visitor || statusId === 'truce' || statusId === 'open-roads') return 0;
+  const participant = state.participants[visitor];
+  if (!land || land.owner === visitor || hasParticipantStatus(participant, 'truce') ||
+      hasParticipantStatus(participant, 'open-roads')) return 0;
   return land.toll;
 }

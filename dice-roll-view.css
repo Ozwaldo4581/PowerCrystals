@@ -20,6 +20,8 @@
   justify-items: center;
   align-items: center;
 }
+.dice-roll-combined { height: 310px; }
+.dice-roll-combined[open] { grid-template-rows: 30px minmax(0, 1fr) 86px 30px; }
 .dice-roll[data-participant="rival"] { --roll-accent: #f57878; }
 .dice-roll::backdrop { background: #080c15c9; }
 .dice-roll h2 {
@@ -31,6 +33,7 @@
 }
 .dice-modifier p { margin: 0; }
 .dice-modifier .dice-card { margin-bottom: 4px; color: #efc665; font-size: 19px; font-weight: 700; }
+.dice-modifier #dice-roll-direction { margin-top: 6px; color: #ddd2f5; }
 .dice-modifier[data-modified="false"] .dice-card { display: none; }
 .dice-face {
   display: grid;

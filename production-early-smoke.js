@@ -62,7 +62,7 @@ function verify(cardsById, markup) {
     h.place(1, 'player', 'card_16');
     cast(h, 'card_388', /Player/i);
     roll(h);
-    equal([h.player.position, h.state.lastRoll.value, h.player.status], [1, 0, null], 'the same friendly land resolves');
+    equal([h.player.position, h.state.lastRoll.value, (h.player.statuses[0] ?? null)], [1, 0, null], 'the same friendly land resolves');
     equal(h.state.log.filter(entry => entry.kind === 'land').length, 1, 'one landing event');
   }));
   check('Waypoint Jump credits the chosen nearest checkpoint and skips Roll', () => fixture(h => {
@@ -75,7 +75,7 @@ function verify(cardsById, markup) {
   check('Reverse Step moves counterclockwise for one roll', () => fixture(h => {
     cast(h, 'card_332', /Player/i);
     roll(h);
-    equal([h.player.position, h.player.direction, h.player.status], [23, 'clockwise', null], 'the reversing status expires');
+    equal([h.player.position, h.player.direction, (h.player.statuses[0] ?? null)], [23, 'clockwise', null], 'the reversing status expires');
   }));
   check('Bolt Tower previews its activation and deals ten Health', () => fixture(h => {
     h.place(1, 'player', 'card_202');
@@ -115,7 +115,7 @@ function verify(cardsById, markup) {
     }
     const balance = h.player.crystals;
     command(h, 'activate', /Player/i);
-    equal([h.player.status.id, h.player.crystals], ['direction-choice', balance - 30], 'the permitted choice status and fee commit');
+    equal([h.player.statuses[0].id, h.player.crystals], ['direction-choice', balance - 30], 'the permitted choice status and fee commit');
   }));
   check('Declining Raider Quick action consumes only its extra command', () => fixture(h => {
     h.move();

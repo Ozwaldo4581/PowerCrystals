@@ -109,8 +109,8 @@ for (const actor of ['player', 'rival']) {
       });
     }
     assert.deepEqual(lowCurrent, unaffected);
-    assert.equal(player.status, guard);
-    assert.equal(opponent.status, otherGuard);
+    assert.equal((player.statuses[0] ?? null), guard);
+    assert.equal(opponent.statuses[0], otherGuard);
     assert.equal(player.crystals, 50);
     assert.equal(opponent.crystals, 200);
     assert.deepEqual(player.hand, [spared]);
@@ -170,7 +170,7 @@ for (const actor of ['player', 'rival']) {
     assert.equal(free.check().cost, 0);
     assert.equal(free.commit(undefined, []).ok, false);
     assert.equal(free.commit(free.preview()).ok, true);
-    assert.equal(free.player.status, waiver);
+    assert.equal((free.player.statuses[0] ?? null), waiver);
     assert.deepEqual(free.player.spent, [free.cast, free.chosen]);
     assert.deepEqual(player.spent, [cast, chosen]);
   });

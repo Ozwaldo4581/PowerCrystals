@@ -85,7 +85,7 @@ function verify(cardsById, markup) {
       assert(player, 'Beast Form offers the caster as a target');
       select(h.get('spell-target'), player.value);
       h.get('spell-confirm').click();
-      assert(h.player.status?.id === 'beast-form' && h.player.spent.includes(beast), 'the production spell modal committed Beast Form');
+      assert(h.player.statuses[0]?.id === 'beast-form' && h.player.spent.includes(beast), 'the production spell modal committed Beast Form');
       const record = h.invade(attacker, belt, discard);
       const transcript = h.showResult();
       equal(changes(record, 'temporary_transformation').map(event => event.to.cardId),
@@ -238,7 +238,7 @@ function verify(cardsById, markup) {
 
   check('C3 a temporary form after fusion expires to the new permanent form', () => {
     fixture(h => {
-      h.player.status = makeStatus('beast-form', 'card_413', 'player', 'player', h.state);
+      h.player.statuses = [makeStatus('beast-form', 'card_413', 'player', 'player', h.state)];
       const { record } = fuse(h, 'card_23', 'card_51', 'card_23_1');
       const transcript = h.combat.querySelector('.combat-transcript').textContent;
       assert(transcript.indexOf('Golem Fusion') < transcript.indexOf('Temporary Transformation') && transcript.includes('Thunder Lizard reverted to Twin Golem'),

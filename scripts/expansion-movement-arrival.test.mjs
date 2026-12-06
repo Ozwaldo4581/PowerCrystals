@@ -71,7 +71,7 @@ for (const actor of ['player', 'rival']) {
       cast(state, actor, 'card_388', actor);
       const balance = player.crystals;
       const roll = commitRoll(state, actor, noRng);
-      assert.deepEqual([roll.value, roll.path, player.status, state.lastRoll.source], [0, [], null, 'roll-zero']);
+      assert.deepEqual([roll.value, roll.path, (player.statuses[0] ?? null), state.lastRoll.source], [0, [], null, 'roll-zero']);
       assert.equal(commitRoll(state, actor, noRng).ok, false);
       let landing = walk(state);
       if (spaceId === 12) {
@@ -118,7 +118,7 @@ for (const actor of ['player', 'rival']) {
     assert.deepEqual(planMovementRoute(state, actor, 2).path, [23, 22]);
     const roll = commitRoll(state, actor, () => .2);
     assert.deepEqual([roll.value, roll.path, roll.direction], [2, [23, 22], 'counterclockwise']);
-    assert.deepEqual([player.direction, player.status], ['clockwise', null]);
+    assert.deepEqual([player.direction, (player.statuses[0] ?? null)], ['clockwise', null]);
     walk(state);
     assert.equal(player.position, 22);
     assert.equal(player.direction, 'clockwise');
@@ -141,7 +141,7 @@ for (const actor of ['player', 'rival']) {
       assert.equal(result.ok, true, result.reason);
       assert.deepEqual([result.movement.kind, result.movement.path, player.position], ['transport', [], destination]);
       assert.equal(state.hasRolled, false);
-      assert.equal(player.status.id, 'roll-one');
+      assert.equal(player.statuses[0].id, 'roll-one');
       assert.equal(commitRoll(state, actor, noRng).ok, false);
       assert.equal(events(state, 'land').length, 0);
       const initial = walk(state);
@@ -183,14 +183,14 @@ for (const actor of ['player', 'rival']) {
     const result = cast(state, actor, 'card_480', enemy, [hand(state, actor, 'card_18')]);
     assert.deepEqual(result.effectResult.transport, { participant: enemy, from: 11, to: 0 });
     assert.equal(result.movement.kind, 'skipped');
-    assert.deepEqual([opponent.position, opponent.crystals, opponent.lapsCompleted, opponent.status], [0, 5900, 0, null]);
+    assert.deepEqual([opponent.position, opponent.crystals, opponent.lapsCompleted, opponent.statuses], [0, 5900, 0, []]);
     assert.deepEqual(opponent.checkpoints, { A: true, B: true });
     assert.equal(state.matchResult, null);
     assert.equal(commitRoll(state, actor, noRng).ok, false);
     assert.equal(walk(state).done, true);
     assert.equal(checkCommandSite(state, actor, 2).ok, true);
     assert.equal(checkCommandSite(state, enemy, 2).ok, false);
-    assert.equal(player.status.id, 'roll-two');
+    assert.equal(player.statuses[0].id, 'roll-two');
     assert.equal(player.lapsCompleted, 0);
     assert.deepEqual(player.checkpoints, { A: true, B: true });
     assert.equal(events(state, 'income').length, 0);
@@ -256,7 +256,7 @@ test('A chosen direction commits the sampled result once and preserves continuin
   assert.equal(chooseMovementDirection(state, 'player', 'clockwise').ok, false);
   assert.equal(commitRoll(state, 'player', noRng).ok, false);
   walk(state);
-  assert.deepEqual([player.direction, player.checkpoints, player.status], ['clockwise', { A: true, B: true }, null]);
+  assert.deepEqual([player.direction, player.checkpoints, (player.statuses[0] ?? null)], ['clockwise', { A: true, B: true }, null]);
   assert.deepEqual(traverse(0, 0), []);
 });
 
@@ -365,7 +365,7 @@ test('Spell Guard negates Base Recall and leaves the caster able to roll normall
   const result = cast(state, 'player', 'card_480', 'rival', [hand(state, 'player', 'card_18')]);
   assert.equal(result.negated, true);
   assert.equal(state.participants.rival.position, 3);
-  assert.equal(state.participants.rival.status, null);
+  assert.deepEqual(state.participants.rival.statuses, []);
   assert.equal(state.movement, null);
   assert.equal(state.exchangeVisit, null);
   assert.deepEqual(commitRoll(state, 'player', () => 0).path, [13]);
@@ -417,7 +417,7 @@ test('An inactive legacy movement path relocates directly without a turn or land
   status(state, 'hand-stipend', 'card_365', 'rival');
   state.movement = { participant: 'rival', path: [6, 7, 0], index: 0 };
   assert.deepEqual(stepMovement(state), { ok: true, done: true });
-  assert.deepEqual([opponent.position, opponent.crystals, opponent.lapsCompleted, opponent.status], [0, 5900, 0, null]);
+  assert.deepEqual([opponent.position, opponent.crystals, opponent.lapsCompleted, opponent.statuses], [0, 5900, 0, []]);
   assert.deepEqual(opponent.checkpoints, { A: false, B: true });
   assert.equal(state.matchResult, null);
   assert.equal(state.lastLanding, null);

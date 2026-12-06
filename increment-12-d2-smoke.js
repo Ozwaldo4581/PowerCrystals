@@ -85,7 +85,7 @@ function verify(cardsById, decksById, markup) {
         const seraph = give(h.player, 'card_197');
         h.place(3, 'player', 'card_16', { element: 'Air' });
         const tile = h.place(1, 'rival', atCapacity ? 'card_52' : 'card_16', { element: 'Earth', level: 3, attack: 9, health: 13 });
-        if (!atCapacity) h.rival.status = makeStatus('beast-form', 'card_413', 'rival', 'rival', h.state);
+        if (!atCapacity) h.rival.statuses = [makeStatus('beast-form', 'card_413', 'rival', 'rival', h.state)];
         const original = tile.creature.instance;
         const definition = cardsById[original.cardId];
         const hand = Array.from({ length: count }, () => copy('card_347'));

@@ -1,4 +1,5 @@
 import { hasGlobalEffect } from './deployed-effects.js';
+import { hasParticipantStatus } from './shared-status.js';
 
 /** Status and innate board rules shared by live actions and public forecasts. */
 const CREATURE_RULES = Object.freeze({
@@ -19,7 +20,7 @@ export function hasRuleGate(cardId) {
 }
 
 export function creatureCardUseReason(participant) {
-  return participant?.status?.id === 'summon-ban' ? 'Summon Ban prevents using creature cards.' : null;
+  return hasParticipantStatus(participant, 'summon-ban') ? 'Summon Ban prevents using creature cards.' : null;
 }
 
 export function deploymentRequirements(state, definition) {
@@ -59,20 +60,19 @@ export function territoryTransformationReason(state) {
 }
 
 export function hasRemoteCommand(participant) {
-  const statusId = participant?.status?.id;
-  return statusId === 'far-command' || statusId === 'quick-command';
+  return hasParticipantStatus(participant, 'remote-command');
 }
 
 export function invasionBlockReason(state, actor, spaceId) {
   if (state.territories[spaceId]?.status?.id === 'safe-haven') return 'Safe Haven prevents invading this territory.';
-  if (state.participants[actor]?.status?.id === 'truce') return 'Truce prevents invading enemy territories.';
+  if (hasParticipantStatus(state.participants[actor], 'truce')) return 'Truce prevents invading enemy territories.';
   return null;
 }
 
 export function territoryLevelChangeReason(state, spaceId, delta) {
   const tile = state.territories[spaceId];
   return territoryLevelRestriction({ bedrock: delta < 0 && hasGlobalEffect(state, 'bedrock'),
-    areaLocked: Boolean(state.areaStatuses?.['land-lock']), ownerFrozen: state.participants[tile?.owner]?.status?.id === 'land-freeze',
+    areaLocked: Boolean(state.areaStatuses?.['land-lock']), ownerFrozen: hasParticipantStatus(state.participants[tile?.owner], 'land-freeze'),
     occupantCardId: tile?.creature?.instance.cardId, statusId: tile?.status?.id }, delta);
 }
 
@@ -90,7 +90,7 @@ export function territoryTollMultiplier(state, tile, owner) {
   const statusId = tile.status?.id;
   const rules = creatureRuleGates(tile.creature.instance.cardId);
   if (rules?.doesNotClaimTolls || statusId === 'safe-haven' || statusId === 'sleep' ||
-      state.participants[owner].status?.id === 'toll-lock') return 0;
+      hasParticipantStatus(state.participants[owner], 'toll-lock')) return 0;
   const statusMultiplier = statusId === 'half-toll' ? 0.5 : statusId === 'heavy-toll' ? 1.5 : 1;
   return (rules?.tollMultiplier ?? 1) * statusMultiplier;
 }
@@ -104,13 +104,13 @@ export function applyBankCredit(state, recipient, amount, source) {
 
 export function applyTurnStatusPayment(state, participantId) {
   const participant = state.participants[participantId];
-  if (participant.status?.id === 'hand-stipend') {
+  if (hasParticipantStatus(participant, 'hand-stipend')) {
     applyBankCredit(state, participantId, 10 * participant.hand.length, 'Hand Stipend');
   }
 }
 
 function opposingStatusRecipient(state, participantId, statusId) {
-  return Object.values(state.participants).find(participant => participant.id !== participantId && participant.status?.id === statusId)?.id;
+  return Object.values(state.participants).find(participant => participant.id !== participantId && hasParticipantStatus(participant, statusId))?.id;
 }
 
 export function applyBonusShare(state, arrivingParticipant, baseBonus) {

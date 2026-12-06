@@ -4,7 +4,7 @@ import { checkCommandSite, checkSummon, checkSummonSite, getLandingDecision, HAN
 import { legalTerritoryCommands, TERRITORY_ACTIONS } from './territory-view.js';
 import { cardNode as node } from './card-detail.js';
 import { movementRule } from './movement-status.js';
-import { statusDeadline, statusDefinition } from './shared-status.js';
+import { getParticipantStatuses, statusDeadline, statusDefinition } from './shared-status.js';
 import { enteringCombatStatus, equipmentSelectionBlockReason } from './status-rule-gates.js';
 import { affinityLabel } from './affinities.js';
 import { activeGlobalEffects } from './deployed-effects.js';
@@ -133,16 +133,40 @@ function participantHtml(state, p, { wallet, ownedValue, shareValue, totalPower,
     <div class="row"><span>Checkpoint A</span>${cp(p.checkpoints.A)}</div>
     <div class="row"><span>Checkpoint B</span>${cp(p.checkpoints.B)}</div>
     <div class="row"><span>Position</span><b>Space ${p.position}</b></div>
-    <div class="row status-label"><span>Movement status</span><b>None</b></div>
   </div>`;
 }
 
-function renderParticipantStatus(container, state, participant, cardsById) {
-  const details = statusDetails(participant.status, state, cardsById);
-  if (!details) return;
-  if (details.classification !== 'movement') container.querySelector('.status-label span').textContent = 'Status';
-  container.querySelector('.status-label b').textContent = details.name;
-  appendStatusDetails(container, details);
+const polarityLabels = { positive: 'Positive', negative: 'Negative', neutral: 'Neutral' };
+
+function renderParticipantStatuses(container, state, participant, cardsById) {
+  const section = node('section', undefined, 'participant-statuses');
+  const heading = node('h3', 'Active statuses');
+  section.append(heading);
+  const statuses = getParticipantStatuses(participant);
+  if (!statuses.length) section.append(node('p', 'None'));
+  else {
+    const list = node('ul', undefined, 'participant-status-list');
+    for (const status of statuses) {
+      const { name, polarity, effect, source, deadline } = statusDetails(status, state, cardsById);
+      const item = node('li');
+      const label = node('span', polarityLabels[polarity], 'status-polarity');
+      label.dataset.polarity = polarity;
+      const title = node('div', undefined, 'participant-status-title');
+      title.append(node('strong', name), label);
+      item.append(title, node('p', effect));
+      if (status.sourceCardId) item.append(node('p', `Source ${source}`, 'participant-status-meta'));
+      if (deadline) item.append(node('p', deadline, 'participant-status-meta'));
+      list.append(item);
+    }
+    section.append(list);
+  }
+  container.append(section);
+}
+
+function rollModifierNames(roll) {
+  const die = movementRule(roll.dieSource ?? roll.source).name;
+  const direction = statusDefinition(roll.directionStatusId)?.name;
+  return direction && direction !== die ? `${die} · ${direction}` : die;
 }
 
 function displayPhase(phase) {
@@ -154,7 +178,7 @@ function displayPhase(phase) {
 
 export function renderTurn(el, state, actions) {
   const obligation = state.tollObligation;
-  const die = state.lastRoll ? `${state.lastRoll.value} · ${movementRule(state.lastRoll.source).name} (${state.participants[state.lastRoll.participant].name})` : '—';
+  const die = state.lastRoll ? `${state.lastRoll.value} · ${rollModifierNames(state.lastRoll)} (${state.participants[state.lastRoll.participant].name})` : '—';
   if (!state.combatChoice && !state.combatResult && obligation?.status === 'pending') {
     const { debtor, creditor, spaceId, amount, paid, remaining } = obligation;
     const labels = { toll: 'Original toll', spell: 'Spell obligation' };
@@ -205,7 +229,7 @@ export function renderTurn(el, state, actions) {
   else if (state.quickAction) needs = state.quickAction.actor === 'player' ?
     `Quick action · Command space ${state.quickAction.spaceId} or decline` : `Rival has a Quick action at space ${state.quickAction.spaceId}`;
   else if (state.activeParticipant === 'rival') needs = 'Rival is acting automatically';
-  else if (state.phase === PHASES.MOVE) needs = 'Roll the die to move';
+  else if (state.phase === PHASES.MOVE) needs = 'Select Roll to move';
   else if (state.phase === PHASES.END) needs = 'Ready to end your turn';
   else if (state.phase === PHASES.POST_MOVE) needs = `${paidToll}${actions?.end ? 'Ready to end your turn' : 'Choose an action or pass'}`;
   else if (state.phase === PHASES.LANDING) needs = `${paidToll}${state.boardActionUsed ? 'Board action used' : 'Board action optional'}`;
@@ -254,7 +278,7 @@ export function renderStatus(el, state, cardsById) {
     ${participantHtml(state, state.participants.player, participants.player)}
     ${participantHtml(state, state.participants.rival, participants.rival)}`;
   el.querySelectorAll('.pcard').forEach((panel, index) => {
-    renderParticipantStatus(panel, state, state.participants[index === 0 ? 'player' : 'rival'], cardsById);
+    renderParticipantStatuses(panel, state, state.participants[index === 0 ? 'player' : 'rival'], cardsById);
   });
 }
 
@@ -268,12 +292,14 @@ export function renderParticipantPanels(el, state) {
     const { participant } = panel.dataset;
     const { wallet, totalPower } = participants[participant];
     const details = panel.querySelector('.participant-details');
-    const { name, status: appliedStatus } = state.participants[participant];
-    const status = statusDefinition(appliedStatus?.id);
+    const player = state.participants[participant];
+    const count = getParticipantStatuses(player).length;
     if (details) {
-      details.classList.toggle('has-status', Boolean(status));
-      details.title = status?.name ?? '';
-      details.setAttribute('aria-label', `${name} details${status ? `, ${status.name} status` : ''}`);
+      const badge = details.querySelector('.participant-status-count');
+      badge.hidden = !count;
+      badge.textContent = count || '';
+      details.classList.toggle('has-status', count > 0);
+      details.setAttribute('aria-label', `${player.name} details${count ? `, ${count} active ${count === 1 ? 'status' : 'statuses'}` : ''}`);
     }
     const html = `<div class="row wallet-row"><span>Wallet</span><b>${formatNumber(wallet)} C</b></div>
       <div class="row power-row"><span>Total Power</span><b>${formatNumber(totalPower)}</b></div>`;
@@ -290,19 +316,19 @@ export function renderParticipantDetails(dialog, state, id, cardsById) {
   dialog.querySelector('#participant-title').textContent = `${participant.name} Details`;
   const body = dialog.querySelector('#participant-info');
   body.innerHTML = participantHtml(state, participant, deriveEconomy(state).participants[id]);
-  renderParticipantStatus(body.querySelector('.pcard'), state, participant, cardsById);
+  renderParticipantStatuses(body.querySelector('.pcard'), state, participant, cardsById);
   return body;
 }
 
 export function renderMenuTurn(el, state) {
   const active = state.participants[state.activeParticipant];
   const roll = state.lastRoll;
-  const status = statusDefinition(active?.status?.id);
+  const statuses = active ? getParticipantStatuses(active) : [];
   const fields = [
     ['Active participant', active?.name ?? '—'], ['Current round', state.round], ['Current phase', displayPhase(state.phase)],
     ['Last committed die', roll ? `${roll.value} · ${state.participants[roll.participant].name}` : '—'],
-    ['Die source', roll ? movementRule(roll.source).name : '—'],
-    ...(status ? [[status.classification === 'movement' ? 'Movement modifier' : 'Status', status.name]] : []),
+    ['Die source', roll ? rollModifierNames(roll) : '—'],
+    ...(statuses.length ? [['Active statuses', statuses.length]] : []),
     ['Turn order', state.turnOrder.map(id => state.participants[id].name).join(' → ')],
   ];
   el.replaceChildren(...fields.map(([label, value]) => {
@@ -432,8 +458,10 @@ export function renderInspector(el, state, cardsById, onCommands, commandsBySpac
   }
   appendGlobalEffects(grid);
   for (const p of here) {
-    const status = statusDetails(p.status, state, cardsById);
-    if (status) el.append(node('p', `${p.name} · ${status.name}${status.deadline ? ` · ${status.deadline}` : ''}`, 'hint'));
+    for (const active of getParticipantStatuses(p)) {
+      const status = statusDetails(active, state, cardsById);
+      el.append(node('p', `${p.name} · ${status.name}${status.deadline ? ` · ${status.deadline}` : ''}`, 'hint'));
+    }
   }
 
   function appendGlobalEffects(container) {

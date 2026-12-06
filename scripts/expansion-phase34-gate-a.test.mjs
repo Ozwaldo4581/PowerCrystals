@@ -233,7 +233,7 @@ for (const actor of ['player', 'rival']) {
     const result = castWish(game, 'full-recovery');
     assert.equal(result.cost, 200);
     assert.equal(caster.crystals, 300);
-    assert.equal(caster.status, status);
+    assert.equal((caster.statuses[0] ?? null), status);
     assert.equal(game.cast(actor).ok, false);
   });
 
@@ -248,7 +248,7 @@ for (const actor of ['player', 'rival']) {
     assert.equal(before.Fire.price, 1);
     for (const element of SHARE_ELEMENTS) assert.equal(after[element].price, Math.max(1, Math.floor(before[element].price / 2)));
     assert.equal(caster.crystals, 400);
-    assert.equal(caster.status, status);
+    assert.equal((caster.statuses[0] ?? null), status);
   });
 
   test(`${actor} Worldquake snapshots every creature and commits qualifying deaths in board order`, () => {
@@ -271,8 +271,8 @@ for (const actor of ['player', 'rival']) {
     assert.equal(state.territories[2].creature.health, 7);
     assert.equal(state.territories[3].creature.health, 10);
     assert.equal(state.territories[4].creature.health, 10);
-    assert.equal(caster.status, status);
-    assert.equal(opponent.status, otherStatus);
+    assert.equal((caster.statuses[0] ?? null), status);
+    assert.equal(opponent.statuses[0], otherStatus);
     assert.equal(opponent.crystals, beforeCrystals + 5 * cards[ids.rat].maxHealth);
   });
 
@@ -284,19 +284,20 @@ for (const actor of ['player', 'rival']) {
     assert.equal(game.state.territories[2].creature.health, 5);
   });
 
-  test(`${actor} Clean Slate clears every owned territory status and preserves the player and area slots`, () => {
+  test(`${actor} Clean Slate clears every owned territory status and preserves participant and area statuses`, () => {
     const game = fixture(actor, ids.sevenWishes);
     const { state, caster, other } = game;
     place(state, 1, actor, ids.emberCat);
     place(state, 2, actor, ids.rat);
     place(state, 3, other, ids.rat);
     const status = setStatus(state, 'spell-guard', actor, actor);
+    const stipend = setStatus(state, 'hand-stipend', actor, actor);
     setStatus(state, 'land-ward', 1, actor);
     setStatus(state, 'poison', 2, actor);
     const opponentStatus = setStatus(state, 'poison', 3, other);
     const areaStatus = setStatus(state, 'land-lock', 'land-lock', actor);
     castWish(game, 'clean-slate');
-    assert.equal(caster.status, status);
+    assert.deepEqual(caster.statuses, [status, stipend]);
     assert.equal(state.areaStatuses['land-lock'], areaStatus);
     assert.equal(state.territories[1].status, undefined);
     assert.equal(state.territories[2].status, undefined);
@@ -312,7 +313,7 @@ for (const actor of ['player', 'rival']) {
       assert.match(result.summary, new RegExp(`Gain ${amount} C`));
       assert.equal(game.caster.crystals, 400 + amount);
       assert.equal(game.opponent.crystals, opponentPower);
-      assert.equal(game.caster.status, status);
+      assert.equal((game.caster.statuses[0] ?? null), status);
     });
   }
 
@@ -333,31 +334,34 @@ for (const actor of ['player', 'rival']) {
     assert.equal(state.territories[4].creature.health, 3);
     assert.equal(state.territories[3].status, ward);
     assert.equal(state.territories[1].level, 5);
-    assert.equal(caster.status, status);
+    assert.equal((caster.statuses[0] ?? null), status);
   });
 
-  test(`${actor} Open Roads replaces the player status, spares three rounds of tolls and permits invasion`, () => {
+  test(`${actor} Open Roads spares three rounds of tolls and permits invasion after Truce expires`, () => {
     const game = fixture(actor, ids.sevenWishes);
     const { state, other, caster } = game;
     place(state, 1, other, ids.rat);
     const invader = createMatchCard(ids.goblin);
     caster.hand.push(invader);
-    setStatus(state, 'truce', actor, other);
+    const truce = setStatus(state, 'truce', actor, other);
     castWish(game, 'open-roads');
-    assert.equal(caster.status.id, 'open-roads');
-    assert.equal(caster.status.sourceCardId, ids.sevenWishes);
-    assert.deepEqual(caster.status.expiry, { kind: 'phase', round: 4, phase: PHASES.SPELL, participant: actor });
+    const [retainedTruce, openRoads] = caster.statuses;
+    assert.equal(retainedTruce, truce);
+    assert.equal(openRoads.id, 'open-roads');
+    assert.equal(openRoads.sourceCardId, ids.sevenWishes);
+    assert.deepEqual(openRoads.expiry, { kind: 'phase', round: 4, phase: PHASES.SPELL, participant: actor });
     state.phase = PHASES.LANDING_DECISION;
     state.lastLanding = { id: 1, visitor: actor, spaceId: 1 };
     caster.position = 1;
     assert.equal(landingToll(state, actor, 1), 0);
-    assert.equal(checkInvasion(state, actor, invader.instanceId, cards).ok, true);
+    assert.equal(checkInvasion(state, actor, invader.instanceId, cards).ok, false);
     state.round = 3;
     expirePhaseStatuses(state, PHASES.SPELL);
-    assert.equal(caster.status.id, 'open-roads');
+    assert.deepEqual(caster.statuses, [openRoads]);
+    assert.equal(checkInvasion(state, actor, invader.instanceId, cards).ok, true);
     state.round = 4;
     expirePhaseStatuses(state, PHASES.SPELL);
-    assert.equal(caster.status, null);
+    assert.deepEqual(caster.statuses, []);
     assert.ok(landingToll(state, actor, 1) > 0);
   });
 
@@ -369,15 +373,17 @@ for (const actor of ['player', 'rival']) {
     caster.hand.push(leviathan, worldStorm);
     place(state, 1, other, ids.tithe);
     place(state, 2, actor, ids.healerFungus);
-    setStatus(state, 'double-cost', actor, other);
+    const doubleCost = setStatus(state, 'double-cost', actor, other);
     castWish(game, 'free-casting');
     assert.equal(caster.crystals, 300);
-    assert.equal(caster.status.id, 'free-casting');
-    assert.equal(caster.status.expiry.round, 4);
+    const [retainedDoubleCost, freeCasting] = caster.statuses;
+    assert.equal(retainedDoubleCost, doubleCost);
+    assert.equal(freeCasting.id, 'free-casting');
+    assert.equal(freeCasting.expiry.round, 4);
     for (const [cardId, use] of [[ids.leviathan, CARD_USE.DEPLOYMENT], [ids.item, CARD_USE.EQUIPMENT], [ids.worldStorm, CARD_USE.SPELL]]) {
       const quote = quoteCardCost(state, actor, cards[cardId], cards, use, 20);
       assert.equal(quote.cost, 0);
-      assert.equal(quote.freeCasting, caster.status);
+      assert.equal(quote.freeCasting, freeCasting);
     }
     state.phase = PHASES.SPELL;
     const spellQuote = checkSpell(state, actor, worldStorm.instanceId, cards);

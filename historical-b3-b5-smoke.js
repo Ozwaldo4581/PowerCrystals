@@ -276,7 +276,7 @@ function run(cardsById, markup) {
     const confirm = h.get('command-confirm');
     assert(!confirm.disabled && h.get('command-preview').textContent.includes('Remove Land Ward'), 'the cleansing quote explains the lawful exception');
     confirm.click();
-    equal([h.player.crystals, tile.status, h.rival.status.id], [150, undefined, 'spell-guard'], 'cleansing pays once without consuming Spell Guard');
+    equal([h.player.crystals, tile.status, h.rival.statuses[0].id], [150, undefined, 'spell-guard'], 'cleansing pays once without consuming Spell Guard');
   }));
   play('B4 Blood Slime grows before Imp Fang destroys the assist', {
     invaderId: 'card_111', defenderId: 'card_16', invaderItem: 'card_18', defenderItem: 'card_283',

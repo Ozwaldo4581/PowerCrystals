@@ -132,7 +132,7 @@ for (const actor of ['player', 'rival']) {
     delete state.territories[14].status;
     status(state, 'truce', actor, actor);
     assert.match(previewTerritoryCommand(state, actor, move(1, 14), cards).reason, /Truce/);
-    state.participants[actor].status = null;
+    state.participants[actor].statuses = [];
     assert.equal(previewTerritoryCommand(state, actor, move(1, 13), cards).ok, false);
     assert.equal(previewTerritoryCommand(state, actor, move(1, 19), cards).ok, false);
     assert.equal(previewTerritoryCommand(state, actor, move(1, 14), cards).battle.originId, 1);

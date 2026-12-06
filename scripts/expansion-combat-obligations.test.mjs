@@ -288,7 +288,7 @@ test('Round-limit scoring waits for the final combat acknowledgment after active
   invader.crystals = 4;
   invader.checkpoints.A = true;
   invader.direction = 'counterclockwise';
-  invader.status = makeStatus('long-march', 'card_127', invader.id, defender.id, state);
+  invader.statuses = [makeStatus('spell-guard', 'card_329', invader.id, defender.id, state)];
   const encounter = fixtureEncounter(fixture, {}, { paidImmunity, afterCombatPayments: [
     { amount: 250, debtorRole: 'invader' }, { amount: 31, debtorRole: 'invader', creditorRole: 'defender' },
   ] });
@@ -301,8 +301,8 @@ test('Round-limit scoring waits for the final combat acknowledgment after active
   assert.equal(state.matchResult, null);
   assert.equal(state.activeParticipant, 'rival');
   assert.equal(state.pendingObligations.length, 0);
-  assert.deepEqual([invader.position, invader.crystals, invader.direction, invader.status, invader.checkpoints.A],
-    [0, CONFIG.startingCrystals - 31 - toll, 'clockwise', null, false]);
+  assert.deepEqual([invader.position, invader.crystals, invader.direction, invader.statuses, invader.checkpoints.A],
+    [0, CONFIG.startingCrystals - 31 - toll, 'clockwise', [], false]);
   assert.equal(defender.crystals, beforeDefender - result.fight.obligations[0].amount + 31 + toll);
   assert.deepEqual(result.record.events.filter(event => event.type === 'combat_obligation').map(event => event.status),
     ['paid', 'bankruptcy', 'paid']);

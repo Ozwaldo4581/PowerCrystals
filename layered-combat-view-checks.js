@@ -49,8 +49,8 @@ function run(cardsById, markup) {
     if (equipment.defender) defending.hand.push(equipment.defender);
     chooseTurnOrder(state, () => invaderActor === 'player' ? 0 : 0.75);
     if (defenderStatus) tile.status = makeStatus(...defenderStatus, 1, invaderActor, state);
-    if (invaderPlayerStatus) invading.status = makeStatus(...invaderPlayerStatus, invaderActor, invaderActor, state);
-    if (defenderPlayerStatus) defending.status = makeStatus(...defenderPlayerStatus, defenderActor, invaderActor, state);
+    if (invaderPlayerStatus) invading.statuses = [makeStatus(...invaderPlayerStatus, invaderActor, invaderActor, state)];
+    if (defenderPlayerStatus) defending.statuses = [makeStatus(...defenderPlayerStatus, defenderActor, invaderActor, state)];
     assert(passSpell(state, invaderActor).ok && commitRoll(state, invaderActor, () => 0).ok && stepMovement(state).ok, 'land on the defender');
 
     const dialog = document.importNode(markup.getElementById('combat-dialog'), true);

@@ -339,8 +339,8 @@ for (const role of ['invader', 'defender']) {
 
   test(`${owner} lethal Confusion recoil remains self-inflicted when the opponent applied it`, () => {
     const encounter = matchup(role, { attacker: 'card_232', attackerStats: { permanentCurrentHealth: 1 },
-      defenderStats: { permanentCurrentHealth: 4 }, preparedAttacker: { playerStatusId: 'bounty',
-        combatStatus: testStatus('confusion', 'card_226', role, opponent) }, preparedDefender: { playerStatusId: 'bounty' } });
+      defenderStats: { permanentCurrentHealth: 4 }, preparedAttacker: { playerStatuses: [{ id: 'bounty' }],
+        combatStatus: testStatus('confusion', 'card_226', role, opponent) }, preparedDefender: { playerStatuses: [{ id: 'bounty' }] } });
     const fight = run(encounter);
     assert.equal(fight.strikes.length, 1);
     assert.deepEqual(fight.defeats.map(death => death.role), ['invader', 'defender']);
@@ -352,7 +352,7 @@ for (const role of ['invader', 'defender']) {
   });
 
   test(`${owner} Timed Bounty distinguishes attributed suppression, later status deaths, and self-destruction`, () => {
-    const award = { playerStatusId: 'bounty' };
+    const award = { playerStatuses: [{ id: 'bounty' }] };
     for (const [id, cardId, health, opposing, expected] of [
       ['fever', 'card_397', 10, true, 1], ['heavy-toll', 'card_383', 5, false, 0],
       ['poison', 'card_422', 20, true, 1], ['death-sentence', 'card_447', 50, true, 1],
@@ -372,7 +372,7 @@ for (const role of ['invader', 'defender']) {
   });
 
   test(`${owner} Timed Bounty rewards opposing damage at simultaneous and subsequent death checkpoints`, () => {
-    const award = { playerStatusId: 'bounty' };
+    const award = { playerStatuses: [{ id: 'bounty' }] };
     const both = matchup(role, { attackerStats: { permanentCurrentHealth: 8 }, shield: 'card_312',
       defenderStats: { permanentCurrentHealth: 9 }, preparedAttacker: award, preparedDefender: award });
     const simultaneous = run(both);
@@ -599,13 +599,13 @@ for (const actor of ['player', 'rival']) {
     const tile = occupy(state, enemy, mercenary, { attack: 0 });
     cast(state, actor, 'card_394', enemy);
     const recipient = state.participants[enemy];
-    const bounty = recipient.status;
+    const [bounty] = recipient.statuses;
     assert.deepEqual([bounty.id, bounty.sourceCardId, bounty.appliedBy, bounty.target], ['bounty', 'card_394', actor, enemy]);
     assert.deepEqual(bounty.expiry, { kind: 'phase', round: 10, phase: PHASES.SPELL, participant: actor });
-    assert.equal(state.participants[actor].status, null);
+    assert.deepEqual(state.participants[actor].statuses, []);
     state.round = 9;
     expirePhaseStatuses(state, PHASES.SPELL);
-    assert.equal(recipient.status, bounty);
+    assert.equal(recipient.statuses[0], bounty);
     const encounter = invade(state, actor, { shield: 'card_265' });
     const before = recipient.crystals;
     const toll = landingToll(state, actor, spaceId);
@@ -618,12 +618,12 @@ for (const actor of ['player', 'rival']) {
     state.round = 10;
     state.activeParticipant = enemy;
     expirePhaseStatuses(state, PHASES.SPELL);
-    assert.equal(recipient.status, bounty);
+    assert.equal(recipient.statuses[0], bounty);
     state.activeParticipant = actor;
     expirePhaseStatuses(state, PHASES.MOVE);
-    assert.equal(recipient.status, bounty);
+    assert.equal(recipient.statuses[0], bounty);
     expirePhaseStatuses(state, PHASES.SPELL);
-    assert.equal(recipient.status, null);
+    assert.deepEqual(recipient.statuses, []);
   });
 
   test(`${actor} an eligible Spell Guard cancels Timed Bounty after the spell's payment`, () => {
@@ -633,7 +633,7 @@ for (const actor of ['player', 'rival']) {
     const quote = cast(state, actor, 'card_394', enemy);
     assert.equal(quote.automaticProtection.status, guard);
     assert.equal(quote.cost, cards.card_394.costCrystals);
-    assert.equal(protectedPlayer.status, null);
+    assert.deepEqual(protectedPlayer.statuses, []);
     assert.equal(state.log.filter(entry => entry.kind === 'status-consumed').length, 1);
   });
 
@@ -687,7 +687,7 @@ for (const actor of ['player', 'rival']) {
     assert.equal(state.participants[actor].crystals, before - quote.cost + 350);
     assert.equal(state.destructionHistory.length, 1);
     assert.equal(state.destructionHistory[0].source.kind, 'spell');
-    assert.equal(state.participants[actor].status.id, 'bounty');
+    assert.equal(state.participants[actor].statuses[0].id, 'bounty');
   });
 
   test(`${actor} an opposing Bounty earns nothing when the defender's own Health modifier destroys it before the first strike`, () => {

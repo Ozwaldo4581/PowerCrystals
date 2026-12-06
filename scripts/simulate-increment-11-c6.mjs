@@ -10,6 +10,7 @@ import { createPlayableCatalog, validateExpansionCards, validateGeneratedCards, 
 import { pickRival } from '../rival-evaluator.js';
 import { rivalPublicState } from '../rival-public.js';
 import { checkActivatedAbility, checkSpell, PHASES } from '../rules.js';
+import { getParticipantStatuses } from '../shared-status.js';
 
 const EGG = 'card_14';
 const WALL_SHAPE = 'card_475';
@@ -166,7 +167,7 @@ function auditWallShape(state, before, entry, samples, entries) {
     assert.equal(discardsBeforeCast.length, 0);
   }
   const titheApplies = Object.values(before.board).some(land => land.cardId === 'card_26');
-  assert.equal(cost, caster.status?.id === 'free-casting' ? 0 : titheApplies ? 120 : 80);
+  assert.equal(cost, caster.statuses.some(({ id }) => id === 'free-casting') ? 0 : titheApplies ? 120 : 80);
   assert.equal(currentCaster.crystals, caster.crystals - cost);
   assert.deepEqual(discardedInstanceIds, []);
   const spellCopy = caster.hand.find(copy => copy.instanceId === sourceInstanceId);
@@ -192,8 +193,9 @@ function auditWallShape(state, before, entry, samples, entries) {
     assert.deepEqual(spellChoice, { kind: 'creature-affinity', controller: actor, decisionId: JSON.stringify(targetIdentity), optionId: affinity });
     count(committed, actor, `Dual-affinity choice ${affinity}`);
   } else assert.equal(spellChoice, undefined);
-  if (before.participants[controller].status?.id === 'spell-guard') {
-    assert.equal(state.participants[controller].status?.id, 'spell-guard');
+  const guard = before.participants[controller].statuses.find(({ id }) => id === 'spell-guard');
+  if (guard) {
+    assert(getParticipantStatuses(state.participants[controller]).includes(guard));
     count(committed, actor, 'Transformed a creature with its controller’s Spell Guard intact');
   }
   auditTransformation(state, before, transformation, actor, entries);
@@ -324,8 +326,8 @@ function matchObserver(samples) {
       boardActionUsed: state.boardActionUsed, pendingDiscard: state.pendingDiscard, board: boardSnapshot(state), deaths: state.creatureDeaths.length,
       destructions: state.destructionHistory.length, battles: state.battleHistory.length,
       participants: bySide(key => {
-        const { crystals, hand, spent, status } = state.participants[key];
-        return { crystals, hand: [...hand], spent: [...spent], status };
+        const { crystals, hand, spent } = state.participants[key];
+        return { crystals, hand: [...hand], spent: [...spent], statuses: getParticipantStatuses(state.participants[key]) };
       }),
     };
   };
@@ -346,6 +348,8 @@ for (let index = 0; index < matches; index++) {
   const samples = [];
   const matchSeed = (seed + index) >>> 0;
   const run = simulateMatch(matchSeed, { cardsById, decksById }, matchObserver(samples), {
+    // The original Wall Shape audit follows the single spell window and its immediate movement continuation.
+    legacySingleSpellPhase: true,
     observeMatchRandom: (value, logIndex) => samples.push({ value, logIndex }),
   });
   let step = run.next();

@@ -162,11 +162,9 @@ function auditSettlement(state, battle, settlement, replaced, finalLevel, suppre
   assert(tolls.length <= 1);
   if (kind === 'landing_invasion' && defender.alive) {
     // The record freezes the toll before obligation settlement. Immediate bankruptcy can clear
-    // the payer's former status, so use the pre-combat participant status for the quote.
-    const participants = bySide(side => {
-      const statusId = encounter.setupSnapshot.participants[side]?.statusId;
-      return { ...state.participants[side], status: statusId ? { id: statusId } : null };
-    });
+    // the payer's former statuses, so use the pre-combat participant statuses for the quote.
+    const participants = bySide(side => ({ ...state.participants[side],
+      statuses: encounter.setupSnapshot.participants[side]?.statuses ?? [] }));
     const expected = landingToll({ ...state, participants }, invader.controller, spaceId);
     if (zeroToll(defender.instance.cardId)) {
       assert.equal(expected, 0);
