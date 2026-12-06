@@ -48,7 +48,7 @@ function removeAdditivePlayback(terminal) {
   return terminal;
 }
 
-async function capture(checkout, profile, seed, count, output, initialization = 'legacy', { twoSpellPhases = false } = {}) {
+async function capture(checkout, profile, seed, count, output, initialization = 'legacy', { twoSpellPhases, postMovementActions }) {
   assert(['fixed', 'obligations'].includes(profile), 'Choose fixed or obligations.');
   assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Expected a 32-bit unsigned starting seed.');
   assert(Number.isSafeInteger(count) && count > 0, 'Expected a positive match count.');
@@ -74,7 +74,7 @@ async function capture(checkout, profile, seed, count, output, initialization = 
     if (!gzip.write(JSON.stringify(row) + '\n')) await once(gzip, 'drain');
   }
   const metadata = { revision, workingTree, profile, seed, count, ...(initialization === 'randomized' && { initialization }),
-    ...(twoSpellPhases && { twoSpellPhases }) };
+    ...(twoSpellPhases && { twoSpellPhases }), ...(postMovementActions && { postMovementActions }) };
   await write(metadata);
   const winners = { player: 0, rival: 0, draw: 0 };
   const reasons = {};
@@ -86,7 +86,7 @@ async function capture(checkout, profile, seed, count, output, initialization = 
     const runner = simulateMatch(matchSeed, reference, state => {
       audit?.observe(state);
       if (state.matchResult) terminal = state;
-    }, { initialization, legacySingleSpellPhase: !twoSpellPhases });
+    }, { initialization, legacySingleSpellPhase: !twoSpellPhases, postMovementActions });
     let step = runner.next();
     while (!step.done) step = runner.next();
     const result = step.value;
@@ -153,10 +153,11 @@ async function compare(baselinePath, candidatePath, { exact = false } = {}) {
 }
 
 const [command, ...args] = process.argv.slice(2);
-const twoSpellPhases = command === 'capture' && args.at(-1) === '--two-spell-phases';
+const postMovementActions = command === 'capture' && args.at(-1) === '--flexible-post-movement';
+const twoSpellPhases = postMovementActions || (command === 'capture' && args.at(-1) === '--two-spell-phases');
 if (twoSpellPhases) args.pop();
 if (command === 'capture' && (args.length === 5 || (args.length === 6 && args[5] === 'randomized')))
-  await capture(args[0], args[1], Number(args[2]), Number(args[3]), args[4], args[5], { twoSpellPhases });
+  await capture(args[0], args[1], Number(args[2]), Number(args[3]), args[4], args[5], { twoSpellPhases, postMovementActions });
 else if (command === 'compare' && args.length === 2) await compare(...args);
 else if (command === 'compare-exact' && args.length === 2) await compare(...args, { exact: true });
-else throw new Error('Usage: capture <checkout> <fixed|obligations> <seed> <count> <output.gz> [randomized] [--two-spell-phases] | compare|compare-exact <baseline.gz> <candidate.gz>');
+else throw new Error('Usage: capture <checkout> <fixed|obligations> <seed> <count> <output.gz> [randomized] [--two-spell-phases|--flexible-post-movement] | compare|compare-exact <baseline.gz> <candidate.gz>');

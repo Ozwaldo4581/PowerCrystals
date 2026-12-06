@@ -78,7 +78,7 @@ function changeSummary(changes, state, spell, batch) {
     return `Remove ${previousName}.${spell.returnsToDeck ? ' Return this copy to a random position in the caster’s draw pile.' : ''}`;
   }
   if (!definition) return 'No occupied territories receive a status.';
-  const deadline = statusDeadline(status, state.participants);
+  const deadline = statusDeadline(status, state.participants, state);
   const replacement = batch ? (replaces ? ` Replaces ${replaces} existing ${replaces === 1 ? 'status' : 'statuses'}.` : '') :
     previousStatus ? ` Replaces ${statusDefinition(previousStatus.id)?.name ?? previousStatus.name ?? 'the existing status'}.` : '';
   const returns = spell.returnsToDeck ? ' Return this copy to a random position in the caster’s draw pile.' : '';
@@ -131,7 +131,8 @@ function territoryOptions(state, actor, spell, cardsById, sourceCardId, { onTarg
 }
 
 export function statusSpellTargets(state, actor, spell, cardsById, options = {}) {
-  const { instance } = options;
+  const { instance, spellPhase = state.phase } = options;
+  if (spellPhase !== state.phase) state = { ...state, phase: spellPhase };
   const sourceCardId = instance.cardId;
   switch (spell.scope) {
     case 'area': {

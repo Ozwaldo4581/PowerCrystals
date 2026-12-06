@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { CONFIG } from '../config.js';
 import { validateFixedDecks } from '../fixed-decks.js';
 import { FIRST_SIMULATION_SEED, simulateMatch } from '../match-simulation.js';
 import { createPlayableCatalog, validateExpansionCards, validateGeneratedCards, validateRivalOnlyCards } from '../playable-catalog.js';
-import { commitExchange, commitRoll, discardCard, endTurn, finishBoardActions, passSpell, stepMovement } from '../rules.js';
+import { canPassPostMovement, commitExchange, commitRoll, discardCard, endTurn, passPostMovement, passSpell, stepMovement } from '../rules.js';
 import { createSession } from '../session.js';
 import { createMatchAudit } from '../simulation-audit.js';
 
@@ -14,6 +15,7 @@ export function createRandomizedSummary() {
     first: { player: 0, rival: 0 }, tokens: { player: {}, rival: {} }, placements: { first: {}, second: {} },
     doubleSkips: 0, coverage: {}, spells: {}, uniqueInitialLayouts: 0, uniqueFinalLayouts: 0 };
   const initial = new Set(), final = new Set();
+  const digest = createHash('sha256');
   const add = (totals, label, amount = 1) => { totals[label] = (totals[label] ?? 0) + amount; };
   return { summary, record(match) {
     if (match.failure) {
@@ -21,6 +23,8 @@ export function createRandomizedSummary() {
       summary.failures.push({ seed, failure, trace });
       return;
     }
+    digest.update(`${JSON.stringify(match)}\n`);
+    summary.matchDigest = digest.copy().digest('hex');
     const { setup, winner, reason, stats } = match;
     summary.completed++;
     add(summary.winners, winner ?? 'draw');
@@ -43,6 +47,12 @@ export function createRandomizedSummary() {
         add(totals[phase], key, value);
       }
       add(totals, 'bankruptcyShortenedTurns', spell.bankruptcyShortenedTurns);
+    }
+    if (match.postMovement) {
+      summary.postMovement ??= { player: {}, rival: {} };
+      for (const [actor, metrics] of Object.entries(match.postMovement)) {
+        for (const [key, value] of Object.entries(metrics)) add(summary.postMovement[actor], key, value);
+      }
     }
     initial.add(JSON.stringify(setup.initialLayout));
     final.add(JSON.stringify(setup.finalLayout));
@@ -67,12 +77,12 @@ function auditRoundLimit({ cardsById, decksById }) {
   const shuffleRng = () => 0.25;
   const game = createSession({ cardsById, decksById, shuffleRng, setupRng: () => 0.25,
     schedule() {}, render(current) { state = current; } });
-  const { setup: initial } = game.startSetup();
+  const { setup: initial } = game.startSetup({ postMovementActions: true });
   let { setup } = game.flipSetupCoin(initial.id);
   for (const side of setup.placementOrder) ({ setup } = game.commitSetupToken(setup.id, side, 'skip'));
   assert(game.finalizeSetup(setup.id).ok);
   assert.deepEqual(Object.values(state.participants).map(({ crystals }) => crystals), [250, 250]);
-  const audit = createMatchAudit(cardsById, { twoSpellPhases: true });
+  const audit = createMatchAudit(cardsById, { twoSpellPhases: true, postMovementActions: true });
   audit.observe(state);
   for (let turn = 0; turn < CONFIG.roundLimit * 2; turn++) {
     assert.equal(state.matchResult, null);
@@ -85,15 +95,15 @@ function auditRoundLimit({ cardsById, decksById }) {
       if (state.exchangeVisit) assert(commitExchange(state, actor, state.exchangeVisit, null).ok);
       else assert(stepMovement(state).ok);
     }
-    assert(finishBoardActions(state, actor).ok);
-    assert(passSpell(state, actor).ok);
-    assert(endTurn(state, actor, { decksById, shuffleRng }).ok);
+    if (canPassPostMovement(state, actor, cardsById)) assert(passPostMovement(state, actor, cardsById).ok);
+    assert(endTurn(state, actor, { cardsById, decksById, shuffleRng }).ok);
     audit.observe(state);
   }
   const { reason, winner, finalRound } = state.matchResult;
   assert.deepEqual([reason, winner, finalRound, audit.completedRounds], ['round-limit', null, CONFIG.roundLimit, CONFIG.roundLimit]);
   game.stop();
-  return { reason, winner, finalRound, completedRounds: audit.completedRounds, doubleSkip: true, spells: audit.spells };
+  return { reason, winner, finalRound, completedRounds: audit.completedRounds, doubleSkip: true, spells: audit.spells,
+    postMovement: audit.postMovement };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

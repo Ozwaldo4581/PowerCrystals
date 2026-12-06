@@ -6,6 +6,7 @@
 | [Rules overrides](RULES_OVERRIDES.md) | Differences between established implementation and GDD v1.2, including decisions for review before adopting the corresponding expansion behavior. |
 | [Master and playable catalogs](catalog/README.md) | Normalized card data, stable reference IDs, and the path from definition to activation. |
 | [Card implementation status](CARD_IMPLEMENTATION_STATUS.md) · [Expansion plan](CARD_EXPANSION_PLAN.md) | Engine audit, per-card tier and availability, initial candidates, and the remaining mechanics roadmap. |
+| [Phase 37A completion](PHASE_37A_COMPLETION.md) | Flexible post-movement actions, status timing, and verification. |
 | [Phase 35 completion](PHASE_35_COMPLETION.md) | Persistent profile, Crystal Shards, booster packs, collection and deck management, and verified regression results. |
 | [Phase 34 final completion](PHASE_34_FINAL_COMPLETION.md) | Complete catalog reconciliation and verification against merged D3. |
 | [Increment 14 completion](INCREMENT_14_COMPLETION.md) | General transformations and reserved Special effects. |

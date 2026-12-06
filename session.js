@@ -6,7 +6,7 @@ import { cancelMatchSetup, commitMatchSetupToken, finalizeMatchSetup, flipMatchS
 import { chooseTurnOrder, commitRoll, chooseMovementDirection, stepMovement, finishBoardActions, endTurn, discardCard, summonCreature,
   previewTerritoryCommand, executeTerritoryCommand, previewLiquidation, liquidateTerritory,
   payLandingToll, checkInvasion, commitInvasion, commitEquipment, completeInvasion, commitCombatChoice, acknowledgeCombat,
-  canUseSpellPhase, passSpell, previewSpell, commitSpell, committableSpellTarget, previewExchange, commitExchange,
+  canChoosePostMovement, canUseSpellPhase, passSpell, passPostMovement, previewSpell, commitSpell, committableSpellTarget, previewExchange, commitExchange,
   getPrivatePileDecision, commitPrivatePileChoice, previewDebtShareSale, liquidateShares, concedeMatch, devSkipToVictory,
   declineQuickAction, PHASES } from './rules.js';
 import { evaluateRival, pickRival, pickRivalCombatChoice, scoreKnownHandAddition } from './rival-evaluator.js';
@@ -26,8 +26,8 @@ const FAST_TOKEN_PULSE_MS = 160;
 
 // The browser uses real randomness and timers. A separate development page
 // supplies a deterministic clock and random source to drive this same loop.
-export function createSession({ render, rng = Math.random, schedule = setTimeout, decksById, cardsById, deckCardsById = cardsById, shuffleRng = Math.random, setupRng,
-  legacySingleSpellPhase,
+export function createSession({ render, rng = Math.random, schedule = setTimeout, decksById, cardsById = {}, deckCardsById = cardsById, shuffleRng = Math.random, setupRng,
+  legacySingleSpellPhase, postMovementActions,
   fastRival = () => false, chunkRival = false, rollView, summonView, animateTokens = false, reducedMotion = () => false }) {
   let state;
   let generation = 0;
@@ -43,7 +43,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   let resumeAfterPlayerDebt;
   let resumeAfterPlayerDraw;
   let resumeAfterPrivatePile;
-  const drawOptions = { decksById, shuffleRng, rng };
+  const drawOptions = { decksById, shuffleRng, rng, cardsById };
   let setupRecipes;
   let concession = null;
   let menuPaused = false;
@@ -171,6 +171,23 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       render(state);
       later(rivalSpellPhase, RIVAL_THINK_MS);
     } else finishRivalTurn();
+  }
+
+  function rivalPostMovement() {
+    if (!canChoosePostMovement(state, 'rival')) return;
+    plan('post-movement', choice => {
+      if (!canChoosePostMovement(state, 'rival')) return;
+      if (choice?.type === 'summon' && commitSummon('rival', choice.instanceId, continueRivalPostMovement, choice.discardInstanceIds, choice.quote)) return;
+      if (choice?.type === 'command' && commitRivalCommand(choice, continueRivalPostMovement)) return;
+      if (choice?.type === 'spell' && commitRivalSpell(choice, continueRivalPostMovement)) return;
+      passPostMovement(state, 'rival', cardsById);
+      finishRivalTurn();
+    });
+  }
+
+  function continueRivalPostMovement() {
+    render(state);
+    afterRivalMovement();
   }
 
   function commitSummon(actor, instanceId, onDone, discardInstanceIds, expected) {
@@ -348,7 +365,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   }
 
   function afterRivalMovement() {
-    later(rivalBoardAction, RIVAL_THINK_MS);
+    later(state.postMovementActions ? rivalPostMovement : rivalBoardAction, RIVAL_THINK_MS);
   }
 
   function continueTransportation(result, onDone) {
@@ -362,21 +379,19 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     resume();
   }
 
+  function commitRivalSpell(choice, onDone) {
+    const { instanceId, discardInstanceIds } = choice;
+    const targetId = committableSpellTarget(state, 'rival', instanceId, choice.targetId, cardsById, discardInstanceIds);
+    return castSpell('rival', instanceId, targetId, undefined, result => {
+      if (result.effectResult?.transport) continueTransportation(result, onDone);
+      else onDone();
+    }, discardInstanceIds, choice.choiceSelection);
+  }
+
   function rivalSpellPhase() {
     if (canUseSpellPhase(state, 'rival')) {
       const choice = decide('spell');
-      if (choice?.type === 'spell') {
-        const { instanceId, discardInstanceIds } = choice;
-        const targetId = committableSpellTarget(state, 'rival', instanceId, choice.targetId, cardsById, discardInstanceIds);
-        if (castSpell('rival', instanceId, targetId, undefined, result => {
-          if (result.effectResult?.transport) {
-            continueTransportation(result, () => {
-              if (state.phase === PHASES.LANDING) afterRivalMovement();
-              else advanceRivalAfterSpell();
-            });
-          } else advanceRivalAfterSpell();
-        }, discardInstanceIds, choice.choiceSelection)) return;
-      }
+      if (choice?.type === 'spell' && commitRivalSpell(choice, advanceRivalAfterSpell)) return;
       passSpell(state, 'rival');
     }
     advanceRivalAfterSpell();
@@ -384,7 +399,8 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
 
   function advanceRivalAfterSpell() {
     if (state.activeParticipant !== 'rival') return;
-    if (canUseSpellPhase(state, 'rival')) {
+    if ([PHASES.LANDING, PHASES.POST_MOVE].includes(state.phase)) afterRivalMovement();
+    else if (canUseSpellPhase(state, 'rival')) {
       render(state);
       later(rivalSpellPhase, RIVAL_THINK_MS);
     } else if (state.phase === PHASES.MOVE) rivalRoll();
@@ -496,10 +512,11 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   }
 
   /** Historical fixtures deal and start immediately with the fixed board and gameplay coin stream. */
-  function startLegacy({ playerDeck = null, legacySingleSpellPhase: legacyFlow = legacySingleSpellPhase ?? true } = {}) {
+  function startLegacy({ playerDeck = null, postMovementActions: flexible = postMovementActions ?? false,
+    legacySingleSpellPhase: legacyFlow = legacySingleSpellPhase ?? !flexible } = {}) {
     const matchRecipes = decksById ? matchDecks(decksById, playerDeck, deckCardsById) : decksById;
     stop();
-    state = createInitialState({ legacySingleSpellPhase: legacyFlow });
+    state = createInitialState({ legacySingleSpellPhase: legacyFlow, postMovementActions: flexible });
     drawOptions.decksById = matchRecipes;
     // The movement-only development harness can omit decks. Ordinary Play supplies both.
     if (decksById) dealOpeningHands(state, drawOptions.decksById, shuffleRng);
@@ -524,7 +541,8 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   return {
     start: startLegacy,
     startLegacy,
-    startSetup({ playerDeck = null, legacySingleSpellPhase: legacyFlow = legacySingleSpellPhase ?? false } = {}) {
+    startSetup({ playerDeck = null, legacySingleSpellPhase: legacyFlow = legacySingleSpellPhase ?? false,
+      postMovementActions: flexible = postMovementActions ?? !legacyFlow } = {}) {
       if (setupIsPending(state)) return { ok: false, reason: 'A setup is already pending.' };
       let recipes;
       try {
@@ -532,7 +550,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       } catch (error) {
         return { ok: false, reason: error.message };
       }
-      const nextState = createInitialState({ legacySingleSpellPhase: legacyFlow });
+      const nextState = createInitialState({ legacySingleSpellPhase: legacyFlow, postMovementActions: flexible });
       const started = startMatchSetup(nextState, setupRng);
       if (!started.ok) return started;
       stop();
@@ -604,6 +622,12 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     passSpell() {
       if (!state || isActionPresentationPending() || menuPaused || concession || !passSpell(state, 'player').ok) return false;
       pendingSpell = null;
+      render(state);
+      return true;
+    },
+    passPostMovement() {
+      if (!state || isActionPresentationPending() || menuPaused || concession || !passPostMovement(state, 'player', cardsById).ok) return false;
+      pendingCommand = pendingInvasion = pendingSpell = null;
       render(state);
       return true;
     },

@@ -27,9 +27,9 @@ Select a token to see its effect, then use **Confirm Token** to commit it. **Can
 
 ## Taking a turn
 
-Draw and resolve any required discard. Cast or pass in the first spell phase, then resolve movement and the landing. Take any available ordinary board action and choose **Finish Board Actions**. You can finish board actions even when there is no summon or command to take. Cast or pass in the second spell phase, then end the turn after the spell and all its decisions resolve. Each phase has one ordinary cast, with any card-granted extra casts used in that phase.
+Draw and resolve any required discard. Cast a first spell or choose **Pass**, then select **Roll Die** and resolve movement and the landing. You can take your ordinary board action and cast a second spell in either order. **Pass** gives up any remaining optional actions. Choose **End Turn** when your actions and mandatory decisions are complete. Each spell window has one ordinary cast plus any extra casts granted in that window.
 
-Choose a card directly to highlight it and see its contextual actions in the Inspector. A mandatory discard still requires **Confirm Discard**. The board-center controls show the actions available this turn even before you select a card or territory. A committed territory upgrade highlights the space and shows who upgraded it and how far its level increased. [Phase 37 rules and verification](docs/PHASE_37_COMPLETION.md)
+Choose a card directly to highlight it and see its contextual actions in the Inspector. A mandatory discard still requires **Confirm Discard**. The Turn Controls show the actions available this turn even before you select a card or territory. After movement, **Summon** and **Cast Spell** stay in view, with unavailable actions dimmed. A committed territory upgrade highlights the space and shows who upgraded it and how far its level increased. [Phase 37A rules and verification](docs/PHASE_37A_COMPLETION.md)
 
 ## Production build
 
@@ -55,7 +55,7 @@ Start the development server or preview the production build, then open these pa
 | [`layered-combat-view-checks.html`](./layered-combat-view-checks.html) | Exercises setup previews, Health pools, initiative overrides, consecutive strikes and replay. |
 | [`phase-34-final-smoke.html`](./phase-34-final-smoke.html) | Runs the final catalog's production smoke cases. Use `?gate=A`, `?gate=B`, `?gate=C` or `?gate=D` to run one cohort. |
 
-On `verification.html`, use **Seeded match simulation** to exercise randomized setup and both spell phases with a seeded Player policy. Choose a start seed and match count, then select **Run Simulation**. The default is ten matches starting at seed `20270701`. Replay a reported seed by setting the count to one. Run `node scripts/phase-36-audit.mjs 20270701 100` to audit the randomized production setup with the fixed recipes. [Randomized audit commands](docs/PHASE_37_COMPLETION.md#randomized-simulation)
+On `verification.html`, use **Seeded match simulation** to exercise randomized setup and both post-movement action orders with a seeded Player policy. Choose a start seed and match count, then select **Run Simulation**. The default is ten matches starting at seed `20270701`. Replay a reported seed by setting the count to one. Run `node scripts/phase-36-audit.mjs 20270701 100` to audit the randomized production setup with the fixed recipes. [Randomized audit commands](docs/PHASE_37A_COMPLETION.md#randomized-simulation)
 
 The verification runner also links to the manual liquidation, Exchange, and match-ending checks. The independent catalog comparison on `stage2-checks.html` requires the original approved catalog JSON supplied by the tester.
 

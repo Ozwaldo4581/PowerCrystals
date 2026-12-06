@@ -140,6 +140,7 @@ export const PHASES = {
   SPELL_MOVE: 'Spell movement',
   MOVE: 'Move',
   LANDING: 'Landing and board action',
+  POST_MOVE: 'Post-Movement Actions',
   LANDING_DECISION: 'Enemy landing',
   EQUIPMENT: 'Equipment selection',
   COMBAT: 'Combat',
@@ -159,16 +160,19 @@ export function isSpellPhase(phase) {
   return phase === PHASES.SPELL || phase === PHASES.SECOND_SPELL;
 }
 
-// A suspended spell resumes its own phase for an extra cast. The End clock
-// only runs when the turn ends, after its last spell and mandatory effects.
 function resumeSpellPhase(state, phase) {
   if (phase === PHASES.MOVE) enterPhase(state, phase);
   else state.phase = phase;
 }
 
 function spellDestination(phase, extraCast = false) {
+  if (phase === PHASES.POST_MOVE) return phase;
   if (extraCast) return phase;
   return phase === PHASES.SPELL ? PHASES.MOVE : PHASES.END;
+}
+
+function spellContext(phase) {
+  return phase === PHASES.POST_MOVE ? PHASES.SECOND_SPELL : phase;
 }
 
 function hasPendingDecision(state) {
@@ -176,11 +180,20 @@ function hasPendingDecision(state) {
     state.combatChoice || state.combatResult || state.movement || state.exchangeVisit || hasPendingObligations(state));
 }
 
-function finishSpellLanding(state) {
-  const continuation = state.spellLanding;
-  if (!continuation || state.phase !== PHASES.LANDING || state.quickAction || hasPendingDecision(state)) return;
-  state.spellLanding = null;
-  resumeSpellPhase(state, continuation.resumePhase);
+function finishLandingActions(state) {
+  if (state.phase !== PHASES.LANDING || state.quickAction || hasPendingDecision(state)) return;
+  if (state.spellLanding) {
+    const { resumePhase } = state.spellLanding;
+    state.spellLanding = null;
+    resumeSpellPhase(state, resumePhase);
+  } else if (state.postMovementActions) {
+    // This flag records the second-spell boundary in both turn flows.
+    if (!state.boardActionsFinished) {
+      expirePhaseStatuses(state, PHASES.SECOND_SPELL, PHASES.POST_MOVE);
+      state.boardActionsFinished = true;
+    }
+    state.phase = PHASES.POST_MOVE;
+  }
 }
 
 function suspendForCardEffectDiscards(state, decisions, resumePhase) {
@@ -282,7 +295,7 @@ export function settleObligations(state, drawOptions, { deferRoundLimit = false 
     return result;
   }
   if (kind !== 'end-turn' && kind !== 'base-victory') {
-    if (!deferRoundLimit) finishSpellLanding(state);
+    if (!deferRoundLimit) finishLandingActions(state);
     return result;
   }
   if (activeBankrupt && state.quickAction) cancelQuickAction(state, 'through bankruptcy');
@@ -391,7 +404,8 @@ function resolveLanding(state, event, spellResumePhase) {
     state.spellLanding = Object.freeze({ resumePhase: spellResumePhase });
   } else enterPhase(state, PHASES.LANDING);
   const { visitor, spaceId } = event;
-  if (!spellResumePhase) {
+  if (!spellResumePhase || state.postMovementActions) {
+    if (spellResumePhase) state.commandSpaces = [];
     if (['base', 'checkpointA', 'checkpointB'].includes(MAP.spaces[spaceId].type)) {
       state.commandSpaces = Object.keys(state.territories).map(Number).filter(id => territoryOwner(state, id) === visitor);
     } else if (territoryOwner(state, spaceId) === visitor && !state.commandSpaces.includes(spaceId)) {
@@ -407,7 +421,7 @@ function resolveLanding(state, event, spellResumePhase) {
     state.phase = PHASES.LANDING_DECISION;
     return { decision: state.lastLanding };
   }
-  finishSpellLanding(state);
+  finishLandingActions(state);
   return { blocked: false, turnEnded: false };
 }
 
@@ -443,7 +457,7 @@ export function payLandingToll(state, actor, landing, drawOptions) {
   if (!decision.ok || decision.landing !== landing) return reject('That landing decision is no longer current.');
   state.phase = PHASES.LANDING;
   const result = chargeLandingToll(state, landing, drawOptions);
-  finishSpellLanding(state);
+  finishLandingActions(state);
   return { ok: true, ...result };
 }
 
@@ -486,7 +500,8 @@ export function commitInvasion(state, actor, landing, instanceId, cardsById, dis
   const player = state.participants[actor];
   payDeployment(state, actor, quote);
   state.boardActionUsed = true;
-  log(state, `${player.name} invaded space ${battle.spaceId} with ${quote.definition.name} for ${battle.cost} crystals${discardSummary(quote)}.`, 'combat');
+  const actionDetails = state.postMovementActions && state.spellLanding ? { postMovementEvent: 'board', actor } : undefined;
+  log(state, `${player.name} invaded space ${battle.spaceId} with ${quote.definition.name} for ${battle.cost} crystals${discardSummary(quote)}.`, 'combat', actionDetails);
   return beginEquipment(state, battle);
 }
 
@@ -781,7 +796,7 @@ export function acknowledgeCombat(state, result) {
     spellLandingCombatEnd.delete(state);
     advanceTurn(state, state.activeParticipant, drawOptions);
   } else if (result.finishFinalTurn) advanceTurn(state, state.activeParticipant);
-  else finishSpellLanding(state);
+  else finishLandingActions(state);
   return true;
 }
 
@@ -879,6 +894,11 @@ function beginTurn(state, drawOptions) {
   state.hasRolled = false;
   state.boardActionUsed = false;
   state.boardActionsFinished = false;
+  if (state.postMovementActions) {
+    state.postMovementSpellUsed = false;
+    state.postMovementExtraCast = false;
+    state.postMovementPassed = false;
+  }
   state.quickAction = null;
   state.spellLanding = null;
   state.commandSpaces = [];
@@ -920,12 +940,15 @@ function finishDraw(state) {
 }
 
 export function canUseSpellPhase(state, actor) {
-  return Object.hasOwn(state.participants, actor) && state.activeParticipant === actor && isSpellPhase(state.phase) &&
-    (state.phase === PHASES.SECOND_SPELL || !state.hasRolled) && !state.quickAction && !state.spellLanding && !hasPendingDecision(state);
+  const { phase } = state;
+  const available = phase === PHASES.POST_MOVE ? !state.postMovementPassed && (!state.postMovementSpellUsed || state.postMovementExtraCast) :
+    phase === PHASES.SECOND_SPELL || (phase === PHASES.SPELL && !state.hasRolled);
+  return available && Object.hasOwn(state.participants, actor) && state.activeParticipant === actor &&
+    !state.quickAction && !state.spellLanding && !hasPendingDecision(state);
 }
 
 export function passSpell(state, actor) {
-  if (!canUseSpellPhase(state, actor)) return reject('The spell phase is not available.');
+  if (!isSpellPhase(state.phase) || !canUseSpellPhase(state, actor)) return reject('The spell phase is not available.');
   const spellPhase = state.phase;
   resumeSpellPhase(state, spellDestination(spellPhase));
   const label = spellPhase === PHASES.SECOND_SPELL ? 'second spell phase' : 'spell phase';
@@ -951,11 +974,12 @@ function spellWalletChange(state, actor, target, spell, cost) {
 }
 
 function spellTargets(state, actor, spell, cardsById, options) {
-  if (spell.family) return DIRECT_SPELL_FAMILIES[spell.family].targets(state, actor, spell, cardsById, options);
+  const phase = spellContext(state.phase);
+  if (spell.family) return DIRECT_SPELL_FAMILIES[spell.family].targets(state, actor, spell, cardsById, { ...options, spellPhase: phase });
   const { cost } = options;
   const { effect, scope } = spell;
   const caster = state.participants[actor];
-  if (effect === 'transport') return transportationTargets(state, actor, spell, { afterBoardActions: state.phase === PHASES.SECOND_SPELL });
+  if (effect === 'transport') return transportationTargets(state, actor, spell, { postMovement: phase === PHASES.SECOND_SPELL });
   if (effect === 'movement-status') return Object.values(state.participants).map(p => ({ id: p.id, label: p.name, previousStatus: p.status }));
   if (effect === 'lap') return [{ id: actor, label: caster.name, gain: caster.lapsCompleted * spell.amount }];
   if (effect === 'wallet') {
@@ -1052,7 +1076,7 @@ function spellSummary(state, actor, spell, status, target) {
     case 'destroy': return vacantSpellTerritory;
     case 'movement-status': {
       const previous = statusDefinition(target.previousStatus?.id);
-      return `${movementRule(status.id).effect} ${statusDeadline(status, state.participants)}.${previous ? ` Replaces ${previous.name}.` : ''}`;
+      return `${movementRule(status.id).effect} ${statusDeadline(status, state.participants, state)}.${previous ? ` Replaces ${previous.name}.` : ''}`;
     }
     case 'lap': return `Gain ${target.gain} C from the bank (${state.participants[actor].lapsCompleted} completed laps × ${spell.amount} C).`;
     case 'wallet': {
@@ -1072,9 +1096,9 @@ export function previewSpell(state, actor, instanceId, targetId, cardsById, disc
   let target = choice.targets.find(option => option.id === targetId);
   if (!target) return reject(choice.blockedTargets.find(option => option.id === targetId)?.reason ?? 'Choose a legal target for this spell.');
   const { effect, definition, spell, statusId, extraCast, cost, price, instance, discards } = choice;
-  const spellPhase = state.phase;
+  const spellPhase = spellContext(state.phase);
   const spellTurn = JSON.stringify([state.matchId, state.round, state.turnIndex, actor, spellPhase]);
-  const status = statusId ? makeMovementStatus(statusId, definition.id, target.id, actor, state.round, state.phase) : null;
+  const status = statusId ? makeMovementStatus(statusId, definition.id, target.id, actor, state.round, spellPhase) : null;
   const automaticProtection = quoteAutomaticProtection(state, spell, target, { channel: 'spell', actor,
     cardId: definition.id, instanceId });
   let decision;
@@ -1129,7 +1153,7 @@ function suspendForPrivatePileChoice(state, actor, quote, resumePhase) {
     effect, participantId: actor, pileOwnerId, cards });
   const options = cards.map(card => ({ id: card.instanceId, card }));
   privatePileChoices.set(state, { id, controller: actor, options, observation, matchId: state.matchId,
-    round: state.round, turnIndex: state.turnIndex, source: instance, cost, resumePhase });
+    round: state.round, turnIndex: state.turnIndex, source: instance, cost, resumePhase, extraCast: quote.extraCast });
   state.phase = PHASES.SPELL_CHOICE;
 }
 
@@ -1169,7 +1193,7 @@ export function commitPrivatePileChoice(state, actor, decisionId, instanceId, ca
     owner.spent.push(removed);
   }
   privatePileChoices.delete(state);
-  const extraCast = isSpellPhase(decision.resumePhase);
+  const { extraCast } = decision;
   const summary = takesCard ? `Took ${cardsById[option.card.cardId]?.name ?? 'one card'} into hand.` :
     `Destroyed one card from ${owner.name}'s draw pile.`;
   log(state, `${sourceName}: ${summary}${extraCast ? ' Extra cast available.' : ''}`, 'spell', {
@@ -1202,6 +1226,12 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
     (expected.discards ?? []).length !== discards.length)) return reject('The spell or target changed. Preview it again.');
   const decksById = spell.requiresDeck && !options.project ? startingDecks(state, options.decksById) : undefined;
   if (spell.requiresDeck && !options.project && !decksById) return reject('The starting recipe is unavailable.');
+  const phase = state.phase;
+  const postMovementExtra = phase === PHASES.POST_MOVE && state.postMovementSpellUsed;
+  if (phase === PHASES.POST_MOVE) {
+    state.postMovementSpellUsed = true;
+    state.postMovementExtraCast = extraCast;
+  }
   const caster = state.participants[actor];
   caster.crystals -= cost;
   discardHandCard(state, actor, instanceId);
@@ -1283,13 +1313,14 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
   const spellMovement = effectResult?.transport ? 'participant' : effectResult?.structuralMovement ? 'creature' : undefined;
   const phaseDetails = !state.legacySingleSpellPhase && { spellPhase, spellActor: actor, spellEvent: 'cast', spellExtra: extraCast,
     sourceCardId: definition.id, sourceInstanceId: instanceId,
+    ...(phase === PHASES.POST_MOVE && { postMovementExtra }),
     ...(spellMovement && { spellMovement }) };
   log(state, `${caster.name} cast ${definition.name} for ${cost} C${discardCost} → ${target.label}. ${effectResult?.summary ?? effectResult?.reason ?? summary}${extraCast && !awaitsPrivatePileChoice ? ' Extra cast available.' : ''}`, 'spell',
     phaseDetails ? { ...spellDetails, ...phaseDetails } : spellDetails);
   for (const { spaceId, controller } of defeated) {
     log(state, `${name(state, controller)} lost a creature to ${definition.name} at space ${spaceId}.`, 'destroy');
   }
-  const resumePhase = spellDestination(spellPhase, extraCast);
+  const resumePhase = spellDestination(phase, extraCast);
   const battle = effectResult?.battle;
   if (!options.project && battle?.spellCombat) {
     return { ...quote, effectResult, ...beginSpellCombat(state, quote, battle, resumePhase, options) };
@@ -1355,7 +1386,7 @@ export function discardCard(state, actor, instanceId, drawId) {
       state.pendingDiscard = null;
     } else if (resumePhase) {
       state.pendingDiscard = null;
-      if (isSpellPhase(resumePhase) || [PHASES.COMBAT, PHASES.END].includes(resumePhase) || state.spellLanding) state.phase = resumePhase;
+      if (isSpellPhase(resumePhase) || [PHASES.COMBAT, PHASES.END, PHASES.POST_MOVE].includes(resumePhase) || state.spellLanding) state.phase = resumePhase;
       else enterPhase(state, resumePhase);
     } else finishDraw(state);
   }
@@ -1363,7 +1394,7 @@ export function discardCard(state, actor, instanceId, drawId) {
     obligationAfterDiscard.delete(state);
     return { ok: true, ...finishObligationContinuation(state, continuation.kind, continuation.drawOptions) };
   }
-  finishSpellLanding(state);
+  finishLandingActions(state);
   return { ok: true };
 }
 
@@ -1373,12 +1404,14 @@ export function canRoll(state, actor) {
 }
 
 function canTakeLandingAction(state, actor) {
-  return Object.hasOwn(state.participants, actor) && state.activeParticipant === actor && state.phase === PHASES.LANDING &&
+  const available = state.phase === PHASES.POST_MOVE ? !state.postMovementPassed :
+    state.phase === PHASES.LANDING && (!state.postMovementActions || Boolean(state.quickAction));
+  return available && Object.hasOwn(state.participants, actor) && state.activeParticipant === actor &&
     (!state.spellLanding || Boolean(state.quickAction)) && !hasPendingDecision(state);
 }
 
 export function canFinishBoardActions(state, actor) {
-  return !state.legacySingleSpellPhase && !state.quickAction && canTakeLandingAction(state, actor);
+  return !state.postMovementActions && !state.legacySingleSpellPhase && !state.quickAction && canTakeLandingAction(state, actor);
 }
 
 export function finishBoardActions(state, actor) {
@@ -1388,8 +1421,39 @@ export function finishBoardActions(state, actor) {
   return { ok: true };
 }
 
-export function canEndTurn(state, actor) {
+export function canChoosePostMovement(state, actor) {
+  return state.phase === PHASES.POST_MOVE && state.activeParticipant === actor && Object.hasOwn(state.participants, actor) &&
+    !state.quickAction && !state.spellLanding && !hasPendingDecision(state);
+}
+
+function hasPostMovementOption(state, actor, cardsById) {
+  const { hand } = state.participants[actor];
+  if (canUseSpellPhase(state, actor) && hand.some(({ instanceId, cardId }) =>
+    cardsById[cardId]?.kind === 'spell' && checkSpell(state, actor, instanceId, cardsById).ok)) return true;
+  if (state.boardActionUsed) return false;
+  if (checkSummonSite(state, actor).ok && hand.some(({ instanceId, cardId }) =>
+    cardsById[cardId]?.kind === 'creature' && checkSummon(state, actor, instanceId, cardsById).ok)) return true;
+  return commandSpacesFor(state, actor).some(spaceId => hasLegalTerritoryCommand(state, actor, spaceId, cardsById));
+}
+
+export function canPassPostMovement(state, actor, cardsById) {
+  return Boolean(canChoosePostMovement(state, actor) && !state.postMovementPassed && cardsById && hasPostMovementOption(state, actor, cardsById));
+}
+
+export function passPostMovement(state, actor, cardsById) {
+  if (!canPassPostMovement(state, actor, cardsById)) return reject('There are no remaining optional actions to pass.');
+  const spellOpen = canUseSpellPhase(state, actor);
+  state.postMovementPassed = true;
+  state.postMovementExtraCast = false;
+  log(state, `${name(state, actor)} passed their remaining actions.`, 'action', { actor, postMovementEvent: 'pass',
+    ...(spellOpen && { spellPhase: PHASES.SECOND_SPELL, spellActor: actor, spellEvent: 'pass' }) });
+  return { ok: true };
+}
+
+export function canEndTurn(state, actor, cardsById) {
   if (state.legacySingleSpellPhase) return !state.quickAction && canTakeLandingAction(state, actor);
+  if (state.phase === PHASES.POST_MOVE) return Boolean(canChoosePostMovement(state, actor) &&
+    (state.postMovementPassed || (cardsById && !hasPostMovementOption(state, actor, cardsById))));
   return Object.hasOwn(state.participants, actor) && state.activeParticipant === actor && state.phase === PHASES.END &&
     !state.quickAction && !state.spellLanding && !hasPendingDecision(state);
 }
@@ -1403,7 +1467,7 @@ export function declineQuickAction(state, actor, decision) {
   state.quickAction = null;
   log(state, `${name(state, actor)} declined the Quick action at space ${decision.spaceId}.`, 'quick-action',
     { quickActionEvent: 'declined', ...decision });
-  finishSpellLanding(state);
+  finishLandingActions(state);
   return { ok: true };
 }
 
@@ -1463,8 +1527,9 @@ export function summonCreature(state, actor, instanceId, cardsById, discardInsta
     state.selectedSpaceId = spaceId;
     state.selectedInstanceId = null;
   }
-  log(state, `${participant.name} summoned ${definition.name} on space ${spaceId} (${territory.element}) for ${result.cost} crystals${discardSummary(result)}.`, 'summon');
-  resolveNormalEntry(state, actor, spaceId, definition);
+  const actionDetails = state.postMovementActions ? { postMovementEvent: 'board', actor } : undefined;
+  log(state, `${participant.name} summoned ${definition.name} on space ${spaceId} (${territory.element}) for ${result.cost} crystals${discardSummary(result)}.`, 'summon', actionDetails);
+  resolveNormalEntry(state, actor, spaceId, definition, PHASES.LANDING);
   return { ok: true };
 }
 
@@ -1629,6 +1694,18 @@ function planCommand(state, actor, command, cardsById) {
   return { ok: true, cost, changes, exchange, description, commitKey, clearsStatus: kind === 'exchange' };
 }
 
+function hasLegalTerritoryCommand(state, actor, spaceId, cardsById) {
+  const site = checkCommandSite(state, actor, spaceId);
+  if (!site.ok) return false;
+  const { level, element } = site.territory;
+  const legal = (kind, target) => planCommand(state, actor, { kind, spaceId, target }, cardsById).ok;
+  if (level < 5 && legal('improve', level + 1)) return true;
+  if (CHAIN_ELEMENTS.some(target => target !== element && legal('terrain', target))) return true;
+  if (state.participants[actor].hand.some(({ instanceId, cardId }) => cardsById[cardId]?.kind === 'creature' && legal('exchange', instanceId))) return true;
+  if (creatureMovementTargets(state, actor, spaceId, cardsById).some(({ id, ok }) => ok !== false && legal('move', id))) return true;
+  return activatedAbilityOptions(state, actor, spaceId, cardsById).some(({ id, ok }) => ok !== false && legal('activate', id));
+}
+
 function applyCommandActivation(state, actor, plan, cardsById, options, actionDetails) {
   const { target, activation: { ability, definition, instance, spaceId } } = plan;
   const guard = resolveAutomaticProtection(state, target.automaticProtection, AFTER_PAYMENT, options);
@@ -1704,7 +1781,7 @@ export function previewTerritoryCommand(state, actor, command, cardsById) {
     if (plan.clearsStatus) delete territories[id].status;
   }
   if (plan.exchange) {
-    const status = makeEntryStatus(state, actor, command.spaceId, plan.exchange.definition.id);
+    const status = makeEntryStatus(state, actor, command.spaceId, plan.exchange.definition.id, PHASES.LANDING);
     if (status) territories[command.spaceId].status = status;
   }
   const projected = { ...state, territories, participants: { ...state.participants,
@@ -1746,12 +1823,13 @@ export function executeTerritoryCommand(state, actor, command, cardsById, option
   if (plan.exchange) {
     exchangeDeployedCreature(state, command.spaceId, plan.exchange);
   } else participant.crystals -= plan.cost;
-  const actionDetails = state.quickAction ? { quickAction: true, ...state.quickAction } : undefined;
+  const quick = state.quickAction;
+  const actionDetails = quick ? { quickAction: true, ...quick } : state.postMovementActions ? { postMovementEvent: 'board', actor } : undefined;
   state.quickAction = null;
-  state.boardActionUsed = true;
+  if (!quick || !state.postMovementActions) state.boardActionUsed = true;
   if (plan.activation) {
     const result = applyCommandActivation(state, actor, plan, cardsById, options, actionDetails);
-    finishSpellLanding(state);
+    finishLandingActions(state);
     return result;
   }
   const relocation = plan.movement && applyCreatureRelocation(state, plan, { project: options.project,
@@ -1777,8 +1855,8 @@ export function executeTerritoryCommand(state, actor, command, cardsById, option
     return { ...beginEquipment(state, battle), ...(plan.sourceCardId && { sourceCardId: plan.sourceCardId }) };
   }
   log(state, `${participant.name} ${plan.description} for ${plan.cost} crystals${plan.exchange ? discardSummary(plan.exchange) : ''}.`, 'command', actionDetails);
-  if (plan.exchange) resolveNormalEntry(state, actor, command.spaceId, plan.exchange.definition);
-  finishSpellLanding(state);
+  if (plan.exchange) resolveNormalEntry(state, actor, command.spaceId, plan.exchange.definition, PHASES.LANDING);
+  finishLandingActions(state);
   return { ok: true, ...(plan.sourceCardId && { sourceCardId: plan.sourceCardId }), ...(movement && { creatureMovement: movement }) };
 }
 
@@ -1922,7 +2000,7 @@ export function stepMovement(state) {
 
 /** End -> hand over to the next participant; the round advances after both have played. */
 export function endTurn(state, actor, drawOptions) {
-  if (!canEndTurn(state, actor)) return { ok: false, reason: 'End Turn not legal now' };
+  if (!canEndTurn(state, actor, drawOptions?.cardsById)) return { ok: false, reason: 'End Turn not legal now' };
   advanceTurn(state, actor, drawOptions);
   return { ok: true };
 }
@@ -1935,7 +2013,9 @@ function advanceTurn(state, actor, drawOptions) {
   if (state.quickAction) cancelQuickAction(state, 'when the turn ended');
   // Bankruptcy can skip the last optional phase. Its timed effects still reach
   // their scheduled expiry before the turn hands over to the other participant.
-  if (!state.legacySingleSpellPhase && !state.boardActionsFinished) expirePhaseStatuses(state, PHASES.SECOND_SPELL);
+  if (!state.legacySingleSpellPhase && !state.boardActionsFinished) {
+    expirePhaseStatuses(state, PHASES.SECOND_SPELL, state.postMovementActions ? PHASES.POST_MOVE : PHASES.SECOND_SPELL);
+  }
   enterPhase(state, PHASES.END);
   log(state, `${name(state, actor)} ended the turn.`, 'end');
   finishStatusTurn(state);

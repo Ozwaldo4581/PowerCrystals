@@ -63,6 +63,10 @@ export function rivalPublicState(state) {
   return {
     round, phase, activeParticipant, turnIndex, turnOrder: [...turnOrder], hasRolled, boardActionUsed,
     ...(legacySingleSpellPhase && { legacySingleSpellPhase }),
+    ...(state.postMovementActions && {
+      postMovementActions: true, postMovementSpellUsed: state.postMovementSpellUsed,
+      postMovementExtraCast: state.postMovementExtraCast, postMovementPassed: state.postMovementPassed,
+    }),
     destructionCount: state.destructionCount ?? state.creatureDeaths.length,
     ...(latestDeath && { lastDestroyedCreature: copyCard(latestDeath) }),
     marketAdjustments: { ...state.marketAdjustments },

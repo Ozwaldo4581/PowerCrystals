@@ -1,4 +1,4 @@
-import { canDiscard, canEndTurn, canFinishBoardActions, canUseSpellPhase, checkSpell, previewSpell, checkSummon, checkInvasion,
+import { canChoosePostMovement, canDiscard, canEndTurn, canFinishBoardActions, canUseSpellPhase, checkSpell, previewSpell, checkSummon, checkInvasion,
   getLandingDecision, checkCommandSite, commandSpacesFor, previewTerritoryCommand, creatureMovementTargets,
   activatedAbilityOptions, previewLiquidation,
   canTradeAtExchange, previewExchange, previewDebtShareSale } from './rules.js';
@@ -44,10 +44,47 @@ export function* commandCandidates(s, actor, cards, chooseDiscards, quick) {
   }
 }
 
+function* spellCandidates(s, cards, chooseDiscards) {
+  if (!canUseSpellPhase(s, R)) return;
+  for (const { instanceId } of s.participants[R].hand) {
+    let spell = checkSpell(s, R, instanceId, cards);
+    if (!spell.ok) continue;
+    const discardInstanceIds = chooseDiscards(spell);
+    if (discardInstanceIds) spell = checkSpell(s, R, instanceId, cards, discardInstanceIds);
+    if (!spell.ok) continue;
+    for (const { id: targetId } of spell.targets) {
+      const quote = previewSpell(s, R, instanceId, targetId, cards, discardInstanceIds);
+      if (!quote.ok) continue;
+      if (!quote.awaitingChoice) {
+        yield { type: 'spell', instanceId, targetId, quote, discardInstanceIds };
+        continue;
+      }
+      for (const option of quote.decision.options) {
+        const choiceSelection = { decisionId: quote.decision.id, optionId: option.id };
+        const selected = previewSpell(s, R, instanceId, targetId, cards, discardInstanceIds, choiceSelection);
+        if (selected.ok) yield { type: 'spell', instanceId, targetId, quote: selected, discardInstanceIds, choiceSelection };
+      }
+    }
+  }
+}
+
+function* boardCandidates(s, cards, chooseDiscards, quick = false) {
+  if (!quick && s.boardActionUsed) return;
+  if (!quick) for (const { instanceId } of s.participants[R].hand) {
+    const check = checkSummon(s, R, instanceId, cards);
+    if (!check.ok) continue;
+    const discardInstanceIds = chooseDiscards(check);
+    const quote = discardInstanceIds ? checkSummon(s, R, instanceId, cards, discardInstanceIds) : check;
+    if (quote.ok) yield { type: 'summon', instanceId, discardInstanceIds, quote };
+  }
+  yield* commandCandidates(s, R, cards, chooseDiscards, quick);
+}
+
 // The same check/preview entry points used by the human UI. Optional actions
 // start with Pass (or mandatory toll), which also wins ties.
 export function* candidates(s, kind, cards, { economy, reserve, discardValue = () => 0 }) {
   const r = s.participants[R];
+  const postMovement = s.postMovementActions && !s.postMovementPassed && canChoosePostMovement(s, R);
   const chooseDiscards = quote => quote.awaitingDiscards ? [...quote.discardOptions]
     .sort((left, right) => discardValue(left) - discardValue(right))
     .slice(0, quote.discardCount).map(copy => copy.instanceId) : undefined;
@@ -58,26 +95,11 @@ export function* candidates(s, kind, cards, { economy, reserve, discardValue = (
     for (const direction of s.movement.directions) yield { type: kind, direction, value: s.movement.value };
   } else if (kind === 'spell' && canUseSpellPhase(s, R)) {
     yield { type: 'pass' };
-    for (const { instanceId } of r.hand) {
-      let spell = checkSpell(s, R, instanceId, cards);
-      if (!spell.ok) continue;
-      const discardInstanceIds = chooseDiscards(spell);
-      if (discardInstanceIds) spell = checkSpell(s, R, instanceId, cards, discardInstanceIds);
-      if (!spell.ok) continue;
-      for (const { id: targetId } of spell.targets) {
-        const quote = previewSpell(s, R, instanceId, targetId, cards, discardInstanceIds);
-        if (!quote.ok) continue;
-        if (!quote.awaitingChoice) {
-          yield { type: kind, instanceId, targetId, quote, discardInstanceIds };
-          continue;
-        }
-        for (const option of quote.decision.options) {
-          const choiceSelection = { decisionId: quote.decision.id, optionId: option.id };
-          const selected = previewSpell(s, R, instanceId, targetId, cards, discardInstanceIds, choiceSelection);
-          if (selected.ok) yield { type: kind, instanceId, targetId, quote: selected, discardInstanceIds, choiceSelection };
-        }
-      }
-    }
+    yield* spellCandidates(s, cards, chooseDiscards);
+  } else if (kind === 'post-movement' && postMovement) {
+    yield { type: 'pass' };
+    yield* boardCandidates(s, cards, chooseDiscards);
+    yield* spellCandidates(s, cards, chooseDiscards);
   } else if (kind === 'landing') {
     const decision = getLandingDecision(s, R);
     if (!decision.ok) return;
@@ -89,19 +111,11 @@ export function* candidates(s, kind, cards, { economy, reserve, discardValue = (
       const quote = discardInstanceIds ? checkInvasion(s, R, instanceId, cards, discardInstanceIds) : check;
       if (quote.ok) yield { type: 'invade', instanceId, discardInstanceIds, battle: quote.encounter, quote };
     }
-  } else if ((kind === 'board' && (canFinishBoardActions(s, R) || canEndTurn(s, R))) ||
+  } else if ((kind === 'board' && (postMovement || canFinishBoardActions(s, R) || canEndTurn(s, R))) ||
     (kind === 'quick' && s.quickAction?.actor === R)) {
     const quick = kind === 'quick';
     yield { type: 'pass' };
-    if (!quick && s.boardActionUsed) return;
-    if (!quick) for (const { instanceId } of r.hand) {
-      const check = checkSummon(s, R, instanceId, cards);
-      if (!check.ok) continue;
-      const discardInstanceIds = chooseDiscards(check);
-      const quote = discardInstanceIds ? checkSummon(s, R, instanceId, cards, discardInstanceIds) : check;
-      if (quote.ok) yield { type: 'summon', instanceId, discardInstanceIds, quote };
-    }
-    yield* commandCandidates(s, R, cards, chooseDiscards, quick);
+    yield* boardCandidates(s, cards, chooseDiscards, quick);
   } else if (kind === 'exchange' && canTradeAtExchange(s, R, s.exchangeVisit)) {
     yield { type: 'pass' };
     for (const element of SHARE_ELEMENTS) {

@@ -91,7 +91,8 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     if (!preview.ok) { note.textContent = preview.reason; return; }
     const cost = preview.discards.length ? ` Cost includes ${preview.discards.length} discard(s).` : '';
     const payment = preview.automaticProtection ? ' Confirming still plays the card and pays the listed cost.' : '';
-    const next = preview.extraCast ? 'Extra cast: cast again or pass.' : state.phase === PHASES.SECOND_SPELL ?
+    const next = preview.extraCast ? 'Extra cast: cast again or pass.' : state.phase === PHASES.POST_MOVE ?
+      'Any remaining actions are available after this spell resolves.' : state.phase === PHASES.SECOND_SPELL ?
       'This completes your second spell phase.' : preview.spell.skipRoll && !preview.negated ? '' : 'This completes your first spell phase.';
     note.textContent = `Target: ${preview.target.label}. ${preview.summary}${cost}${payment}${next ? ` ${next}` : ''}${blockedNotes}`;
     const total = preview.cost + (preview.negated ? 0 : preview.target.deployment?.cost ?? 0);
@@ -292,6 +293,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
       if (available) return;
       const active = canUseSpellPhase(state, 'player');
       opener.hidden = pass.hidden = !active;
+      pass.disabled = !active;
       opener.disabled = !active || !state.participants.player.hand.some(copy => cardsById[copy.cardId]?.kind === 'spell');
       roll.hidden = end.hidden = active || state.phase === PHASES.SPELL_CHOICE;
     },

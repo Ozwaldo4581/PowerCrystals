@@ -70,7 +70,7 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
       }
     }
     // Keep a Fire landing at space 1 and a Player-first turn. Rival's conversion, if any,
-    // samples the last eligible territory. Seed Roll 1 into the Player's opening hand.
+    // samples the last eligible territory. Seed one Roll 1 for each spell opportunity.
     const recipe = decksById.starter_fire_earth.recipe;
     const pile = Object.entries(recipe).flatMap(([id, count]) => Array(count).fill(id));
     const wordScale = 2 ** 32;
@@ -88,7 +88,8 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
     await until(() => $('#setup-token-dialog')?.dataset.stage === 'selection' || !$('#start-message').hidden,
       `${size} setup did not reach Player placement`, 12000);
     if (!$('#start-message').hidden) throw new Error($('#start-message').textContent);
-    words.splice(0, words.length, Math.floor(wordScale * (pile.indexOf('card_389') + .5) / pile.length));
+    words.splice(0, words.length, Math.floor(wordScale * (pile.indexOf('card_389') + .5) / pile.length),
+      Math.floor(wordScale * (pile.lastIndexOf('card_389') + .5) / (pile.length - 1)));
     $('#setup-token-dialog input[value="skip"]').click();
     $('#setup-confirm-token').click();
     await until(() => !$('#spells-btn').hidden, `${size} first Player turn did not start`, 12000);
@@ -265,10 +266,11 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
       assert(!modal.open, 'Escape dismisses Details');
     });
     if (modal.open) $('#participant-close').click();
-    const finishBoardActions = () => $('#finish-board-actions-btn:not([hidden]):not(:disabled)');
-    await until(() => position() === '1' && finishBoardActions(), `${size} movement or arrival presentation did not finish after Details`);
+    const available = id => $(`#${id}:not([hidden]):not(:disabled)`);
+    await until(() => position() === '1' && available('turn-summon'), `${size} movement or arrival presentation did not finish after Details`);
     check(`${size}: resumed landing retains a stable, scrollable Inspector`, () => {
-      assert($('#turn-info').textContent.includes('Landing') && $('#turn-summon:not([hidden]):not(:disabled)'), 'resumed into a pending board decision');
+      assert($('#turn-info').textContent.includes('Post-movement') && available('turn-summon') && available('spells-btn'),
+        'resumed into the combined phase with both actions available');
       $('.hand-card.summonable').click();
       assert(!$('#summon-panel').hidden, 'selected creature offers Summon in the Inspector');
       sameLayout(baseline, 'landing geometry');
@@ -347,20 +349,21 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
       });
       await until(() => !summon.open, `${size} summon did not dismiss`);
       check(`${size}: the live summon dismisses and reveals the claimed territory`, () => {
-        assert(space(1).classList.contains('owned') && finishBoardActions(), 'owned territory is visible and play resumes');
+        assert(space(1).classList.contains('owned') && available('spells-btn'), 'owned territory is visible and spell casting resumes');
         equal(space(1).querySelector('.cell-creature').textContent, creatureName, 'deployed creature matches the reveal');
       });
-      check(`${size}: finishing board actions preserves the shell through the second spell phase`, () => {
-        assert(!$('#end-btn:not([hidden]):not(:disabled)'), 'End Turn cannot bypass the second spell phase');
-        finishBoardActions().click();
-        assert($('#turn-info').textContent.includes('Second spell phase'), 'second spell phase is named');
-        assert(!$('#roll-btn:not([hidden]):not(:disabled)') && !$('#turn-summon:not([hidden]):not(:disabled)'), 'normal roll and summon stay used');
-        sameLayout(baseline, 'second spell phase geometry');
+      check(`${size}: the shell stays fixed when a remaining option is passed`, () => {
+        assert(!available('end-btn'), 'End Turn waits while a spell is available');
+        assert($('#turn-info').textContent.includes('Post-movement'), 'the combined phase is named');
+        assert(!available('roll-btn') && $('#turn-summon:not([hidden]):disabled'), 'normal roll and summon stay used');
+        assert(available('spells-btn'), 'spell casting stays available after summoning');
+        sameLayout(baseline, 'post-movement geometry');
         checkBoardCenter();
-        const pass = $('#pass-spells-btn:not([hidden]):not(:disabled)');
-        assert(pass, 'second spell phase can be passed');
+        const pass = available('pass-spells-btn');
+        assert(pass, 'remaining actions can be passed');
         pass.click();
-        assert($('#end-btn:not([hidden]):not(:disabled)'), 'End Turn is available after the second spell phase');
+        assert(available('end-btn') && !available('pass-spells-btn') && $('#spells-btn:not([hidden]):disabled'),
+          'End Turn replaces Pass and the remaining cast is disabled');
         sameLayout(baseline, 'End Turn geometry');
         checkBoardCenter();
       });
