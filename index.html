@@ -58,16 +58,14 @@
                   <h3 id="turn-title">TURN CONTROLS</h3>
                   <div id="turn-info" tabindex="0" role="region" aria-label="Current turn information"></div>
                   <div class="btns" id="turn-controls" hidden>
+                    <button class="btn small" id="roll-btn" type="button" aria-haspopup="dialog" aria-controls="dice-roll-dialog" hidden disabled>Roll</button>
                     <button class="btn small" id="turn-summon" type="button" aria-haspopup="dialog" aria-controls="summon-cost-dialog" hidden disabled>Summon</button>
                     <button class="btn small" id="spells-btn" type="button" aria-haspopup="dialog" aria-controls="spell-dialog" hidden disabled>Cast Spell</button>
+                    <button class="btn small" id="turn-commands" type="button" aria-haspopup="dialog" aria-controls="turn-action-picker territory-dialog" hidden disabled>Territory</button>
                     <button class="btn small" id="pass-spells-btn" type="button" hidden disabled>Pass</button>
-                    <button class="btn small" id="roll-btn" type="button" aria-haspopup="dialog" aria-controls="dice-roll-dialog" hidden disabled>Roll</button>
                     <button class="btn small" id="turn-discard" type="button" hidden>Choose Discard</button>
                     <button class="btn small" id="turn-invade" type="button" aria-haspopup="dialog" aria-controls="combat-dialog" hidden>Invade</button>
                     <button class="btn small" id="turn-toll" type="button" hidden>Pay Toll</button>
-                    <button class="btn small" id="turn-commands" type="button" aria-haspopup="dialog" hidden>Territory</button>
-                    <button class="btn small" id="turn-upgrade" type="button" aria-haspopup="dialog" hidden>Upgrade Territory</button>
-                    <button class="btn small" id="turn-ability" type="button" aria-haspopup="dialog" hidden>Territory Ability</button>
                     <button class="btn small" id="quick-command-btn" type="button" aria-haspopup="dialog" aria-controls="territory-dialog" hidden>Quick Action</button>
                     <button class="btn small" id="decline-quick-btn" type="button" hidden>Decline Quick Action</button>
                     <button class="btn small" id="end-btn" type="button" hidden disabled>End Turn</button>
@@ -194,7 +192,7 @@
       </div>
     </dialog>
     <dialog class="match-dialog" id="turn-action-picker" aria-labelledby="turn-action-title">
-      <h2 id="turn-action-title"></h2>
+      <h2 id="turn-action-title">Territory</h2>
       <label>Territory <select class="deck-control" id="turn-action-site"></select></label>
       <div class="command-buttons">
         <button class="deck-control" id="turn-action-cancel" type="button">Cancel</button>

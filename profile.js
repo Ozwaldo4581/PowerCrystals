@@ -87,7 +87,7 @@ function validateEconomyTransactions(transactions) {
 }
 
 /** Audio preferences. Optional in stored v1 profiles; absent or malformed values fall back to defaults. */
-export const DEFAULT_AUDIO_SETTINGS = Object.freeze({ master: 0.8, music: 0.6, sfx: 0.8, muted: false });
+export const DEFAULT_AUDIO_SETTINGS = Object.freeze({ master: 0.8, music: 0.6, sfx: 1, muted: false });
 const unit = (value, fallback) => (typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback);
 export function normalizeAudioSettings(settings) {
   const s = plain(settings) ? settings : {};
