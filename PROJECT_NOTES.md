@@ -3,6 +3,14 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 37B — Multiple participant statuses and streamlined Turn Controls
+
+Phase 37B starts from the Phase 37A merge at `c8fab5ab19292fe63ce78839b0d7b8ade9fc6c2f`. Each participant can hold a collection of distinct statuses with independent lifecycles. A successful application replaces only an identical status. Lift Curse and Storyteller clear all statuses within their existing participant scopes. Creature and territory mechanics still use a single status slot.
+
+The participant panels show status counts and **Details** lists the effects, their sources and their deadlines. The center uses **Roll**, **Summon**, **Cast Spell**, **Territory**, **Pass**, and **End Turn**. Choose **Territory** for movement or another eligible territory command. Ordinary board actions and the second spell retain their independent allowances. [Rules](docs/RULES_OVERRIDES.md#phase-37b-participant-statuses) · [Completion and verification](docs/PHASE_37B_COMPLETION.md)
+
+All 2,557 deterministic tests and 22 focused production workflows passed. The carried browser suites reported 544 passes and 12 historical failures, with one historical movement assertion corrected. All 860 randomized audit matches completed with zero invariant violations and zero unresolved decisions. All 16 repeat Phase 37B replays matched exactly. [Verification results](docs/PHASE_37B_COMPLETION.md#verification)
+
 ## Prompt 37A — Flexible post-roll actions
 
 Phase 37A starts from the Phase 37 merge at `d4878697049152368333401de4fd633459f23623`. Either participant can now take an ordinary board action and cast their second spell in either order after resolving the landing. The allowances are independent and carry through mandatory continuations. **Pass** forfeits the optional actions that remain, and **End Turn** commits the handoff. The second-spell status clock runs once at the opening of the combined phase.
