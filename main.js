@@ -237,17 +237,23 @@ renderStaticStatus(document.getElementById('menu-status'));
 // Read-only match dialogs share the same session pause. Native modals make
 // the board and any underlying decision dialog inert without a gameplay render.
 let currentState;
+let pausedModal;
 const online = () => multiplayerScreen;
 const localActor = () => online() && multiplayer?.seat === 2 ? 'rival' : 'player';
+const onlineModalOpen = () => online() && (pausedModal?.open || concedeDialog.open);
 function openPausedModal(dialog) {
   if (gameScreen.inert || dialog.open || !session?.pauseForMenu()) return false;
-  try { dialog.showModal(); }
+  try {
+    dialog.showModal();
+    pausedModal = dialog;
+  }
   catch (error) { session.resumeFromMenu(); throw error; }
   return true;
 }
 function closePausedModal(dialog) {
   if (!dialog.open) return;
   dialog.close();
+  if (pausedModal === dialog) pausedModal = null;
   session.resumeFromMenu();
 }
 for (const opener of document.querySelectorAll('[data-match-menu]')) {
@@ -281,7 +287,10 @@ function resolveConcession(confirm) {
   concessionToken = null;
   concedeDialog.close();
   if (confirm) session.confirmConcession(token);
-  else session.cancelConcession(token);
+  else {
+    session.cancelConcession(token);
+    if (online()) renderOnlineMatch(onlineSession.state);
+  }
 }
 document.getElementById('concede-cancel').onclick = () => resolveConcession(false);
 document.getElementById('concede-confirm').onclick = () => resolveConcession(true);
@@ -655,7 +664,10 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     for (const dialog of [matchMenu, participantDialog, concedeDialog, ...gameplayDialogs]) {
       if (dialog.open) dialog.close();
     }
+    pausedModal = null;
     currentState = null;
+    matchId = presentedResultFor = undefined;
+    lastHandPrompt = null;
   };
   let presentedResultFor = null;
   const gameplayAudio = createGameplayAudio(audio);
@@ -938,7 +950,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     const event = state.presentation;
     const fresh = presentedOnlineMatch !== state.matchId;
     presentedOnlineMatch = state.matchId;
-    if (fresh || state.pvpCatchUp || !state.pvpConnected || multiplayerSetup?.active || matchMenu.open) {
+    if (fresh || state.pvpCatchUp || !state.pvpConnected || multiplayerSetup?.active || onlineModalOpen()) {
       if (playingOnlineEvent) cancelOnlineAnimation();
       lastOnlineEvent = event?.id;
       renderMatchView(state);
@@ -1020,11 +1032,14 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     renderTurn(turnEl, state, actions);
     liquidationView.render(state);
     if (matchMenu.open) renderLog(logEl, state);
-    spellView.render(state, legalSpells);
+    const deferDecisionDialogs = onlineModalOpen();
+    if (!deferDecisionDialogs) spellView.render(state, legalSpells);
     renderTurnActions(legalSpells);
-    directionView.render(state);
-    combatView.render(state);
-    exchangeView.render(state);
+    if (!deferDecisionDialogs) {
+      directionView.render(state);
+      combatView.render(state);
+      exchangeView.render(state);
+    }
     if (!state.matchResult && rewardView.isOpen()) rewardView.reset();
     // Present each completed match once: rewards first (Player victories), then the result options.
     if (state.matchResult && presentedResultFor !== state.matchResult.matchId) {

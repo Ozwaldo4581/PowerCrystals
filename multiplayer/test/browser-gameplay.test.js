@@ -158,6 +158,8 @@ test('two human combat choices, off-turn discard and both Continue clicks surviv
   const { player, rival } = match;
   const first = await prepare('oracle-combat', match);
   assert.equal(first.match.decision.kind, 'landing');
+  await rival.page.locator('#match-menu-btn').click();
+  await rival.page.locator('#match-menu[open]').waitFor();
 
   await selectMatching(player.page.locator(combatDialog).getByLabel('Invading creature'), /Rakshasa/);
   await player.page.locator(combatDialog).getByRole('button', { name: 'Invade', exact: true }).click();
@@ -167,6 +169,9 @@ test('two human combat choices, off-turn discard and both Continue clicks surviv
     'the mobile defender’s equipment choice');
   assert(defense.match.state.participants.player.hand.some(copy => copy.cardId === 'card_281'));
   assert(!JSON.stringify(defense).includes('equipmentCommitments'));
+  assert.equal(await rival.page.locator(combatDialog).count(), 0, 'the new decision must wait for the read-only menu to close');
+  await rival.page.locator('#match-menu-close').click();
+  await rival.page.locator(combatDialog).getByRole('button', { name: 'Pass · 0 C', exact: true }).waitFor();
 
   await rival.context.setOffline(true);
   await waitForRoom(player, room => room.revision === defense.revision && !room.seats[1].connected, 'the defender’s lost network');

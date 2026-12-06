@@ -490,6 +490,12 @@ test('two production browsers play a complete Base victory, reconnect, rematch, 
     assert.equal(await winner.page.locator('#match-result-title').textContent(), 'Victory');
     assert.equal(await loser.page.locator('#match-result-title').textContent(), 'Defeat');
     assert.deepEqual(await Promise.all(clients.map(client => profileEconomy(client.page))), originalEconomies);
+    await winner.page.locator('#result-title-btn').click();
+    await winner.page.locator('#title-screen').waitFor();
+    await openLobby(winner);
+    await winner.page.locator('#multiplayer-reconnect').click();
+    await winner.page.locator(resultModal).waitFor();
+    assert.equal(await winner.page.locator('#match-result-title').textContent(), 'Victory');
     const rematchId = await agreeToRematch(clients, matchId);
     const rematchFirstActor = setup(first).firstParticipant;
     const rematchLast = clientFor[rematchFirstActor];
