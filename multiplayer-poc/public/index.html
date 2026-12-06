@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0a1220">
+    <title>Power Crystals — Multiplayer Connectivity Test</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./client.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <span class="crystal" aria-hidden="true"></span>
+        <div>
+          <h1>Power Crystals</h1>
+          <p>Multiplayer Connectivity Test</p>
+        </div>
+        <p id="connection-status" class="connection" data-status="idle" role="status">No room connected</p>
+      </header>
+
+      <div class="room-layout">
+        <section class="panel room-controls" aria-labelledby="room-heading">
+          <h2 id="room-heading">Private room</h2>
+          <div id="room-entry" class="room-entry">
+            <button id="create-room" class="primary" type="button">Create Room</button>
+            <form id="join-form">
+              <label for="join-code">Invitation code</label>
+              <div class="control-row">
+                <input id="join-code" type="text" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+                <button id="join-room" type="submit">Join Room</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="room-session" class="room-session" hidden>
+            <label for="invitation-code">Room invitation code</label>
+            <div class="control-row invite-row">
+              <input id="invitation-code" type="text" readonly>
+              <button id="copy-code" type="button">Copy invitation code</button>
+            </div>
+            <p id="participant-identity" class="identity">—</p>
+            <div class="control-row session-buttons">
+              <button id="reconnect" type="button" disabled>Reconnect</button>
+              <button id="leave-room" type="button" title="End this room for both players" disabled>Leave Room</button>
+            </div>
+          </div>
+
+          <p id="storage-status" class="feedback storage-status" role="status" hidden></p>
+          <p id="feedback" class="feedback" role="status"></p>
+        </section>
+
+        <section class="panel match-panel" aria-labelledby="match-heading">
+          <div class="match-heading">
+            <h2 id="match-heading">Room state</h2>
+            <p id="room-status" class="turn-status" aria-live="polite">Create or join a room</p>
+          </div>
+
+          <div class="participant-grid">
+            <section class="participant player-one" aria-labelledby="player-1-label">
+              <h3 id="player-1-label">Player 1</h3>
+              <p id="player-1-connection" class="presence">—</p>
+              <p id="player-1-readiness" class="readiness">—</p>
+            </section>
+            <section class="participant player-two" aria-labelledby="player-2-label">
+              <h3 id="player-2-label">Player 2</h3>
+              <p id="player-2-connection" class="presence">—</p>
+              <p id="player-2-readiness" class="readiness">—</p>
+            </section>
+          </div>
+
+          <dl class="stats">
+            <div>
+              <dt>Shared counter</dt>
+              <dd id="shared-counter">—</dd>
+            </div>
+            <div>
+              <dt>Active participant</dt>
+              <dd id="active-participant">—</dd>
+            </div>
+            <div>
+              <dt>State revision</dt>
+              <dd id="state-revision">—</dd>
+            </div>
+          </dl>
+
+          <div class="control-row turn-buttons">
+            <button id="ready" type="button" disabled>Ready</button>
+            <button id="take-turn" class="primary" type="button" disabled>Take Turn</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel diagnostics" aria-labelledby="diagnostics-heading">
+        <h2 id="diagnostics-heading">Connection log</h2>
+        <ol id="event-log" role="log"><li>No connection events yet</li></ol>
+      </section>
+    </main>
+  </body>
+</html>
