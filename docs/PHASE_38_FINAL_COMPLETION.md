@@ -50,6 +50,7 @@ Either human can confirm a concession, including while the other is disconnected
 | Phase 38A fallback | 19 workerd and three Chromium integration tests passed. Wrangler dry run passed |
 | Multiplayer engine and browser session | 35 tests passed, including direct-rule parity, state recovery, previews and projection boundaries |
 | Production room | 18 tests against workerd and the SQLite-backed Durable Object, including forced eviction and reseating |
+| Production PvP browser scenarios | Lobby and shared setup, spell and private-choice recovery, two-human combat and recovery, and complete normal gameplay through rematch and concession all passed |
 
 The historical failure IDs remain `summon/10`, `summon/11`, `summon/12`, `summon/14`, `commands/K`, `debt/I`, `battle-presentation/L`, `battle-presentation/N`, `battle-presentation/P`, `creature-assist/M`, `token-movement/7` and `audio/1`. [Phase 37C reference failures](PHASE_37C_COMPLETION.md#regression-verification)
 
@@ -80,7 +81,7 @@ The expansion policies used each ordinary card ID at least once through its matc
 
 The built browser lobby passed on 1366×768 desktop and 393×852 portrait profiles with distinct legal decks, both token placements, the same board and wallets, and a blocked third join. Two focused browser scenarios ran the production UI against a local Worker and test-provisioned checkpoints. They verified both spell windows, summoning, a Quick command and upgrade notification, a private pile choice through refresh, off-turn combat equipment, concealed choices through network interruption, mandatory discard, continuing combat choices and both Continue acknowledgments. [Browser checks](../multiplayer/test/browser.test.js) · [Focused gameplay browser checks](../multiplayer/test/browser-gameplay.test.js)
 
-Independent desktop and portrait profiles also finished an unseeded browser match through the ordinary 5,000 Total Power Base rule in round 35, after 224 committed UI actions. The run used both spell phases, rolls, summons, Exchange and territory upgrades. It interrupted the network, refreshed a browser, completed a new setup after mutual rematch agreement, and checked the win after a confirmed concession. Both profiles' contents matched before and after the PvP results. The browser clock was advanced for presentation waits while the Worker used real gameplay and time. The run reported zero uncaught errors or rejected commands. [Complete browser match](../multiplayer/test/browser.test.js)
+Independent desktop and portrait profiles finished two unseeded browser runs through the ordinary 5,000 Total Power Base rule. They reached victory in rounds 35 and 29, after 224 and 186 committed UI actions respectively. The runs used both spell phases, rolls, summons, Exchange and territory upgrades. They interrupted the network, refreshed a browser, completed a new setup after mutual rematch agreement, and checked the win after a confirmed concession. Both profiles' contents matched before and after the PvP results. The browser clock was advanced for presentation waits while the Worker used real gameplay and time. The runs reported zero uncaught errors or rejected commands. [Complete browser match](../multiplayer/test/browser.test.js)
 
 ## Local resource audit
 

@@ -294,12 +294,17 @@ async function runBrowserTurn(client, actor, match, observed) {
       return selector === '#end-btn' ? 'end turn' : 'late pass';
     }
     case 'landing': {
-      const selector = await takeControl(page, observed.has('invasion') ? ['#turn-toll'] : ['#turn-invade', '#turn-toll']);
-      if (selector === '#turn-toll') return 'toll';
-      const invader = page.getByLabel('Invading creature', { exact: true });
-      await invader.selectOption(await invader.locator('option:not(:disabled)').nth(1).getAttribute('value'));
-      await page.locator('#combat-dialog').getByRole('button', { name: 'Invade', exact: true }).click();
-      await page.locator('#combat-dialog').getByRole('button', { name: /^Confirm invasion/ }).click();
+      const dialog = page.locator('#combat-dialog[open]');
+      await dialog.waitFor();
+      const invader = dialog.getByLabel('Invading creature', { exact: true });
+      const available = invader.locator('option:not(:disabled):not([value=""])');
+      if (observed.has('invasion') || !await available.count()) {
+        await dialog.getByRole('button', { name: /^(Pay Toll|Continue · No toll)/ }).click();
+        return 'toll';
+      }
+      await invader.selectOption(await available.first().getAttribute('value'));
+      await dialog.getByRole('button', { name: 'Invade', exact: true }).click();
+      await dialog.getByRole('button', { name: /^Confirm invasion/ }).click();
       return 'invasion';
     }
     case 'equipment': {
