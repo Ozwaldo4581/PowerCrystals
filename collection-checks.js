@@ -1,6 +1,7 @@
 import { createCheckReport } from './check-report.js';
 import { loadPlayableCatalog } from './playable-catalog.js';
-import { createProfile, saveDeck, PROFILE_KEY, loadProfile } from './profile.js';
+import { createProfile, saveDeck, PROFILE_KEY, PROFILE_VERSION } from './profile.js';
+import { createIndexedProfileStorage } from './profile-indexed-db.js';
 import { createCollectionView, sortCollectionEntries, summarizeCollection } from './collection-view.js';
 
 const { check, assert, equal, finish, fail } = createCheckReport();
@@ -134,23 +135,30 @@ async function run(reference, markup) {
   try {
     await new Promise(resolve => { frame.addEventListener('load', resolve, { once: true }); frame.src = './index.html'; });
     const doc = frame.contentDocument;
-    await until(() => localStorage.getItem(PROFILE_KEY) !== null, 'profile was not initialized');
-    const before = localStorage.getItem(PROFILE_KEY);
+    const balance = doc.querySelector('#title-screen [data-crystal-shards]');
+    const packs = doc.querySelector('#title-screen [data-unopened-packs]');
+    await until(() => /^\d+$/.test(balance.textContent), 'saved profile resources were not rendered');
+    const storage = createIndexedProfileStorage(indexedDB, PROFILE_KEY);
+    const before = await storage.read();
     const labels = selector => [...doc.querySelectorAll(selector)].map(b => b.textContent);
     doc.querySelector('#title-screen [data-card-collection]').click();
     await until(() => doc.querySelectorAll('#collection-grid .collection-entry').length, 'collection did not render');
+    const after = await storage.read();
     check('Title shows Card Collection matching the saved profile; fixed deck displays are gone', () => {
       equal(labels('#title-screen .title-actions button'), ['Card Collection', 'Deck Management', 'Pack Store', 'Open Packs'], 'main menu buttons');
       equal(labels('#title-screen .title-settings button'), ['How to Play', 'Settings', 'Audio'], 'help and settings buttons');
       assert(!doc.querySelector('#deck-dialog, [data-view-decks], [data-deck-id="rival_fixed"]'), 'no fixed Player/Rival deck display');
-      const saved = summarizeCollection(loadProfile(localStorage).profile, cardsById);
+      equal(before.version, PROFILE_VERSION, 'live startup reads a current profile');
+      equal([Number(balance.textContent), Number(packs.textContent)],
+        [before.crystalShards, before.packs.filter(pack => pack.opening === null).length], 'title economy matches saved state');
+      const saved = summarizeCollection(before, cardsById);
       equal(doc.querySelector('#collection-summary').textContent, `${saved.totalOwned} cards owned · ${saved.distinctOwned} distinct cards`, 'saved totals');
       equal(doc.querySelectorAll('#collection-deck-list .collection-deck').length, saved.decks.length, 'saved deck count');
       const dialog = doc.querySelector('#collection-dialog').getBoundingClientRect();
       const panel = doc.querySelector('.collection-panel');
       assert(dialog.height <= 720 && dialog.width <= 1280, 'fixed dimensions fit the viewport');
       assert(frame.contentWindow.getComputedStyle(panel).overflowY === 'auto', 'internal scrolling');
-      equal(localStorage.getItem(PROFILE_KEY), before, 'viewing never writes the profile');
+      equal(after, before, 'viewing never writes the profile');
     });
   } catch (error) {
     check('Live title-screen collection', () => { throw error; });

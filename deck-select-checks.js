@@ -1,6 +1,7 @@
 import { createCheckReport } from './check-report.js';
 import { loadFixedDecks } from './fixed-decks.js';
-import { createProfile, saveProfile, loadProfile, saveDeck, selectDeck, PROFILE_KEY, STARTER_DECK_ID } from './profile.js';
+import { createProfile, saveProfile, loadProfile, saveDeck, selectDeck, PROFILE_KEY, PROFILE_VERSION, STARTER_DECK_ID } from './profile.js';
+import { createIndexedProfileStorage } from './profile-indexed-db.js';
 import { createDeckEditor } from './deck-editor.js';
 import { createDeckSelectView, summarizeDecks } from './deck-select-view.js';
 
@@ -96,21 +97,24 @@ async function run({ cardsById, decksById }) {
   try {
     await new Promise(resolve => { frame.addEventListener('load', resolve, { once: true }); frame.src = './index.html'; });
     const doc = frame.contentDocument;
-    await until(() => localStorage.getItem(PROFILE_KEY) !== null && doc.querySelector('#current-deck-name')?.textContent !== 'Loading…', 'indicator not rendered');
-    const before = localStorage.getItem(PROFILE_KEY);
-    const saved = loadProfile(localStorage).profile;
+    const indicator = doc.querySelector('#current-deck-name');
+    await until(() => indicator.textContent !== 'Loading…', 'indicator not rendered');
+    const storage = createIndexedProfileStorage(indexedDB, PROFILE_KEY);
+    const saved = await storage.read();
     doc.querySelector('#select-deck-btn').click();
     await until(() => doc.querySelectorAll('#deck-select-dialog .deck-select-row').length, 'modal did not render');
+    const after = await storage.read();
     check('Title menu retains selection and opens the legal deck list', () => {
       const play = doc.querySelector('#play-btn');
       equal([...play.nextElementSibling.children].map(el => el.id), ['current-deck', 'select-deck-btn'], 'deck controls follow Play');
-      equal(doc.querySelector('#current-deck-name').textContent, saved.decks[saved.selectedDeckId].name, 'indicator matches saved selection');
+      equal(saved.version, PROFILE_VERSION, 'live startup reads a current profile');
+      equal(indicator.textContent, saved.decks[saved.selectedDeckId].name, 'indicator matches saved selection');
       equal([...doc.querySelectorAll('#title-screen .title-actions button, #title-screen .title-settings button')].map(b => b.textContent),
         ['Card Collection', 'Deck Management', 'Pack Store', 'Open Packs', 'How to Play', 'Settings', 'Audio'], 'menu destinations');
       equal(doc.querySelector('#deck-select-dialog .deck-select-row[data-selected]')?.dataset.deckId, saved.selectedDeckId, 'modal highlight');
       const box = doc.querySelector('#deck-select-dialog').getBoundingClientRect();
       assert(box.width <= 1280 && box.height <= 720, 'fits the viewport');
-      equal(localStorage.getItem(PROFILE_KEY), before, 'opening never writes');
+      equal(after, saved, 'opening never writes');
     });
   } catch (error) {
     check('Live title-screen deck selection', () => { throw error; });
