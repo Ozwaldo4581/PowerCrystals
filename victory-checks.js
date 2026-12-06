@@ -225,8 +225,9 @@ function run({ cardsById: cards, decksById }) {
       [R, 'base-victory', 'Defeat', 'Rival reached Base with at least 5,000 Total Power.'],
       [R, 'concession', 'Defeat', 'Player conceded the match.'], [null, 'round-limit', 'Draw', 'Both sides finished the round limit with equal Total Power.']]) {
       renderMatchResult(dialog, { ...s.matchResult, winner, reason });
+      const rewardDetail = reason === 'concession' ? ' Rewards require normal match completion.' : '';
       equal([dialog.querySelector('h2').textContent, dialog.querySelector('p').textContent, dialog.querySelectorAll('tbody tr').length],
-        [title, `${detail} Final round: 1.`, 6], 'result label and complete breakdown');
+        [title, `${detail} Final round: 1.${rewardDetail}`, 6], 'result label and complete breakdown');
     }
   });
   check('Play and rematch each deal two complete fixed decks and one first-turn draw', () => {

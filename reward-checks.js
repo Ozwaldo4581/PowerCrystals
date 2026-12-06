@@ -22,7 +22,7 @@ async function run({ deckCardsById, decksById, generatedCardIds, rivalOnlyCardId
   check('Eligibility includes normal victories, defeats and draws', () => {
     equal([
       victory, calculate(matchResult, 'rival'),
-      calculate({ ...matchResult, winner: null, reason: 'round-limit',
+      calculate({ ...matchResult, winner: null, reason: 'round-limit', finalRound: 100,
         participants: { player: power(250, 0, 0), rival: power(250, 0, 0) } }),
       calculate({ ...matchResult, winner: 'rival', reason: 'concession' }),
     ].map(reward => reward.eligible), [true, true, true, false], 'victory / defeat / draw / concession');
