@@ -65,14 +65,27 @@ async function verify(width, height, { cardsById, decksById }) {
         assert(box.height > 0 && box.top >= panel.top && box.bottom <= panel.bottom, `${el.textContent.trim()} fits in the panel`);
       }
     }
-    // Seed Roll 1 into the opening hand; later samples retain the original one-space move.
+    // Keep a Fire landing at space 1 and a Player-first turn. Rival's conversion, if any,
+    // samples the last eligible territory. Seed Roll 1 into the Player's opening hand.
     const recipe = decksById.starter_fire_earth.recipe;
     const pile = Object.entries(recipe).flatMap(([id, count]) => Array(count).fill(id));
-    let samples = 0;
-    win.Math.random = () => samples++ === 0 ? (pile.indexOf('card_389') + .5) / pile.length : 0;
+    const wordScale = 2 ** 32;
+    const words = Array.from({ length: 19 }, (_, index) => 19 - index);
+    words.push(0, 14);
+    const getRandomValues = win.crypto.getRandomValues.bind(win.crypto);
+    win.crypto.getRandomValues = values => {
+      if (!(values instanceof win.Uint32Array) || values.length !== 1) return getRandomValues(values);
+      values[0] = words.shift() ?? 0;
+      return values;
+    };
+    win.Math.random = () => 0;
     await doc.fonts.load('700 24px Oxanium').catch(() => {});
     $('#play-btn').click();
-    await until(() => space(0), `${size} match did not start`);
+    await until(() => $('#setup-token-dialog')?.dataset.stage === 'selection', `${size} setup did not reach Player placement`);
+    words.splice(0, words.length, Math.floor(wordScale * (pile.indexOf('card_389') + .5) / pile.length));
+    $('#setup-token-dialog input[value="skip"]').click();
+    $('#setup-confirm-token').click();
+    await until(() => !$('#spells-btn').hidden, `${size} first Player turn did not start`);
     await doc.fonts.ready;
     const baseline = layout();
     check(`${size}: centered crystal, title and Turn Controls fit without scrolling`, () => {

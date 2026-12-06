@@ -40,6 +40,18 @@ export function resolveSelectedDeck(profile, deckCardsById) {
   return { ok: true, deck: Object.freeze({ id: deck.id, name: deck.name, recipe: Object.freeze({ ...deck.cards }) }), problems: [] };
 }
 
+/** A stable identity is required across both setup reads. Use the latest legal recipe. */
+export function resolveSetupDeck({ profile, persisted }, launch, deckCardsById) {
+  if (!profile || profile.profileId !== launch.profileId) {
+    return { ok: false, reason: 'The profile changed during setup. Start a new match with the current profile.' };
+  }
+  if (launch.persisted && !persisted) {
+    return { ok: false, reason: 'The saved profile could not be rechecked. Try again when storage is available.' };
+  }
+  const selection = resolveSelectedDeck(profile, deckCardsById);
+  return selection.ok ? { ...selection, rewardProfileId: persisted ? profile.profileId : null } : selection;
+}
+
 /**
  * Match-specific deck table: the Player slot holds the selected recipe and the
  * Rival slot is the unchanged fixed deck. Opening deals and draw-pile renewal

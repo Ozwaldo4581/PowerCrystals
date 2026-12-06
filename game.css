@@ -9,4 +9,5 @@
 @import "./match-layout.css";
 @import "./card-viewer.css";
 @import "./dice-roll-view.css";
+@import "./setup-view.css";
 @import "./summon-view.css";

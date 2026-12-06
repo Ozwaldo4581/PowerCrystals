@@ -9,6 +9,7 @@ import { startingDecks } from '../opening-deal.js';
 import { createPlayableCatalog, validateExpansionCards, validateGeneratedCards, validateRivalOnlyCards } from '../playable-catalog.js';
 import { rivalPublicState } from '../rival-public.js';
 import { checkSpell, PHASES } from '../rules.js';
+import { createRandomizedSummary } from './phase-36-audit.mjs';
 
 const sides = ['player', 'rival'];
 const ordinaryAdditions = ['card_438', 'card_5', 'card_21', 'card_38', 'card_43', 'card_70', 'card_83',
@@ -202,14 +203,18 @@ function observer(pair, samples) {
   };
 }
 
-const seed = Number(process.argv[2] ?? FIRST_SIMULATION_SEED);
-const matches = Number(process.argv[3] ?? 240);
-const startIndex = Number(process.argv[4] ?? 0);
+const args = process.argv.slice(2);
+const randomized = args.at(-1) === '--randomized';
+if (randomized) args.pop();
+const seed = Number(args[0] ?? FIRST_SIMULATION_SEED);
+const matches = Number(args[1] ?? 240);
+const startIndex = Number(args[2] ?? 0);
 assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff);
 assert(Number.isSafeInteger(matches) && matches > 0);
 assert(Number.isSafeInteger(startIndex) && startIndex >= 0);
 const winners = { player: 0, rival: 0, draw: 0 };
 const endings = {};
+const audit = randomized && createRandomizedSummary();
 for (let index = startIndex; index < startIndex + matches; index++) {
   const pair = recipePairs[index % recipePairs.length];
   const decksById = {
@@ -219,15 +224,20 @@ for (let index = startIndex; index < startIndex + matches; index++) {
   const samples = [];
   const matchSeed = (seed + index) >>> 0;
   const run = simulateMatch(matchSeed, { cardsById, decksById }, observer(pair, samples), {
+    initialization: randomized ? 'randomized' : 'legacy',
     observeMatchRandom: (value, logIndex) => samples.push({ value, logIndex }),
   });
   let step = run.next();
   while (!step.done) step = run.next();
   const { failure, winner, reason, trace } = step.value;
-  assert(!failure, `Seed ${matchSeed}: ${failure}\n${trace?.join('\n') ?? ''}`);
+  if (audit) audit.record(step.value);
+  else assert(!failure, `Seed ${matchSeed}: ${failure}\n${trace?.join('\n') ?? ''}`);
+  if (failure) continue;
   winners[winner ?? 'draw']++;
   endings[reason] = (endings[reason] ?? 0) + 1;
   if ((index - startIndex + 1) % 20 === 0) console.error(`Seed ${seed}, matches ${startIndex + 1}–${index + 1} complete.`);
 }
 console.log(JSON.stringify({ seed, startIndex, matches, battles, winners, endings, effects,
-  results: Object.fromEntries(Object.entries(outcomes).map(([id, set]) => [id, [...set].sort()])) }, null, 2));
+  results: Object.fromEntries(Object.entries(outcomes).map(([id, set]) => [id, [...set].sort()])),
+  ...(audit && { randomized: audit.summary }) }, null, 2));
+if (audit?.summary.failures.length) process.exitCode = 1;

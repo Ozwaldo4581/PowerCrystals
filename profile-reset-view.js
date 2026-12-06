@@ -1,4 +1,4 @@
-export function createProfileResetView({ dialog, opener, getProfile, resetProfile, onReset }) {
+export function createProfileResetView({ dialog, opener, canOpen = () => true, getProfile, resetProfile, onReset }) {
   const first = dialog.querySelector('[data-delete-profile-first]');
   const final = dialog.querySelector('[data-delete-profile-final]');
   const description = dialog.querySelector('#delete-profile-description');
@@ -13,7 +13,7 @@ export function createProfileResetView({ dialog, opener, getProfile, resetProfil
   }
 
   opener.addEventListener('click', async () => {
-    if (dialog.open || opener.disabled) return;
+    if (dialog.open || opener.disabled || !canOpen()) return;
     opener.disabled = true;
     first.hidden = false;
     final.hidden = true;
@@ -27,6 +27,10 @@ export function createProfileResetView({ dialog, opener, getProfile, resetProfil
       status.hidden = false;
     } finally {
       opener.disabled = false;
+    }
+    if (!canOpen()) {
+      expectedProfile = null;
+      return;
     }
     first.querySelector('[data-delete-profile-next]').disabled = !expectedProfile;
     dialog.showModal();

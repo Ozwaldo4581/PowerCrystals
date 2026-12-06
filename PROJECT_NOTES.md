@@ -3,6 +3,14 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 36 FINAL — Randomized boards and pre-match tokens
+
+Phase 36 branches from merged PR #24 at `275653fab4169a33fb27f4dbd0a165ca47d3aeac`. Play Match and Rematch shuffle the twenty ordinary territory elements and keep the four special spaces in place. An animated coin flip reveals normal turn order, then each participant commits one token in reverse order. A conversion changes one eligible random territory, Skip adds 50 starting C, and the second placer can reroll the current terrain distribution.
+
+Setup owns its own random stream. Both placements finish before deck shuffle, opening hands and the first normal turn. The selected Player recipe and profile identity are checked again at launch, and the share market is derived from the final territories. The fixed-board initializer remains available for historical fixtures and exact replay verification. [Completion and verification](docs/PHASE_36_COMPLETION.md) · [Setup rules](docs/RULES_OVERRIDES.md#phase-36-match-setup)
+
+Verification passed 2,449 deterministic cases and 14 focused production browser scenarios. The 32 carried Chromium suites and the layout checks matched the Phase 35 failure identifiers. All 248 legacy replays matched exact Phase 35, and the 860 randomized audit matches completed without invariant failures. [Verified results](docs/PHASE_36_COMPLETION.md#verification)
+
 ## Prompt 35 — Booster packs and persistent economy
 
 Phase 35 starts from merged Phase 34 `3fabc06e259a7eb9b95058d89908ab054f8c35ad`. The version 2 profile adds Crystal Shards, unopened standard packs, committed opening receipts and transaction identities. Version 1 migration preserves progress and starts the new balances at zero. A new profile starts with 200 CS and two packs. A Player victory grants 50 CS and one unopened pack. [Completion and verification](docs/PHASE_35_COMPLETION.md)

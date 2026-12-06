@@ -6,6 +6,7 @@ import { simulateMatch } from '../match-simulation.js';
 import { startingDecks } from '../opening-deal.js';
 import { createPlayableCatalog, validateExpansionCards, validateGeneratedCards, validateRivalOnlyCards } from '../playable-catalog.js';
 import { rivalPublicState } from '../rival-public.js';
+import { createRandomizedSummary } from './phase-36-audit.mjs';
 
 const assets = new URL('../assets/', import.meta.url);
 const read = url => JSON.parse(readFileSync(url, 'utf8'));
@@ -208,26 +209,33 @@ function observer(recipe) {
   };
 }
 
-const matchesPerRecipe = Number(process.argv[2] ?? 60);
-const startSeed = Number(process.argv[3] ?? 20270701);
+const args = process.argv.slice(2);
+const randomized = args.at(-1) === '--randomized';
+if (randomized) args.pop();
+const matchesPerRecipe = Number(args[0] ?? 60);
+const startSeed = Number(args[1] ?? 20270701);
 assert(Number.isSafeInteger(matchesPerRecipe) && matchesPerRecipe > 0);
 assert(Number.isSafeInteger(startSeed) && startSeed >= 0 && startSeed <= 0xffffffff);
 const results = {};
+const audit = randomized && createRandomizedSummary();
 for (const [index, [name, recipe]] of Object.entries(recipes).entries()) {
   const decksById = { ...fixed.decksById, rival_fixed: { ...fixed.decksById.rival_fixed, recipe } };
   const group = { matches: 0, battles: 0, winners: {}, endingReasons: {} };
   results[name] = group;
   for (let offset = 0; offset < matchesPerRecipe; offset++) {
     const seed = (startSeed + index * matchesPerRecipe + offset) >>> 0;
-    const match = simulateMatch(seed, { cardsById, decksById }, observer(recipe));
+    const match = simulateMatch(seed, { cardsById, decksById }, observer(recipe), { initialization: randomized ? 'randomized' : 'legacy' });
     let next = match.next();
     while (!next.done) next = match.next();
     const { failure, trace, winner, reason, stats } = next.value;
-    assert.equal(failure, null, `Seed ${seed}, recipe ${name}: ${failure}\n${trace?.join('\n') ?? ''}`);
+    if (audit) audit.record(next.value);
+    else assert.equal(failure, null, `Seed ${seed}, recipe ${name}: ${failure}\n${trace?.join('\n') ?? ''}`);
+    if (failure) continue;
     group.matches++;
     group.battles += Object.values(stats).reduce((sum, side) => sum + side.landingInvasions + side.movementInvasions, 0);
     group.winners[winner] = (group.winners[winner] ?? 0) + 1;
     group.endingReasons[reason] = (group.endingReasons[reason] ?? 0) + 1;
   }
 }
-console.log(JSON.stringify({ startSeed, results, observations }, null, 2));
+console.log(JSON.stringify({ startSeed, results, observations, ...(audit && { randomized: audit.summary }) }, null, 2));
+if (audit?.summary.failures.length) process.exitCode = 1;

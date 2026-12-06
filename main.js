@@ -7,6 +7,7 @@ import { createTerritoryView } from './territory-view.js';
 import { createLiquidationView } from './liquidation-view.js';
 import { createCombatView } from './combat-view.js';
 import { createDiceRollView } from './dice-roll-view.js';
+import { createSetupView } from './setup-view.js';
 import { createMovementDirectionView } from './movement-direction-view.js';
 import { createSummonView, pulseTerritory } from './summon-view.js';
 import { createSummonCostView } from './deployment-cost-view.js';
@@ -23,7 +24,8 @@ import { createPackViews } from './pack-view.js';
 import { createCollectionView } from './collection-view.js';
 import { createDeckEditor } from './deck-editor.js';
 import { createDeckSelectView } from './deck-select-view.js';
-import { resolveSelectedDeck } from './match-deck.js';
+import { resolveSelectedDeck, resolveSetupDeck, RIVAL_DECK_KEY } from './match-deck.js';
+import { chooseSetupToken } from './rival-setup.js';
 import { createAudioManager, unlockOnFirstGesture } from './audio.js';
 import { createGameplayAudio } from './gameplay-audio.js';
 import { createAudioSettingsView } from './audio-settings-view.js';
@@ -39,6 +41,8 @@ document.addEventListener('contextmenu', event => {
 document.addEventListener('dragstart', event => event.preventDefault(), { capture: true });
 
 let profileStore;
+let matchLaunch;
+let dialogGeneration = 0;
 const profileReady = loadPlayableCatalog()
   .then(async catalog => {
     const { decksById, deckCardsById } = catalog;
@@ -68,7 +72,12 @@ const profileAccess = {
 // One deck editor shared by Card Collection and Select Deck.
 let sharedEditor = null;
 async function getEditor() {
-  sharedEditor ??= createDeckEditor(await loadDeckCards(), { ...profileAccess,
+  if (matchLaunch) throw new Error('Open Deck Management after leaving setup.');
+  if (sharedEditor) return sharedEditor;
+  const request = dialogGeneration;
+  const cards = await loadDeckCards();
+  if (request !== dialogGeneration) throw new Error('Open Deck Management again.');
+  sharedEditor ??= createDeckEditor(cards, { ...profileAccess,
     onSaved: () => { audio.playSfx('deck_save'); profileChanged(); } });
   return sharedEditor;
 }
@@ -121,16 +130,24 @@ function profileChanged() {
   packViews?.refresh();
 }
 renderProfileSummary();
-document.getElementById('select-deck-btn').addEventListener('click', () => deckSelectView.open());
-document.getElementById('manage-decks-btn').addEventListener('click', () => deckSelectView.open({ manage: true }));
+document.getElementById('select-deck-btn').addEventListener('click', () => { if (!matchLaunch) deckSelectView.open(); });
+document.getElementById('manage-decks-btn').addEventListener('click', () => { if (!matchLaunch) deckSelectView.open({ manage: true }); });
 for (const [id, method] of [['pack-store-btn', 'openStore'], ['open-packs-btn', 'openPacks']]) {
   document.getElementById(id).addEventListener('click', async () => {
-    try { await (await getPackViews())[method](); }
-    catch (error) { startMessage.textContent = error.message; startMessage.hidden = false; }
+    if (matchLaunch) return;
+    const request = dialogGeneration;
+    try {
+      const views = await getPackViews();
+      if (request === dialogGeneration) await views[method]();
+    } catch (error) {
+      if (request !== dialogGeneration) return;
+      startMessage.textContent = error.message;
+      startMessage.hidden = false;
+    }
   });
 }
 for (const button of document.querySelectorAll('[data-card-collection]')) {
-  button.addEventListener('click', () => collectionView.open());
+  button.addEventListener('click', () => { if (!matchLaunch) collectionView.open(); });
 }
 function closeProfileDialogs() {
   sharedEditor?.close();
@@ -210,6 +227,7 @@ function renderSummon(state, cardsById, site, legalIds, selectedId) {
   }
 }
 let session;
+let setupView;
 let concessionToken = null;
 const concedeDialog = document.getElementById('concede-dialog');
 const resultDialog = document.getElementById('match-result-dialog');
@@ -222,7 +240,7 @@ renderStaticStatus(document.getElementById('menu-status'));
 // the board and any underlying decision dialog inert without a gameplay render.
 let currentState;
 function openPausedModal(dialog) {
-  if (dialog.open || !session?.pauseForMenu()) return false;
+  if (gameScreen.inert || dialog.open || !session?.pauseForMenu()) return false;
   try { dialog.showModal(); }
   catch (error) { session.resumeFromMenu(); throw error; }
   return true;
@@ -269,25 +287,11 @@ document.getElementById('concede-confirm').onclick = () => resolveConcession(tru
 concedeDialog.addEventListener('cancel', event => { event.preventDefault(); resolveConcession(false); });
 resultDialog.addEventListener('cancel', event => event.preventDefault());
 const rematchBtn = document.getElementById('result-restart');
-rematchBtn.onclick = async () => {
-  if (!resultDialog.open || rematchBtn.disabled) return;
-  rematchBtn.disabled = true;
-  try {
-    const { profile } = await readProfileState();
-    if (resultDialog.open) startMatch(profile);
-  } finally {
-    rematchBtn.disabled = false;
-  }
+rematchBtn.onclick = () => {
+  if (resultDialog.open) launchMatch(rematchBtn);
 };
 document.getElementById('result-title-btn').onclick = () => {
-  if (!resultDialog.open) return;
-  session.stop();
-  concessionToken = null;
-  gameScreen.hidden = true;
-  titleScreen.hidden = false;
-  resultDialog.close();
-  audio.playMusic('bgm.title');
-  playBtn.focus();
+  if (resultDialog.open) returnToTitle();
 };
 
 // ---- Audio (presentation only; never awaited by gameplay) ----
@@ -315,17 +319,23 @@ const audioSettingsView = createAudioSettingsView({
 });
 for (const opener of document.querySelectorAll('[data-audio-settings]')) {
   opener.addEventListener('click', async () => {
+    if (matchLaunch) return;
+    const request = dialogGeneration;
     const { profile } = await readProfileState();
+    if (request !== dialogGeneration) return;
     audioSettingsProfileId = profile?.profileId;
     audioSettingsView.open();
   });
 }
 
 for (const opener of document.querySelectorAll('[data-reference-dialog]')) {
-  opener.addEventListener('click', () => document.getElementById(opener.dataset.referenceDialog).showModal());
+  opener.addEventListener('click', () => {
+    if (!matchLaunch) document.getElementById(opener.dataset.referenceDialog).showModal();
+  });
 }
 const fastRivalInput = document.getElementById('fast-rival');
 const titleFastRival = document.getElementById('title-fast-rival');
+const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 fastRivalInput.addEventListener('change', () => { titleFastRival.checked = fastRivalInput.checked; });
 titleFastRival.addEventListener('change', () => { fastRivalInput.checked = titleFastRival.checked; });
 
@@ -355,6 +365,7 @@ window.addEventListener('focus', refreshExternalProfile);
 createProfileResetView({
   dialog: document.getElementById('delete-profile-dialog'),
   opener: document.getElementById('delete-profile-btn'),
+  canOpen: () => !matchLaunch && document.getElementById('settings-dialog').open,
   getProfile: profileAccess.getProfile,
   resetProfile: profile => profileStore.reset(profile),
   onReset(profile) {
@@ -370,8 +381,7 @@ createProfileResetView({
 rollBtn.addEventListener('click', () => session?.roll());
 endBtn.addEventListener('click', () => session?.end());
 
-// ---- Selected deck → match deck ----
-let playableCatalog = null;
+// ---- Selected deck and pre-match setup ----
 let matchProfileId;
 const deckProblemActions = document.getElementById('deck-problem-actions');
 const deckProblemEdit = document.getElementById('deck-problem-edit');
@@ -387,34 +397,130 @@ function showDeckProblem(result) {
   deckProblemActions.hidden = false;
   uiSounds.invalid();
 }
-/** Validate the latest selected deck and start a fresh match with a copy of it. */
-function startMatch(profile) {
-  const result = resolveSelectedDeck(profile, playableCatalog.deckCardsById);
-  if (!result.ok) {
-    // Never initialize a match from an invalid deck; return to the title with an explanation.
-    session?.stop();
-    concessionToken = null;
-    closeProfileDialogs();
-    if (resultDialog.open) resultDialog.close();
-    gameScreen.hidden = true;
-    titleScreen.hidden = false;
-    audio.playMusic('bgm.title');
-    showDeckProblem(result);
-    return false;
+function setSetupActive(active) {
+  gameScreen.inert = active;
+  gameScreen.toggleAttribute('data-setup-active', active);
+}
+
+function releaseLaunch() {
+  if (!matchLaunch) return;
+  matchLaunch.button.disabled = false;
+  if (matchLaunch.button === playBtn) playBtn.textContent = 'Play Match';
+  titleScreen.inert = false;
+  matchLaunch = null;
+}
+
+function returnToTitle() {
+  const setupId = matchLaunch?.setupId;
+  dialogGeneration++;
+  releaseLaunch();
+  setupView?.cancel();
+  if (!setupId || !session.cancelSetup(setupId).ok) session?.stop();
+  matchProfileId = null;
+  concessionToken = null;
+  closeProfileDialogs();
+  if (resultDialog.open) resultDialog.close();
+  gameScreen.hidden = true;
+  setSetupActive(false);
+  titleScreen.hidden = false;
+  audio.playMusic('bgm.title');
+  playBtn.focus();
+}
+
+function requireSetup(result) {
+  if (!result.ok) throw new Error(result.reason ?? 'Match setup could not continue.');
+  return result;
+}
+
+async function presentSetup(launch, catalog) {
+  const { setup: initial } = requireSetup(session.startSetup());
+  const setupId = launch.setupId = initial.id;
+  let { setup } = requireSetup(session.flipSetupCoin(setupId));
+  const coinPresented = await setupView.showCoinFlip({ firstParticipant: setup.firstParticipant, reducedMotion: reducedMotion() });
+  if (!coinPresented || matchLaunch !== launch) return;
+
+  while (setup.actor) {
+    const { actor, counts, legalTokens, protectedElement } = setup;
+    const tokenId = actor === 'player'
+      ? await setupView.chooseToken({ options: legalTokens, placement: setup.placementOrder.indexOf(actor) + 1, protectedElement, counts })
+      : chooseSetupToken(setup, catalog.decksById[RIVAL_DECK_KEY].recipe, catalog.cardsById);
+    if (matchLaunch !== launch || !tokenId) return;
+    const token = legalTokens.find(option => option.id === tokenId);
+    const committed = requireSetup(session.commitSetupToken(setupId, actor, tokenId));
+    setup = committed.setup;
+    const { conversion, bonus } = committed.outcome;
+    const outcomePresented = await setupView.showTokenOutcome({ actor, token, conversion, bonus, counts: setup.counts,
+      fastRival: fastRivalInput.checked, reducedMotion: reducedMotion() });
+    if (!outcomePresented || matchLaunch !== launch) return;
   }
+
+  const sharePrices = Object.fromEntries(Object.entries(setup.shareMarket).map(([element, quote]) => [element, quote.price]));
+  const finalPresented = await setupView.showFinal({ counts: setup.counts, wallets: setup.startingWallets, sharePrices,
+    reducedMotion: reducedMotion() });
+  if (!finalPresented || matchLaunch !== launch) return;
+
+  const profileState = await readProfileState();
+  if (matchLaunch !== launch) return;
+  const latest = resolveSetupDeck(profileState, launch, catalog.deckCardsById);
+  if (latest.reason) throw new Error(latest.reason);
+  if (!latest.ok) {
+    returnToTitle();
+    showDeckProblem(latest);
+    return;
+  }
+  matchProfileId = latest.rewardProfileId;
+  requireSetup(session.finalizeSetup(setupId, { playerDeck: latest.deck }));
+  setupView.cancel();
+  releaseLaunch();
+  setSetupActive(false);
+  turnEl.focus({ preventScroll: true });
+}
+
+async function launchMatch(button) {
+  if (matchLaunch || button.disabled) return;
+  const launch = { button };
+  matchLaunch = launch;
+  dialogGeneration++;
+  titleScreen.inert = true;
+  button.disabled = true;
+  if (button === playBtn) playBtn.textContent = 'Loading decks…';
+  startMessage.hidden = true;
   hideDeckProblem();
   closeProfileDialogs();
-  for (const id of ['rules-dialog', 'settings-dialog', 'audio-dialog']) {
+  for (const id of ['rules-dialog', 'settings-dialog', 'audio-dialog', 'delete-profile-dialog']) {
     const dialog = document.getElementById(id);
     if (dialog.open) dialog.close();
   }
-  titleScreen.hidden = true;
-  gameScreen.hidden = false;
-  audio.playMusic('bgm.match'); // same track on Rematch/Restart: keeps playing, never stacks
-  matchProfileId = profile.profileId;
-  session.start({ playerDeck: result.deck });
-  return true;
+  try {
+    const catalog = await loadPlayableCatalog();
+    const { profile, persisted } = await readProfileState();
+    if (matchLaunch !== launch) return;
+    const initial = resolveSelectedDeck(profile, catalog.deckCardsById);
+    if (!initial.ok) {
+      returnToTitle();
+      showDeckProblem(initial);
+      return;
+    }
+    launch.profileId = profile.profileId;
+    launch.persisted = persisted;
+    if (!session) setupSession(catalog);
+    titleScreen.hidden = true;
+    setSetupActive(true);
+    gameScreen.hidden = false;
+    audio.playMusic('bgm.match');
+    await presentSetup(launch, catalog);
+  } catch (error) {
+    if (matchLaunch !== launch) return;
+    returnToTitle();
+    startMessage.textContent = `Could not start the match. ${error.message}`;
+    startMessage.hidden = false;
+  } finally {
+    if (matchLaunch === launch) returnToTitle();
+  }
 }
+
+window.addEventListener('pagehide', () => { if (matchLaunch) returnToTitle(); });
+
 // ---- Victory rewards ----
 async function claimVictoryReward(profileId, matchResult) {
   const receipt = await profileStore.rewardVictory(profileId, matchResult);
@@ -422,31 +528,21 @@ async function claimVictoryReward(profileId, matchResult) {
   return receipt;
 }
 
-document.getElementById('deck-problem-select').addEventListener('click', () => deckSelectView.open());
+document.getElementById('deck-problem-select').addEventListener('click', () => { if (!matchLaunch) deckSelectView.open(); });
 deckProblemEdit.addEventListener('click', async () => {
-  try { await (await getEditor()).open(deckProblemEdit.dataset.deckId); }
-  catch (error) { startMessage.textContent = `Deck editor unavailable: ${error.message}`; }
+  if (matchLaunch) return;
+  const request = dialogGeneration;
+  const deckId = deckProblemEdit.dataset.deckId;
+  try {
+    const editor = await getEditor();
+    if (request === dialogGeneration) await editor.open(deckId);
+  } catch (error) {
+    if (request === dialogGeneration) startMessage.textContent = `Deck editor unavailable: ${error.message}`;
+  }
 });
 
-playBtn.addEventListener('click', async () => {
-  if (titleScreen.hidden || playBtn.disabled) return;
-  playBtn.disabled = true;
-  playBtn.textContent = 'Loading decks…';
-  startMessage.hidden = true;
-  hideDeckProblem();
-  try {
-    playableCatalog = await loadPlayableCatalog();
-    const profile = await profileAccess.getProfile();
-    if (!session) setupSession(playableCatalog);
-    startMatch(profile);
-  } catch (error) {
-    startMessage.textContent = `Could not start the match. Select Play Match to retry. ${error.message}`;
-    startMessage.hidden = false;
-    return;
-  } finally {
-    playBtn.disabled = false;
-    playBtn.textContent = 'Play Match';
-  }
+playBtn.addEventListener('click', () => {
+  if (!titleScreen.hidden) launchMatch(playBtn);
 });
 
 // Build the views once so restarting never stacks listeners on shared dialogs.
@@ -493,8 +589,9 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     });
   }
   const showPlayerHand = () => selectHand('player');
-  const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const fastRival = () => fastRivalInput.checked || reducedMotion();
+  setupView = createSetupView({ boardElement: boardEl, playCue: id => audio.playSfx(id),
+    onCancel: () => { if (matchLaunch) returnToTitle(); } });
   const rollView = createDiceRollView(cardsById, { fastRival, reducedMotion, sfx: id => audio.playSfx(id) });
   const summonView = createSummonView({ fastRival, reducedMotion,
     sfx: id => {
@@ -510,7 +607,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     boardCenter: () => boardEl.querySelector('.center'),
   });
   function selectSpace(id) {
-    if (session.isTokenPulsing()) return;
+    if (gameScreen.inert || session.isTokenPulsing()) return;
     inspectedCopy = null;
     inspectorScroll.scrollTop = 0;
     session.inspect(id);
@@ -538,7 +635,9 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
       }
     }
   }
-  session = createSession({ decksById, cardsById, deckCardsById, fastRival, reducedMotion, rollView, summonView, animateTokens: true, chunkRival: true,
+  const shuffleSample = new Uint32Array(1);
+  const shuffleRng = () => crypto.getRandomValues(shuffleSample)[0] / 0x100000000;
+  session = createSession({ decksById, cardsById, deckCardsById, shuffleRng, fastRival, reducedMotion, rollView, summonView, animateTokens: true, chunkRival: true,
     render(state, tokenPulse) {
     gameplayAudio.observeMovement(state, tokenPulse);
     // Move the token into view, but don't expose any new landing controls yet.
@@ -548,7 +647,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     }
     const fresh = matchId !== state.matchId;
     matchId = state.matchId;
-    gameplayAudio.observe(state);
+    if (!state.setup || state.setup.status === 'finalized') gameplayAudio.observe(state);
     currentState = state;
     for (const button of viewButtons) button.disabled = !state.participants[button.dataset.inspectHand].hand.length;
     if (fresh || state.matchResult) {
@@ -661,7 +760,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
       };
       // Result phrase once per match ID (this block never re-runs for the same result).
       audio.playSfx(result.winner === 'player' ? 'victory' : result.winner ? 'defeat' : 'draw');
-      if (isRewardEligible(result)) {
+      if (matchProfileId && isRewardEligible(result)) {
         const profileId = matchProfileId;
         const claim = () => claimVictoryReward(profileId, result);
         rewardView.present(claim(), { retry: claim }).then(showResult);

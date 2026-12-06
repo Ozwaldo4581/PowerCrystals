@@ -38,7 +38,7 @@ function removeAdditivePlayback(terminal) {
   return terminal;
 }
 
-async function capture(checkout, profile, seed, count, output) {
+async function capture(checkout, profile, seed, count, output, initialization = 'legacy') {
   assert(['fixed', 'obligations'].includes(profile), 'Choose fixed or obligations.');
   assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Expected a 32-bit unsigned starting seed.');
   assert(Number.isSafeInteger(count) && count > 0, 'Expected a positive match count.');
@@ -63,7 +63,8 @@ async function capture(checkout, profile, seed, count, output) {
   async function write(row) {
     if (!gzip.write(JSON.stringify(row) + '\n')) await once(gzip, 'drain');
   }
-  await write({ revision, workingTree, profile, seed, count });
+  const metadata = { revision, workingTree, profile, seed, count, ...(initialization === 'randomized' && { initialization }) };
+  await write(metadata);
   const winners = { player: 0, rival: 0, draw: 0 };
   const reasons = {};
   const obligationTotals = { queuedObligations: 0, counts: { player: {}, rival: {} } };
@@ -74,7 +75,7 @@ async function capture(checkout, profile, seed, count, output) {
     const runner = simulateMatch(matchSeed, reference, state => {
       audit?.observe(state);
       if (state.matchResult) terminal = state;
-    });
+    }, { initialization });
     let step = runner.next();
     while (!step.done) step = runner.next();
     const result = step.value;
@@ -96,7 +97,7 @@ async function capture(checkout, profile, seed, count, output) {
   }
   gzip.end();
   await once(file, 'finish');
-  console.log(JSON.stringify({ revision, workingTree, profile, seed, count, winners, reasons,
+  console.log(JSON.stringify({ ...metadata, winners, reasons,
     ...(profile === 'obligations' && { obligationTotals }) }));
 }
 
@@ -141,7 +142,8 @@ async function compare(baselinePath, candidatePath, { exact = false } = {}) {
 }
 
 const [command, ...args] = process.argv.slice(2);
-if (command === 'capture' && args.length === 5) await capture(args[0], args[1], Number(args[2]), Number(args[3]), args[4]);
+if (command === 'capture' && (args.length === 5 || (args.length === 6 && args[5] === 'randomized')))
+  await capture(args[0], args[1], Number(args[2]), Number(args[3]), args[4], args[5]);
 else if (command === 'compare' && args.length === 2) await compare(...args);
 else if (command === 'compare-exact' && args.length === 2) await compare(...args, { exact: true });
-else throw new Error('Usage: capture <checkout> <fixed|obligations> <seed> <count> <output.gz> | compare|compare-exact <baseline.gz> <candidate.gz>');
+else throw new Error('Usage: capture <checkout> <fixed|obligations> <seed> <count> <output.gz> [randomized] | compare|compare-exact <baseline.gz> <candidate.gz>');
