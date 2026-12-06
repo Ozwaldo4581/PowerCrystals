@@ -1,4 +1,5 @@
 import { PRIVATE_PILE_LIMIT } from '../../direct-hand-effects.js';
+import { CONFIG } from '../../config.js';
 import { PHASES } from '../../rules.js';
 import { applyStatus, makeStatus } from '../../shared-status.js';
 import { catalog } from '../catalog.js';
@@ -35,11 +36,23 @@ function landingCombat(state) {
   applyStatus(state, makeStatus('bounty', 'card_394', 'player', 'player', state));
 }
 
-const fixtures = Object.freeze({ 'spell-quick-pile': openingSpellAndQuickAction, 'oracle-combat': landingCombat });
+function roundLimit(state, crystals) {
+  Object.assign(state, { phase: PHASES.END, hasRolled: true, round: CONFIG.roundLimit,
+    turnOrder: ['rival', 'player'], turnIndex: 1 });
+  for (const [actor, wallet] of Object.entries(crystals)) state.participants[actor].crystals = wallet;
+}
+
+const fixtures = Object.freeze({
+  'spell-quick-pile': openingSpellAndQuickAction,
+  'oracle-combat': landingCombat,
+  'round-limit-draw': state => roundLimit(state, { player: 4250, rival: 4250 }),
+  'round-limit-win': state => roundLimit(state, { player: 525, rival: 390 }),
+});
 
 function fixturePath(request) {
   if (request.method !== 'POST') return null;
-  return /^\/__browser_fixture\/([A-F0-9]{24})\/(spell-quick-pile|oracle-combat)$/.exec(new URL(request.url).pathname);
+  const route = /^\/__browser_fixture\/([A-F0-9]{24})\/([a-z-]+)$/.exec(new URL(request.url).pathname);
+  return route && Object.hasOwn(fixtures, route[2]) ? route : null;
 }
 
 // This entry is supplied exclusively to local Wrangler by the browser test.

@@ -58,7 +58,7 @@ function createDestructionView({ destructionQuote, destroyCards, onSuccess }) {
     <p id="destroy-card-warning">Destroyed copies are permanently removed from your collection. Starter cards and copies required by saved decks are protected.</p>
     <form class="destroy-card-form">
       <label>Quantity to destroy <input type="number" min="1" step="1" value="1" data-destroy-quantity required></label>
-      <p>Crystal Shards received <output data-destroy-proceeds>0 CS</output></p>
+      <p>CR received <output data-destroy-proceeds>0 CR</output></p>
       <p class="destroy-card-status" data-destroy-status role="status"></p>
       <footer>
         <button type="button" class="deck-control" data-destroy-cancel autofocus>Cancel</button>
@@ -77,7 +77,7 @@ function createDestructionView({ destructionQuote, destroyCards, onSuccess }) {
   function renderProceeds() {
     const valid = Boolean(intent && quantity.validity.valid && !quantity.disabled);
     confirm.disabled = !valid || pending;
-    proceeds.value = `${valid ? quantity.valueAsNumber * intent.quote.value : 0} CS`;
+    proceeds.value = `${valid ? quantity.valueAsNumber * intent.quote.value : 0} CR`;
   }
 
   quantity.addEventListener('input', renderProceeds);
@@ -166,7 +166,7 @@ export function createCollectionView(dialog, {
     destructionQuote,
     destroyCards,
     onSuccess(card, copies, result) {
-      notice.textContent = `Destroyed ${copies} ${copies === 1 ? 'copy' : 'copies'} of ${card.name} and received ${result.proceeds} CS.`;
+      notice.textContent = `Destroyed ${copies} ${copies === 1 ? 'copy' : 'copies'} of ${card.name} and received ${result.proceeds} CR.`;
       if (onChange) onChange();
       else if (dialog.open) load();
     },

@@ -1,5 +1,6 @@
 import { getCatalogVersion } from './multiplayer/catalog-version.js';
 import { isClientMessage, parseClientMessage, PROTOCOL_VERSION, ROOM_CODE_PATTERN, TOKEN_PATTERN } from './multiplayer/protocol.js';
+import { createMultiplayerRewards } from './multiplayer-rewards.js';
 
 export const MULTIPLAYER_ORIGIN = 'https://power-crystals-pvp.powercrystals.workers.dev';
 const SEATS = [1, 2];
@@ -27,18 +28,21 @@ function validSeat(seat) {
 
 function validRoom(room, session) {
   return room?.roomCode === session.roomCode && Number.isSafeInteger(room.revision) && room.revision >= 0 &&
-    ['lobby', 'active', 'complete'].includes(room.lifecycle) && Array.isArray(room.seats) && room.seats.length === 2 &&
+    ['lobby', 'active', 'complete', 'closed'].includes(room.lifecycle) && Array.isArray(room.rewardEntitlements) &&
+    Array.isArray(room.seats) && room.seats.length === 2 &&
     room.seats.every((seat, index) => seat?.seat === SEATS[index] && ['claimed', 'connected', 'ready', 'hasDeck']
       .every(key => typeof seat[key] === 'boolean')) &&
     (room.lifecycle === 'lobby' ? room.match === null : typeof room.match?.state?.matchId === 'string');
 }
 
 /** The private seat and any unacknowledged intention stay inside this transport. */
-export function createMultiplayerClient({ cardsById,
+export function createMultiplayerClient({ cardsById, getProfile, claimMatchReward, onRewardCredited,
   origin = import.meta.env?.VITE_MULTIPLAYER_ORIGIN || MULTIPLAYER_ORIGIN } = {}) {
   const listeners = new Set();
-  let backend, storageKey, session, room, socket, authenticatedSeat, command;
+  let backend, storageKey, session, room, socket, authenticatedSeat, command, rewards, closedResultSeat;
   let requestInFlight = false;
+  let readyInFlight = false;
+  let rewardPractice = false;
   let storageAvailable = true;
   let paused = false;
   let status = 'idle';
@@ -64,11 +68,14 @@ export function createMultiplayerClient({ cardsById,
     }
   }
 
-  function saveCredential() {
+  function saveCredential(endedSeat) {
     if (!storageKey) return;
     try {
       if (session) globalThis.localStorage.setItem(storageKey, JSON.stringify({ ...session, outstanding: command?.message }));
-      else globalThis.localStorage.removeItem(storageKey);
+      else if (endedSeat) {
+        const saved = JSON.parse(globalThis.localStorage.getItem(storageKey));
+        if (saved?.roomCode === endedSeat.roomCode && saved.token === endedSeat.token) globalThis.localStorage.removeItem(storageKey);
+      }
       storageAvailable = true;
     } catch { storageAvailable = false; }
   }
@@ -77,13 +84,17 @@ export function createMultiplayerClient({ cardsById,
     backend = selectOrigin(origin);
     storageKey = `power-crystals.pvp.session.v1:${backend}`;
     loadCredential();
+    rewards = createMultiplayerRewards({ storageKey, getProfile, claimMatchReward, onRewardCredited, onChange: notify,
+      acknowledge: receiptId => status === 'connected' && authenticatedSeat === session?.seat && send({ type: 'reward-ack', receiptId }) });
+    rewards.restore();
   } catch {
     error = 'Multiplayer needs an HTTPS backend origin. Local loopback servers may use HTTP.';
   }
 
   function viewState() {
-    return { room, seat: session?.seat ?? null, roomCode: session?.roomCode ?? null, status, error,
-      pending: Boolean(command) || requestInFlight, storageAvailable, catchUp,
+    return { room, seat: session?.seat ?? closedResultSeat?.seat ?? null, roomCode: session?.roomCode ?? null, status, error,
+      pending: Boolean(command) || requestInFlight, readyInFlight, storageAvailable, catchUp, rewardPractice,
+      rewardIssue: rewards?.issue,
       canReconnect: Boolean(session && ['disconnected', 'idle'].includes(status)) };
   }
 
@@ -106,6 +117,7 @@ export function createMultiplayerClient({ cardsById,
     const previous = socket;
     socket = undefined;
     authenticatedSeat = undefined;
+    rewards?.detach();
     if (previous && previous.readyState < CLOSING) previous.close();
   }
 
@@ -117,6 +129,11 @@ export function createMultiplayerClient({ cardsById,
   }
 
   function disconnect() {
+    if (closedResultSeat) {
+      rewards?.finish(closedResultSeat);
+      closedResultSeat = undefined;
+      room = undefined;
+    }
     paused = true;
     clearTimeout(reconnectTimer);
     dropSocket();
@@ -125,15 +142,21 @@ export function createMultiplayerClient({ cardsById,
     notify();
   }
 
-  function endSession(message) {
+  function endSession(message, showClosedResult = false) {
+    const endedSeat = session;
+    closedResultSeat = showClosedResult ? endedSeat : undefined;
+    if (!closedResultSeat) {
+      if (endedSeat) rewards?.finish(endedSeat);
+      room = undefined;
+    }
     session = undefined;
-    room = undefined;
     command = undefined;
-    saveCredential();
+    saveCredential(endedSeat);
     paused = true;
     clearTimeout(reconnectTimer);
     dropSocket();
     catchUp = false;
+    rewardPractice = false;
     status = 'closed';
     error = message;
     notify();
@@ -195,6 +218,7 @@ export function createMultiplayerClient({ cardsById,
       if (command.message.matchId !== room.match?.state.matchId || command.confirmedRevision <= room.revision) clearAction();
       else if (first) retryAction();
     }
+    rewards?.receive(session, snapshot, first);
     notify();
   }
 
@@ -208,6 +232,7 @@ export function createMultiplayerClient({ cardsById,
     }
     if (message.type === 'authenticated' && message.seat === session.seat) authenticatedSeat = message.seat;
     if (message.type === 'snapshot') receiveSnapshot(message.room);
+    if (message.type === 'reward-acknowledged' && authenticatedSeat) rewards?.acknowledgeReceipt(message.receiptId);
     if (message.type === 'ack' && command && command.message.actionId === message.actionId && command.message.matchId === message.matchId &&
         Number.isSafeInteger(message.revision) && message.revision > command.message.expectedRevision) {
       command.confirmedRevision = message.revision;
@@ -215,11 +240,11 @@ export function createMultiplayerClient({ cardsById,
       error = null;
       notify();
     }
-    if (message.type === 'closed') endSession(message.message || 'This room has closed.');
+    if (message.type === 'closed') endSession(message.message || 'This room has closed.', room?.lifecycle === 'closed');
     if (message.type !== 'error') return;
     error = message.message || 'The multiplayer service rejected this action.';
     if (message.code === 'invalid_token') endSession(error);
-    else if (['stale_connection', 'catalog_mismatch'].includes(message.code)) disconnect();
+    else if (['stale_connection', 'catalog_mismatch', 'protocol_mismatch'].includes(message.code)) disconnect();
     else {
       if (message.actionId && message.actionId === command?.message.actionId) clearAction();
       notify();
@@ -252,7 +277,7 @@ export function createMultiplayerClient({ cardsById,
     active.addEventListener('message', event => { if (socket === active) receive(event.data); });
     active.addEventListener('close', event => {
       if (socket !== active) return;
-      if (event.code === 4001 || event.reason === 'catalog_mismatch') {
+      if (event.code === 4001 || ['catalog_mismatch', 'protocol_mismatch'].includes(event.reason)) {
         error = event.code === 4001 ? 'This seat is connected in another window. Reconnect here to take it over.' :
           'This game build is incompatible with this room. Refresh or update the game.';
         disconnect();
@@ -314,6 +339,38 @@ export function createMultiplayerClient({ cardsById,
     return true;
   }
 
+  async function setReady(type, ready, expectedProfileId) {
+    const lifecycle = type === 'ready' ? 'lobby' : 'complete';
+    if (status !== 'connected' || !authenticatedSeat || room?.lifecycle !== lifecycle || readyInFlight) return false;
+    if (!ready) {
+      rewardPractice = false;
+      return sendLobby({ type, ready, profileBinding: null });
+    }
+    readyInFlight = true;
+    notify();
+    const originalSession = session;
+    const originalConnection = socket;
+    const originalMatch = room.match?.state.matchId;
+    try {
+      const { profile, persisted } = await getProfile();
+      if (socket !== originalConnection || session !== originalSession || room?.lifecycle !== lifecycle ||
+          room.match?.state.matchId !== originalMatch || status !== 'connected') return false;
+      if (!profile || profile.profileId !== expectedProfileId) {
+        error = 'Your profile changed. Review your saved deck before confirming readiness.';
+        return false;
+      }
+      const profileBinding = persisted ? rewards.bind(session, profile.profileId) : null;
+      rewardPractice = profileBinding === null;
+      return sendLobby({ type, ready, profileBinding });
+    } catch {
+      error = 'Your profile could not be checked. Try confirming readiness again.';
+      return false;
+    } finally {
+      readyInFlight = false;
+      notify();
+    }
+  }
+
   globalThis.addEventListener?.('offline', () => {
     if (session && !paused) recover();
   });
@@ -325,7 +382,7 @@ export function createMultiplayerClient({ cardsById,
   return {
     get state() { return viewState(); },
     get room() { return room; },
-    get seat() { return session?.seat ?? null; },
+    get seat() { return session?.seat ?? closedResultSeat?.seat ?? null; },
     get pending() { return Boolean(command) || requestInFlight; },
     subscribe(listener) {
       listeners.add(listener);
@@ -337,9 +394,23 @@ export function createMultiplayerClient({ cardsById,
     reconnect,
     disconnect,
     chooseDeck: recipe => sendLobby({ type: 'deck', recipe }),
-    ready: ready => sendLobby({ type: 'ready', ready }),
-    rematch: ready => sendLobby({ type: 'rematch', ready }),
-    leave: () => room?.lifecycle !== 'active' && sendLobby({ type: 'leave' }),
+    ready: (ready, profileId) => setReady('ready', ready, profileId),
+    rematch: (ready, profileId) => setReady('rematch', ready, profileId),
+    leave: () => ['lobby', 'complete'].includes(room?.lifecycle) && sendLobby({ type: 'leave' }),
+    getMatchReward(matchId) {
+      if (room?.matchRewardRulesVersion === null) {
+        return { status: 'unavailable', message: 'This match began before persistent multiplayer rewards were available.' };
+      }
+      return rewards?.getMatchReward(session ?? closedResultSeat, matchId) ?? { status: 'unavailable' };
+    },
+    retryRewards: matchId => rewards?.retry(matchId),
+    forgetRoom() {
+      if (!session || (room?.lifecycle !== 'closed' && status !== 'disconnected' && status !== 'closed') ||
+          rewards?.issue?.status === 'saving') return false;
+      rewards?.forget(session);
+      endSession('Saved room cleared. You can create or join another room.');
+      return true;
+    },
     submit(action) {
       const matchId = room?.match?.state.matchId;
       if (status !== 'connected' || command || room?.lifecycle !== 'active' || !matchId) return false;

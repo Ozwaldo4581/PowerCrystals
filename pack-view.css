@@ -112,11 +112,14 @@
 .pack-acquisition[data-new-card="true"] { color: #f5da96; font-weight: 700; }
 
 #reward-dialog { width: min(510px, calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 24px); overflow: auto; }
-#reward-dialog[open] { grid-template-rows: auto auto auto auto; }
+#reward-dialog[open] { grid-template-rows: none; }
 #reward-dialog [hidden] { display: none; }
+.reward-power { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; }
+.reward-total-power { color: #f5da96; font-size: 1.35em; }
 .reward-receipt { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .reward-receipt li { flex: 1 1 160px; padding: 10px; border: 1px solid #63583d; border-radius: 8px; color: #f5da96; background: #222b3d; }
 .reward-status { margin: 0; color: #c3cfdf; }
+.reward-warning { margin: 0; color: #f5da96; }
 .reward-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .reward-continue:not(:disabled) { background: #e8c46a; color: #151923; border-color: #e8c46a; }
 .reward-continue:not(:disabled):hover { background: #f6d992; }

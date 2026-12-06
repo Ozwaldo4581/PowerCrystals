@@ -1,3 +1,5 @@
+import { isMatchReward } from './match-rewards.js';
+
 // Persistent local player profile. Kept separate from match state: matches copy
 // recipes into fresh card instances and never write back to the collection.
 export const PROFILE_KEY = 'power-crystals.profile';
@@ -113,8 +115,15 @@ export function validateProfile(profile) {
   next.decks = Object.fromEntries(Object.entries(next.decks).map(([id, deck]) => [id, cleanDeck(deck, id)]));
   if (next.selectedDeckId !== null && !Object.hasOwn(next.decks, next.selectedDeckId)) throw new Error('Selected deck does not exist.');
   if (!plain(next.matchRewards)) throw new Error('Match rewards must be an object.');
+  const awardedPacks = new Map(next.packs.filter(pack => pack.source === 'victory').map(pack => [pack.id, pack.sourceId]));
   for (const [matchId, record] of Object.entries(next.matchRewards)) {
     if (!plain(record) || record.matchId !== matchId) throw new Error(`Reward ${matchId}: invalid record.`);
+    const reward = record.reward;
+    if (reward?.type === 'match' && (!isMatchReward(reward) || reward.matchId !== matchId ||
+      reward.receiptId !== matchId || !presentString(record.completedAt) ||
+      (reward.packCount === 0 ? reward.packId !== null : awardedPacks.get(reward.packId) !== matchId))) {
+      throw new Error(`Reward ${matchId}: invalid match receipt.`);
+    }
   }
   next.createdAt = String(next.createdAt ?? '');
   next.collection = cleanCards(next.collection, 'Collection', true);
@@ -262,9 +271,6 @@ export function selectDeck(profile, deckId, deckCardsById) {
   if (!validateDeck(profile.decks[deckId], profile.collection, deckCardsById).valid) throw new Error(`Deck ${deckId} is not a legal deck.`);
   return validateProfile({ ...profile, selectedDeckId: deckId });
 }
-
-/** Only a completed match won by the human Player earns a pack (never defeats, draws or concessions). */
-export const isRewardEligible = result => presentString(result?.matchId) && result.winner === 'player' && result.reason !== 'concession';
 
 export const hasMatchReward = (profile, matchId) => Object.hasOwn(profile.matchRewards, matchId);
 

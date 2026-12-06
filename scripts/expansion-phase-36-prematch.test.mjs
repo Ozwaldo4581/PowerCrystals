@@ -10,10 +10,12 @@ import { cancelMatchSetup, commitMatchSetupToken, eligibleConversionTerritories,
   getPublicSetup, SETUP_TOKENS, startMatchSetup, unbiasedSetupIndex } from '../prematch.js';
 import { saveDeck, selectDeck } from '../profile.js';
 import { createProfileStore, getUnopenedPacks } from '../profile-store.js';
-import { beginFirstTurn, chooseTurnOrder, concedeMatch, devSkipToVictory, PHASES, processArrival } from '../rules.js';
+import { beginFirstTurn, chooseTurnOrder, commitRoll, concedeMatch, devSkipToVictory, passSpell, PHASES, processArrival,
+  stepMovement } from '../rules.js';
 import { createSession } from '../session.js';
 import { deriveShareMarket, SHARE_ELEMENTS } from '../shares.js';
 import { createInitialState } from '../state.js';
+import { calculateReward } from './phase-39-reward-fixture.mjs';
 
 const { decksById, cardsById } = validateFixedDecks(JSON.parse(readFileSync(
   new URL('../Power_Crystals_Fixed_Decks.json', import.meta.url))));
@@ -464,16 +466,22 @@ test('a finalized match retains its setup identity for one victory reward bound 
   assert.deepEqual(store.read(), profile);
   const { deck, rewardProfileId } = resolveSetupDeck(await store.readLatest(), { profileId: profile.profileId, persisted: true }, cardsById);
   assert.ok(session.finalizeSetup(setup.id, { playerDeck: deck }).ok);
-  assert.ok(session.skipToVictory());
+  assert.ok(passSpell(state, 'player').ok);
+  state.participants.player.crystals = CONFIG.victoryTarget + 275;
+  state.participants.player.position = MAP.spaces.length - 1;
+  assert.ok(commitRoll(state, 'player', () => 0).ok);
+  assert.ok(stepMovement(state).ok);
+  assert.equal(state.matchResult.reason, 'base-victory');
   assert.equal(state.matchResult.matchId, setup.id);
-  const first = await store.rewardVictory(rewardProfileId, state.matchResult);
-  const repeat = await store.rewardVictory(rewardProfileId, state.matchResult);
-  assert.deepEqual([first.granted, repeat.granted, repeat.packId], [true, false, first.packId]);
-  assert.equal(first.profile.crystalShards, 250);
+  const claim = calculateReward(state.matchResult);
+  const first = await store.claimMatchReward(rewardProfileId, claim);
+  const repeat = await store.claimMatchReward(rewardProfileId, claim);
+  assert.deepEqual([first.status, repeat.status, repeat.packId], ['credited', 'already-credited', first.packId]);
+  assert.equal(first.profile.crystalShards, 252);
   assert.deepEqual(first.profile.collection, profile.collection);
   assert.deepEqual(first.profile.decks, profile.decks);
   assert.deepEqual(Object.keys(first.profile.matchRewards), [setup.id]);
   const reset = await store.reset(first.profile);
-  await assert.rejects(store.rewardVictory(rewardProfileId, state.matchResult), /profile has been replaced/i);
+  assert.equal((await store.claimMatchReward(rewardProfileId, claim)).status, 'profile-changed');
   assert.deepEqual(store.read(), reset.profile);
 });

@@ -19,7 +19,8 @@ import { createExchangeView } from './exchange-view.js';
 import { statusDefinition } from './shared-status.js';
 import { renderBoard, renderParticipantPanels, renderParticipantDetails, renderStaticStatus, renderMenuTurn, renderInspector, renderTurn, renderLog, renderMatchResult } from './ui.js';
 
-import { isRewardEligible, setAudioSettings } from './profile.js';
+import { setAudioSettings } from './profile.js';
+import { calculateMatchReward, MATCH_REWARD_RULES_VERSION } from './match-rewards.js';
 import { createProfileStore, getUnopenedPacks } from './profile-store.js';
 import { createRewardView } from './reward-view.js';
 import { createPackViews } from './pack-view.js';
@@ -223,6 +224,7 @@ let renderMatchView;
 let renderOnlineMatch;
 let stopOnlinePresentation;
 let closeOnlineMatchViews;
+let updateOnlineReward;
 let multiplayerScreen = false;
 let setupView;
 let territoryUpgradeView;
@@ -230,6 +232,9 @@ let concessionToken = null;
 const concedeDialog = document.getElementById('concede-dialog');
 const resultDialog = document.getElementById('match-result-dialog');
 const matchMenu = document.getElementById('match-menu');
+const matchRewardRecovery = document.getElementById('match-reward-recovery');
+const matchRewardStatus = document.getElementById('match-reward-status');
+const matchRewardRetry = document.getElementById('match-reward-retry');
 const participantDialog = document.getElementById('participant-dialog');
 const menuTurn = document.getElementById('menu-turn');
 renderStaticStatus(document.getElementById('menu-status'));
@@ -297,6 +302,7 @@ document.getElementById('concede-confirm').onclick = () => resolveConcession(tru
 concedeDialog.addEventListener('cancel', event => { event.preventDefault(); resolveConcession(false); });
 resultDialog.addEventListener('cancel', event => event.preventDefault());
 const rematchBtn = document.getElementById('result-restart');
+matchRewardRetry.onclick = () => multiplayer?.retryRewards();
 rematchBtn.onclick = () => {
   if (!resultDialog.open) return;
   if (online()) multiplayerLobby.open();
@@ -440,6 +446,8 @@ function returnToTitle() {
     gameScreen.removeAttribute('data-pvp');
     multiplayerStatus.hidden = true;
     multiplayerReconnect.hidden = true;
+    matchRewardRecovery.hidden = true;
+    rematchBtn.disabled = false;
     fastRivalInput.closest('label').hidden = false;
   } else if (!setupId || !session.cancelSetup(setupId).ok) session?.stop();
   matchProfileId = null;
@@ -548,13 +556,6 @@ async function launchMatch(button) {
 
 window.addEventListener('pagehide', () => { if (matchLaunch) returnToTitle(); });
 
-// ---- Victory rewards ----
-async function claimVictoryReward(profileId, matchResult) {
-  const receipt = await profileStore.rewardVictory(profileId, matchResult);
-  profileChanged();
-  return receipt;
-}
-
 document.getElementById('deck-problem-select').addEventListener('click', () => { if (!matchLaunch) deckSelectView.open(); });
 deckProblemEdit.addEventListener('click', async () => {
   if (matchLaunch) return;
@@ -598,12 +599,20 @@ function presentOnlineRoom(connection) {
     audio.playMusic('bgm.match');
   }
   if (lifecycle === 'active') multiplayerLobby.close();
+  const recoveringClosedRoom = lifecycle === 'closed';
+  rematchBtn.disabled = recoveringClosedRoom;
+  const { rewardIssue } = connection;
+  matchRewardRecovery.hidden = !rewardIssue;
+  matchRewardRetry.hidden = rewardIssue?.status !== 'failed';
+  matchRewardStatus.textContent = rewardIssue?.message ?? (rewardIssue ? 'Saving rewards…' : '');
   const connected = connection.status === 'connected' && seats.every(seat => seat.connected);
-  multiplayerStatus.textContent = connection.error ?? (connection.status !== 'connected' ? 'Reconnecting to the room…' : connected ?
-    'Private multiplayer' : 'Waiting for opponent to reconnect…');
+  multiplayerStatus.textContent = connection.error ?? (recoveringClosedRoom ? 'Recovering rewards from closed room' :
+    connection.status !== 'connected' ? 'Reconnecting to the room…' : rewardIssue?.status === 'failed' ? 'Rewards need attention in Menu' :
+      connected ? 'Private multiplayer' : 'Waiting for opponent to reconnect…');
   multiplayerReconnect.hidden = !connection.canReconnect;
   onlineSession.receive(match.state, { connected, blocked: multiplayerSetup.active || match.state.setup?.status !== 'finalized',
     catchUp: connection.catchUp });
+  updateOnlineReward?.(match.state.matchResult?.matchId);
   const presenting = multiplayerSetup.render(match.state, { actor: localActor(), connected, catchUp: connection.catchUp,
     pending: connection.pending, error: connection.error, canReconnect: connection.canReconnect });
   setSetupActive(presenting);
@@ -618,7 +627,8 @@ async function openMultiplayer() {
     if (matchLaunch || titleScreen.hidden) return;
     if (!offlineSession) setupSession(catalog);
     if (!multiplayer) {
-      multiplayer = createMultiplayerClient({ cardsById: catalog.cardsById });
+      multiplayer = createMultiplayerClient({ cardsById: catalog.cardsById, getProfile: readProfileState,
+        claimMatchReward: (...args) => profileStore.claimMatchReward(...args), onRewardCredited: profileChanged });
       onlineSession = createMultiplayerSession({ transport: multiplayer, cardsById: catalog.cardsById, render: state => renderOnlineMatch(state) });
       multiplayerSetup = createMultiplayerSetup({ view: setupView,
         submitToken: tokenId => multiplayer.submit({ type: 'setup-token', tokenId }),
@@ -658,6 +668,48 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   let updateHand = () => {};
   const cardViewer = createCardViewer(cardsById, { openModal: openPausedModal, closeModal: closePausedModal });
   const rewardView = createRewardView();
+  let offlineReward;
+
+  function warnUnsavedReward(event) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+
+  function observeOfflineReward(result) {
+    if (!result || offlineReward?.reward.matchId === result.matchId) return;
+    const reward = calculateMatchReward(result, 'player', MATCH_REWARD_RULES_VERSION);
+    if (!reward?.eligible) return;
+    const profileId = matchProfileId;
+    const record = offlineReward = { reward, view: { status: 'practice' } };
+    if (!profileId) return;
+    const update = view => {
+      record.view = view;
+      if (view.status === 'saving' || view.status === 'failed') window.addEventListener('beforeunload', warnUnsavedReward);
+      else window.removeEventListener('beforeunload', warnUnsavedReward);
+      if (!online() && presentedResultFor === reward.matchId) rewardView.update(view);
+    };
+    record.claim = async () => {
+      update({ status: 'saving' });
+      try {
+        const { status, receipt } = await profileStore.claimMatchReward(profileId, reward);
+        if (status === 'profile-changed') {
+          update({ status: 'failed', message: 'The original profile has been replaced.' });
+        } else if (status === 'credited' || status === 'already-credited') {
+          profileChanged();
+          update({ status, receipt: receipt?.type === 'match' ? receipt : undefined });
+        } else {
+          update({ status: 'failed', message: 'The reward receipt is unavailable.' });
+        }
+      } catch (error) {
+        update({ status: 'failed', message: error.message });
+      }
+    };
+    record.claim();
+  }
+
+  updateOnlineReward = id => {
+    if (id && id === presentedResultFor && rewardView.isOpen()) rewardView.update(multiplayer.getMatchReward(id));
+  };
   closeOnlineMatchViews = () => {
     cardViewer.reset();
     rewardView.reset();
@@ -966,6 +1018,10 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   const shuffleSample = new Uint32Array(1);
   const shuffleRng = () => crypto.getRandomValues(shuffleSample)[0] / 0x100000000;
   renderMatchView = function render(state, tokenPulse) {
+    if (!online()) {
+      if (offlineReward && offlineReward.reward.matchId !== state.matchId) offlineReward = undefined;
+      observeOfflineReward(state.matchResult);
+    }
     gameplayAudio.observeMovement(state, tokenPulse, { quiet: state.pvpCatchUp });
     // Move the token into view, but don't expose any new landing controls yet.
     if (tokenPulse?.stage === 'arrival') {
@@ -1041,7 +1097,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
       exchangeView.render(state);
     }
     if (!state.matchResult && rewardView.isOpen()) rewardView.reset();
-    // Present each completed match once: rewards first (Player victories), then the result options.
+    // Present each completed match once, with the local reward before the result options.
     if (state.matchResult && presentedResultFor !== state.matchResult.matchId) {
       const result = state.matchResult;
       presentedResultFor = result.matchId;
@@ -1054,11 +1110,19 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
       };
       // Result phrase once per match ID (this block never re-runs for the same result).
       if (!state.pvpCatchUp) audio.playSfx(result.winner === localActor() ? 'victory' : result.winner ? 'defeat' : 'draw');
-      if (!online() && matchProfileId && isRewardEligible(result)) {
-        const profileId = matchProfileId;
-        const claim = () => claimVictoryReward(profileId, result);
-        rewardView.present(claim(), { retry: claim }).then(showResult);
-      } else showResult();
+      const reward = online() ? calculateMatchReward(result, localActor(), MATCH_REWARD_RULES_VERSION) : offlineReward?.reward;
+      if (!reward?.eligible) {
+        showResult();
+      } else if (online()) {
+        rewardView.present(reward, multiplayer.getMatchReward(result.matchId), {
+          onRetry: () => multiplayer.retryRewards(),
+        }).then(showResult);
+      } else {
+        rewardView.present(reward, offlineReward.view, { onRetry: offlineReward.claim }).then(() => {
+          window.removeEventListener('beforeunload', warnUnsavedReward);
+          showResult();
+        });
+      }
     }
     if (!state.matchResult) presentedResultFor = null;
   };

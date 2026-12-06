@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { PRIVATE_PILE_LIMIT } from '../../direct-hand-effects.js';
-import { roomNow, useBrowserHarness, useSavedDecks, waitForRoom } from './browser-harness.js';
+import { expectEconomyCredit, expectReward, expectTitleEconomy, failNextRewardWrite, profileEconomy,
+  roomNow, useBrowserHarness, useSavedDecks, waitForCondition, waitForRoom } from './browser-harness.js';
 
 const fixtureToken = randomUUID();
 const harness = useBrowserHarness({ workerEntry: './test/browser-fixture-worker.js',
@@ -18,9 +19,10 @@ async function openLobby(client) {
   await client.page.locator('#multiplayer-lobby[open]').waitFor();
 }
 
-async function startMatch(t) {
+async function startMatch(t, { beforePlayer, beforeRival } = {}) {
   const player = await harness.page(t, { width: 1366, height: 768 });
   const rival = await harness.page(t, { width: 393, height: 852 }, { mobile: true });
+  await Promise.all([beforePlayer?.(player), beforeRival?.(rival)]);
   const secondDeck = await useSavedDecks(rival.page, 'Independent saved deck');
   const clients = { player, rival };
   for (const client of Object.values(clients)) {
@@ -218,4 +220,136 @@ test('two human combat choices, off-turn discard and both Continue clicks surviv
   const end = await waitForRoom(player, room => room.match?.decision?.kind === 'post-movement', 'the restored normal turn');
   assert.equal(end.match.state.territories[9].owner, 'player');
   assert.equal(end.match.state.participants.rival.hand.length, 6);
+});
+
+async function roundLimitResult(workflow, match) {
+  const finalTurn = await prepare(workflow, match);
+  assert.equal(finalTurn.match.decision.kind, 'end-turn');
+  await match.player.page.locator('#end-btn').click();
+  const rooms = await Promise.all([match.player, match.rival].map(client =>
+    waitForRoom(client, room => room.lifecycle === 'complete', 'the authoritative round-limit result')));
+  const result = rooms[0].match.state.matchResult;
+  assert.deepEqual(rooms[1].match.state.matchResult, result);
+  assert.equal(result.reason, 'round-limit');
+  return result;
+}
+
+const rewardDialog = '#reward-dialog[open]';
+
+test('two production browsers credit a draw through a lost acknowledgement and a failed profile write',
+  { timeout: 75_000 }, async t => {
+    const acknowledgements = [];
+    const match = await startMatch(t, {
+      async beforePlayer({ page }) {
+        page.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
+          const message = JSON.parse(payload.toString());
+          if (message.type === 'reward-acknowledged') acknowledgements.push(message.receiptId);
+        }));
+        await page.addInitScript(() => {
+          const send = WebSocket.prototype.send;
+          WebSocket.prototype.send = function (message) {
+            if (typeof message === 'string' && JSON.parse(message).type === 'reward-ack' && !window.droppedDrawAcknowledgement) {
+              window.droppedDrawAcknowledgement = true;
+              return;
+            }
+            return send.call(this, message);
+          };
+        });
+      },
+      beforeRival: ({ page }) => failNextRewardWrite(page),
+    });
+    const { player, rival } = match;
+    const [beforePlayer, beforeRival] = await Promise.all([player, rival].map(client => profileEconomy(client.page)));
+    const result = await roundLimitResult('round-limit-draw', match);
+    assert.equal(result.winner, null);
+    const draw = { matchId: result.matchId, reason: result.reason, outcome: 'draw', finalTotalPower: 4250, cr: 42, packCount: 0 };
+    await expectReward(player.page, draw);
+    await player.page.waitForFunction(() => window.droppedDrawAcknowledgement);
+    const playerRewarded = await profileEconomy(player.page);
+    expectEconomyCredit(beforePlayer, playerRewarded, { ...draw, participantId: 'player' });
+    await rival.page.locator(rewardDialog + ' .reward-status').filter({ hasText: /Rewards could not be saved/ }).waitFor();
+    assert.deepEqual(await profileEconomy(rival.page), beforeRival);
+
+    await player.page.locator('#result-restart').click();
+    await player.page.locator('#multiplayer-ready').click();
+    const pending = await waitForRoom(rival, room => room.seats[0].ready, 'opponent rematch vote while the receipt is still pending');
+    assert.equal(pending.rewardEntitlements.length, 1);
+    assert.equal(pending.rewardEntitlements[0].seat, 2);
+    assert.equal(pending.rewardEntitlements[0].acknowledged, false);
+    await rival.page.locator(rewardDialog + ' .reward-retry').click();
+    await expectReward(rival.page, draw);
+    const rivalRewarded = await profileEconomy(rival.page);
+    expectEconomyCredit(beforeRival, rivalRewarded, { ...draw, participantId: 'rival' });
+    await waitForCondition(() => acknowledgements.length > 0, 'reward acknowledgement to retry on the original seat');
+    assert.deepEqual(await profileEconomy(player.page), playerRewarded);
+
+    await rival.page.locator('#result-restart').click();
+    await rival.page.locator('#multiplayer-ready').click();
+    await Promise.all([player, rival].map(client => waitForRoom(client, room => room.lifecycle === 'active' &&
+      room.match.state.matchId !== draw.matchId, 'fresh rematch after both rewards are credited')));
+    assert.deepEqual(await profileEconomy(rival.page), rivalRewarded);
+  });
+
+test('a production multiplayer match cannot credit a profile that replaced the profile bound to its winning seat',
+  { timeout: 75_000 }, async t => {
+    const match = await startMatch(t);
+    const { player, rival } = match;
+    const [before, beforeRival] = await Promise.all([player, rival].map(client => profileEconomy(client.page)));
+    const secondTab = await player.context.newPage();
+    await secondTab.goto(harness.frontendOrigin);
+    await secondTab.waitForFunction(() => document.querySelector('#title-screen [data-crystal-shards]').textContent === '200');
+    await secondTab.locator('[data-open-settings]').click();
+    await secondTab.locator('#delete-profile-btn').click();
+    await secondTab.locator('[data-delete-profile-next]').click();
+    await secondTab.locator('[data-delete-profile-confirm]').click();
+    await secondTab.locator('#delete-profile-dialog[open]').waitFor({ state: 'hidden' });
+    const replacement = await profileEconomy(secondTab);
+    assert.notEqual(replacement.profileId, before.profileId);
+    await secondTab.close();
+
+    const settled = await roundLimitResult('round-limit-win', match);
+    assert.equal(settled.winner, 'player');
+    await player.page.locator(rewardDialog + ' .reward-status').filter({ hasText: /profile.*replaced/i }).waitFor();
+    assert.equal(await player.page.locator(rewardDialog + ' .reward-pack').isVisible(), false);
+    assert.deepEqual(await profileEconomy(player.page), replacement);
+    const defeat = { matchId: settled.matchId, reason: settled.reason, outcome: 'defeat', finalTotalPower: 390, cr: 3, packCount: 0 };
+    await expectReward(rival.page, defeat);
+    expectEconomyCredit(beforeRival, await profileEconomy(rival.page), { ...defeat, participantId: 'rival' });
+  });
+
+test('a recovered reward stays visible after the closed room acknowledges it', { timeout: 75_000 }, async t => {
+  const match = await startMatch(t, { beforePlayer: ({ page }) => failNextRewardWrite(page) });
+  const { player, rival } = match;
+  const before = await profileEconomy(player.page);
+  const result = await roundLimitResult('round-limit-win', match);
+  assert.equal(result.winner, 'player');
+  const prize = { matchId: result.matchId, participantId: 'player', reason: result.reason, outcome: 'victory',
+    finalTotalPower: 525, cr: 5, packCount: 1 };
+  const failed = player.page.locator(rewardDialog + ' .reward-status').filter({ hasText: /Rewards could not be saved/ });
+  await failed.waitFor();
+  assert.deepEqual(await profileEconomy(player.page), before);
+  const originalReceipt = roomNow(player).rewardEntitlements.find(reward => reward.matchId === result.matchId);
+  assert.equal(originalReceipt.acknowledged, false);
+
+  await player.page.reload();
+  await waitForRoom(rival, room => !room.seats[0].connected, 'the winning seat to disconnect');
+  await expectReward(rival.page, { outcome: 'defeat', finalTotalPower: 390, cr: 3, packCount: 0 });
+  await rival.page.locator('#result-restart').click();
+  await rival.page.locator('#multiplayer-leave').click();
+  await rival.page.locator('#multiplayer-close-room').click();
+  await rival.page.locator('#multiplayer-status').filter({ hasText: /left the room/i }).waitFor();
+
+  await player.page.getByRole('button', { name: 'Multiplayer', exact: true }).click();
+  await player.page.locator('#multiplayer-reconnect').click();
+  const archive = await waitForRoom(player, room => room.lifecycle === 'closed', 'the authenticated closed room archive');
+  assert.deepEqual(archive.rewardEntitlements, [originalReceipt]);
+  await failed.waitFor();
+  await player.page.locator(rewardDialog + ' .reward-retry').click();
+  await player.page.locator('#multiplayer-match-status').filter({ hasText: /match rewards were saved.*closed this room/i }).waitFor();
+  await expectReward(player.page, prize);
+  const credited = await profileEconomy(player.page);
+  expectEconomyCredit(before, credited, prize);
+  assert.equal(await player.page.locator('#result-restart').isDisabled(), true);
+  await player.page.locator('#result-title-btn').click();
+  await expectTitleEconomy(player.page, credited);
 });

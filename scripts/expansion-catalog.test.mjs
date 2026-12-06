@@ -6,10 +6,11 @@ import { createPlayableCatalog, validateExpansionCards, validateGeneratedCards, 
 import { matchDecks, resolveSelectedDeck } from '../match-deck.js';
 import { buildDrawPile, dealOpeningHands, startingDecks } from '../opening-deal.js';
 import {
-  createProfile, initializeProfile, isRewardEligible, loadProfile,
+  createProfile, initializeProfile, loadProfile,
   PROFILE_KEY, saveDeck, saveProfile, selectDeck, setAudioSettings,
 } from '../profile.js';
 import { legacyRewardProfile, versionOneFixture } from './legacy-reward-fixture.mjs';
+import { calculateReward, completedMatch } from './phase-39-reward-fixture.mjs';
 import { saveDeckDraft } from '../deck-management.js';
 import { buildStandardPackPools, createProfileStore, rollStandardPack, STANDARD_PACK_COMPOSITION } from '../profile-store.js';
 import { createInitialState } from '../state.js';
@@ -95,15 +96,15 @@ async function acquireVictoryCards(profile, matchId, targetIds) {
   }
   const store = createProfileStore({ decksById, deckCardsById, storage: fixtureStorage(profile), rng: () => draws.shift() });
   await store.initialize();
-  const result = { matchId, winner: 'player', reason: 'base-victory' };
-  const reward = await store.rewardVictory(profile.profileId, result);
-  assert(reward.granted);
-  assert.equal(reward.crystalShards, 50);
+  const claim = calculateReward(completedMatch(matchId));
+  const reward = await store.claimMatchReward(profile.profileId, claim);
+  assert.equal(reward.status, 'credited');
+  assert.equal(reward.cr, 52);
   assert.deepEqual(reward.profile.collection, profile.collection);
   const acquisition = await store.openPack(reward.profile, reward.packId);
   assert.deepEqual(acquisition.profile.collection, expected);
   assert.deepEqual((await store.openPack(reward.profile, reward.packId)).opening, acquisition.opening);
-  assert.equal((await store.rewardVictory(profile.profileId, result)).packId, reward.packId);
+  assert.equal((await store.claimMatchReward(profile.profileId, claim)).packId, reward.packId);
   return acquisition;
 }
 
@@ -312,16 +313,16 @@ for (const card of additions) {
     const draft = await store.update(profile, latest => saveDeck(latest, { id: 'expansion-deck', name: 'Expansion deck', cards: recipe }));
     assert.throws(() => selectDeck(draft, 'expansion-deck', deckCardsById), /not a legal deck/);
 
-    const result = { matchId: 'match-new', winner: 'player', reason: 'base-victory' };
-    const reward = await store.rewardVictory(draft.profileId, result);
-    assert(reward.granted);
+    const claim = calculateReward(completedMatch('match-new'));
+    const reward = await store.claimMatchReward(draft.profileId, claim);
+    assert.equal(reward.status, 'credited');
     assert.equal(reward.profile.collection[id], undefined, 'earned pack first remains unopened');
     const opened = await store.openPack(reward.profile, reward.packId);
     assert.equal(opened.profile.collection[id], STANDARD_PACK_COMPOSITION[card.rarity]);
     assert.deepEqual(opened.profile.decks, draft.decks);
     assert.equal(opened.profile.selectedDeckId, draft.selectedDeckId);
-    const claimedAgain = await store.rewardVictory(draft.profileId, result);
-    assert(!claimedAgain.granted);
+    const claimedAgain = await store.claimMatchReward(draft.profileId, claim);
+    assert.equal(claimedAgain.status, 'already-credited');
     assert.equal(claimedAgain.packId, reward.packId);
     assert.deepEqual(claimedAgain.profile, opened.profile);
     const repeatOpening = await store.openPack(reward.profile, reward.packId);
@@ -455,12 +456,15 @@ test('An Increment 5 profile retains its selected deck and reward history when I
   assert.deepEqual([...stored.keys()], [PROFILE_KEY]);
 });
 
-test('Only a completed non-concession Player win earns a pack', () => {
-  assert(isRewardEligible({ matchId: 'win', winner: 'player', reason: 'base' }));
-  for (const result of [null, { winner: 'player' }, { matchId: 'loss', winner: 'rival' },
-    { matchId: 'draw', winner: null }, { matchId: 'concede', winner: 'player', reason: 'concession' }]) {
-    assert(!isRewardEligible(result));
+test('Only a normally completed victory earns a pack from the expansion catalog', () => {
+  assert.equal(calculateReward(completedMatch('win')).packCount, 1);
+  for (const result of [completedMatch('loss', { winner: 'rival', player: 3000, rival: 5250 }),
+    completedMatch('draw', { winner: null, reason: 'round-limit', player: 4250, rival: 4250 }),
+    completedMatch('concede', { reason: 'concession' })]) {
+    assert.equal(calculateReward(result).packCount, 0);
   }
+  assert.equal(calculateReward(null), null);
+  assert.equal(calculateReward({ winner: 'player' }), null);
 });
 
 test('An Increment 6 selected deck, collection and reward record survive Increment 7', async () => {

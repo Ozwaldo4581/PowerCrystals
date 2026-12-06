@@ -14,6 +14,7 @@ import { canEndTurn, canFinishBoardActions, canRoll, canUseSpellPhase, checkComm
 import { createSession } from '../session.js';
 import { applyStatus, makeStatus } from '../shared-status.js';
 import { createInitialState } from '../state.js';
+import { calculateReward } from './phase-39-reward-fixture.mjs';
 
 const assets = new URL('../assets/', import.meta.url);
 const read = file => JSON.parse(readFileSync(new URL(file, assets), 'utf8'));
@@ -636,10 +637,12 @@ test('Phase 36 setup enters the new turn flow, and second-phase Base Recall vict
     assert.deepEqual(player.spent, [source, paidCard]);
     assert.equal(state.log.filter(({ kind }) => kind === 'draw').length, 1);
     assert.deepEqual(store.read(), profile);
-    const reward = await store.rewardVictory(profile.profileId, state.matchResult);
-    const duplicate = await store.rewardVictory(profile.profileId, state.matchResult);
-    assert.deepEqual([reward.granted, duplicate.granted, duplicate.already], [true, false, true]);
-    assert.equal(store.read().crystalShards, profile.crystalShards + reward.crystalShards);
+    const claim = calculateReward(state.matchResult);
+    const reward = await store.claimMatchReward(profile.profileId, claim);
+    const duplicate = await store.claimMatchReward(profile.profileId, claim);
+    assert.deepEqual([reward.status, duplicate.status], ['credited', 'already-credited']);
+    assert.deepEqual(duplicate.receipt, reward.receipt);
+    assert.equal(store.read().crystalShards, profile.crystalShards + reward.cr);
     assert.equal(getUnopenedPacks(store.read()).length, getUnopenedPacks(profile).length + 1);
     assert.deepEqual(store.read().collection, profile.collection);
   } finally {

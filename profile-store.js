@@ -1,12 +1,12 @@
 import {
   PROFILE_KEY, STANDARD_PACK_COMPOSITION, createProfile, createProfileOperationId, createStandardPack,
-  defaultStorage, initializeProfile, isRewardEligible, loadProfile, saveProfile, starterCardQuantities, validateDeck, validateProfile,
+  defaultStorage, initializeProfile, loadProfile, saveProfile, starterCardQuantities, validateDeck, validateProfile,
 } from './profile.js';
 import { createIndexedProfileStorage } from './profile-indexed-db.js';
+import { isMatchReward } from './match-rewards.js';
 
 export { STANDARD_PACK_COMPOSITION, createProfileOperationId };
 export const STANDARD_PACK_PRICE = 200;
-export const VICTORY_CRYSTAL_SHARDS = 50;
 const destructionValues = Object.freeze({ Common: 5, Uncommon: 10, Rare: 15 });
 const rarities = Object.keys(STANDARD_PACK_COMPOSITION);
 
@@ -180,9 +180,12 @@ export function createProfileStore(options) {
     catch { return cached(null, false); }
   }
 
-  async function transact(profileId, apply) {
+  async function transact(profileId, apply, onProfileChanged) {
     function transaction(current) {
-      if (current.profileId !== profileId) throw new Error('This profile has been replaced. Open the screen again and retry.');
+      if (current.profileId !== profileId) {
+        if (onProfileChanged) return { result: { profile: current, ...onProfileChanged } };
+        throw new Error('This profile has been replaced. Open the screen again and retry.');
+      }
       const { next, ...receipt } = apply(current);
       if (!next) return { result: { profile: current, ...receipt } };
       const revision = next.profileId === current.profileId ? current.revision + 1 : 0;
@@ -265,7 +268,7 @@ export function createProfileStore(options) {
           return { pack: current.packs.find(pack => pack.id === previous.packId), already: true };
         }
         assertCurrentRevision(current, expected);
-        if (current.crystalShards < STANDARD_PACK_PRICE) throw new Error('You need 200 Crystal Shards to buy a standard pack.');
+        if (current.crystalShards < STANDARD_PACK_PRICE) throw new Error('You need 200 CR to buy a standard pack.');
         const { pack, next } = addPack(current, 'purchase', now(), requestId);
         next.crystalShards -= STANDARD_PACK_PRICE;
         next.economyTransactions = { ...current.economyTransactions, [requestId]: { type: 'purchase', packId: pack.id } };
@@ -317,22 +320,23 @@ export function createProfileStore(options) {
         return { next: { ...current, collection, economyTransactions, crystalShards: current.crystalShards + proceeds }, proceeds, already: false };
       });
     },
-    async rewardVictory(profileId, result) {
+    async claimMatchReward(profileId, reward) {
+      if (!isMatchReward(reward)) return { status: 'ineligible' };
+      const { matchId, participantId, rulesVersion, reason, outcome, finalTotalPower, cr, packCount } = reward;
       return transact(profileId, current => {
-        const noReward = { granted: false, packId: null, crystalShards: 0 };
-        if (!isRewardEligible(result)) return noReward;
-        if (Object.hasOwn(current.matchRewards, result.matchId)) {
-          const previous = current.matchRewards[result.matchId].reward;
-          return { ...noReward, packId: previous?.packId ?? null, crystalShards: previous?.crystalShards ?? 0, already: true };
+        if (Object.hasOwn(current.matchRewards, matchId)) {
+          const receipt = current.matchRewards[matchId].reward;
+          return { ...receipt, receipt, status: 'already-credited' };
         }
         const timestamp = now();
-        const { pack, next } = addPack(current, 'victory', timestamp, result.matchId);
-        const reward = { type: 'victory', packId: pack.id, crystalShards: VICTORY_CRYSTAL_SHARDS };
+        const { pack, next } = packCount ? addPack(current, 'victory', timestamp, matchId) : { next: { ...current } };
+        const receipt = { type: 'match', receiptId: matchId, eligible: true, matchId, participantId, rulesVersion, reason,
+          outcome, finalTotalPower, cr, packCount, packId: pack?.id ?? null };
         next.matchRewards = { ...current.matchRewards,
-          [result.matchId]: { matchId: result.matchId, completedAt: new Date(timestamp).toISOString(), reward } };
-        next.crystalShards += VICTORY_CRYSTAL_SHARDS;
-        return { next, granted: true, packId: pack.id, crystalShards: VICTORY_CRYSTAL_SHARDS, already: false };
-      });
+          [matchId]: { matchId, completedAt: new Date(timestamp).toISOString(), reward: receipt } };
+        next.crystalShards += cr;
+        return { next, ...receipt, receipt, status: 'credited' };
+      }, { status: 'profile-changed' });
     },
     async reset(expected) {
       return transact(expected?.profileId, current => {

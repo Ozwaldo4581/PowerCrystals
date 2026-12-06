@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { PROFILE_KEY, STARTER_DECK_ID } from '../../profile.js';
+import { STARTER_DECK_ID } from '../../profile.js';
 import { checkSpell } from '../../rules.js';
 import { catalog } from '../catalog.js';
-import { roomNow, useBrowserHarness, useSavedDecks, waitForRoom } from './browser-harness.js';
+import { expectEconomyCredit, expectReward, expectTitleEconomy, profileEconomy,
+  roomNow, useBrowserHarness, useSavedDecks, waitForRoom } from './browser-harness.js';
 
 const harness = useBrowserHarness();
 const localActor = { 1: 'player', 2: 'rival' };
@@ -391,24 +392,6 @@ async function limitMessages(times) {
   times.push(Date.now());
 }
 
-function profileEconomy(page) {
-  return page.evaluate(key => new Promise((resolve, reject) => {
-    const request = indexedDB.open('power-crystals');
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
-      const database = request.result;
-      const transaction = database.transaction('profiles');
-      const profile = transaction.objectStore('profiles').get(key);
-      profile.onsuccess = () => {
-        const { profileId, crystalShards, packs, collection, matchRewards } = profile.result;
-        resolve({ profileId, crystalShards, packs, collection, matchRewards });
-      };
-      transaction.oncomplete = () => database.close();
-      transaction.onabort = () => reject(transaction.error);
-    };
-  }), PROFILE_KEY);
-}
-
 test('two production browsers play a complete Base victory, reconnect, rematch, and confirm concession',
   { timeout: 540_000 }, async t => {
     const first = await harness.page(t, { width: 1366, height: 768 });
@@ -443,6 +426,7 @@ test('two production browsers play a complete Base victory, reconnect, rematch, 
 
     const matchId = currentGame(first).state.matchId;
     const originalEconomies = await Promise.all(clients.map(client => profileEconomy(client.page)));
+    assert.notEqual(originalEconomies[0].profileId, originalEconomies[1].profileId);
     const observed = new Set();
     const clientFor = { player: first, rival: second };
     const counts = { player: [], rival: [] };
@@ -484,18 +468,34 @@ test('two production browsers play a complete Base victory, reconnect, rematch, 
     t.diagnostic(actions + ' UI actions, normal Base victory in round ' + result.finalRound + '; ' + [...observed].join(', '));
     assert(reconnected);
     for (const action of ['first spell', 'late spell', 'roll', 'summon', 'end turn']) assert(observed.has(action), action);
-    await Promise.all(clients.map(client => client.page.locator(resultModal).waitFor()));
+    const rewards = clients.map((_, index) => {
+      const participantId = localActor[index + 1];
+      const won = result.winner === participantId;
+      const { totalPower: finalTotalPower } = result.participants[participantId];
+      return { matchId, participantId, reason: result.reason, finalTotalPower, cr: Math.floor(finalTotalPower / 100),
+        outcome: won ? 'victory' : 'defeat', packCount: Number(won) };
+    });
+    await Promise.all(clients.map((client, index) => expectReward(client.page, rewards[index])));
+    const rewardedEconomies = await Promise.all(clients.map(client => profileEconomy(client.page)));
+    for (const [index, reward] of rewards.entries()) {
+      expectEconomyCredit(originalEconomies[index], rewardedEconomies[index], reward);
+    }
     const winner = clientFor[result.winner];
     const loser = clientFor[otherActor(result.winner)];
     assert.equal(await winner.page.locator('#match-result-title').textContent(), 'Victory');
     assert.equal(await loser.page.locator('#match-result-title').textContent(), 'Defeat');
-    assert.deepEqual(await Promise.all(clients.map(client => profileEconomy(client.page))), originalEconomies);
-    await winner.page.locator('#result-title-btn').click();
-    await winner.page.locator('#title-screen').waitFor();
-    await openLobby(winner);
-    await winner.page.locator('#multiplayer-reconnect').click();
-    await winner.page.locator(resultModal).waitFor();
-    assert.equal(await winner.page.locator('#match-result-title').textContent(), 'Victory');
+    for (const [index, client] of clients.entries()) {
+      await client.page.locator('#result-title-btn').click();
+      await expectTitleEconomy(client.page, rewardedEconomies[index]);
+      if (client === loser) {
+        await client.page.reload();
+        await expectTitleEconomy(client.page, rewardedEconomies[index]);
+      }
+      await button(client.page, 'Multiplayer').click();
+      await client.page.locator('#multiplayer-reconnect').click();
+      await expectReward(client.page, { ...rewards[index], replay: true });
+      assert.deepEqual(await profileEconomy(client.page), rewardedEconomies[index]);
+    }
     const rematchId = await agreeToRematch(clients, matchId);
     const rematchFirstActor = setup(first).firstParticipant;
     const rematchLast = clientFor[rematchFirstActor];
@@ -516,5 +516,7 @@ test('two production browsers play a complete Base victory, reconnect, rematch, 
     await Promise.all(clients.map(client => waitForRoom(client, room => room.lifecycle === 'complete' &&
       room.match.state.matchResult?.reason === 'concession', 'confirmed rematch concession')));
     assert.equal(currentGame(rematchFirst).state.matchResult.winner, rematchFirstActor);
-    assert.deepEqual(await Promise.all(clients.map(client => profileEconomy(client.page))), originalEconomies);
+    await Promise.all(clients.map(client => client.page.locator(resultModal).waitFor()));
+    for (const client of clients) assert.equal(await client.page.locator('#reward-dialog[open]').count(), 0);
+    assert.deepEqual(await Promise.all(clients.map(client => profileEconomy(client.page))), rewardedEconomies);
   });

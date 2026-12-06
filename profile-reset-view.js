@@ -18,7 +18,7 @@ export function createProfileResetView({ dialog, opener, canOpen = () => true, g
     first.hidden = false;
     final.hidden = true;
     status.hidden = true;
-    description.textContent = 'Deleting this profile permanently removes your card collection progress, custom decks, Crystal Shards, unopened packs, reward history and saved settings.';
+    description.textContent = 'Deleting this profile permanently removes your card collection progress, custom decks, CR, unopened packs, reward history and saved settings.';
     try {
       expectedProfile = await getProfile();
     } catch (error) {
@@ -40,7 +40,7 @@ export function createProfileResetView({ dialog, opener, canOpen = () => true, g
     if (!expectedProfile) return;
     first.hidden = true;
     final.hidden = false;
-    description.textContent = 'This is the final confirmation. Permanently delete this profile and start a fresh one with the Starter Deck, 200 Crystal Shards and two standard packs?';
+    description.textContent = 'This is the final confirmation. Permanently delete this profile and start a fresh one with the Starter Deck, 200 CR and two standard packs?';
     cancels[1].focus();
   });
 

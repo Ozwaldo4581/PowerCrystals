@@ -548,12 +548,14 @@ try {
     await begin(page);
     await finishWithSkip(page);
     await winAtBase(page);
-    await waitText(page, '#reward-dialog .reward-status', 'rewards are saved');
+    await waitText(page, '#reward-dialog .reward-status', 'Rewards saved.');
     const rewarded = await readProfile(page);
     const receipts = Object.values(rewarded.matchRewards);
     assert.equal(rewarded.profileId, original.profileId);
-    assert.equal(rewarded.crystalShards, 250);
+    assert.equal(rewarded.crystalShards, 260);
     assert.equal(receipts.length, 1);
+    assert.equal(receipts[0].reward.finalTotalPower, 6000);
+    assert.equal(receipts[0].reward.cr, 60);
     const earned = rewarded.packs.find(pack => pack.id === receipts[0].reward.packId);
     assert.equal(earned.source, 'victory');
     assert.equal(earned.opening, null);
@@ -585,6 +587,8 @@ try {
     await waitText(page, '#reward-dialog .reward-status', 'profile has been replaced');
     await page.locator('#reward-dialog .reward-retry').click();
     await waitText(page, '#reward-dialog .reward-status', 'profile has been replaced');
+    await page.locator('#reward-dialog .reward-continue').click();
+    await page.locator('#reward-dialog .reward-warning').waitFor();
     await page.locator('#reward-dialog .reward-continue').click();
     await page.locator('#match-result-dialog[open]').waitFor();
     assert.deepEqual(await readProfile(page), replacement);
