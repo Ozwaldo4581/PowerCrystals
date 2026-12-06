@@ -169,7 +169,6 @@ const turnControls = document.getElementById('turn-controls');
 const logEl = document.getElementById('log');
 const rollBtn = document.getElementById('roll-btn');
 const endBtn = document.getElementById('end-btn');
-const finishBtn = document.getElementById('finish-board-actions-btn');
 const castBtn = document.getElementById('spells-btn');
 const passBtn = document.getElementById('pass-spells-btn');
 const quickBtn = document.getElementById('quick-command-btn');
@@ -207,9 +206,10 @@ function confirmHandAction(state, instanceId, confirm) {
   return confirm();
 }
 
-function showAction(button, visible, run) {
-  button.hidden = button.disabled = !visible;
-  button.onclick = visible ? run : null;
+function showAction(button, available, run, visible = available) {
+  button.hidden = !visible;
+  button.disabled = !available;
+  button.onclick = available ? run : null;
 }
 let session;
 let setupView;
@@ -652,12 +652,17 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     }
   }
   function renderTurnActions(legalSpells) {
-    const { roll, end, pass, discard, landing, quick, finish } = actions;
+    const { roll, end, postMove, passSpell, passPostMove, discard, landing, quick } = actions;
+    const canCast = legalSpells.size > 0;
+    const canSummon = actions.summons.size > 0;
     showAction(rollBtn, roll, () => session.roll());
     showAction(endBtn, end, () => session.end());
-    showAction(castBtn, legalSpells.size > 0, () => spellView.open());
-    showAction(passBtn, pass, () => { if (session.passSpell()) focusTurn(); });
-    showAction(turnSummonBtn, actions.summons.size > 0, () => openSummon());
+    showAction(castBtn, canCast, () => spellView.open(), postMove || canCast);
+    showAction(turnSummonBtn, canSummon, () => openSummon(), postMove || canSummon);
+    passBtn.title = postMove ? 'Give up your remaining optional actions' : 'Proceed to movement';
+    showAction(passBtn, passSpell || passPostMove, () => {
+      if (postMove ? session.passPostMovement() : session.passSpell()) focusTurn();
+    });
     showAction(turnInvadeBtn, actions.invasions.size > 0, () => openInvasion());
     showAction(turnTollBtn, landing, () => session.payToll(landing.landing));
     if (landing) turnTollBtn.textContent = landing.toll ? `Pay Toll · ${landing.toll} C` : 'Continue · No toll';
@@ -665,7 +670,6 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
       showPlayerHand();
       (handsEl.querySelector('.hand-card[aria-pressed="true"]') ?? handsEl.querySelector('.hand-card'))?.focus();
     });
-    showAction(finishBtn, finish, () => { if (session.finishBoardActions()) focusTurn(); });
     showAction(quickBtn, quick && actions.territory.has(quick.spaceId), () => openTerritory(currentState, quick.spaceId, 'commands'));
     showAction(declineQuickBtn, quick, () => { if (session.declineQuickAction(quick)) focusTurn(); });
     for (const [kind, button] of Object.entries(territoryButtons)) {
@@ -811,12 +815,12 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
       }, summonable);
     };
     const handPrompt = actions.discard ?? (state.equipmentDecision?.actor === 'player' ? state.equipmentDecision : null) ??
-      (actions.landing || summonable.size ? state.lastLanding : null) ?? (actions.pass ? state.phase : null);
+      (actions.landing || summonable.size ? state.lastLanding : null) ?? (actions.passSpell ? state.phase : null);
     if (fresh || (handPrompt && handPrompt !== lastHandPrompt)) showPlayerHand();
     else updateHand();
     lastHandPrompt = handPrompt;
     renderHandActions();
-    renderTurn(turnEl, state);
+    renderTurn(turnEl, state, actions);
     liquidationView.render(state);
     if (matchMenu.open) renderLog(logEl, state);
     spellView.render(state, legalSpells);

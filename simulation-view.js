@@ -38,6 +38,11 @@ function addMatch(match) {
   for (const side of Object.keys(names)) {
     details.append(el('p', `${names[side]}: ${describe(match.stats[side])}`));
     if (match.spells) details.append(el('p', spellFlow(match.spells[side])));
+    if (match.postMovement) {
+      const { boardBeforeSpell, spellBeforeBoard, passes, naturalEnds } = match.postMovement[side];
+      details.append(el('p', `Board action first ${boardBeforeSpell} · Spell first ${spellBeforeBoard} · ` +
+        `${passes} passed remaining actions · ${naturalEnds} ended directly`));
+    }
   }
   const row = document.createElement('li');
   row.append(details);

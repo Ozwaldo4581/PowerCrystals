@@ -422,7 +422,13 @@ try {
       await page.locator('#pass-spells-btn').click();
       await page.locator('#roll-btn').click();
       await page.waitForFunction(() => document.querySelector('#board .token[data-participant="player"]').closest('.space').dataset.spaceId !== '0');
-      await waitEnabled(page, '#finish-board-actions-btn');
+      await page.waitForFunction(() => {
+        const summon = document.querySelector('#turn-summon');
+        const cast = document.querySelector('#spells-btn');
+        const exits = document.querySelectorAll('#pass-spells-btn, #end-btn');
+        return summon && !summon.hidden && cast && !cast.hidden &&
+          [...exits].some(control => !control.hidden && !control.disabled);
+      });
       await concede(page);
       assert.deepEqual(await readProfile(page), before);
       const rematch = await begin(page, { first: 'rival', shuffle: shiftedShuffle, control: '#result-restart' });

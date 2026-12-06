@@ -7,6 +7,10 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const base = process.argv[2] || 'http://localhost:4173/';
 const notice = '#territory-upgrade-notice';
 const hand = '#public-hands .hand-card';
+const pass = '#pass-spells-btn';
+const end = '#end-btn';
+const summon = '#turn-summon';
+const spell = '#spells-btn';
 let failed = 0;
 const space = id => `#board [data-space-id="${id}"]`;
 const tokenPosition = (page, actor = 'player') => page.locator(`#board .token[data-participant="${actor}"]`)
@@ -103,17 +107,46 @@ async function scenario(label, options, run) {
 }
 
 async function roll(page) {
-  await page.locator('#roll-btn').click();
-  await page.locator('#finish-board-actions-btn').waitFor();
+  await page.getByRole('button', { name: 'Roll Die', exact: true }).click();
+  await page.locator(`:is(${pass}, ${end}):not([hidden]):not(:disabled)`).waitFor();
   assert.equal(await tokenPosition(page), 1);
 }
 
 async function passPlayerTurn(page) {
-  await page.locator('#pass-spells-btn').click();
+  await page.getByRole('button', { name: 'Pass', exact: true }).click();
   await roll(page);
-  await page.locator('#finish-board-actions-btn').click();
-  await page.locator('#pass-spells-btn').click();
-  await page.locator('#end-btn').click();
+  if (await page.locator(pass).isVisible()) await page.locator(pass).click();
+  await page.locator(end).click();
+}
+
+async function postActions(page, { canSummon, canCast, canPass }) {
+  await page.locator('.summon-dialog[open]').waitFor({ state: 'hidden' });
+  await page.locator(`${canPass ? pass : end}:not([hidden]):not(:disabled)`).waitFor();
+  assert.equal(await page.locator('#finish-board-actions-btn').count(), 0);
+  assert.equal(await page.locator('#roll-btn').isVisible(), false);
+  assert.equal(await page.locator(pass).isVisible(), canPass);
+  assert.equal(await page.locator(end).isVisible(), !canPass);
+  for (const [selector, name, enabled] of [[summon, 'Summon', canSummon], [spell, 'Cast Spell', canCast]]) {
+    const action = page.locator(selector);
+    assert.equal(await action.isVisible(), true, `${name} remains visible`);
+    assert.equal(await action.textContent(), name);
+    assert.equal(await action.isEnabled(), enabled, `${name} availability`);
+    if (!enabled) assert.equal(await action.evaluate(button => getComputedStyle(button).backgroundColor), 'rgb(58, 66, 80)');
+  }
+}
+
+async function checkHud(page) {
+  assert(await page.locator('#status').evaluate(status => {
+    const panels = [...status.querySelectorAll('.participant-panel')];
+    return panels[0].offsetHeight === panels[1].offsetHeight && panels.every(panel => {
+      const frame = panel.getBoundingClientRect();
+      return [...panel.querySelectorAll('.wallet-row b, .power-row b')].every(value => {
+        const text = value.getBoundingClientRect();
+        return value.textContent && text.width > 0 && text.left >= frame.left && text.right <= frame.right &&
+          text.top >= frame.top && text.bottom <= frame.bottom;
+      });
+    });
+  }), 'fixed-height participant panels contain Wallet and Total Power');
 }
 
 async function choice(page, picker, label) {
@@ -137,30 +170,29 @@ async function cast(page, card, { opener = '#spells-btn', target, effect, presel
 }
 
 try {
-  await scenario('center Cast and Summon, exact Inspector spell copy in the second phase, and one commitment', {}, async page => {
+  await scenario('first cast, Roll Die, center Summon and the exact Inspector spell copy', {}, async page => {
     await seedState(page, (state, copy) => {
       state.participants.player.hand = ['card_389', 'card_389', 'card_389', 'card_18', 'card_16'].map(copy);
     });
     assert.equal(await page.locator(`${hand}[aria-pressed="true"]`).count(), 0);
     await cast(page, 'Slot 1 · Roll 1', { target: 'Player' });
     await roll(page);
-    await page.locator('#turn-summon').click();
+    await postActions(page, { canSummon: true, canCast: true, canPass: true });
+    await page.getByRole('button', { name: 'Summon', exact: true }).click();
     await page.locator('#summon-cost-dialog[open]').waitFor();
     await choice(page, '#summon-card', 'Rat');
     assert.equal(await page.locator(space(1)).evaluate(cell => cell.classList.contains('owned')), false);
     await page.locator('#summon-cost-confirm').evaluate(button => { button.click(); button.click(); });
     await page.waitForFunction(selector => document.querySelector(selector)?.classList.contains('owned'), space(1));
-    await page.locator('#finish-board-actions-btn').click();
-    assert.equal(await page.locator('#roll-btn').isVisible(), false);
+    await postActions(page, { canSummon: false, canCast: true, canPass: true });
     await page.getByRole('button', { name: /Player hand slot 2: Roll 1/ }).press('Enter');
     assert.equal(await page.locator(`${hand}[aria-pressed="true"]`).count(), 1);
     assert.equal(await page.locator('#summon-btn').isVisible(), false);
     await cast(page, 'Roll 1', { opener: '#inspector-cast-spell', target: 'Player', preselected: 'Slot 2 · Roll 1' });
-    await page.locator('#end-btn').waitFor();
+    await postActions(page, { canSummon: false, canCast: false, canPass: false });
     assert.equal(await page.locator(`${hand}.hand-spell`).count(), 1);
     assert.equal(await page.locator(`${hand}[aria-pressed="true"]`).count(), 0);
     assert.equal(await tokenPosition(page), 1);
-    assert.equal(await page.locator('#finish-board-actions-btn').isVisible(), false);
   });
 
   await scenario('paid upgrade uses the territory dialog and a committed highlight, followed by a second-phase cast', {}, async page => {
@@ -179,7 +211,7 @@ try {
     await page.locator('#command-confirm').click();
     await waitText(page, notice, '1 → 3');
     await page.locator(`${space(1)}[data-upgraded-by="player"]`).waitFor();
-    await page.locator('#finish-board-actions-btn').click();
+    await postActions(page, { canSummon: false, canCast: true, canPass: true });
     await cast(page, 'Raise Land', { target: 'Space 2' });
     await page.locator('#end-btn').waitFor();
     await waitText(page, notice, '1 → 2');
@@ -187,47 +219,53 @@ try {
     assert.equal(await tokenPosition(page), 1);
   });
 
-  await scenario('second-phase creature movement, equipment and manual Continue keep the active turn', {}, async page => {
+  await scenario('post-movement creature combat and manual Continue preserve the unused summon', {}, async page => {
     await seedState(page, (state, copy) => {
       state.participants.player.crystals = 1000;
-      state.participants.player.hand = [copy('card_341', 'cart')];
+      state.participants.player.hand = [copy('card_341', 'cart'), copy('card_18', 'rat')];
       const place = (id, owner, cardId, attack, health) => Object.assign(state.territories[id], {
         owner, creature: { instance: copy(cardId, id), attack, health, maxHealth: health },
       });
-      place(1, 'player', 'card_16', 40, 40);
-      place(3, 'rival', 'card_18', 20, 10);
+      place(2, 'player', 'card_16', 40, 40);
+      place(4, 'rival', 'card_18', 20, 10);
     });
     await page.locator('#pass-spells-btn').click();
     await roll(page);
-    await page.locator('#finish-board-actions-btn').click();
-    await cast(page, 'Cart Ride', { target: 'Space 1', effect: 'Space 3' });
+    await cast(page, 'Cart Ride', { target: 'Space 2', effect: 'Space 4' });
     await page.locator('#combat-dialog[open]').getByRole('button', { name: 'Pass · 0 C' }).click();
     const next = page.locator('#combat-dialog[open]').getByRole('button', { name: 'Continue', exact: true });
     await next.waitFor();
-    assert.equal(await page.locator('#end-btn').isEnabled(), false);
+    assert.equal(await page.locator(pass).isEnabled(), false);
+    assert.equal(await page.locator(end).isEnabled(), false);
     await next.click();
-    await page.locator('#end-btn').waitFor();
+    await postActions(page, { canSummon: true, canCast: false, canPass: true });
     assert.equal(await tokenPosition(page), 1);
     assert.equal(await page.locator('#roll-btn').isVisible(), false);
   });
 
-  await scenario('second-phase participant relocation without another roll or summon, then Rematch', { viewport: { width: 393, height: 852 } }, async page => {
+  await scenario('portrait relocation opens a legal Inspector summon and preserves the roll', { viewport: { width: 393, height: 852 } }, async page => {
     await seedState(page, (state, copy) => {
       state.participants.player.hand = [copy('card_363', 'jump'), copy('card_18', 'rat')];
       Object.assign(state.territories[1], { owner: 'player', creature: { instance: copy('card_16', 'guard'), attack: 40, health: 40, maxHealth: 40 } });
     });
     await page.locator('#pass-spells-btn').click();
     await roll(page);
-    await page.locator('#finish-board-actions-btn').click();
-    await page.locator('#spells-btn').click();
+    await postActions(page, { canSummon: false, canCast: true, canPass: true });
+    await page.locator(spell).click();
     await page.keyboard.press('Escape');
     await page.locator('#pass-spells-btn').waitFor();
-    assert.equal(await page.locator('#turn-summon').isVisible(), false);
+    await postActions(page, { canSummon: false, canCast: true, canPass: true });
     await cast(page, 'Vacant Jump', { target: 'Space 2' });
-    await page.locator('#end-btn').waitFor();
+    await postActions(page, { canSummon: true, canCast: false, canPass: true });
     assert.equal(await tokenPosition(page), 2);
-    assert.equal(await page.locator('#roll-btn').isVisible(), false);
-    assert.equal(await page.locator('#turn-summon').isVisible(), false);
+    await page.getByRole('button', { name: /Player hand slot 1: Rat/ }).click();
+    assert.equal(await page.locator(`${hand}[aria-pressed="true"]`).count(), 1);
+    assert.equal(await page.locator('#inspector-cast-spell').isVisible(), false);
+    await page.locator('#summon-btn').click();
+    await page.locator('#summon-cost-dialog[open]').waitFor();
+    await page.locator('#summon-cost-confirm').click();
+    await postActions(page, { canSummon: false, canCast: false, canPass: false });
+    await checkHud(page);
     await page.locator('#match-menu-btn').click();
     await page.locator('#concede-btn').click();
     await page.locator('#concede-confirm').click();
@@ -235,6 +273,82 @@ try {
     await start(page, '#result-restart');
     assert.equal(await tokenPosition(page), 0);
     assert.equal(await page.locator(notice).isVisible(), false);
+  });
+
+  await scenario('landscape Summon then relocation preserves the used action and fixed HUD', { viewport: { width: 852, height: 393 } }, async page => {
+    await seedState(page, (state, copy) => {
+      state.participants.player.hand = [copy('card_363', 'jump'), copy('card_18', 'rat1'), copy('card_18', 'rat2')];
+    });
+    await page.getByRole('button', { name: 'Pass', exact: true }).click();
+    await roll(page);
+    await postActions(page, { canSummon: true, canCast: true, canPass: true });
+    await page.locator(summon).click();
+    await page.locator('#summon-cost-cancel').click();
+    await postActions(page, { canSummon: true, canCast: true, canPass: true });
+    await page.locator(summon).click();
+    await choice(page, '#summon-card', 'Rat');
+    await page.locator('#summon-cost-confirm').click();
+    await page.locator(`${space(1)}.owned`).waitFor();
+    await postActions(page, { canSummon: false, canCast: true, canPass: true });
+    await cast(page, 'Vacant Jump', { target: 'Space 2' });
+    await postActions(page, { canSummon: false, canCast: false, canPass: false });
+    assert.equal(await tokenPosition(page), 2);
+    await checkHud(page);
+  });
+
+  await scenario('Pass forfeits both available actions and waits for explicit End Turn', {}, async page => {
+    await seedState(page, (state, copy) => {
+      state.participants.player.hand = [copy('card_389', 'roll'), copy('card_18', 'rat')];
+    });
+    await page.getByRole('button', { name: 'Pass', exact: true }).click();
+    await roll(page);
+    await postActions(page, { canSummon: true, canCast: true, canPass: true });
+    await page.getByRole('button', { name: 'Pass', exact: true }).click();
+    await postActions(page, { canSummon: false, canCast: false, canPass: false });
+    assert.equal(await page.locator(hand).count(), 2);
+    await waitText(page, '#turn-info .needs', 'Ready to end your turn');
+    assert.equal(await tokenPosition(page, 'rival'), 0);
+    await page.getByRole('button', { name: 'End Turn', exact: true }).click();
+    await waitText(page, '#turn-info .needs', 'Rival');
+  });
+
+  await scenario('casting first preserves the ordinary territory command and its upgrade notification', {}, async page => {
+    await seedState(page, (state, copy) => {
+      state.participants.player.hand = [copy('card_389', 'roll')];
+      state.participants.player.crystals = 1500;
+      Object.assign(state.territories[1], { owner: 'player', creature: { instance: copy('card_18', 'rat'), attack: 20, health: 10, maxHealth: 10 } });
+    });
+    await page.locator(pass).click();
+    await roll(page);
+    await cast(page, 'Roll 1', { target: 'Player' });
+    await postActions(page, { canSummon: false, canCast: false, canPass: true });
+    await page.locator('#turn-upgrade').click();
+    await choice(page, '#command-target', 'Level 2');
+    await page.locator('#command-confirm').click();
+    await waitText(page, notice, '1 → 2');
+    await postActions(page, { canSummon: false, canCast: false, canPass: false });
+  });
+
+  await scenario('post-movement combat after summoning never restores the used allowance', {}, async page => {
+    await seedState(page, (state, copy) => {
+      state.participants.player.hand = [copy('card_341', 'cart'), copy('card_16', 'mercenary'), copy('card_18', 'rat')];
+      Object.assign(state.territories[3], { owner: 'rival', creature: {
+        instance: copy('card_18', 'guard'), attack: 20, health: 10, maxHealth: 10,
+      } });
+    });
+    await page.locator(pass).click();
+    await roll(page);
+    await postActions(page, { canSummon: true, canCast: false, canPass: true });
+    await page.locator(summon).click();
+    await choice(page, '#summon-card', 'Mercenary');
+    await page.locator('#summon-cost-confirm').click();
+    await page.locator(`${space(1)}.owned`).waitFor();
+    await postActions(page, { canSummon: false, canCast: true, canPass: true });
+    await cast(page, 'Cart Ride', { target: 'Space 1', effect: 'Space 3' });
+    const combat = page.locator('#combat-dialog[open]');
+    await combat.getByRole('button', { name: 'Pass · 0 C' }).click();
+    await combat.getByRole('button', { name: 'Continue', exact: true }).click();
+    await postActions(page, { canSummon: false, canCast: false, canPass: false });
   });
 
   await scenario('combat queues both actors’ committed upgrades in the actual terrain and Rematch clears them', {
@@ -260,7 +374,6 @@ try {
     }, notice);
     await page.locator('#pass-spells-btn').click();
     await roll(page);
-    await page.locator('#finish-board-actions-btn').click();
     await cast(page, 'Cart Ride', { target: 'Space 1', effect: 'Space 3' });
     const combat = page.locator('#combat-dialog[open]');
     await combat.getByRole('button', { name: 'Equip Harvest Plow' }).click();
@@ -305,9 +418,8 @@ try {
     assert.equal(await page.locator('#command-kind').inputValue(), 'activate');
     await page.locator('#command-confirm').click();
     await waitText(page, notice, '1 → 3');
-    await page.locator('#finish-board-actions-btn').click();
-    await page.locator('#pass-spells-btn').click();
-    await page.locator('#end-btn').waitFor();
+    if (await page.locator(pass).isVisible()) await page.locator(pass).click();
+    await postActions(page, { canSummon: false, canCast: false, canPass: false });
   });
 
   await scenario('mandatory seventh-slot discard uses keyboard card selection and explicit confirmation', {}, async page => {
@@ -316,7 +428,6 @@ try {
     });
     await page.locator('#pass-spells-btn').click();
     await roll(page);
-    await page.locator('#finish-board-actions-btn').click();
     await cast(page, 'Draw Two');
     const cards = page.locator(hand);
     await cards.nth(6).waitFor();
@@ -329,7 +440,7 @@ try {
     assert.equal(await cards.nth(5).getAttribute('aria-pressed'), 'true');
     assert.equal(await cards.nth(6).getAttribute('aria-pressed'), 'false');
     await page.locator('#confirm-discard').click();
-    await page.locator('#end-btn').waitFor();
+    await postActions(page, { canSummon: true, canCast: false, canPass: true });
     assert.equal(await cards.count(), 6);
   });
 
@@ -346,7 +457,8 @@ try {
     const backToBoard = combat.getByRole('button', { name: 'Back to Board' });
     await combat.getByRole('heading', { name: 'Enemy territory' }).waitFor();
     await backToBoard.click();
-    assert.equal(await page.locator('#finish-board-actions-btn').isVisible(), false);
+    assert.equal(await page.locator(pass).isEnabled(), false);
+    assert.equal(await page.locator(end).isEnabled(), false);
     assert.equal(await page.locator('#inspector-invade').isVisible(), false);
     await page.locator('#turn-invade').click();
     await combat.getByRole('heading', { name: 'Enemy territory' }).waitFor();
@@ -359,10 +471,7 @@ try {
     assert.equal(await page.locator(hand).count(), 2);
     await page.locator('#turn-toll').click();
     assert.equal(await tokenPosition(page), 1);
-    await page.locator('#finish-board-actions-btn').click();
-    await waitText(page, '#turn-info', 'Second spell phase');
-    await page.locator('#pass-spells-btn').click();
-    await page.locator('#end-btn').waitFor();
+    await postActions(page, { canSummon: false, canCast: false, canPass: false });
   });
 
   await scenario('Rival casts independently before and after its summon', {}, async page => {
@@ -380,6 +489,28 @@ try {
     const harvest = log.indexOf('Rival cast Land Harvest');
     assert(curse >= 0 && harvest > curse, log);
     assert(log.slice(curse, harvest).includes('Rival summoned Rat'), log);
+  });
+
+  await scenario('Rival casts after its roll to fund its ordinary summon', {}, async page => {
+    await seedState(page, (state, copy) => {
+      state.participants.rival.crystals = 75;
+      state.participants.rival.hand = ['card_409', 'card_369', 'card_16'].map(copy);
+      state.participants.rival.drawPile = [copy('card_308', 'draw')];
+      const place = (id, owner, level) => Object.assign(state.territories[id], {
+        owner, level, creature: { instance: copy('card_18', `rat-${id}`), attack: 20, health: 10, maxHealth: 10 },
+      });
+      place(8, 'player', 3);
+      place(10, 'rival', 1);
+    });
+    await passPlayerTurn(page);
+    await page.locator(pass).waitFor();
+    await page.locator('#match-menu-btn').click();
+    const log = await page.locator('#log').textContent();
+    const bolt = log.indexOf('Rival cast Force Bolt');
+    const roll = log.indexOf('Rival rolled');
+    const harvest = log.indexOf('Rival cast Land Harvest');
+    const deploy = log.indexOf('Rival summoned Mercenary');
+    assert(bolt >= 0 && roll > bolt && harvest > roll && deploy > harvest, log);
   });
 
   await scenario('Rival paid upgrade highlights the committed territory', {}, async page => {

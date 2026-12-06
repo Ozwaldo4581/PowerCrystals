@@ -18,9 +18,9 @@ const quickActionCards = new Set([
 export const entryStatusFor = cardId => entryStatuses.get(cardId);
 export const hasQuickAction = cardId => quickActionCards.has(cardId);
 
-export function makeEntryStatus(state, actor, spaceId, cardId) {
+export function makeEntryStatus(state, actor, spaceId, cardId, phase = state.phase) {
   const status = entryStatusFor(cardId);
-  return status ? makeStatus(status, cardId, spaceId, actor, state) : null;
+  return status ? makeStatus(status, cardId, spaceId, actor, { ...state, phase }) : null;
 }
 
 export function entryEffects(cardId) {
@@ -29,8 +29,8 @@ export function entryEffects(cardId) {
   return { ...(status && { entryStatusId: status }), ...(quick && { grantsQuickAction: true }) };
 }
 
-export function resolveNormalEntry(state, actor, spaceId, definition) {
-  const status = makeEntryStatus(state, actor, spaceId, definition.id);
+export function resolveNormalEntry(state, actor, spaceId, definition, phase) {
+  const status = makeEntryStatus(state, actor, spaceId, definition.id, phase);
   // A creature's printed self-applied Status is intrinsic. Magical selection
   // gates and Spell Guard only govern the documented spell and activation channels.
   if (status) applyStatus(state, status);

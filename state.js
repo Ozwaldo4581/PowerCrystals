@@ -21,7 +21,7 @@ function createParticipant(id, name) {
 
 let matchSequence = 0;
 
-export function createInitialState({ legacySingleSpellPhase = false } = {}) {
+export function createInitialState({ legacySingleSpellPhase = false, postMovementActions = false } = {}) {
   const territories = {};
   for (const space of MAP.spaces) {
     if (!SPACE_TYPES[space.type].special) {
@@ -39,6 +39,8 @@ export function createInitialState({ legacySingleSpellPhase = false } = {}) {
     matchId: globalThis.crypto?.randomUUID?.() ?? `match-${Date.now()}-${++matchSequence}`,
     matchResult: null,
     ...(legacySingleSpellPhase && { legacySingleSpellPhase }),
+    ...(postMovementActions && !legacySingleSpellPhase && { postMovementActions, postMovementSpellUsed: false,
+      postMovementExtraCast: false, postMovementPassed: false }),
     round: 1,
     marketAdjustments: Object.freeze(emptyHoldings()),
     phase: 'Start',

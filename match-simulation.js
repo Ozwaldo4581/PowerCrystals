@@ -1,6 +1,6 @@
 // Development-only driver. The real session owns setup, Rival, timers, and all commitments.
 import { createSession } from './session.js';
-import { PHASES, isSpellPhase, canDiscard, canEndTurn, canFinishBoardActions, checkSpell, previewSpell, checkSummon, checkInvasion, previewTerritoryCommand,
+import { PHASES, isSpellPhase, canDiscard, canEndTurn, canFinishBoardActions, canPassPostMovement, checkSpell, previewSpell, checkSummon, checkInvasion, previewTerritoryCommand,
   previewLiquidation, previewDebtShareSale, previewExchange, commandSpacesFor, creatureNeighbors,
   activatedAbilityOptions, creatureMovementTargets } from './rules.js';
 import { checkEquipment } from './equipment.js';
@@ -29,9 +29,52 @@ function deploymentDiscards(quote) {
   return quote.discardOptions.slice(0, quote.discardCount).map(copy => copy.instanceId);
 }
 
-function playerAction(s, game, cards, rng, exchangePolicy) {
+function choosePlayerSpell(s, game, cards, rng, pick, run) {
+  const choices = s.participants.player.hand.flatMap(copy => {
+    const initial = checkSpell(s, PLAYER, copy.instanceId, cards);
+    if (!initial.ok) return [];
+    const discards = deploymentDiscards(initial);
+    const quote = discards ? checkSpell(s, PLAYER, copy.instanceId, cards, discards) : initial;
+    return quote.ok ? quote.targets.flatMap(target => {
+      const cast = [copy.instanceId, target.id, discards];
+      if (!target.choiceKind) return [cast];
+      const { decision } = previewSpell(s, PLAYER, copy.instanceId, target.id, cards, discards);
+      return decision ? decision.options.map(option => [...cast, { decisionId: decision.id, optionId: option.id }]) : [cast];
+    }) : [];
+  });
+  if (choices.length && rng() < .75) {
+    return run('cast legal Player spell', () => game.confirmSpell(game.previewSpell(...pick(choices))));
+  }
+}
+
+function choosePlayerBoardAction(s, game, cards, rng, pick, run) {
+  if (s.boardActionUsed) return;
+  const { hand, position } = s.participants.player;
+  const summon = pick(hand.map(copy => ({ copy, quote: checkSummon(s, PLAYER, copy.instanceId, cards) }))
+    .filter(({ quote }) => quote.ok));
+  if (summon) return run('summon Player creature', () => {
+    const { copy, quote } = summon;
+    game.inspectCard(copy.instanceId);
+    return game.summon(copy.instanceId, position, deploymentDiscards(quote));
+  });
+  const commands = commandSpacesFor(s, PLAYER).flatMap(spaceId => {
+    const moves = creatureMovementTargets(s, PLAYER, spaceId, cards).filter(option => option.ok);
+    const abilities = activatedAbilityOptions(s, PLAYER, spaceId, cards);
+    // Keep the original adjacent-target order for the fixed-deck seed baseline.
+    const targets = new Set([...creatureNeighbors(spaceId), ...moves.map(option => option.id), ...abilities.map(option => option.id)]);
+    return [{ kind: 'improve', spaceId, target: s.territories[spaceId].level + 1 },
+      ...[...targets].flatMap(target => ['move', 'activate'].map(kind => ({ kind, spaceId, target })))];
+  }).filter(command => previewTerritoryCommand(s, PLAYER, command, cards).ok);
+  const command = commands.length && rng() < .8 ? pick(commands) : null;
+  if (command) return run(`Player ${command.kind} command`, () => {
+    game.inspect(command.spaceId);
+    return game.confirmCommand(game.previewCommand(command));
+  });
+}
+
+function playerAction(s, game, cards, rng, exchangePolicy, seed) {
   const pick = values => values[Math.floor(rng() * values.length)];
-  const { hand, crystals, shares, position } = s.participants.player;
+  const { hand, crystals, shares } = s.participants.player;
   const run = (label, fn) => ({ label, fn });
   if (s.combatResult) return run('acknowledge combat', () => game.continueCombat(s.combatResult));
   const decision = s.equipmentDecision;
@@ -70,22 +113,7 @@ function playerAction(s, game, cards, rng, exchangePolicy) {
       release !== undefined && game.confirmRelease(game.previewRelease(release)));
   }
   if (s.activeParticipant !== PLAYER) return;
-  if (isSpellPhase(s.phase)) {
-    const choices = hand.flatMap(copy => {
-      const initial = checkSpell(s, PLAYER, copy.instanceId, cards);
-      if (!initial.ok) return [];
-      const discards = deploymentDiscards(initial);
-      const quote = discards ? checkSpell(s, PLAYER, copy.instanceId, cards, discards) : initial;
-      return quote.ok ? quote.targets.flatMap(target => {
-        const cast = [copy.instanceId, target.id, discards];
-        if (!target.choiceKind) return [cast];
-        const { decision } = previewSpell(s, PLAYER, copy.instanceId, target.id, cards, discards);
-        return decision ? decision.options.map(option => [...cast, { decisionId: decision.id, optionId: option.id }]) : [cast];
-      }) : [];
-    });
-    return choices.length && rng() < .75 ? run('cast legal Player spell', () => game.confirmSpell(game.previewSpell(...pick(choices)))) :
-      run('pass Player spells', game.passSpell);
-  }
+  if (isSpellPhase(s.phase)) return choosePlayerSpell(s, game, cards, rng, pick, run) ?? run('pass Player spells', game.passSpell);
   if (s.exchangeVisit?.actor === PLAYER) {
     const visit = s.exchangeVisit;
     if (exchangePolicy) return run('resolve Player Exchange', () => game.tradeAtExchange(visit, exchangePolicy(s, rng)));
@@ -112,7 +140,7 @@ function playerAction(s, game, cards, rng, exchangePolicy) {
     return run('pay Player landing toll', () => game.payToll(s.lastLanding));
   }
   if (s.phase === PHASES.END && canEndTurn(s, PLAYER)) return run('end Player turn', game.end);
-  if (s.phase !== PHASES.LANDING || s.movement) return;
+  if (![PHASES.LANDING, PHASES.POST_MOVE].includes(s.phase) || s.movement) return;
   if (s.quickAction?.actor === PLAYER) {
     const decision = s.quickAction;
     const { spaceId } = decision;
@@ -129,28 +157,18 @@ function playerAction(s, game, cards, rng, exchangePolicy) {
       return game.confirmCommand(game.previewCommand(command));
     }) : run('decline Player Quick action', () => game.declineQuickAction(decision));
   }
-  if (!s.boardActionUsed) {
-    const summon = pick(hand.map(copy => ({ copy, quote: checkSummon(s, PLAYER, copy.instanceId, cards) }))
-      .filter(({ quote }) => quote.ok));
-    if (summon) return run('summon Player creature', () => {
-      const { copy, quote } = summon;
-      game.inspectCard(copy.instanceId);
-      return game.summon(copy.instanceId, position, deploymentDiscards(quote));
-    });
-    const commands = commandSpacesFor(s, PLAYER).flatMap(spaceId => {
-      const moves = creatureMovementTargets(s, PLAYER, spaceId, cards).filter(option => option.ok);
-      const abilities = activatedAbilityOptions(s, PLAYER, spaceId, cards);
-      // Keep the original adjacent-target order for the fixed-deck seed baseline.
-      const targets = new Set([...creatureNeighbors(spaceId), ...moves.map(option => option.id), ...abilities.map(option => option.id)]);
-      return [{ kind: 'improve', spaceId, target: s.territories[spaceId].level + 1 },
-        ...[...targets].flatMap(target => ['move', 'activate'].map(kind => ({ kind, spaceId, target })))];
-    }).filter(command => previewTerritoryCommand(s, PLAYER, command, cards).ok);
-    const command = commands.length && rng() < .8 ? pick(commands) : null;
-    if (command) return run(`Player ${command.kind} command`, () => {
-      game.inspect(command.spaceId);
-      return game.confirmCommand(game.previewCommand(command));
-    });
+  const chooseBoard = () => choosePlayerBoardAction(s, game, cards, rng, pick, run);
+  if (s.phase === PHASES.POST_MOVE) {
+    if (canEndTurn(s, PLAYER, cards)) return run('end Player turn', game.end);
+    const chooseSpell = () => choosePlayerSpell(s, game, cards, rng, pick, run);
+    // Alternate the preference without advancing either RNG stream. Each choice is rechecked after settlement.
+    const optional = (seed + s.round) % 2 ? chooseSpell() ?? chooseBoard() : chooseBoard() ?? chooseSpell();
+    if (optional) return optional;
+    if (canPassPostMovement(s, PLAYER, cards)) return run('pass Player post-movement actions', game.passPostMovement);
+    return;
   }
+  const board = chooseBoard();
+  if (board) return board;
   if (canFinishBoardActions(s, PLAYER)) return run('finish Player board actions', game.finishBoardActions);
   if (canEndTurn(s, PLAYER)) return run('end Player turn', game.end);
 }
@@ -159,8 +177,10 @@ function playerAction(s, game, cards, rng, exchangePolicy) {
 export function* simulateMatch(seed, { cardsById, decksById }, observe, {
   exchangePolicy, observeMatchRandom, initialization = 'legacy', setupSeed = (seed ^ 0xb7e15162) >>> 0,
   setupPolicySeed = (seed ^ 0x85a308d3) >>> 0, legacySingleSpellPhase = false,
+  postMovementActions = initialization === 'randomized' && !legacySingleSpellPhase,
 } = {}) {
-  const audit = createMatchAudit(cardsById, { twoSpellPhases: !legacySingleSpellPhase }), queue = [], recent = [];
+  const audit = createMatchAudit(cardsById, { twoSpellPhases: !legacySingleSpellPhase, postMovementActions });
+  const queue = [], recent = [];
   const setupAudit = initialization === 'randomized' ? createRandomizedAudit() : null;
   const policyRng = randomStream(seed ^ 0x3c6ef372);
   const matchRng = randomStream(seed);
@@ -187,7 +207,7 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
     if (setupAudit) {
       const policy = randomStream(setupPolicySeed);
       const checkSetup = () => setupAudit.observePending(state, { matchSamples, shuffleSamples, queued: queue.length });
-      const started = game.startSetup();
+      const started = game.startSetup({ postMovementActions });
       requireState(started.ok, started.reason);
       setupAudit.recordStart(started.setup, state);
       checkSetup();
@@ -215,7 +235,7 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
       requireState(!game.finalizeSetup(setup.id).ok, 'Setup finalized more than once');
     } else {
       requireState(initialization === 'legacy', `Unknown initialization mode: ${initialization}`);
-      game.startLegacy();
+      game.startLegacy({ postMovementActions });
     }
     while (!state.matchResult) {
       action = 'select next action';
@@ -226,7 +246,7 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
         action = 'queued engine callback';
         queue.shift()();
       } else {
-        const next = playerAction(state, game, cardsById, policyRng, exchangePolicy);
+        const next = playerAction(state, game, cardsById, policyRng, exchangePolicy, seed);
         requireState(next, 'Stall: no queued engine work and no eligible Player decision');
         action = next.label;
         requireState(next.fn(), `Stall: engine rejected ${action}`);
@@ -243,14 +263,17 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
       requireState(++operations <= MAX_OPERATIONS, 'Watchdog: post-result callbacks did not drain');
       queue.shift()();
     }
-    requireState(!game.roll() && !game.end() && !game.finishBoardActions() && !game.requestConcession() && JSON.stringify(state) === snapshot,
+    requireState(!game.roll() && !game.end() && !game.finishBoardActions() && (!postMovementActions || !game.passPostMovement()) &&
+      !game.requestConcession() && JSON.stringify(state) === snapshot,
       'Completed match accepted another action or changed after the result');
     return { seed, winner: final.winner, reason: final.reason, finalRound: final.finalRound,
       completedRounds: audit.completedRounds, power: [final.participants.player.totalPower, final.participants.rival.totalPower],
       stats: audit.stats, operations, failure: null, ...(audit.spells && { spells: audit.spells }),
+      ...(audit.postMovement && { postMovement: audit.postMovement }),
       ...(setupAudit && { setup: { seed: setupSeed, policySeed: setupPolicySeed, ...setupAudit.summary } }) };
   } catch (error) {
     return { seed, operations, stats: audit.stats, ...(audit.spells && { spells: audit.spells }),
+      ...(audit.postMovement && { postMovement: audit.postMovement }),
       failure: `${error.message}\nStep: ${action} · Round ${state?.round ?? '—'} · ${state?.activeParticipant ?? 'no actor'} · ${state?.phase ?? 'no phase'} · queued ${queue.length}`,
       trace: [...recent, ...state?.log.slice(-10).map(e => `R${e.round} ${e.text}`) ?? []] };
   } finally { game.stop(); }

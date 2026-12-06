@@ -608,7 +608,7 @@ test('Phase 36 setup enters the new turn flow, and second-phase Base Recall vict
   const game = createSession({ cardsById: cards, decksById, setupRng: () => 0, shuffleRng: () => 0,
     rng: noRandom, render: current => { state = current; } });
   try {
-    const { setup } = game.startSetup();
+    const { setup } = game.startSetup({ postMovementActions: false });
     assert(game.flipSetupCoin(setup.id).ok);
     assert.deepEqual(state.setup.placementOrder, ['rival', 'player']);
     assert.equal(state.activeParticipant, null);

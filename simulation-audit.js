@@ -2,6 +2,7 @@
 import { MAP, SPACE_TYPES, CONFIG } from './config.js';
 import { PHASES, HAND_LIMIT, creatureNeighbors } from './rules.js';
 import { deriveEconomy } from './economy.js';
+import { hasGlobalEffect } from './deployed-effects.js';
 import { SHARE_ELEMENTS, deriveShareMarket } from './shares.js';
 
 export function requireState(condition, message) {
@@ -14,10 +15,13 @@ const metrics = () => ({ summons: 0, improvements: 0, landingInvasions: 0, movem
   captures: 0, equipment: 0, spells: 0, liquidations: 0, bankruptcies: 0, trades: 0 });
 const phaseMetrics = () => ({ casts: 0, passes: 0, extraCasts: 0, participantMovements: 0, creatureMovements: 0, combats: 0 });
 const spellMetrics = () => ({ first: phaseMetrics(), second: phaseMetrics(), bankruptcyShortenedTurns: 0 });
+const postMovementMetrics = () => ({ boardBeforeSpell: 0, spellBeforeBoard: 0, boardOnly: 0, spellOnly: 0, neither: 0,
+  passes: 0, naturalEnds: 0 });
 
-export function createMatchAudit(cards, { twoSpellPhases = false } = {}) {
+export function createMatchAudit(cards, { twoSpellPhases = false, postMovementActions = false } = {}) {
   const stats = { player: metrics(), rival: metrics() };
   const spells = twoSpellPhases ? { player: spellMetrics(), rival: spellMetrics() } : null;
+  const postMovement = postMovementActions ? { player: postMovementMetrics(), rival: postMovementMetrics() } : null;
   const debts = new Map(), tolls = new Set(), encounters = new Set(), exchanges = new WeakSet();
   const pendingBattles = [];
   // Raise Land and Forge Giant can improve an already-vacant territory.
@@ -27,6 +31,13 @@ export function createMatchAudit(cards, { twoSpellPhases = false } = {}) {
   let logIndex = 0, battleIndex = 0, landingSerial = 0, turnActions = 0, turnLandings = 0, turnRolls = 0;
   let turnsEnded = 0, endings = 0, result, previousExchange, quickGrant, turnQuickActions = 0;
   let turnActor, turnDraws, turnBankrupt, firstSpellClosed, secondSpellClosed, firstExtra, secondExtra, lateLanding;
+  let postBoardUsed, postSpellUsed, postPassed, firstOptionalAction;
+
+  function recordPostMovementOrder() {
+    const totals = postMovement[turnActor];
+    if (postBoardUsed && postSpellUsed) totals[firstOptionalAction === 'board' ? 'boardBeforeSpell' : 'spellBeforeBoard']++;
+    else totals[postBoardUsed ? 'boardOnly' : postSpellUsed ? 'spellOnly' : 'neither']++;
+  }
 
   function observe(s) {
     const check = requireState;
@@ -45,7 +56,7 @@ export function createMatchAudit(cards, { twoSpellPhases = false } = {}) {
         const { drawId, resumePhase, subsequentDrawIds } = s.pendingDiscard;
         check(s.phase === PHASES.DRAW && typeof drawId === 'string' && drawId.length > 0, `Invalid discard choice for ${side}`);
         if (resumePhase) {
-          check(p.hand.length > HAND_LIMIT && [PHASES.SPELL, PHASES.SECOND_SPELL, PHASES.MOVE, PHASES.LANDING,
+          check(p.hand.length > HAND_LIMIT && [PHASES.SPELL, PHASES.SECOND_SPELL, PHASES.POST_MOVE, PHASES.MOVE, PHASES.LANDING,
             PHASES.COMBAT, PHASES.END].includes(resumePhase),
             `Invalid card-effect overflow for ${side}`);
         } else if (subsequentDrawIds) {
@@ -169,17 +180,25 @@ export function createMatchAudit(cards, { twoSpellPhases = false } = {}) {
         turnActor = /: (Player|Rival)'s turn begins\./.exec(text)?.[1].toLowerCase();
         turnDraws = 0;
         turnBankrupt = firstSpellClosed = secondSpellClosed = firstExtra = secondExtra = lateLanding = false;
+        postBoardUsed = postSpellUsed = postPassed = false;
+        firstOptionalAction = undefined;
       }
       if (kind === 'draw' && / drew a card /.test(text)) {
-        check(side === turnActor && turnLandings === 0 && !firstSpellClosed && ++turnDraws <= 2,
+        const drawAllowance = postMovement ? 1 + Number(hasGlobalEffect(s, 'bounty')) : 2;
+        check(side === turnActor && turnLandings === 0 && !firstSpellClosed && ++turnDraws <= drawAllowance,
           'Turn-start draw was repeated after the normal draw step');
       }
       if (kind === 'end') {
         turnsEnded++;
         if (spells) {
-          check(side === turnActor && (turnBankrupt || (firstSpellClosed && secondSpellClosed)),
+          const settled = postMovement ? turnLandings === 1 && !quickGrant : secondSpellClosed;
+          check(side === turnActor && (turnBankrupt || (firstSpellClosed && settled)),
             'Normal turn ended before both spell phases resolved');
           if (turnBankrupt && !secondSpellClosed) spells[side].bankruptcyShortenedTurns++;
+        }
+        if (postMovement) {
+          recordPostMovementOrder();
+          if (!postPassed && !turnBankrupt) postMovement[side].naturalEnds++;
         }
       }
       if (kind === 'roll') check(++turnRolls === 1 && !lateLanding && (!spells || (firstSpellClosed && !secondSpellClosed)),
@@ -198,6 +217,12 @@ export function createMatchAudit(cards, { twoSpellPhases = false } = {}) {
         const phase = spells[side][first ? 'first' : 'second'];
         if (entry.spellEvent === 'pass') phase.passes++;
         else {
+          if (postMovement && !first) {
+            check(!postPassed && Boolean(entry.postMovementExtra) === secondExtra,
+              'A spell was committed after forfeiting post-movement actions or without its recorded extra cast');
+            postSpellUsed = true;
+            firstOptionalAction ??= 'spell';
+          }
           phase.casts++;
           if (first ? firstExtra : secondExtra) phase.extraCasts++;
           if (entry.spellMovement === 'participant') phase.participantMovements++;
@@ -211,6 +236,18 @@ export function createMatchAudit(cards, { twoSpellPhases = false } = {}) {
           secondExtra = Boolean(entry.spellExtra);
           secondSpellClosed = !secondExtra;
         }
+      }
+      if (postMovement && entry.postMovementEvent === 'pass') {
+        check(entry.actor === turnActor && turnLandings === 1 && !quickGrant && !postPassed,
+          'Post-movement Pass was repeated or committed before landing decisions settled');
+        postPassed = true;
+        postMovement[entry.actor].passes++;
+      }
+      if (postMovement && entry.postMovementEvent === 'board') {
+        check(entry.actor === turnActor && turnLandings === 1 && !postPassed && !postBoardUsed && !entry.quickAction,
+          'Post-movement board action was repeated or committed outside the available allowance');
+        postBoardUsed = true;
+        firstOptionalAction ??= 'board';
       }
       const bankruptcy = kind === 'bankruptcy' && /went bankrupt/.test(text);
       if (kind === 'toll' || (bankruptcy && /went bankrupt at space \d+/.test(text))) {
@@ -257,6 +294,10 @@ export function createMatchAudit(cards, { twoSpellPhases = false } = {}) {
     }
     if (s.activeParticipant) check(Boolean(turnActions) === s.boardActionUsed,
       'Board action flag disagrees with committed action ledger');
+    if (postMovement && s.activeParticipant) {
+      check(s.postMovementSpellUsed === postSpellUsed && s.postMovementExtraCast === secondExtra && s.postMovementPassed === postPassed,
+        'Post-movement entitlement flags disagree with committed action ledger');
+    }
     check(Boolean(s.quickAction) === Boolean(quickGrant) && (!quickGrant ||
       ['actor', 'spaceId', 'instanceId'].every(field => s.quickAction[field] === quickGrant[field])),
     'Pending Quick action disagrees with committed action ledger');
@@ -285,6 +326,14 @@ export function createMatchAudit(cards, { twoSpellPhases = false } = {}) {
     }
     if (s.matchResult) {
       check(!result || s.matchResult === result, 'Match result replaced');
+      if (postMovement && !result) {
+        check(!s.pendingDiscard && !s.movement && !s.exchangeVisit && !s.quickAction && !s.spellLanding &&
+          !s.equipmentDecision && !s.combatEncounter && !s.combatChoice && !s.combatResult &&
+          !s.tollObligation && !s.pendingObligations?.length && !s.obligationSettlement,
+        'Match ended with an unresolved mandatory decision or continuation');
+        // A Base win can terminate the active turn without logging a handoff.
+        if (s.matchResult.reason === 'base-victory') recordPostMovementOrder();
+      }
       result = s.matchResult;
       check(endings === 1 && Object.isFrozen(result) && result.matchId === s.matchId && s.phase === PHASES.FINISHED &&
         s.activeParticipant === null && result.finalRound === s.round && !pendingBattles.length, 'Invalid or repeated match commitment');
@@ -302,7 +351,7 @@ export function createMatchAudit(cards, { twoSpellPhases = false } = {}) {
       }
     } else check(!endings && !result, 'Result ledger disagrees with live match');
   }
-  return { observe, stats, spells, get completedRounds() { return Math.floor(turnsEnded / 2); } };
+  return { observe, stats, spells, postMovement, get completedRounds() { return Math.floor(turnsEnded / 2); } };
 }
 
 const layoutOf = territories => Object.fromEntries(Object.entries(territories).map(([id, tile]) => [id, tile.element]));

@@ -14,7 +14,7 @@ import { combatChanceOutcomes, combatDrawCount } from './combat-events.js';
 import { hitTransformationTargetId } from './combat-followups.js';
 import { combatReplacementDefinition } from './combat-replacements.js';
 import { applyCombatShareChange, applyCombatShareGrants, combatShareChangeForOption } from './combat-victory-shares.js';
-import { HAND_LIMIT, PHASES, checkSummon, commandSpacesFor, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors,
+import { HAND_LIMIT, PHASES, canUseSpellPhase, checkSummon, commandSpacesFor, commitSpell, summonCreature, executeTerritoryCommand, creatureNeighbors,
   activatedAbilityOptions, creatureMovementTargets, planMovementRoute, previewTerritoryCommand, processArrival } from './rules.js';
 import { forkPublic } from './rival-public.js';
 import { candidates, commandCandidates, loadouts, R, P } from './rival-candidates.js';
@@ -57,7 +57,7 @@ const directionFor = controller => controller === R ? 1 : -W.rivalDenial;
 const UNKNOWN_DRAW_VALUE = 34;
 
 function statusAtRoll(state, participant, status, offset) {
-  const currentRollComplete = state.phase === PHASES.SECOND_SPELL ||
+  const currentRollComplete = state.phase === PHASES.SECOND_SPELL || state.phase === PHASES.POST_MOVE ||
     state.phase === PHASES.SPELL_MOVE || Boolean(state.spellLanding) ||
     (state.phase === PHASES.END && !state.legacySingleSpellPhase);
   return statusAtProjectedRoll(state, participant, status, offset, currentRollComplete);
@@ -267,6 +267,11 @@ function cashAfterToll(s, amount, economy, creditor, payer = R) {
     (credit ? directionFor(credit.recipient) * credit.amount : 0);
 }
 
+function projectedBoardPhase(state) {
+  return state.postMovementActions ? { phase: PHASES.POST_MOVE, postMovementPassed: false,
+    postMovementSpellUsed: false, postMovementExtraCast: false } : { phase: PHASES.LANDING };
+}
+
 function routeScore(s, pid, steps, cards, economy, { status: rollStatus, offset = 0, direction, landingOnly = false } = {}) {
   const simulated = forkPublic(s), p = simulated.participants[pid], before = p.crystals;
   const opponent = simulated.participants[other(pid)], opponentBefore = opponent.crystals;
@@ -300,7 +305,7 @@ function routeScore(s, pid, steps, cards, economy, { status: rollStatus, offset 
   const credit = quote?.owner && tollShareCredit(simulated, quote.owner, toll);
   const balance = p.crystals - toll + (credit?.recipient === pid ? credit.amount : 0);
   p.position = end;
-  const landing = { ...simulated, activeParticipant: pid, phase: PHASES.LANDING, boardActionUsed: false, commandSpaces: path.length ? path : [end],
+  const landing = { ...simulated, ...projectedBoardPhase(s), activeParticipant: pid, boardActionUsed: false, commandSpaces: path.length ? path : [end],
     movement: null, combatResult: false, tollObligation: null, quickAction: null };
   const claim = land && !land.creature && p.hand.some(copy => checkSummon(landing, pid, copy.instanceId, cards).ok);
   const global = ['base', 'checkpointA', 'checkpointB'].includes(MAP.spaces[end].type);
@@ -422,7 +427,7 @@ function changedStopScore(s, after, ctx) {
 function transportationScore(s, after, resolution, ctx) {
   if (resolution.spell.skipRoll && after.matchResult?.winner === R) return CONFIG.victoryTarget;
   const { transport } = resolution.effectResult ?? {};
-  const second = s.phase === PHASES.SECOND_SPELL;
+  const second = s.phase === PHASES.SECOND_SPELL || s.phase === PHASES.POST_MOVE;
   if (!transport || (!second && !resolution.movement)) return 0;
   const { cards, economy } = ctx;
   const afterEconomy = deriveEconomy(after);
@@ -445,7 +450,8 @@ function transportationScore(s, after, resolution, ctx) {
 }
 
 function vacantMovementValue(s, actor, spaceId, cards) {
-  const landing = { ...s, activeParticipant: actor, phase: PHASES.LANDING, boardActionUsed: false, commandSpaces: [spaceId], movement: null, quickAction: null };
+  const landing = { ...s, ...projectedBoardPhase(s), activeParticipant: actor, boardActionUsed: false,
+    commandSpaces: [spaceId], movement: null, quickAction: null };
   let best = 0;
   for (const { id: target, ok } of creatureMovementTargets(landing, actor, spaceId, cards)) {
     if (!ok || landing.territories[target].creature) continue;
@@ -1107,8 +1113,31 @@ function quickFollowUpValue(state, economy, cards) {
   return best;
 }
 
-// Iterator lets the session yield between batches of candidate scores. There
-// are no turn searches, hidden samples, unbounded sale loops or live callbacks.
+function preferredCandidate(candidate, best) {
+  if (!best || candidate.score > best.score + 1e-8) return true;
+  const reference = candidate.quote?.target?.reference;
+  const bestReference = best.quote?.target?.reference;
+  return Boolean(reference && bestReference && candidate.command && best.command &&
+    candidate.command.spaceId === best.command.spaceId && Math.abs(candidate.score - best.score) <= 1e-8 &&
+    reference.spaceId < bestReference.spaceId);
+}
+
+function projectPostMovementAction(s, action, cards) {
+  const { quote } = action;
+  if (quote.target?.transformationOutcomes || quote.target?.vacantSpaceIds || quote.battle ||
+    quote.effect === 'transport' || quote.spell?.family === 'hand') return;
+  const after = forkPublic(s);
+  const options = { project: true, rng: () => { throw new Error('Rival projections cannot sample match randomness.'); } };
+  const applied = action.type === 'spell' ? commitSpell(after, R, action.instanceId, action.targetId, cards, undefined, {
+    ...options, discardInstanceIds: action.discardInstanceIds, choiceSelection: action.choiceSelection,
+  }) : action.type === 'summon' ? summonCreature(after, R, action.instanceId, cards, action.discardInstanceIds) :
+    executeTerritoryCommand(after, R, action.command, cards, options);
+  if (applied.ok && after.phase === PHASES.POST_MOVE && !after.quickAction && !after.matchResult && !applied.unpaid?.length &&
+    !applied.battle && !applied.effectResult?.battle && !applied.effectResult?.drawn && !applied.effectResult?.created) return after;
+}
+
+// The iterator lets the session yield between candidate scores. Only the best
+// immediate candidate of each category can lead to one public continuation.
 export function* evaluateRival(s, kind, cards = {}, filter = () => true) {
   if (kind === 'equipment') {
     const decision = s.equipmentDecision;
@@ -1122,17 +1151,32 @@ export function* evaluateRival(s, kind, cards = {}, filter = () => true) {
   const ctx = { cards, economy, baseline: boardValue(s, economy, cards), routes: new Map(),
     discardValue: copy => cardValue(s, R, copy, cards, economy),
     reserve: W.reserve + Math.max(toll(end), mean(future)) };
-  let best;
+  let best, bestBoard, bestSpell;
+  const compareOrders = kind === 'post-movement' && !s.boardActionUsed && canUseSpellPhase(s, R);
   for (const a of candidates(s, kind, cards, ctx)) {
     if (filter(a)) {
-      const value = score(s, a, ctx);
-      const copyReference = a.quote?.target?.reference;
-      const firstEqualReference = copyReference && best?.quote?.target?.reference &&
-        a.command.spaceId === best.command.spaceId && Math.abs(value - best.score) <= 1e-8 &&
-        copyReference.spaceId < best.quote.target.reference.spaceId;
-      if (!best || value > best.score + 1e-8 || firstEqualReference) best = { ...a, score: value };
+      const candidate = { ...a, score: score(s, a, ctx) };
+      if (preferredCandidate(candidate, best)) best = candidate;
+      if (compareOrders && candidate.type !== 'pass' && Number.isFinite(candidate.score)) {
+        if (candidate.type === 'spell' && preferredCandidate(candidate, bestSpell)) bestSpell = candidate;
+        if (candidate.type !== 'spell' && preferredCandidate(candidate, bestBoard)) bestBoard = candidate;
+      }
     }
     yield;
+  }
+  if (compareOrders) {
+    let bestTotal = best?.score ?? 0;
+    for (const [start, nextKind] of [[bestBoard, 'spell'], [bestSpell, 'board']]) {
+      if (!start) continue;
+      const after = projectPostMovementAction(s, start, cards);
+      if (!after) continue;
+      const followUp = yield* evaluateRival(after, nextKind, cards);
+      const total = start.score + Math.max(0, followUp?.score ?? 0);
+      if (total > bestTotal + 1e-8) {
+        bestTotal = total;
+        best = start;
+      }
+    }
   }
   return best;
 }

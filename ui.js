@@ -16,7 +16,7 @@ function statusDetails(status, state, cardsById) {
   if (!rule) return null;
   const source = cardsById?.[status.sourceCardId]?.name ?? rule.name;
   const controller = state.participants[status.appliedBy]?.name;
-  return { ...rule, deadline: status.expiry && statusDeadline(status, state.participants),
+  return { ...rule, deadline: status.expiry && statusDeadline(status, state.participants, state),
     source: controller ? `${source} (${controller})` : source };
 }
 
@@ -148,10 +148,11 @@ function renderParticipantStatus(container, state, participant, cardsById) {
 function displayPhase(phase) {
   if (phase === PHASES.SPELL) return 'First spell phase';
   if (phase === PHASES.SECOND_SPELL) return 'Second spell phase';
+  if (phase === PHASES.POST_MOVE) return 'Post-movement';
   return phase;
 }
 
-export function renderTurn(el, state) {
+export function renderTurn(el, state, actions) {
   const obligation = state.tollObligation;
   const die = state.lastRoll ? `${state.lastRoll.value} · ${movementRule(state.lastRoll.source).name} (${state.participants[state.lastRoll.participant].name})` : '—';
   if (!state.combatChoice && !state.combatResult && obligation?.status === 'pending') {
@@ -175,6 +176,7 @@ export function renderTurn(el, state) {
     return;
   }
   const active = state.activeParticipant ? state.participants[state.activeParticipant] : null;
+  const paidToll = obligation?.status === 'paid' && obligation.landingId === state.lastLanding?.id ? `Toll paid: ${obligation.amount} C · ` : '';
   let needs = 'Waiting…';
   if (state.matchResult) needs = 'Match complete';
   else if (state.combatResult) needs = 'Continue from the combat result';
@@ -203,12 +205,10 @@ export function renderTurn(el, state) {
   else if (state.quickAction) needs = state.quickAction.actor === 'player' ?
     `Quick action · Command space ${state.quickAction.spaceId} or decline` : `Rival has a Quick action at space ${state.quickAction.spaceId}`;
   else if (state.activeParticipant === 'rival') needs = 'Rival is acting automatically';
-  else if (state.phase === PHASES.MOVE) needs = 'Roll to move';
+  else if (state.phase === PHASES.MOVE) needs = 'Roll the die to move';
   else if (state.phase === PHASES.END) needs = 'Ready to end your turn';
-  else if (state.phase === PHASES.LANDING) {
-    const toll = obligation?.status === 'paid' && obligation.landingId === state.lastLanding?.id ? `Toll paid: ${obligation.amount} C · ` : '';
-    needs = `${toll}${state.boardActionUsed ? 'Board action used' : 'Board action optional'}`;
-  }
+  else if (state.phase === PHASES.POST_MOVE) needs = `${paidToll}${actions?.end ? 'Ready to end your turn' : 'Choose an action or pass'}`;
+  else if (state.phase === PHASES.LANDING) needs = `${paidToll}${state.boardActionUsed ? 'Board action used' : 'Board action optional'}`;
   const order = state.turnOrder.map((id) => state.participants[id].name).join(' → ');
   el.innerHTML = `
     <div class="row"><span>Active</span><b style="color:${active ? TOKEN_COLORS[active.id] : '#fff'}">${active ? active.name : '—'}</b></div>

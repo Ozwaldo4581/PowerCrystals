@@ -100,11 +100,12 @@ export function makeStatus(id, sourceCardId, target, appliedBy, state) {
   return Object.freeze({ id, sourceCardId, target, appliedBy, round, phase, expiry: Object.freeze(expiry) });
 }
 
-export function statusDeadline(status, participants) {
+export function statusDeadline(status, participants, { postMovementActions } = {}) {
   const { expiry } = status;
   const recipient = participants[expiry.participant]?.name ?? expiry.participant;
+  const phase = postMovementActions && expiry.phase === 'Second Spell' ? 'post-movement actions' : expiry.phase;
   switch (expiry.kind) {
-    case 'phase': return `Expires before ${recipient}’s Round ${expiry.round} ${expiry.phase}`;
+    case 'phase': return `Expires before ${recipient}’s Round ${expiry.round} ${phase}`;
     case 'next-roll': return 'Consumed on next roll';
     case 'until-base': return 'Expires at the next Base arrival';
     case 'next-complete-turn': return `Expires at the end of ${recipient}’s Round ${expiry.round} turn`;
@@ -211,11 +212,11 @@ function expireStatuses(state, matches, timing) {
   }
 }
 
-export function expirePhaseStatuses(state, phase) {
+export function expirePhaseStatuses(state, phase, label = phase) {
   const { activeParticipant, round } = state;
   const actor = state.participants[activeParticipant]?.name;
   expireStatuses(state, expiry => expiry?.kind === 'phase' && expiry.participant === activeParticipant &&
-    expiry.round === round && expiry.phase === phase, `before ${actor}'s Round ${round} ${phase} phase`);
+    expiry.round === round && expiry.phase === phase, `before ${actor}'s Round ${round} ${label} phase`);
 }
 
 export function finishStatusTurn(state) {
