@@ -184,7 +184,7 @@ for (const actor of ['player', 'rival']) {
     assert.equal(titan.creature.instance.cardId, 'card_6_1');
     assert.equal(warded.status.id, 'land-ward');
     assert.equal(queen.creature.instance.cardId, 'card_233');
-    assert.equal(state.participants[other].status, guard);
+    assert.equal((state.participants[other].statuses[0] ?? null), guard);
     assert.deepEqual(wallet.spent, [cast]);
 
     state.phase = PHASES.SPELL;
@@ -193,7 +193,7 @@ for (const actor of ['player', 'rival']) {
     const guarded = previewSpell(state, actor, drain.instanceId, other, cards);
     const negated = commitSpell(state, actor, drain.instanceId, other, cards, guarded, { rng: noRoll });
     assert.equal(negated.effectResult.negated, true);
-    assert.equal(state.participants[other].status, null);
+    assert.deepEqual(state.participants[other].statuses, []);
     assert.equal(wallet.crystals, 920 - cards.card_356.costCrystals);
     assert.deepEqual(wallet.spent, [cast, drain]);
   });
@@ -215,7 +215,7 @@ test('Wall Shape price modifiers, generated identity and subsequent printed rest
   const waiver = status(free.state, 'free-casting', 'card_482', free.actor, free.actor);
   assert.equal(free.preview().cost, 0);
   assert.ok(free.commit(free.preview()).effectResult.ok);
-  assert.equal(free.wallet.status, waiver);
+  assert.equal(free.wallet.statuses[0], waiver);
   assert.equal(free.wallet.crystals, 0);
   assert.deepEqual(free.wallet.spent, [free.cast]);
 

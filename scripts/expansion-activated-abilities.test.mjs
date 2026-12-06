@@ -161,9 +161,9 @@ for (const actor of ['player', 'rival']) {
       const f = fixture(actor, id);
       assert.deepEqual(activatedAbilityOptions(f.state, actor, sourceId, cards).map(option => option.id), ['player', 'rival']);
       activate(f, f.enemy, id);
-      assert.equal(f.rival.status.id, applied);
-      assert.equal(f.rival.status.sourceCardId, id);
-      assert.equal(f.player.status, null);
+      assert.equal(f.rival.statuses[0].id, applied);
+      assert.equal(f.rival.statuses[0].sourceCardId, id);
+      assert.deepEqual(f.player.statuses, []);
       for (const ability of combatFlags[id] ?? []) assert(hasAbility(id, ability));
     });
   }
@@ -248,8 +248,8 @@ for (const actor of ['player', 'rival']) {
     status(f.state, 'roll-six', actor, actor);
     status(f.state, 'spell-guard', f.enemy, f.enemy);
     activate(f, 'all', 'card_98');
-    assert.equal(f.player.status, null);
-    assert.equal(f.rival.status, null);
+    assert.deepEqual(f.player.statuses, []);
+    assert.deepEqual(f.rival.statuses, []);
     assert(hasAbility('card_98', ABILITY.CREATURE_ASSIST));
   });
 
@@ -286,7 +286,7 @@ for (const actor of ['player', 'rival']) {
     activate(f, 'area', 'card_134');
     assert.equal(f.state.territories[targetId].status, undefined);
     assert.equal(f.state.territories[sourceId].status, undefined);
-    assert.equal(f.player.status.id, 'far-command');
+    assert.equal(f.player.statuses[0].id, 'far-command');
     assert(hasAbility('card_134', ABILITY.SCROLL_CRITICAL));
   });
 
@@ -375,7 +375,7 @@ for (const actor of ['player', 'rival']) {
     occupy(f.state, targetId, f.enemy, 'card_16');
     status(f.state, 'land-freeze', f.enemy, actor);
     assert.match(previewTerritoryCommand(f.state, actor, command(targetId), cards).summary, /Land Freeze/);
-    f.rival.status = null;
+    f.rival.statuses = [];
     activate(f, targetId, 'card_243');
     assert.equal(f.player.crystals, 300);
     assert.equal(f.state.territories[targetId].level, 3);
@@ -438,7 +438,7 @@ test('Spell Guard blocks a targeted hand activation and is consumed exactly once
   const { result } = activate(f, wanted.instanceId, 'card_113');
   assert(result.effectResult.negated);
   assert.equal(f.player.crystals, 460);
-  assert.equal(f.rival.status, null);
+  assert.deepEqual(f.rival.statuses, []);
   assert.deepEqual(f.rival.hand, [wanted]);
 });
 

@@ -4,6 +4,7 @@ import { PHASES, HAND_LIMIT, creatureNeighbors } from './rules.js';
 import { deriveEconomy } from './economy.js';
 import { hasGlobalEffect } from './deployed-effects.js';
 import { SHARE_ELEMENTS, deriveShareMarket } from './shares.js';
+import { getParticipantStatuses, participantStatusIdentity, statusDefinition } from './shared-status.js';
 
 export function requireState(condition, message) {
   if (!condition) throw new Error(message);
@@ -18,10 +19,100 @@ const spellMetrics = () => ({ first: phaseMetrics(), second: phaseMetrics(), ban
 const postMovementMetrics = () => ({ boardBeforeSpell: 0, spellBeforeBoard: 0, boardOnly: 0, spellOnly: 0, neither: 0,
   passes: 0, naturalEnds: 0 });
 
-export function createMatchAudit(cards, { twoSpellPhases = false, postMovementActions = false } = {}) {
+function createParticipantStatusAudit() {
+  const totals = { maxConcurrent: 0, applications: 0, replacements: 0, expirations: 0, consumptions: 0,
+    nextRollConsumptions: 0, baseArrivalConsumptions: 0, protectionConsumptions: 0,
+    unrestrictedCleanses: 0, selectiveCleanses: 0, cleansedStatuses: 0, bankruptcyClears: 0,
+    bankruptStatusesCleared: 0, dieResultConflicts: 0, directionConflicts: 0, combinedMovementModifiers: 0,
+    battlesWithConcurrentStatuses: 0, battlesWithMultipleStatusEffects: 0, battlesWithCombinedParticipantEffects: 0 };
+  const active = Object.fromEntries(sides.map(side => [side, new Set()]));
+  const consumptionMetrics = { 'next-roll': 'nextRollConsumptions', 'until-base': 'baseArrivalConsumptions',
+    'negated-target-effect': 'protectionConsumptions' };
+
+  function recordLog({ statusEvent, movementModifiers }) {
+    if (movementModifiers) {
+      const { die, direction } = movementModifiers;
+      if (die.length > 1) totals.dieResultConflicts++;
+      if (direction.length > 1) totals.directionConflicts++;
+      if (die.length && direction.length) totals.combinedMovementModifiers++;
+    }
+    if (statusEvent?.scope !== 'player') return;
+    const { action, target, statusIds, removal, condition } = statusEvent;
+    const statuses = active[target];
+    requireState(statuses && statusIds.length && new Set(statusIds).size === statusIds.length,
+      'Participant status event targets an unknown participant or has duplicate or missing identities');
+    if (removal === 'all') requireState(statusIds.length === statuses.size, `Incomplete clear for ${target}`);
+    if (removal === 'specific') requireState(statusIds.length === 1, `Specific clear changed multiple statuses for ${target}`);
+    for (const id of statusIds) {
+      requireState(statuses.has(id) === (action !== 'apply'),
+        `Participant status ${action} disagrees with the event ledger for ${target}: ${id}`);
+      if (action !== 'apply') statuses.delete(id);
+      if (action === 'apply' || action === 'replace') statuses.add(id);
+    }
+    totals.maxConcurrent = Math.max(totals.maxConcurrent, statuses.size);
+    if (action === 'apply' || action === 'replace') totals.applications += statusIds.length;
+    if (action === 'replace') totals.replacements += statusIds.length;
+    if (action === 'expire') totals.expirations += statusIds.length;
+    if (action === 'consume') {
+      totals.consumptions += statusIds.length;
+      const metric = consumptionMetrics[condition];
+      if (metric) totals[metric] += statusIds.length;
+    }
+    if (action !== 'remove') return;
+    if (condition === 'by bankruptcy') {
+      totals.bankruptcyClears++;
+      totals.bankruptStatusesCleared += statusIds.length;
+    } else if (removal) {
+      totals[removal === 'all' ? 'unrestrictedCleanses' : 'selectiveCleanses']++;
+      totals.cleansedStatuses += statusIds.length;
+    }
+  }
+
+  function verify(participants) {
+    for (const side of sides) {
+      const statuses = getParticipantStatuses(participants[side]);
+      const ids = statuses.map(status => status.identity ?? participantStatusIdentity(status.id));
+      const expected = [...active[side]];
+      requireState(!Object.hasOwn(participants[side], 'status') && ids.length === expected.length &&
+        ids.every((id, index) => id === expected[index]),
+      `Participant status collection disagrees with the event ledger for ${side}`);
+      requireState(statuses.every(({ id, target, appliedBy, expiry }) => statusDefinition(id)?.scope === 'player' &&
+        target === side && sides.includes(appliedBy) && typeof expiry?.kind === 'string'),
+      `Participant status instance is invalid for ${side}`);
+    }
+  }
+
+  function recordBattle({ fighters, events }) {
+    if (Object.values(fighters).some(fighter => fighter.playerStatuses?.length > 1)) {
+      totals.battlesWithConcurrentStatuses++;
+    }
+    const effectsApplied = { invader: new Set(), defender: new Set() };
+    for (const [role, fighter] of Object.entries(fighters)) {
+      const contributions = [...(fighter.attackContributions ?? []), ...(fighter.healthContributions ?? [])];
+      for (const status of fighter.playerStatuses ?? []) {
+        if (contributions.some(entry => entry.layer === 'player status' && entry.source === statusDefinition(status.id).name)) {
+          effectsApplied[role].add(status.id);
+        }
+      }
+    }
+    for (const event of events) {
+      if (event.layer === 'player status' && event.statusId) effectsApplied[event.role].add(event.statusId);
+      if (event.gentleChant) effectsApplied[event.role].add('gentle-chant');
+      if (event.type === 'timed_bounty') effectsApplied[event.role].add('bounty');
+    }
+    if (effectsApplied.invader.size + effectsApplied.defender.size > 1) totals.battlesWithMultipleStatusEffects++;
+    if (effectsApplied.invader.size > 1 || effectsApplied.defender.size > 1) totals.battlesWithCombinedParticipantEffects++;
+  }
+
+  return { recordLog, verify, recordBattle, totals };
+}
+
+export function createMatchAudit(cards, { twoSpellPhases = false, postMovementActions = false,
+  auditParticipantStatuses = false } = {}) {
   const stats = { player: metrics(), rival: metrics() };
   const spells = twoSpellPhases ? { player: spellMetrics(), rival: spellMetrics() } : null;
   const postMovement = postMovementActions ? { player: postMovementMetrics(), rival: postMovementMetrics() } : null;
+  const statusAudit = auditParticipantStatuses ? createParticipantStatusAudit() : null;
   const debts = new Map(), tolls = new Set(), encounters = new Set(), exchanges = new WeakSet();
   const pendingBattles = [];
   // Raise Land and Forge Giant can improve an already-vacant territory.
@@ -171,6 +262,7 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
 
     for (; logIndex < s.log.length; logIndex++) {
       const entry = s.log[logIndex];
+      statusAudit?.recordLog(entry);
       const { kind, text } = entry;
       const side = /^(Player|Rival)\b/.exec(text)?.[1].toLowerCase();
       const profile = stats[side];
@@ -292,6 +384,7 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
       if (kind === 'exchange' && / (?:bought|sold) /.test(text)) profile.trades++;
       if (kind === 'system' && / · (?:base-victory|round-limit|concession)\.$/.test(text)) endings++;
     }
+    statusAudit?.verify(s.participants);
     if (s.activeParticipant) check(Boolean(turnActions) === s.boardActionUsed,
       'Board action flag disagrees with committed action ledger');
     if (postMovement && s.activeParticipant) {
@@ -303,6 +396,7 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
     'Pending Quick action disagrees with committed action ledger');
     for (; battleIndex < s.battleHistory.length; battleIndex++) {
       const record = s.battleHistory[battleIndex];
+      statusAudit?.recordBattle(record);
       const committed = pendingBattles.shift();
       const encounter = s.combatResult?.encounter;
       check(committed && !encounters.has(encounter) && encounter && s.combatResult.record === record &&
@@ -351,7 +445,8 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
       }
     } else check(!endings && !result, 'Result ledger disagrees with live match');
   }
-  return { observe, stats, spells, postMovement, get completedRounds() { return Math.floor(turnsEnded / 2); } };
+  return { observe, stats, spells, postMovement, participantStatuses: statusAudit?.totals,
+    get completedRounds() { return Math.floor(turnsEnded / 2); } };
 }
 
 const layoutOf = territories => Object.fromEntries(Object.entries(territories).map(([id, tile]) => [id, tile.element]));

@@ -94,7 +94,7 @@ function run({ cardsById }) {
         Object.assign(state.participants[statusTarget], { position: id === SPRINT ? 17 : 19,
           checkpoints: { A: true, B: id !== SPRINT } });
       } else if (statusIds[id]) {
-        state.participants[statusTarget].status = makeMovementStatus('roll-six', SIX, statusTarget, opponent, 1, PHASES.SPELL);
+        state.participants[statusTarget].statuses = [makeMovementStatus('roll-six', SIX, statusTarget, opponent, 1, PHASES.SPELL)];
       }
       game.inspect(1); // Paint the seeded board and hand before the cast.
       const oldTarget = id === HEAL || id === BOLT ? cell() : statusIds[id] ? token(statusTarget) : panel(id === SHATTER ? opponent : actor);
@@ -123,7 +123,12 @@ function run({ cardsById }) {
       if (id === BOLT) equal([tile.creature, state.creatureDeaths.length, Boolean(cell().querySelector('.cell-creature'))], [null, 1, true], 'lethal effect committed but old creature display stays until impact');
       if (id === HEAL) equal(tile.creature.health, 60, 'recovered printed maximum Health');
       if (id === SHATTER) equal([state.phase, enemy.spent, enemy.hand], [PHASES.SPELL, [removed], []], 'Shatter removes the exact target and grants Extra cast');
-      if (statusIds[id]) equal(state.participants[statusTarget].status, expected.status, 'applied the exact replacement and expiry metadata before any roll');
+      if (statusIds[id]) {
+        const existing = actor === 'player' && statusIds[id] !== 'roll-six' ? ['roll-six'] : [];
+        const active = state.participants[statusTarget].statuses;
+        equal(active.map(status => status.id), [...existing, expected.status.id], 'distinct statuses remain active before the roll');
+        equal(active.at(-1), expected.status, 'applied the exact status and expiry metadata before any roll');
+      }
       function locked() {
         assert(!game.roll() && !game.passSpell() && !game.end() && !game.pauseForMenu() && !game.requestConcession(), 'gameplay cannot interrupt playback');
         const before = renders;

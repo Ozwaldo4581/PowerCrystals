@@ -36,14 +36,14 @@ test('Public Rival state copies the separate status area and exposes counts with
   const state = fixture();
   const tile = place(state, 1, 'player');
   tile.status = makeStatus('life-ward', 'card_421', 1, 'player', state);
-  state.participants.player.status = makeStatus('spell-guard', 'card_329', 'player', 'player', state);
+  state.participants.player.statuses = [makeStatus('spell-guard', 'card_329', 'player', 'player', state)];
   state.areaStatuses['land-lock'] = makeStatus('land-lock', 'card_351', 'land-lock', 'rival', state);
   state.participants.player.drawPile = expandRecipe({ card_94: 3 });
   const publicState = rivalPublicState(state);
   assert.equal(publicState.participants.player.drawCount, 3);
   assert.equal(Object.hasOwn(publicState.participants.player, 'drawPile'), false);
-  assert.notStrictEqual(publicState.participants.player.status, state.participants.player.status);
-  assert.deepEqual(publicState.participants.player.status.expiry, state.participants.player.status.expiry);
+  assert.notStrictEqual((publicState.participants.player.statuses[0] ?? null), (state.participants.player.statuses[0] ?? null));
+  assert.deepEqual(publicState.participants.player.statuses[0].expiry, state.participants.player.statuses[0].expiry);
   assert.notStrictEqual(publicState.territories[1].status, tile.status);
   assert.deepEqual(publicState.areaStatuses, state.areaStatuses);
   const scratch = forkPublic(publicState);
@@ -59,11 +59,11 @@ for (const order of [['rival', 'player'], ['player', 'rival']]) {
     state.activeParticipant = second;
     state.turnIndex = 1;
     const status = makeStatus('toll-lock', 'card_335', first, second, state);
-    state.participants[first].status = status;
+    state.participants[first].statuses = [status];
     const projection = rivalPublicState(state);
-    assert.deepEqual(statusAtProjectedRoll(projection, first, projection.participants[first].status, 1), status);
-    assert.equal(statusAtProjectedRoll(projection, first, projection.participants[first].status, 2), null);
-    assert.equal(state.participants[first].status, status);
+    assert.deepEqual(statusAtProjectedRoll(projection, first, (projection.participants[first].statuses[0] ?? null), 1), status);
+    assert.equal(statusAtProjectedRoll(projection, first, (projection.participants[first].statuses[0] ?? null), 2), null);
+    assert.equal((state.participants[first].statuses[0] ?? null), status);
   });
 }
 
@@ -90,7 +90,7 @@ test('Rival prices a cleansing effect without spending, drawing or consuming liv
   const [cleanse] = expandRecipe({ card_355: 1 });
   state.participants.rival.hand = [cleanse];
   state.participants.player.hand = expandRecipe({ card_94: 6 });
-  state.participants.player.status = makeStatus('hand-stipend', 'card_365', 'player', 'player', state);
+  state.participants.player.statuses = [makeStatus('hand-stipend', 'card_365', 'player', 'player', state)];
   const before = JSON.stringify(state);
   const found = pickRival(rivalPublicState(state), 'spell', cardsById);
   assert.deepEqual([found.type, found.targetId], ['spell', 'player']);
@@ -112,7 +112,7 @@ test('Rival applies landing toll and command gates to the same candidates as Pla
   state.commandSpaces = [4];
   place(state, 4, 'rival');
   state.areaStatuses['land-lock'] = makeStatus('land-lock', 'card_351', 'land-lock', 'player', state);
-  state.participants.rival.status = makeStatus('summon-ban', 'card_449', 'rival', 'player', state);
+  state.participants.rival.statuses = [makeStatus('summon-ban', 'card_449', 'rival', 'player', state)];
   projection = rivalPublicState(state);
   const actions = [...candidates(projection, 'board', cardsById, { economy: deriveEconomy(projection) })];
   assert.ok(actions.some(action => action.command?.kind === 'move'));
@@ -132,7 +132,7 @@ test('Rival enumerates normal commands on distant territory while Remote command
   };
   assert.equal(legalCommands().length, 0);
   for (const [statusId, cardId] of [['far-command', 'card_439'], ['quick-command', 'card_461']]) {
-    state.participants.rival.status = makeStatus(statusId, cardId, 'rival', 'rival', state);
+    state.participants.rival.statuses = [makeStatus(statusId, cardId, 'rival', 'rival', state)];
     assert.ok(legalCommands().some(action => action.command.spaceId === 11 && action.command.kind === 'improve'));
   }
   state.boardActionUsed = true;
@@ -141,7 +141,7 @@ test('Rival enumerates normal commands on distant territory while Remote command
 
 test('Public combat forecasts enumerate the same Wild Form and player-status outcomes as live combat', () => {
   const state = fixture();
-  state.participants.player.status = makeStatus('guard-chant', 'card_469', 'player', 'player', state);
+  state.participants.player.statuses = [makeStatus('guard-chant', 'card_469', 'player', 'player', state)];
   place(state, 2, 'player').status = makeStatus('wild-form', 'card_406', 2, 'player', state);
   const [instance] = expandRecipe({ card_94: 1 });
   const battle = describeLandingCombat(state, { id: 1, visitor: 'rival', spaceId: 2 }, instance, cardsById.card_94, cardsById);
@@ -154,7 +154,7 @@ test('Public combat forecasts enumerate the same Wild Form and player-status out
     assert.deepEqual([forecast.invader, forecast.defender, forecast.setupRandomness], [live.invader, live.defender, live.setupRandomness]);
   }
   const banned = { ...rivalPublicState(state).participants.rival, hand: expandRecipe({ card_173: 1 }),
-    status: makeStatus('summon-ban', 'card_449', 'rival', 'player', state) };
+    statuses: [makeStatus('summon-ban', 'card_449', 'rival', 'player', state)] };
   assert.deepEqual(loadouts(banned, battle.invader, cardsById), [null]);
 });
 

@@ -122,9 +122,9 @@ export function resolveBeforeCombat(battle, loadout) {
       if (!item?.assist || item.equipmentCreature) continue;
       const fighter = effectFighter(role);
       const result = golemFusionTargetId(fighter.cardId, item.instance?.cardId);
-      const statusId = battle.setupSnapshot?.participants[fighter.controller]?.statusId;
+      const participant = battle.setupSnapshot?.participants[fighter.controller];
       if (!result || !effectiveCreatureAbility(fighter, ABILITY.CREATURE_ASSIST) ||
-        creatureCardUseReason({ status: { id: statusId } })) continue;
+        creatureCardUseReason(participant)) continue;
       const identity = fighter.identity ?? captureCreatureIdentity(battle.cardDefinitions?.[fighter.cardId]);
       const change = transformCombatCreature({ ...fighter, identity }, battle.cardDefinitions?.[result], {
         role, spaceId: battle.spaceId, phase: 'before_combat', sourceCardId: fighter.cardId,

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { makeStatus } from '../shared-status.js';
 
 // Run against npm run preview with a separately installed Playwright.
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -107,7 +108,7 @@ async function scenario(label, options, run) {
 }
 
 async function roll(page) {
-  await page.getByRole('button', { name: 'Roll Die', exact: true }).click();
+  await page.getByRole('button', { name: 'Roll', exact: true }).click();
   await page.locator(`:is(${pass}, ${end}):not([hidden]):not(:disabled)`).waitFor();
   assert.equal(await tokenPosition(page), 1);
 }
@@ -139,6 +140,7 @@ async function checkHud(page) {
   assert(await page.locator('#status').evaluate(status => {
     const panels = [...status.querySelectorAll('.participant-panel')];
     return panels[0].offsetHeight === panels[1].offsetHeight && panels.every(panel => {
+      if (panel.scrollHeight > panel.clientHeight || panel.scrollWidth > panel.clientWidth) return false;
       const frame = panel.getBoundingClientRect();
       return [...panel.querySelectorAll('.wallet-row b, .power-row b')].every(value => {
         const text = value.getBoundingClientRect();
@@ -147,6 +149,46 @@ async function checkHud(page) {
       });
     });
   }), 'fixed-height participant panels contain Wallet and Total Power');
+}
+
+function activeStatuses(actor, pairs, timing = {}) {
+  const state = { round: 1, phase: 'Spell', activeParticipant: actor, turnOrder: ['player', 'rival'], ...timing };
+  return pairs.map(([id, card]) => makeStatus(id, card, actor, actor, state));
+}
+
+async function readParticipantStatuses(page, name, count, checkScroll = false) {
+  const details = page.getByRole('button', { name: `${name} details${count ? `, ${count} active ${count === 1 ? 'status' : 'statuses'}` : ''}`, exact: true });
+  if (count) assert.equal(await details.locator('.participant-status-count').textContent(), String(count));
+  await details.press('Enter');
+  const dialog = page.getByRole('dialog', { name: `${name} Details`, exact: true });
+  await dialog.waitFor();
+  const scroll = dialog.getByRole('region', { name: 'Participant statistics and statuses' });
+  const entries = await scroll.locator('.participant-status-list li').evaluateAll(rows => rows.map(row => ({
+    name: row.querySelector('strong').textContent,
+    polarity: row.querySelector('.status-polarity').textContent,
+    text: [...row.querySelectorAll('p')].map(p => p.textContent).join('\n'),
+  })));
+  assert.equal(entries.length, count);
+  if (!count) assert.equal(await scroll.locator('.participant-statuses p').textContent(), 'None');
+  if (checkScroll) {
+    await scroll.press('End');
+    await page.waitForFunction(() => {
+      const { scrollTop, scrollHeight, clientHeight } = document.getElementById('participant-info');
+      return scrollTop > 0 && scrollHeight - clientHeight - scrollTop < 2;
+    });
+    assert(await scroll.locator('.participant-status-list li').last().evaluate(entry =>
+      entry.getBoundingClientRect().bottom <= entry.closest('#participant-info').getBoundingClientRect().bottom));
+  }
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  return entries;
+}
+
+async function eventLog(page) {
+  await page.locator('#match-menu-btn').click();
+  const log = await page.locator('#log').textContent();
+  await page.locator('#match-menu-close').click();
+  return log;
 }
 
 async function choice(page, picker, label) {
@@ -170,7 +212,7 @@ async function cast(page, card, { opener = '#spells-btn', target, effect, presel
 }
 
 try {
-  await scenario('first cast, Roll Die, center Summon and the exact Inspector spell copy', {}, async page => {
+  await scenario('first cast, Roll, center Summon and the exact Inspector spell copy', {}, async page => {
     await seedState(page, (state, copy) => {
       state.participants.player.hand = ['card_389', 'card_389', 'card_389', 'card_18', 'card_16'].map(copy);
     });
@@ -526,6 +568,147 @@ try {
     await page.locator(`${space(2)}[data-upgraded-by="rival"]`).waitFor();
     await waitText(page, notice, '1 → 5');
   });
+
+  await scenario('different chants coexist and recasting War Chant immediately replaces its timing', {}, async page => {
+    await seedState(page, (state, copy, statuses) => {
+      state.participants.player.statuses = statuses;
+      state.participants.player.hand = [copy('card_336', 'first'), copy('card_336', 'second')];
+    }, activeStatuses('player', [['guard-chant', 'card_469']]));
+    await cast(page, 'War Chant', { target: 'Player' });
+    const first = await readParticipantStatuses(page, 'Player', 2);
+    assert.deepEqual(first.map(entry => [entry.name, entry.polarity]), [['Guard Chant', 'Positive'], ['War Chant', 'Positive']]);
+    assert.match(first[1].text, /20 Attack/);
+    assert.match(first[1].text, /Source War Chant \(Player\)/);
+    assert.match(first[1].text, /Round 5 Spell/);
+    await roll(page);
+    await cast(page, 'War Chant', { target: 'Player' });
+    await page.locator(end).waitFor();
+    const second = await readParticipantStatuses(page, 'Player', 2);
+    assert.deepEqual(second[0], first[0]);
+    assert.equal(second[1].name, first[1].name);
+    assert.match(second[1].text, /Round 5 post-movement actions/);
+    const log = await eventLog(page);
+    assert.match(log, /War Chant applied to Player/);
+    assert.match(log, /Player's War Chant was replaced/);
+  });
+
+  await scenario('Roll 6 and Reverse Step both appear on the committed die and expire on the reversed route', {}, async page => {
+    await seedState(page, (state, copy, statuses) => {
+      state.participants.player.statuses = statuses;
+      state.participants.player.hand = [copy('card_332', 'reverse')];
+    }, activeStatuses('player', [['roll-six', 'card_392'], ['guard-chant', 'card_469']]));
+    await cast(page, 'Reverse Step', { target: 'Player' });
+    await page.getByRole('button', { name: 'Roll', exact: true }).press('Enter');
+    const dice = page.locator('#dice-roll-dialog[open][data-stage="result"]');
+    await dice.waitFor();
+    assert.equal(await dice.locator('.dice-card').textContent(), 'Roll 6');
+    assert.match(await dice.locator('#dice-roll-direction').textContent(), /Reverse Step/);
+    assert.equal(await dice.locator('.dice-face span').textContent(), '6');
+    assert.equal(await dice.evaluate(dialog => dialog.getAnimations({ subtree: true }).length), 0);
+    await page.locator(end).waitFor();
+    assert.equal(await tokenPosition(page), 18);
+    assert.match(await page.locator('#turn-info').textContent(), /Roll 6 · Reverse Step/);
+    assert.deepEqual((await readParticipantStatuses(page, 'Player', 1)).map(entry => entry.name), ['Guard Chant']);
+    const log = await eventLog(page);
+    assert.match(log, /Roll 6 was consumed on Player/);
+    assert.match(log, /Reverse Step was consumed on Player/);
+  });
+
+  await scenario('Lift Curse previews the full removal and restores Summon in the same action phase', {}, async page => {
+    await seedState(page, (state, copy, { player, rival }) => {
+      state.participants.player.statuses = player;
+      state.participants.rival.statuses = rival;
+      state.participants.player.hand = [copy('card_355', 'lift'), copy('card_18', 'rat')];
+    }, {
+      player: activeStatuses('player', [['summon-ban', 'card_449'], ['double-cost', 'card_476'], ['war-chant', 'card_336'], ['spell-guard', 'card_329']]),
+      rival: activeStatuses('rival', [['lap-boost', 'card_472']]),
+    });
+    await page.getByRole('button', { name: 'Pass', exact: true }).click();
+    await roll(page);
+    await postActions(page, { canSummon: false, canCast: true, canPass: true });
+    const before = await readParticipantStatuses(page, 'Player', 4);
+    assert.deepEqual(before.map(entry => entry.polarity), ['Negative', 'Negative', 'Positive', 'Positive']);
+    await page.getByRole('button', { name: 'Cast Spell', exact: true }).click();
+    await choice(page, '#spell-card', 'Lift Curse');
+    await choice(page, '#spell-target', 'Player');
+    for (const { name } of before) assert((await page.locator('#spell-note').textContent()).includes(name));
+    await page.locator('#spell-confirm').click();
+    await postActions(page, { canSummon: true, canCast: false, canPass: true });
+    await readParticipantStatuses(page, 'Player', 0);
+    assert.deepEqual((await readParticipantStatuses(page, 'Rival', 1)).map(entry => entry.name), ['Lap Boost']);
+    const log = await eventLog(page);
+    assert.match(log, /Player lost Summon Ban, Double Cost, War Chant, Spell Guard/);
+    await page.getByRole('button', { name: /Player hand slot 1: Rat/ }).press('Enter');
+    await page.locator('#summon-btn').waitFor();
+    assert.equal(await page.locator('#inspector-cast-spell').isVisible(), false);
+  });
+
+  await scenario('Spell Guard consumes only itself and two Player statuses expire together at the combined phase', {}, async page => {
+    const player = activeStatuses('player', [['war-chant', 'card_336'], ['guard-chant', 'card_469'], ['hand-stipend', 'card_365']], { phase: 'Second Spell' })
+      .map(status => status.expiry.kind === 'phase' ? { ...status, expiry: { ...status.expiry, round: 1 } } : status);
+    await seedState(page, (state, copy, { player, rival }) => {
+      state.participants.player.statuses = player;
+      state.participants.rival.statuses = rival;
+      state.participants.player.crystals = 500;
+      state.participants.player.hand = [copy('card_449', 'ban')];
+    }, { player, rival: activeStatuses('rival', [['spell-guard', 'card_329'], ['lap-boost', 'card_472']]) });
+    await cast(page, 'Summon Ban', { target: 'Rival' });
+    await page.getByRole('button', { name: 'Roll', exact: true }).waitFor();
+    assert.deepEqual((await readParticipantStatuses(page, 'Rival', 1)).map(entry => entry.name), ['Lap Boost']);
+    await roll(page);
+    assert.deepEqual((await readParticipantStatuses(page, 'Player', 1)).map(entry => entry.name), ['Hand Stipend']);
+    const log = await eventLog(page);
+    assert.match(log, /Spell Guard was consumed on Rival/);
+    assert.match(log, /War Chant expired on Player/);
+    assert.match(log, /Guard Chant expired on Player/);
+  });
+
+  await scenario('Territory offers the only legal movement command and keeps Inspector movement contextual', {}, async page => {
+    await seedState(page, (state, copy) => {
+      state.participants.player.crystals = 0;
+      state.participants.player.hand = [];
+      Object.assign(state.territories[1], { owner: 'player', level: 5,
+        creature: { instance: copy('card_18', 'rat'), attack: 20, health: 10, maxHealth: 10 } });
+    });
+    await page.locator(pass).click();
+    await roll(page);
+    assert.equal(await page.locator('#turn-controls').getByRole('button', { name: 'Move Creature', exact: true }).count(), 0);
+    assert.equal(await page.locator('#turn-upgrade').isVisible(), false);
+    assert.equal(await page.locator('#turn-ability').isVisible(), false);
+    await page.locator(space(2)).click();
+    assert.equal(await page.locator('#inspector [data-territory-action="move"]').count(), 0);
+    await page.locator(space(1)).click();
+    await page.locator('#inspector [data-territory-action="move"]').waitFor();
+    await page.locator('#turn-controls').getByRole('button', { name: 'Territory', exact: true }).press('Enter');
+    await page.locator('#territory-dialog[open]').waitFor();
+    assert.equal(await page.locator('#command-kind').inputValue(), 'move');
+    await page.locator('#command-confirm').click();
+    await page.locator(`${space(2)}.owned`).waitFor();
+    assert.equal(await tokenPosition(page), 1);
+    assert.equal(await page.locator(`${space(1)}.owned`).count(), 0);
+    await page.getByRole('button', { name: 'End Turn', exact: true }).waitFor();
+  });
+
+  for (const viewport of [{ width: 320, height: 568 }, { width: 852, height: 393 }]) {
+    await scenario(`large Player and Rival status collections remain accessible at ${viewport.width}×${viewport.height}`, { viewport }, async page => {
+      const pairs = [['sprint', 'card_384'], ['drag', 'card_453'], ['reverse-step', 'card_332'], ['spell-guard', 'card_329'],
+        ['war-chant', 'card_336'], ['guard-chant', 'card_469'], ['summon-ban', 'card_449'], ['lap-boost', 'card_472'],
+        ['double-cost', 'card_476'], ['hand-stipend', 'card_365'], ['beast-form', 'card_413'], ['free-casting', 'card_482']];
+      await seedState(page, (state, copy, both) => {
+        for (const [actor, statuses] of Object.entries(both)) {
+          state.participants[actor].statuses = statuses;
+          state.participants[actor].crystals = 4_999;
+        }
+      }, { player: activeStatuses('player', pairs), rival: activeStatuses('rival', pairs.toReversed()) });
+      await checkHud(page);
+      const player = await readParticipantStatuses(page, 'Player', 12, true);
+      const rival = await readParticipantStatuses(page, 'Rival', 12, true);
+      assert.deepEqual(player.map(entry => entry.name), rival.map(entry => entry.name).toReversed());
+      assert.deepEqual([...new Set(player.map(entry => entry.polarity))].sort(), ['Negative', 'Neutral', 'Positive']);
+      assert.match(player.at(-1).text, /Source Seven Wishes \(Player\)/);
+      await checkHud(page);
+    });
+  }
 } finally {
   await browser.close();
 }

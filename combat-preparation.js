@@ -2,13 +2,13 @@ import { affinitiesOf, hasTerrainAffinity, isOrdinaryElement, matchesAnyAffinity
 import { ABILITY, combatAttackCount, combatEffectSuppressed, combatInitiative, effectiveCreatureAbility,
   hasAbility } from './combat-abilities.js';
 import { resolveBeforeCombat as resolveOriginalSources } from './combat-equipment-conflicts.js';
-import { playerCombatFormId, resolveTemporaryCombatForms } from './combat-forms.js';
+import { resolveTemporaryCombatForms } from './combat-forms.js';
 import { combatStatusModifiers, creatureStatModifiers, deployedCombatModifier, equipmentStatModifiers } from './combat-stat-abilities.js';
 import { withCreatureIdentity } from './creature-transformations.js';
 import { MAP, SPACE_TYPES } from './config.js';
 import { activeGlobalSources, combatModifierSources, deployedCreatureSources } from './deployed-effects.js';
 import { deriveEconomy } from './economy.js';
-import { statusDefinition } from './shared-status.js';
+import { getParticipantStatuses, statusDefinition } from './shared-status.js';
 import { enteringCombatStatus, isParalyzed } from './status-rule-gates.js';
 
 const roles = ['invader', 'defender'];
@@ -64,13 +64,13 @@ export function captureCombatSetup(state, cardsById) {
   const economy = deriveEconomy(state);
   const participants = Object.fromEntries(Object.entries(state.participants).map(([id, participant]) => {
     const drawCount = participant.drawPile?.length ?? participant.drawCount ?? 0;
+    const statuses = getParticipantStatuses(participant);
     return [id, Object.freeze({
       crystals: participant.crystals,
       handCount: participant.hand.length,
       ...(participant.lapsCompleted && { lapsCompleted: participant.lapsCompleted }),
       ...(drawCount && { drawCount }),
-      ...(participant.status && { statusId: participant.status.id }),
-      ...(playerCombatFormId(participant.status?.id) && { playerStatus: Object.freeze({ ...participant.status }) }),
+      ...(statuses.length && { statuses: Object.freeze([...statuses]) }),
       totalPower: economy.participants[id].totalPower,
       shares: Object.freeze({ ...participant.shares }),
     })];
@@ -122,7 +122,7 @@ function applyLoadoutToSnapshot(battle, loadout, defender) {
       handCount: Math.max(0, (participant?.handCount ?? 0) - Number(Boolean(equipment?.instance))),
       drawCount: participant?.drawCount ?? 0,
       lapsCompleted: participant?.lapsCompleted ?? 0,
-      statusId: participant?.statusId,
+      statuses: getParticipantStatuses(participant),
       shares: participant?.shares ?? emptyRolls,
     }];
   }));
@@ -162,7 +162,8 @@ function equipmentLayer(fighter, equipment, role) {
 
 function statusLayers(battle, role, fighter) {
   const territoryStatus = enteringCombatStatus({ ...battle, [role]: fighter }, role);
-  const playerStatusId = battle.setupSnapshot?.participants[fighter.controller]?.statusId;
+  const statuses = getParticipantStatuses(battle.setupSnapshot?.participants[fighter.controller]);
+  const statStatuses = statuses.filter(status => combatStatusModifiers(status.id));
   const creatureStatus = fighter.creatureCombatStatus;
   const playerStatus = fighter.playerCombatStatus;
   return {
@@ -170,8 +171,9 @@ function statusLayers(battle, role, fighter) {
       'creature status', statusDefinition(territoryStatus?.id)?.name ?? creatureStatus?.name, role, territoryStatus && {
         kind: 'combat-preparation', actor: territoryStatus.appliedBy, cardId: territoryStatus.sourceCardId, statusId: territoryStatus.id,
       }),
-    player: statEntries(combatStatusModifiers(playerStatusId) ?? playerStatus?.modifiers ?? empty,
-      'player status', statusDefinition(playerStatusId)?.name ?? playerStatus?.name, role),
+    player: statStatuses.length ? statStatuses.flatMap(status =>
+      statEntries(combatStatusModifiers(status.id), 'player status', statusDefinition(status.id).name, role)) :
+      statEntries(playerStatus?.modifiers ?? empty, 'player status', playerStatus?.name, role),
   };
 }
 
@@ -355,7 +357,7 @@ export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = re
     return withCreatureIdentity({
       ...statsAndForm, equipment: equipped, intrinsicAttack, equipmentAttack, equipmentHealth,
       ...(context.lethalHealthSource && { preparationDeathSource: Object.freeze(context.lethalHealthSource) }),
-      ...(context.participant.statusId && { playerStatusId: context.participant.statusId }),
+      ...(context.participant.statuses.length && { playerStatuses: context.participant.statuses }),
       combatAttack: Math.max(0, stats.attack), exposedBaseHealth, suppressedBaseHealth, temporaryBonusHealth,
       alive: exposedBaseHealth + temporaryBonusHealth > 0,
       attackContributions: Object.freeze(contributions.attack), healthContributions: Object.freeze(contributions.health),

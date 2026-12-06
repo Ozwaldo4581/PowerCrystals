@@ -99,8 +99,8 @@ for (const actor of ['player', 'rival']) {
     assert.equal(state.destructionCount, 0);
     assert.deepEqual(reference, previous.territories[3].creature);
     assert.equal(state.territories[3].status, referenceStatus);
-    assert.equal(state.participants[other].status, guard);
-    assert.equal(participant.status, beastForm);
+    assert.equal((state.participants[other].statuses[0] ?? null), guard);
+    assert.equal((participant.statuses[0] ?? null), beastForm);
     const committed = state.log.filter(entry => entry.transformation);
     assert.deepEqual(committed.map(entry => [entry.transformation, entry.activationChoice]), [[event, outcome.activationChoice]]);
     const after = structuredClone(state);

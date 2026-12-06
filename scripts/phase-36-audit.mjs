@@ -54,6 +54,12 @@ export function createRandomizedSummary() {
         for (const [key, value] of Object.entries(metrics)) add(summary.postMovement[actor], key, value);
       }
     }
+    if (match.participantStatuses) {
+      const { maxConcurrent, ...events } = match.participantStatuses;
+      const totals = summary.participantStatuses ??= { maxConcurrent: 0 };
+      totals.maxConcurrent = Math.max(totals.maxConcurrent, maxConcurrent);
+      for (const [key, value] of Object.entries(events)) add(totals, key, value);
+    }
     initial.add(JSON.stringify(setup.initialLayout));
     final.add(JSON.stringify(setup.finalLayout));
     summary.uniqueInitialLayouts = initial.size;
@@ -61,7 +67,7 @@ export function createRandomizedSummary() {
   } };
 }
 
-function fixedCatalog() {
+export function loadSimulationCatalog() {
   const assets = new URL('../assets/', import.meta.url);
   const read = path => JSON.parse(readFileSync(new URL(path, assets), 'utf8'));
   const fixed = validateFixedDecks(read('../Power_Crystals_Fixed_Decks.json'));
@@ -111,7 +117,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const matches = Number(process.argv[3] ?? 100);
   assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff);
   assert(Number.isSafeInteger(matches) && matches > 0);
-  const catalog = fixedCatalog();
+  const catalog = loadSimulationCatalog();
   const { record, summary } = createRandomizedSummary();
   for (let offset = 0; offset < matches; offset++) {
     const run = simulateMatch((seed + offset) >>> 0, catalog, undefined, { initialization: 'randomized' });

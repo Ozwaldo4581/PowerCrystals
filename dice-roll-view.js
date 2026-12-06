@@ -1,4 +1,5 @@
 import { movementRule } from './movement-status.js';
+import { statusDefinition } from './shared-status.js';
 
 // Presentation cadence only. Cycling the public faces never samples the game RNG.
 export const FLIP_DELAYS = Object.freeze([55, 58, 62, 68, 75, 84, 94, 107, 120, 135, 150, 170, 190]);
@@ -15,12 +16,13 @@ export function createDiceRollView(cardsById, {
   dialog.id = 'dice-roll-dialog';
   dialog.className = 'dice-roll';
   dialog.setAttribute('aria-labelledby', 'dice-roll-title');
-  dialog.setAttribute('aria-describedby', 'dice-roll-effect');
+  dialog.setAttribute('aria-describedby', 'dice-roll-effect dice-roll-direction');
   dialog.innerHTML = `
     <h2 id="dice-roll-title" autofocus tabindex="-1"></h2>
     <div class="dice-modifier">
       <p class="dice-card"></p>
       <p id="dice-roll-effect"></p>
+      <p id="dice-roll-direction" hidden></p>
     </div>
     <div class="dice-face"><span aria-hidden="true"></span></div>
     <p class="dice-caption" role="status" aria-atomic="true"><span></span><span class="dice-sr-only"></span></p>`;
@@ -31,6 +33,7 @@ export function createDiceRollView(cardsById, {
   const modifier = dialog.querySelector('.dice-modifier');
   const cardName = dialog.querySelector('.dice-card');
   const effect = dialog.querySelector('#dice-roll-effect');
+  const directionText = dialog.querySelector('#dice-roll-direction');
   const face = dialog.querySelector('.dice-face span');
   const caption = dialog.querySelector('.dice-caption span');
   const spokenNumber = dialog.querySelector('.dice-sr-only');
@@ -46,12 +49,15 @@ export function createDiceRollView(cardsById, {
     if (dialog.open) dialog.close();
   }
 
-  function play({ participant, name, source, sourceCardId, value }, onDone) {
+  function play({ participant, name, source, dieSource = source, sourceCardId, directionStatusId, directionSourceCardId, value }, onDone) {
     reset();
     const current = generation;
-    const { results, name: ruleName } = movementRule(source);
-    const card = cardsById[sourceCardId];
-    const stride = source === 'stride';
+    const rule = movementRule(dieSource);
+    const { results } = rule;
+    const direction = statusDefinition(directionStatusId);
+    const combined = Boolean(direction && dieSource !== 'normal');
+    const card = cardsById[combined ? sourceCardId : directionSourceCardId ?? sourceCardId];
+    const stride = dieSource === 'stride';
     const reduce = reducedMotion();
     const fast = participant === 'rival' && fastRival();
     const pace = fast ? .25 : 1;
@@ -60,10 +66,14 @@ export function createDiceRollView(cardsById, {
     const hold = reduce ? 520 : fast ? 260 : 440;
 
     dialog.dataset.participant = participant;
+    dialog.classList.toggle('dice-roll-combined', combined);
     title.textContent = `${name} rolling`;
-    modifier.dataset.modified = String(stride || Boolean(card));
-    cardName.textContent = stride ? ruleName : card?.name ?? '';
-    effect.textContent = stride ? `Normal roll results · ${results.join(', ')}` : card?.printedText ?? 'Normal roll';
+    modifier.dataset.modified = String(stride || combined || Boolean(card ?? direction));
+    cardName.textContent = stride || combined ? rule.name : card?.name ?? direction?.name ?? '';
+    effect.textContent = stride ? `Normal roll results · ${results.join(', ')}` :
+      combined ? rule.effect : card?.printedText ?? direction?.effect ?? 'Normal roll';
+    directionText.hidden = !combined;
+    directionText.textContent = combined ? `${direction.name} · ${direction.effect}` : '';
     face.textContent = '';
     caption.textContent = 'Rolling…';
     spokenNumber.textContent = '';

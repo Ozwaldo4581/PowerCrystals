@@ -126,9 +126,9 @@ function run({ cardsById: cards, decksById }) {
     move(s);
     assert(payLandingToll(s, R, s.lastLanding).blocked && !endTurn(s, R).ok && !s.matchResult, 'mandatory debt blocks close');
     assert(liquidateShares(s, R, previewDebtShareSale(s, R, 'Fire', 2)).ok, 'settle with real share sale');
-    s.participants[P].status = makeMovementStatus('sprint', 'card_384', P, R, LAST - 2, PHASES.END);
+    s.participants[P].statuses = [makeMovementStatus('sprint', 'card_384', P, R, LAST - 2, PHASES.END)];
     assert(endTurn(s, R).ok, 'finish second turn');
-    equal([s.matchResult.winner, s.matchResult.reason, s.matchResult.finalRound, s.round, s.participants[P].status],
+    equal([s.matchResult.winner, s.matchResult.reason, s.matchResult.finalRound, s.round, (s.participants[P].statuses[0] ?? null)],
       [R, 'round-limit', LAST, LAST, null], 'no round 101; End expiry runs first');
     equal([s.matchResult.participants[P].totalPower, s.matchResult.participants[R].totalPower, s.matchResult.participants[R].wallet],
       [120, 280, 10], 'both settled powers below goal; shares decide winner');
@@ -245,7 +245,7 @@ function run({ cardsById: cards, decksById }) {
       assert(Object.values(live.territories).every(t => t.level === 1 && !t.owner && !t.creature), 'all territories are vacant level 1');
       for (const actor of [P, R]) {
         const p = live.participants[actor];
-        equal([p.position, p.crystals, p.lapsCompleted, p.checkpoints, p.status, p.hand.length, p.drawPile.length, p.spent.length],
+        equal([p.position, p.crystals, p.lapsCompleted, p.checkpoints, (p.statuses[0] ?? null), p.hand.length, p.drawPile.length, p.spent.length],
           [0, 200, 0, { A: false, B: false }, null, actor === first ? 5 : 4, actor === first ? 45 : 46, 0], 'clean participant and exact draw');
         assert(Object.values(p.shares).every(n => n === 0), 'zero shares');
         const copies = [...p.hand, ...p.drawPile];
@@ -258,7 +258,7 @@ function run({ cardsById: cards, decksById }) {
         const p = live.participants[P];
         claim(live, 1, P, 'card_161', 10);
         Object.assign(p, { position: 23, crystals: 600, lapsCompleted: 3, checkpoints: { A: true, B: true },
-          status: makeMovementStatus('sprint', 'card_384', P, R, 1, PHASES.END) });
+          statuses: [makeMovementStatus('sprint', 'card_384', P, R, 1, PHASES.END)] });
         p.shares.Fire = 10;
         assert(game.confirmConcession(game.requestConcession()), 'preserve settled stats before rematch');
         equal([live.matchResult.participants[P].territoryCount, live.matchResult.participants[P].lapsCompleted], [1, 3], 'result captures territory and lap counts');
@@ -342,9 +342,9 @@ function run({ cardsById: cards, decksById }) {
     const s = fresh();
     renderStaticStatus(fields);
     equal([...fields.querySelectorAll('.row b')].map(el => el.textContent), [String(LAST), `${GOAL} power`, 'foundation_v0_1'], 'configuration values');
-    s.participants[P].status = makeMovementStatus('roll-six', 'card_392', P, P, s.round, PHASES.SPELL);
+    s.participants[P].statuses = [makeMovementStatus('roll-six', 'card_392', P, P, s.round, PHASES.SPELL)];
     renderMenuTurn(fields, s);
-    assert(fields.textContent.includes('Movement modifierRoll 6') && fields.textContent.includes('Last committed die—'), 'active modifier without a fabricated roll');
+    assert(fields.textContent.includes('Active statuses1') && fields.textContent.includes('Last committed die—'), 'active modifier without a fabricated roll');
     roll(s);
     renderMenuTurn(fields, s);
     assert(fields.textContent.includes('Last committed die6 · Player') && fields.textContent.includes('Die sourceRoll 6') &&

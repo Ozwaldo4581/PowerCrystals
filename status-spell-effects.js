@@ -1,7 +1,8 @@
 import { MAP } from './config.js';
 import { returnSpentToDrawPile } from './direct-hand-effects.js';
 import { trainPermanentStats } from './permanent-stats.js';
-import { applyStatus, clearStatus, makeStatus, statusDeadline, statusDefinition } from './shared-status.js';
+import { applyStatus, clearStatus, getParticipantStatus, getRemovableParticipantStatuses, makeStatus,
+  removeParticipantStatuses, sameStatusInstances, statusDeadline, statusDefinition } from './shared-status.js';
 import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
 
 function apply(applyStatusId, scope, parameters = {}) {
@@ -12,6 +13,8 @@ function clear(scope, parameters) {
   return Object.freeze({ effect: 'status', operation: 'clear', scope, cleansing: true, ...parameters });
 }
 
+const allParticipantStatuses = Object.freeze({ kind: 'all' });
+
 export const STATUS_SPELLS = Object.freeze({
   card_328: apply('terrain-break', 'creature'),
   card_329: apply('spell-guard', 'player'),
@@ -21,7 +24,7 @@ export const STATUS_SPELLS = Object.freeze({
   card_342: clear('creature', { extraCast: true }),
   card_344: apply('free-summons', 'caster'),
   card_351: apply('land-lock', 'area'),
-  card_355: clear('player', { returnsToDeck: true }),
+  card_355: clear('player', { participantRemoval: allParticipantStatuses, returnsToDeck: true }),
   card_357: apply('toll-share', 'caster'),
   card_358: apply('land-freeze', 'player'),
   card_365: apply('hand-stipend', 'player'),
@@ -62,26 +65,46 @@ export const STATUS_SPELLS = Object.freeze({
 });
 
 function statusChange(state, actor, spell, sourceCardId, scope, id) {
-  const slot = scope === 'player' ? state.participants[id] : state.territories[id];
-  const previousStatus = scope === 'area' ? state.areaStatuses?.[id] : slot?.status;
+  if (scope === 'player') {
+    const participant = state.participants[id];
+    if (spell.cleansing) {
+      const removal = spell.participantRemoval ?? allParticipantStatuses;
+      return { scope, id, removal, previousStatuses: getRemovableParticipantStatuses(participant, removal), status: null };
+    }
+    return { scope, id, previousStatus: getParticipantStatus(participant, spell.applyStatusId),
+      status: makeStatus(spell.applyStatusId, sourceCardId, id, actor, state) };
+  }
+  const previousStatus = scope === 'area' ? state.areaStatuses?.[id] : state.territories[id]?.status;
   return { scope, id, previousStatus,
     status: spell.applyStatusId ? makeStatus(spell.applyStatusId, sourceCardId, id, actor, state) : null };
 }
 
+function statusName(status) {
+  return statusDefinition(status?.id)?.name ?? status?.name ?? 'the status';
+}
+
+function cleansingSummary(changes, state, batch) {
+  const descriptions = changes.flatMap(({ scope, id, previousStatuses, previousStatus }) => {
+    const statuses = previousStatuses ?? (previousStatus ? [previousStatus] : []);
+    if (!statuses.length) return [];
+    const names = statuses.map(statusName).join(', ');
+    if (!batch) return [names];
+    const subject = scope === 'player' ? state.participants[id].name : `Space ${id}`;
+    return [`${names} (${subject})`];
+  });
+  return descriptions.length ? `Remove ${descriptions.join(', ')}.` : 'No statuses to remove.';
+}
+
 function changeSummary(changes, state, spell, batch) {
+  const returns = spell.returnsToDeck ? ' Return this copy to a random position in the caster’s draw pile.' : '';
+  if (spell.cleansing) return `${cleansingSummary(changes, state, batch)}${returns}`;
   const { status, previousStatus } = changes[0] ?? {};
   const definition = status && statusDefinition(status.id);
   const replaces = changes.filter(change => change.previousStatus).length;
-  if (spell.cleansing) {
-    if (batch) return replaces ? `Remove ${replaces} existing ${replaces === 1 ? 'status' : 'statuses'}.` : 'No statuses to remove.';
-    const previousName = statusDefinition(previousStatus?.id)?.name ?? previousStatus?.name ?? 'the status';
-    return `Remove ${previousName}.${spell.returnsToDeck ? ' Return this copy to a random position in the caster’s draw pile.' : ''}`;
-  }
   if (!definition) return 'No occupied territories receive a status.';
   const deadline = statusDeadline(status, state.participants, state);
   const replacement = batch ? (replaces ? ` Replaces ${replaces} existing ${replaces === 1 ? 'status' : 'statuses'}.` : '') :
-    previousStatus ? ` Replaces ${statusDefinition(previousStatus.id)?.name ?? previousStatus.name ?? 'the existing status'}.` : '';
-  const returns = spell.returnsToDeck ? ' Return this copy to a random position in the caster’s draw pile.' : '';
+    previousStatus ? ` Replaces ${statusName(previousStatus)}.` : '';
   return `${batch ? `Apply ${definition.name} to ${changes.length} targets. ` : ''}${definition.effect} ${deadline}.${replacement}${returns}`;
 }
 
@@ -89,12 +112,24 @@ function statusTarget(state, spell, id, label, destination, changes, details = {
   const batch = spell.scope === 'area' || spell.scope === 'all-players';
   const { growth } = details;
   const summary = changeSummary(changes, state, spell, batch);
+  const removal = spell.cleansing && changes.flatMap(({ scope, id, previousStatuses, previousStatus }) =>
+    scope === 'player' ? previousStatuses.map(status => ({ participant: id, status })) : [{ spaceId: id, status: previousStatus }]);
   return { id, label, destination, statusChanges: changes, ...details,
+    ...(removal && { removedStatuses: removal }),
     previousStatus: batch ? undefined : changes[0]?.previousStatus,
-    commitKey: batch ? JSON.stringify(changes.map(change => [
-      change.id, change.previousStatus, state.territories[change.id]?.creature?.instance?.instanceId,
+    commitKey: batch || removal ? JSON.stringify(changes.map(change => [
+      change.id, change.previousStatuses ?? change.previousStatus, state.territories[change.id]?.creature?.instance?.instanceId,
     ])) : growth ? JSON.stringify(growth) : undefined,
     summary: growth ? `${growth.summary} ${summary}` : summary };
+}
+
+/** Check the exact instances, including two applications with identical printed metadata. */
+export function sameParticipantStatusRemovals(expectedTarget, target) {
+  const expected = (expectedTarget?.effectTarget ?? expectedTarget)?.removedStatuses;
+  const actual = (target?.effectTarget ?? target)?.removedStatuses;
+  if (!expected || !actual) return expected === actual;
+  return expected.length === actual.length && expected.every(({ participant, spaceId, status }, index) =>
+    participant === actual[index].participant && spaceId === actual[index].spaceId && status === actual[index].status);
 }
 
 function quoteGrowth(state, id, modifiers, channel) {
@@ -150,20 +185,28 @@ export function statusSpellTargets(state, actor, spell, cardsById, options = {})
       return territoryOptions(state, actor, spell, cardsById, sourceCardId, options);
     default: {
       const targets = spell.scope === 'caster' ? [state.participants[actor]] : Object.values(state.participants);
-      return targets.filter(({ id, status }) => (spell.scope !== 'opposing-player' || id !== actor) && (!spell.cleansing || status))
-        .map(({ id, name }) => statusTarget(state, spell, id, name, { kind: 'token', id },
-          [statusChange(state, actor, spell, sourceCardId, 'player', id)]));
+      return targets.flatMap(({ id, name }) => {
+        if (spell.scope === 'opposing-player' && id === actor) return [];
+        const change = statusChange(state, actor, spell, sourceCardId, 'player', id);
+        if (spell.cleansing && !change.previousStatuses.length) return [];
+        return [statusTarget(state, spell, id, name, { kind: 'token', id }, [change])];
+      });
     }
   }
 }
 
 export function applyStatusSpell(state, actor, spell, target, { instance, rng, project }) {
-  const { growth } = target;
+  const { growth, statusChanges } = target;
+  if (spell.cleansing && statusChanges.some(({ scope, id, removal, previousStatuses, previousStatus }) => scope === 'player' ?
+    !sameStatusInstances(previousStatuses, getRemovableParticipantStatuses(state.participants[id], removal)) :
+    previousStatus !== state.territories[id]?.status)) return { ok: false, reason: 'The statuses to remove changed. Preview again.' };
   if (growth) Object.assign(state.territories[target.id].creature, growth.after);
-  for (const { scope, id, status } of target.statusChanges) {
+  for (const { scope, id, status, removal, previousStatuses } of statusChanges) {
     if (status) applyStatus(state, status);
+    else if (scope === 'player') removeParticipantStatuses(state, id, removal, { expected: previousStatuses, reason: 'by status cleansing' });
     else clearStatus(state, scope, id, 'by status cleansing');
   }
   if (spell.returnsToDeck) returnSpentToDrawPile(state.participants[actor], instance, { rng, project });
-  return { ok: true, summary: target.summary, statusChanges: target.statusChanges, ...(growth && { growth }) };
+  return { ok: true, summary: target.summary, statusChanges,
+    ...(target.removedStatuses && { removedStatuses: target.removedStatuses }), ...(growth && { growth }) };
 }

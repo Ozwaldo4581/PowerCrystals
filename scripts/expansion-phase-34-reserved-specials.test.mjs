@@ -388,7 +388,7 @@ for (const actor of ['player', 'rival']) {
       cast(state, actor, quote);
       assert.equal(state.participants[actor].crystals, 520);
       assert.equal(state.participants[other].crystals, guarded ? 401 : 1);
-      assert.equal(state.participants[other].status, null);
+      assert.deepEqual(state.participants[other].statuses, []);
     }
   });
 

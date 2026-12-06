@@ -3,6 +3,7 @@ import { combatSuppressionSource } from './combat-abilities.js';
 import { combatRoles, opposingRole } from './combat-events.js';
 import { captureCreatureIdentity } from './creature-transformations.js';
 import { generalCreatureOutcomes } from './general-creature-pool.js';
+import { getParticipantStatus } from './shared-status.js';
 import { enteringCombatStatus, isParalyzed } from './status-rule-gates.js';
 
 function formSnapshot(fighter) {
@@ -44,10 +45,10 @@ const formLayers = [
   ['intrinsic', intrinsicForm],
   ['player status', (battle, fighter) => {
     const participant = battle.setupSnapshot?.participants[fighter.controller];
-    const cardId = playerCombatFormId(participant?.statusId);
+    const status = getParticipantStatus(participant, 'beast-form');
+    const cardId = playerCombatFormId(status?.id);
     if (cardId) {
-      const status = participant.playerStatus;
-      return { cardId, sourceCardId: status?.sourceCardId ?? 'card_413', statusId: participant.statusId,
+      return { cardId, sourceCardId: status.sourceCardId ?? 'card_413', statusId: status.id,
         ...(status?.appliedBy && { appliedBy: status.appliedBy }) };
     }
   }],

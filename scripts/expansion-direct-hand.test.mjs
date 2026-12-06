@@ -241,8 +241,8 @@ test('Deck Renewal replaces the remaining pile by the immutable full selected re
   rival.spent = copies('card_18');
   const oldPile = copies('card_347');
   rival.drawPile = oldPile;
-  rival.status = { id: 'roll-one' };
-  const prior = { hand: rival.hand, spent: rival.spent, status: rival.status, crystals: rival.crystals };
+  rival.statuses = [{ id: 'roll-one' }];
+  const prior = { hand: rival.hand, spent: rival.spent, statuses: rival.statuses, crystals: rival.crystals };
   let rolls = 0;
   const { result } = cast(state, 'card_440', 'rival', { shuffleRng: () => { rolls++; return 0; } });
   assert.equal(result.renewed, 50);

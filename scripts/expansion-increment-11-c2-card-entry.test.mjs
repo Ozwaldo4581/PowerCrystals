@@ -41,7 +41,7 @@ for (const actor of ['player', 'rival']) {
       caster.hand = [spell];
       caster.crystals = 49;
       assert.match(checkSpell(state, actor, spell.instanceId, cardsById).reason, /50 C/);
-      assert.equal(recipient.status, previous);
+      assert.deepEqual(recipient.statuses, [previous]);
 
       caster.crystals = 50;
       const before = JSON.stringify(state);
@@ -49,11 +49,13 @@ for (const actor of ['player', 'rival']) {
       const quote = previewSpell(state, actor, spell.instanceId, target, cardsById);
       assert.equal(quote.ok, true, quote.reason);
       assert.match(quote.summary, /Thunder Lizard/);
-      assert.match(quote.summary, /Replaces War Chant/);
+      assert.doesNotMatch(quote.summary, /Replaces/);
       assert.equal(JSON.stringify(state), before);
       const result = commitSpell(state, actor, spell.instanceId, target, cardsById, quote);
       assert.equal(result.ok, true, result.reason);
-      assert.deepEqual(recipient.status, { id: 'beast-form', sourceCardId: 'card_413', target, appliedBy: actor,
+      const [chant, beast] = recipient.statuses;
+      assert.equal(chant, previous);
+      assert.deepEqual(beast, { id: 'beast-form', identity: 'beast-form', sourceCardId: 'card_413', target, appliedBy: actor,
         round: 7, phase: PHASES.SPELL, expiry: { kind: 'phase', round: 10, phase: PHASES.SPELL, participant: actor } });
       assert.equal(caster.crystals, 0);
       assert.deepEqual(caster.spent, [spell]);
@@ -63,16 +65,16 @@ for (const actor of ['player', 'rival']) {
 
       state.round = 9;
       expirePhaseStatuses(state, PHASES.SPELL);
-      assert.equal(recipient.status.id, 'beast-form');
+      assert.deepEqual(recipient.statuses, [previous, beast]);
       state.round = 10;
       state.activeParticipant = enemy;
       expirePhaseStatuses(state, PHASES.SPELL);
-      assert.equal(recipient.status.id, 'beast-form');
+      assert.deepEqual(recipient.statuses, [previous, beast]);
       state.activeParticipant = actor;
       expirePhaseStatuses(state, PHASES.DRAW);
-      assert.equal(recipient.status.id, 'beast-form');
+      assert.deepEqual(recipient.statuses, [previous, beast]);
       expirePhaseStatuses(state, PHASES.SPELL);
-      assert.equal(recipient.status, null);
+      assert.deepEqual(recipient.statuses, [previous]);
     });
   }
 

@@ -34,7 +34,7 @@ test('Rival only evaluates the new territory for Quick action and shares the liv
   const rival = state.participants.rival;
   rival.crystals = 500;
   rival.hand = expandRecipe({ card_16: 1 });
-  rival.status = makeStatus('far-command', 'card_439', 'rival', 'rival', state);
+  rival.statuses = [makeStatus('far-command', 'card_439', 'rival', 'rival', state)];
   deploy(state, 'rival', 2, 'card_77');
   deploy(state, 'rival', 3, 'card_16');
   deploy(state, 'rival', 7, 'card_16');
@@ -79,7 +79,7 @@ test('Rival recognizes a legal Free Summons deployment and presents its effectiv
   deploy(state, 'player', 9, 'card_101');
   const summon = action => action.type === 'summon';
   assert.equal(pickRival(rivalPublicState(state), 'board', cardsById, summon), undefined);
-  rival.status = makeStatus('free-summons', 'card_344', 'rival', 'rival', state);
+  rival.statuses = [makeStatus('free-summons', 'card_344', 'rival', 'rival', state)];
   const choice = pickRival(rivalPublicState(state), 'board', cardsById, summon);
   assert.equal(choice.quote.cost, 0);
   const quote = checkSummon(state, 'rival', choice.instanceId, cardsById);

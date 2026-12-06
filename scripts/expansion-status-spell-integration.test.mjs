@@ -5,7 +5,7 @@ import { validateFixedDecks } from '../fixed-decks.js';
 import { dealOpeningHands, expandRecipe } from '../opening-deal.js';
 import { createPlayableCatalog, validateExpansionCards } from '../playable-catalog.js';
 import { checkSpell, chooseTurnOrder, commitSpell, previewSpell } from '../rules.js';
-import { applyStatus, makeStatus } from '../shared-status.js';
+import { applyStatus, getParticipantStatus, makeStatus } from '../shared-status.js';
 import { createMatchAudit } from '../simulation-audit.js';
 import { createInitialState } from '../state.js';
 
@@ -46,12 +46,21 @@ function prepareScenario(card, actor) {
   return { state, decksById, rng, caster, spell };
 }
 
-function checkResolution(state, card, quote) {
+function checkResolution(state, card, quote, before) {
   if (quote.spell.family === 'status') {
     assert(quote.target.statusChanges.length > 0);
     for (const { scope, id, status } of quote.target.statusChanges) {
-      const active = scope === 'player' ? state.participants[id].status :
-        scope === 'area' ? state.areaStatuses[id] : state.territories[id].status;
+      if (scope === 'player') {
+        const participant = state.participants[id];
+        const previous = before.participants[id].statuses;
+        const preserved = status ? previous.filter(item => item.identity !== status.identity) :
+          previous.filter(item => !quote.target.removedStatuses.some(({ participant: target, status: removed }) =>
+            target === id && removed.identity === item.identity));
+        assert.deepEqual(participant.statuses, status ? [...preserved, status] : preserved);
+        if (status) assert.equal(getParticipantStatus(participant, status.id).sourceCardId, card.id);
+        continue;
+      }
+      const active = scope === 'area' ? state.areaStatuses[id] : state.territories[id].status;
       if (status) {
         assert.deepEqual(active, status);
         assert.equal(active.sourceCardId, card.id);
@@ -99,7 +108,7 @@ for (const actor of ['player', 'rival']) {
       assert.equal(caster.spent.filter(copy => copy === spell).length, Number(!returnsToDeck));
       assert.equal(caster.drawPile.filter(copy => copy === spell).length, Number(returnsToDeck));
       assert.equal(state.log.filter(entry => entry.kind === 'spell' && entry.text.includes(` cast ${card.name} for`)).length, 1);
-      checkResolution(state, card, quote);
+      checkResolution(state, card, quote, JSON.parse(before));
       audit.observe(state);
 
       const after = JSON.stringify(state);

@@ -61,7 +61,7 @@ for (const actor of ['player', 'rival']) {
       const fixture = scenario(actor, 'card_10');
       const { state } = fixture;
       activate(fixture, target, 30);
-      const status = state.participants[target].status;
+      const status = (state.participants[target].statuses[0] ?? null);
       assert.deepEqual([status.id, status.sourceCardId, status.appliedBy, status.expiry.kind],
         ['direction-choice', 'card_10', actor, 'next-roll']);
     }
@@ -102,13 +102,13 @@ for (const actor of ['player', 'rival']) {
     const wayfarer = scenario(actor, 'card_165');
     assert.deepEqual(activatedAbilityOptions(wayfarer.state, actor, source, cardsById).map(({ id }) => id), [actor]);
     activate(wayfarer, actor, 50);
-    const remote = wayfarer.participant.status;
+    const remote = (wayfarer.participant.statuses[0] ?? null);
     assert.equal(remote.sourceCardId, 'card_165');
     assert.deepEqual(remote.expiry, { kind: 'next-complete-turn', round: wayfarer.state.round + 1, participant: actor });
 
     const sloth = scenario(actor, 'card_167');
     activate(sloth, sloth.enemy, 40);
-    const roll = sloth.state.participants[sloth.enemy].status;
+    const roll = sloth.state.participants[sloth.enemy].statuses[0];
     assert.deepEqual([roll.id, roll.sourceCardId, roll.expiry.kind], ['roll-one', 'card_167', 'next-roll']);
   });
 

@@ -2,7 +2,7 @@ import { CONFIG, MAP } from './config.js';
 import { deriveEconomy, landingToll, territoryOwner } from './economy.js';
 import { deriveShareMarket, qualifyingShareDividend, SHARE_ELEMENTS } from './shares.js';
 import { activatedAbility } from './activated-abilities.js';
-import { movementDirectionOptions, movementRollRule } from './movement-status.js';
+import { movementDirectionOptions, movementDirectionStatus, movementModifiers, movementRollRule } from './movement-status.js';
 import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
 import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatRelocationTerritories, combatFormOutcomes, combatSetupOutcomes,
   equipmentReturnDestination, landingCaptureEntryDefinition, prepareCombat, resolveCombat } from './combat.js';
@@ -19,7 +19,8 @@ import { HAND_LIMIT, PHASES, canUseSpellPhase, checkSummon, commandSpacesFor, co
 import { forkPublic } from './rival-public.js';
 import { candidates, commandCandidates, loadouts, R, P } from './rival-candidates.js';
 import { quoteCardUseRequirements } from './card-use-requirements.js';
-import { statusAtProjectedRoll, statusDefinition } from './shared-status.js';
+import { expirePhaseStatuses, getParticipantStatus, getParticipantStatuses, hasParticipantStatus, projectedRollRound,
+  statusAtProjectedRoll, statusDefinition } from './shared-status.js';
 import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
 import { boardEffectDamage, creatureCardUseReason, creatureRuleGates, deploymentRequirements, enteringCombatStatus,
   invasionBlockReason, territoryLevelChangeReason, tollShareCredit } from './status-rule-gates.js';
@@ -56,11 +57,18 @@ const liquidity = wallet => -W.lowCash * Math.max(0, W.reserve - wallet);
 const directionFor = controller => controller === R ? 1 : -W.rivalDenial;
 const UNKNOWN_DRAW_VALUE = 34;
 
-function statusAtRoll(state, participant, status, offset) {
-  const currentRollComplete = state.phase === PHASES.SECOND_SPELL || state.phase === PHASES.POST_MOVE ||
+function currentRollComplete(state) {
+  return state.hasRolled || state.phase === PHASES.SECOND_SPELL || state.phase === PHASES.POST_MOVE ||
     state.phase === PHASES.SPELL_MOVE || Boolean(state.spellLanding) ||
     (state.phase === PHASES.END && !state.legacySingleSpellPhase);
-  return statusAtProjectedRoll(state, participant, status, offset, currentRollComplete);
+}
+
+function statusAtRoll(state, participant, status, offset) {
+  return statusAtProjectedRoll(state, participant, status, offset, currentRollComplete(state));
+}
+
+function statusesAtRoll(state, participant, statuses = getParticipantStatuses(state.participants[participant]), offset = 0) {
+  return statuses.length ? statuses.filter(status => statusAtRoll(state, participant, status, offset)) : statuses;
 }
 
 // Strategic signal only. Prompt 26 owns victory timing and match termination.
@@ -74,13 +82,13 @@ function durationWeight(s, pid, status) {
   return 0.25 + 0.1875 * turns;
 }
 
-function guardedStats(c, territoryStatus, playerStatus, weight, form) {
+function guardedStats(c, territoryStatus, statuses, form, formWeight) {
   const stats = { attack: c.attack, health: c.health };
   if (form) {
-    stats.attack += weight * (form.attack - stats.attack);
-    stats.health += weight * (form.health - stats.health);
+    stats.attack += formWeight * (form.attack - stats.attack);
+    stats.health += formWeight * (form.health - stats.health);
   }
-  for (const [status, duration] of [[territoryStatus, 1], [playerStatus, weight]]) {
+  for (const [status, duration] of [[territoryStatus, 1], ...statuses]) {
     for (const { changes, value } of combatStatusModifiers(status?.id) ?? []) {
       const average = typeof value === 'number' ? value : mean(value.outcomes);
       for (const [stat, operation] of Object.entries(changes)) {
@@ -88,7 +96,8 @@ function guardedStats(c, territoryStatus, playerStatus, weight, form) {
       }
     }
   }
-  if (playerStatus?.id === 'gentle-chant') stats.attack *= 1 - 0.5 * weight;
+  const gentleChant = statuses.find(([status]) => status.id === 'gentle-chant');
+  if (gentleChant) stats.attack *= 1 - 0.5 * gentleChant[1];
   return { attack: Math.max(0, stats.attack), health: Math.max(0, stats.health) };
 }
 
@@ -98,9 +107,12 @@ function guard(t, id, cards, s, globals) {
   const effectFree = Boolean(combatSuppressionSource({ invader: {}, defender: fighter }));
   const effectContext = { ...fighter, combatEffectsDisabled: effectFree };
   const terrainHealth = defenderTerrainHealth(def, element, level, t.status, { effectFree });
-  const status = s.participants[owner].status;
-  const form = cards[playerCombatFormId(status?.id)];
-  const stats = effectFree ? { attack: c.attack, health: c.health } : guardedStats(c, t.status, status, durationWeight(s, owner, status), form);
+  const participant = s.participants[owner];
+  const beastForm = getParticipantStatus(participant, 'beast-form');
+  const form = cards[playerCombatFormId(beastForm?.id)];
+  const modifiers = getParticipantStatuses(participant).filter(status => combatStatusModifiers(status.id) || status.id === 'gentle-chant');
+  const stats = effectFree ? { attack: c.attack, health: c.health } : guardedStats(c, t.status,
+    modifiers.map(status => [status, durationWeight(s, owner, status)]), form, durationWeight(s, owner, beastForm));
   if (!effectFree && globals.has('combat-modifier')) {
     const deployedFighter = { ...def, ...fighter, instanceId: c.instance.instanceId,
       currentBaseAttack: form?.attack ?? c.attack };
@@ -129,41 +141,61 @@ function guard(t, id, cards, s, globals) {
     (terrainHealth ? W.defenseAffinity : 0) + (ability ? W.abilityGuard : 0) };
 }
 
+const priceStatusIds = new Set(['free-summons', 'free-casting', 'double-cost']);
+
 function playerStatusValue(s, pid, economy, cards) {
-  const p = s.participants[pid], status = p.status, enemy = s.participants[other(pid)];
-  const definition = statusDefinition(status?.id);
-  if (!definition || definition.classification === 'movement' || definition.classification === 'combat') return 0;
-  const ownTerritories = Object.values(economy.territories).filter(t => t.owner === pid);
-  const enemyTerritories = Object.values(economy.territories).filter(t => t.owner === enemy.id);
+  const p = s.participants[pid], statuses = getParticipantStatuses(p), enemy = s.participants[other(pid)];
+  if (!statuses.length) return 0;
+  const lands = Object.values(economy.territories);
+  const ownLandCount = lands.filter(t => t.owner === pid).length;
+  const enemyTolls = lands.reduce((sum, t) => sum + (t.owner === enemy.id ? t.toll : 0), 0);
   const availableCreatures = p.hand.filter(copy => cards[copy.cardId]?.kind === 'creature').length;
-  const weight = durationWeight(s, pid, status);
-  switch (status.id) {
-    case 'spell-guard': return 28;
-    case 'open-roads': return weight * Math.min(70, enemyTerritories.reduce((sum, t) => sum + t.toll, 0) / 9);
-    case 'truce': return weight * (Math.min(70, enemyTerritories.reduce((sum, t) => sum + t.toll, 0) / 9) - 5 * availableCreatures);
-    case 'summon-ban': return -weight * Math.min(80, 24 * availableCreatures + 4 * ownTerritories.length);
-    case 'hand-stipend': return (p.position === 0 ? 24 : baseDistance(p.position, p.direction)) * p.hand.length * 1.9;
-    case 'bonus-share': return weight * (enemy.checkpoints.A && enemy.checkpoints.B ? 125 : 25) /
-      (1 + baseDistance(enemy.position, enemy.direction) / 8);
-    case 'lap-boost': return (p.checkpoints.A && p.checkpoints.B ? 120 : 25) / (1 + baseDistance(p.position, p.direction) / 12);
-    case 'toll-share': return enemyTerritories.reduce((sum, t) => sum + t.toll, 0) / 7;
-    case 'free-summons':
-    case 'free-casting':
-    case 'double-cost': {
-      const without = { ...s, participants: { ...s.participants, [pid]: { ...p, status: null } } };
-      return handPriceChange(s, without, pid, cards);
+  let value = 0, tollExemption = 0;
+  for (const status of statuses) {
+    const classification = statusDefinition(status.id)?.classification;
+    if (classification === 'movement' || classification === 'combat') continue;
+    const weight = durationWeight(s, pid, status);
+    switch (status.id) {
+      case 'spell-guard': value += 28; break;
+      case 'truce':
+        value -= weight * 5 * availableCreatures;
+        tollExemption = Math.max(tollExemption, weight);
+        break;
+      case 'open-roads': tollExemption = Math.max(tollExemption, weight); break;
+      case 'summon-ban': value -= weight * Math.min(80, 24 * availableCreatures + 4 * ownLandCount); break;
+      case 'hand-stipend': value += (p.position === 0 ? 24 : baseDistance(p.position, p.direction)) * p.hand.length * 1.9; break;
+      case 'bonus-share': value += weight * (enemy.checkpoints.A && enemy.checkpoints.B ? 125 : 25) /
+        (1 + baseDistance(enemy.position, enemy.direction) / 8); break;
+      case 'lap-boost': value += (p.checkpoints.A && p.checkpoints.B ? 120 : 25) /
+        (1 + baseDistance(p.position, p.direction) / 12); break;
+      case 'toll-share': value += enemyTolls / 7; break;
+      case 'far-command':
+      case 'quick-command': value += weight * 17 * Math.min(3, commandSpacesFor(s, pid).length); break;
     }
-    case 'far-command':
-    case 'quick-command': return weight * 17 * Math.min(3, commandSpacesFor(s, pid).length);
-    default: return 0;
   }
+  if (statuses.some(status => priceStatusIds.has(status.id))) {
+    const without = { ...s, participants: { ...s.participants, [pid]: {
+      ...p, statuses: statuses.filter(status => !priceStatusIds.has(status.id)),
+    } } };
+    value += handPriceChange(s, without, pid, cards);
+    const freeCasting = getParticipantStatus(p, 'free-casting');
+    if (freeCasting) {
+      const withoutCasting = { ...s, participants: { ...s.participants, [pid]: {
+        ...p, statuses: statuses.filter(status => status !== freeCasting),
+      } } };
+      value -= (1 - durationWeight(s, pid, freeCasting)) * handPriceChange(s, withoutCasting, pid, cards);
+    }
+  }
+  return value + tollExemption * Math.min(70, enemyTolls / 9);
 }
 
 function forecastDestinations(s, pid, startId = s.participants[pid].position) {
-  const status = statusAtRoll(s, pid);
-  const directions = movementDirectionOptions(s.participants[pid].direction, status?.id);
-  return movementRollRule(s, pid, status).results.flatMap(value => directions.map(direction =>
-    planMovementRoute(s, pid, value, { startId, status, direction }).destination));
+  const statuses = statusesAtRoll(s, pid);
+  const directionStatus = movementDirectionStatus(s, pid, statuses);
+  const directions = movementDirectionOptions(s.participants[pid].direction, directionStatus?.id);
+  const isSnareActive = status => statusAtRoll(s, pid, status);
+  return movementRollRule(s, pid, statuses).results.flatMap(value => directions.map(direction =>
+    planMovementRoute(s, pid, value, { startId, direction, isSnareActive }).destination));
 }
 
 function hostileStatusCost(tile, land, canInvade, exposed, handSize) {
@@ -197,8 +229,7 @@ function boardValue(s, econ, cards) {
       (!globals.has('anchor') && creatureNeighbors(id).some(i => territoryOwner(s, i) === enemy.id)));
     // A durability proxy for long-term exposure, not a second combat system.
     const risk = W.territoryRisk * (exposed ? W.exposedRisk : W.quietRisk) * clamp01((W.guardReference - strength) / W.guardBand) * (canInvade ? 1 : .4);
-    const freeze = s.participants[land.owner].status;
-    const lock = s.areaStatuses?.['land-lock'] ?? (freeze?.id === 'land-freeze' ? freeze : null);
+    const lock = s.areaStatuses?.['land-lock'] ?? getParticipantStatus(s.participants[land.owner], 'land-freeze');
     const growth = s.territories[id].level < 5 && territoryLevelChangeReason(s, id, 1) ? 17 * durationWeight(s, land.owner, lock) : 0;
     const status = s.territories[id].status;
     const statusCost = status && !effectFree ?
@@ -272,25 +303,27 @@ function projectedBoardPhase(state) {
     postMovementSpellUsed: false, postMovementExtraCast: false } : { phase: PHASES.LANDING };
 }
 
-function routeScore(s, pid, steps, cards, economy, { status: rollStatus, offset = 0, direction, landingOnly = false } = {}) {
+function routeScore(s, pid, steps, cards, economy, { statuses, offset = 0, direction, landingOnly = false, committedRoll = false } = {}) {
   const simulated = forkPublic(s), p = simulated.participants[pid], before = p.crystals;
   const opponent = simulated.participants[other(pid)], opponentBefore = opponent.crystals;
-  if (rollStatus !== undefined) p.status = rollStatus;
-  const opponentStatus = statusAtRoll(s, pid, opponent.status, offset);
-  const tollMayChange = opponent.status?.id === 'toll-lock' && !opponentStatus;
-  opponent.status = opponentStatus;
-  for (const [id, status] of Object.entries(simulated.areaStatuses)) {
-    if (!statusAtRoll(s, pid, status, offset)) delete simulated.areaStatuses[id];
-  }
-  for (const tile of Object.values(simulated.territories)) {
-    if (tile.status?.id === 'snare' && !statusAtRoll(s, pid, tile.status, offset)) delete tile.status;
+  const projectingRoll = !landingOnly && !committedRoll;
+  const tollLocked = hasParticipantStatus(opponent, 'toll-lock');
+  if (projectingRoll) {
+    p.statuses = statuses ?? statusesAtRoll(s, pid, p.statuses, offset);
+    opponent.statuses = statusesAtRoll(s, pid, opponent.statuses, offset);
+    for (const [id, status] of Object.entries(simulated.areaStatuses)) {
+      if (!statusAtRoll(s, pid, status, offset)) delete simulated.areaStatuses[id];
+    }
+    for (const tile of Object.values(simulated.territories)) {
+      if (tile.status?.id === 'snare' && !statusAtRoll(s, pid, tile.status, offset)) delete tile.status;
+    }
   }
   const route = landingOnly ? { path: [], destination: p.position } :
-    planMovementRoute(simulated, pid, steps, { status: p.status, direction });
+    planMovementRoute(simulated, pid, steps, { direction });
   const { path, destination: end, stopSpaceId, stopReason } = route;
   const land = simulated.territories[end];
   const arrivals = landingOnly ? [] : path.length ? path : [end];
-  if (!landingOnly && p.status?.expiry?.kind === 'next-roll') p.status = null;
+  if (projectingRoll) p.statuses = p.statuses.filter(status => status.expiry?.kind !== 'next-roll');
   for (const id of arrivals) {
     processArrival(simulated, pid, id);
     if (id === 0 && deriveEconomy(simulated).participants[pid].totalPower >= CONFIG.victoryTarget) {
@@ -299,14 +332,16 @@ function routeScore(s, pid, steps, cards, economy, { status: rollStatus, offset 
     }
   }
   if (stopReason?.kind === 'snare') delete simulated.territories[stopSpaceId].status;
-  const routeEconomy = tollMayChange ? deriveEconomy(simulated) : economy;
+  const routeEconomy = tollLocked && !hasParticipantStatus(opponent, 'toll-lock') ? deriveEconomy(simulated) : economy;
   const quote = routeEconomy.territories[end];
   const toll = landingToll(simulated, pid, end, routeEconomy);
   const credit = quote?.owner && tollShareCredit(simulated, quote.owner, toll);
   const balance = p.crystals - toll + (credit?.recipient === pid ? credit.amount : 0);
   p.position = end;
-  const landing = { ...simulated, ...projectedBoardPhase(s), activeParticipant: pid, boardActionUsed: false, commandSpaces: path.length ? path : [end],
+  const round = projectingRoll ? projectedRollRound(s, pid, offset, currentRollComplete(s)) : s.round;
+  const landing = { ...simulated, ...projectedBoardPhase(s), round, activeParticipant: pid, boardActionUsed: false, commandSpaces: path.length ? path : [end],
     movement: null, combatResult: false, tollObligation: null, quickAction: null };
+  if (landing.phase === PHASES.POST_MOVE) expirePhaseStatuses(landing, PHASES.SECOND_SPELL);
   const claim = land && !land.creature && p.hand.some(copy => checkSummon(landing, pid, copy.instanceId, cards).ok);
   const global = ['base', 'checkpointA', 'checkpointB'].includes(MAP.spaces[end].type);
   const access = (global ? Object.keys(economy.territories).map(Number) : commandSpacesFor(landing, pid)).filter(id => {
@@ -322,22 +357,22 @@ function routeScore(s, pid, steps, cards, economy, { status: rollStatus, offset 
   return { score, simulated, economy: routeEconomy };
 }
 
-function bestRoute(s, pid, steps, cards, economy, status, offset = 0) {
-  const directions = movementDirectionOptions(s.participants[pid].direction, status?.id);
-  return directions.map(direction => routeScore(s, pid, steps, cards, economy, { status, offset, direction }))
+function bestRoute(s, pid, steps, cards, economy, statuses, offset = 0) {
+  const directionStatus = movementDirectionStatus(s, pid, statuses);
+  const directions = movementDirectionOptions(s.participants[pid].direction, directionStatus?.id);
+  return directions.map(direction => routeScore(s, pid, steps, cards, economy, { statuses, offset, direction }))
     .reduce((best, route) => route.score > best.score ? route : best);
 }
 
-function routeExpectation(s, pid, status, cards, econ, duration) {
-  const firstStatus = statusAtRoll(s, pid, status ?? null);
-  const secondStatus = statusAtRoll(s, pid, status ?? null, 1);
-  const results = movementRollRule(s, pid, firstStatus).results;
+function routeExpectation(s, pid, statuses, cards, econ, duration) {
+  const firstStatuses = statusesAtRoll(s, pid, statuses);
+  const results = movementRollRule(s, pid, firstStatuses).results;
   return mean(results.map(steps => {
-    const { score, won, simulated, economy } = bestRoute(s, pid, steps, cards, econ, firstStatus);
+    const { score, won, simulated, economy } = bestRoute(s, pid, steps, cards, econ, firstStatuses);
     if (won || duration < 2) return score;
-    const remains = secondStatus?.expiry?.kind === 'until-base' && !simulated.participants[pid].status ? null : secondStatus;
-    const second = movementRollRule(simulated, pid, secondStatus).results;
-    return score + W.secondRoll * mean(second.map(n => bestRoute(simulated, pid, n, cards, economy, remains, 1).score));
+    const secondStatuses = statusesAtRoll(s, pid, getParticipantStatuses(simulated.participants[pid]), 1);
+    const second = movementRollRule(simulated, pid, secondStatuses).results;
+    return score + W.secondRoll * mean(second.map(n => bestRoute(simulated, pid, n, cards, economy, secondStatuses, 1).score));
   }));
 }
 
@@ -404,15 +439,25 @@ function movementChangeScore(s, after, ctx) {
   const { economy, cards, routes } = ctx;
   let value = 0;
   for (const pid of [R, P]) {
-    const old = statusAtRoll(s, pid), status = after.participants[pid].status;
-    if (s.participants[pid].status === status || ![old, status].some(effect => statusDefinition(effect?.id)?.classification === 'movement')) continue;
-    const duration = old?.expiry?.kind === 'phase' || status?.expiry?.kind === 'phase' ? 2 : 1;
-    function estimate(effect) {
-      const key = `${pid}/${statusAtRoll(s, pid, effect ?? null)?.id}/${statusAtRoll(s, pid, effect ?? null, 1)?.id}/${duration}`;
-      if (!routes.has(key)) routes.set(key, routeExpectation(s, pid, effect, cards, economy, duration));
+    const current = getParticipantStatuses(s.participants[pid]);
+    const isMovement = status => statusDefinition(status.id)?.classification === 'movement';
+    const oldMovement = current.filter(isMovement);
+    const newMovement = getParticipantStatuses(after.participants[pid]).filter(isMovement);
+    if (oldMovement.length === newMovement.length && oldMovement.every((status, index) => status === newMovement[index])) continue;
+    const duration = [...oldMovement, ...newMovement].some(status => status.expiry?.kind === 'phase') ? 2 : 1;
+    const otherStatuses = current.filter(status => !isMovement(status));
+    function estimate(movement) {
+      const statuses = [...otherStatuses, ...movement];
+      const rolls = Array.from({ length: duration }, (_, offset) => {
+        const active = statusesAtRoll(s, pid, statuses, offset);
+        const { die, direction } = movementModifiers(s, pid, active);
+        return [die.at(-1)?.id, direction.at(-1)?.id];
+      });
+      const key = JSON.stringify([pid, rolls]);
+      if (!routes.has(key)) routes.set(key, routeExpectation(s, pid, statuses, cards, economy, duration));
       return routes.get(key);
     }
-    value += (pid === R ? 1 : -W.rivalDenial) * (estimate(status) - estimate(old));
+    value += (pid === R ? 1 : -W.rivalDenial) * (estimate(newMovement) - estimate(oldMovement));
   }
   return value;
 }
@@ -420,7 +465,7 @@ function movementChangeScore(s, after, ctx) {
 function changedStopScore(s, after, ctx) {
   if (!Object.keys(s.territories).some(id => (s.territories[id].status?.id === 'snare') !== (after.territories[id].status?.id === 'snare'))) return 0;
   const { cards, economy } = ctx;
-  const expectation = (state, pid) => routeExpectation(state, pid, state.participants[pid].status, cards, economy, 1);
+  const expectation = (state, pid) => routeExpectation(state, pid, getParticipantStatuses(state.participants[pid]), cards, economy, 1);
   return expectation(after, R) - expectation(s, R) - W.rivalDenial * (expectation(after, P) - expectation(s, P));
 }
 
@@ -432,8 +477,8 @@ function transportationScore(s, after, resolution, ctx) {
   const { cards, economy } = ctx;
   const afterEconomy = deriveEconomy(after);
   const enemy = transport.participant === P ? W.rivalDenial * (
-    routeExpectation(s, P, s.participants[P].status, cards, economy, 2) -
-    routeExpectation(after, P, after.participants[P].status, cards, afterEconomy, 2)) : 0;
+    routeExpectation(s, P, getParticipantStatuses(s.participants[P]), cards, economy, 2) -
+    routeExpectation(after, P, getParticipantStatuses(after.participants[P]), cards, afterEconomy, 2)) : 0;
   const exchange = transport.participant === R && MAP.spaces[transport.to].type === 'exchange' &&
     after.participants[R].crystals > W.reserve ? W.commandAccess : 0;
   if (second) {
@@ -445,7 +490,7 @@ function transportationScore(s, after, resolution, ctx) {
       W.checkpoint * (checkpoints(after.participants[R]) - checkpoints(s.participants[R]));
   }
   const arrived = routeScore(after, R, 0, cards, afterEconomy, { landingOnly: true }).score;
-  const ordinary = routeExpectation(s, R, s.participants[R].status, cards, economy, 1);
+  const ordinary = routeExpectation(s, R, getParticipantStatuses(s.participants[R]), cards, economy, 1);
   return arrived - ordinary + enemy + exchange;
 }
 
@@ -562,8 +607,8 @@ function directSpellScore(state, action, ctx, projectSpaceId) {
   if (quote.spell.operation === 'checkpoint-pass' && !quote.negated) {
     const projected = forkPublic(state);
     projected.participants[R].checkpoints = after.participants[R].checkpoints;
-    const status = state.participants[R].status;
-    value += routeExpectation(projected, R, status, cards, economy, 2) - routeExpectation(state, R, status, cards, economy, 2);
+    const statuses = getParticipantStatuses(state.participants[R]);
+    value += routeExpectation(projected, R, statuses, cards, economy, 2) - routeExpectation(state, R, statuses, cards, economy, 2);
   }
   if (quote.spell.applyStatusId === 'long-march' && !quote.negated) {
     const { id: spaceId, controller } = quote.target;
@@ -1035,7 +1080,7 @@ function score(s, a, ctx) {
   switch (a.type) {
     case 'pass': return 0;
     case 'discard': return -cardValue(s, R, a, cards, economy);
-    case 'direction': return routeScore(s, R, a.value, cards, economy, { direction: a.direction }).score;
+    case 'direction': return routeScore(s, R, a.value, cards, economy, { direction: a.direction, committedRoll: true }).score;
     case 'spell': return spellScore(s, a, ctx);
     case 'toll': return cashAfterToll(s, a.toll, economy, s.territories[s.lastLanding?.spaceId]?.owner);
     case 'invade': {

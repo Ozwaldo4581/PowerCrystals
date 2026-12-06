@@ -129,7 +129,7 @@ for (const actor of Object.keys(opposing)) {
     assert.equal(quote.negated, true);
     assert(commitSpell(state, actor, chant.instanceId, enemy, cardsById, quote, { rng: noRandom }).ok);
     assert.equal(state.participants[actor].crystals, 2000 - quote.cost);
-    assert.equal(state.participants[enemy].status, null);
+    assert.deepEqual(state.participants[enemy].statuses, []);
 
     Object.assign(state, { phase: PHASES.SPELL, hasRolled: false });
     status(state, 'spell-guard', enemy, enemy);
@@ -137,7 +137,7 @@ for (const actor of Object.keys(opposing)) {
     const cleanse = previewSpell(state, actor, purge.instanceId, enemy, cardsById);
     assert(cleanse.ok && !cleanse.negated, cleanse.reason);
     assert(commitSpell(state, actor, purge.instanceId, enemy, cardsById, cleanse, { rng: noRandom }).ok);
-    assert.equal(state.participants[enemy].status, null);
+    assert.deepEqual(state.participants[enemy].statuses, []);
   });
 
   test(`${actor} Sanctuary blocks instant targeted activations and leaves status and dispel activations selectable`, () => {

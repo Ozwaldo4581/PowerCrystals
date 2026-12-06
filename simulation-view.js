@@ -19,6 +19,11 @@ const metricNames = { summons: 'summons', improvements: 'improvements', landingI
 const describe = stats => Object.entries(metricNames).map(([key, label]) => `${stats[key]} ${label}`).join(' · ');
 const spellFlow = ({ first, second }) =>
   `First spells ${first.casts} cast, ${first.passes} passed · Second spells ${second.casts} cast, ${second.passes} passed`;
+const describeStatuses = ({ maxConcurrent, applications, replacements, expirations, consumptions,
+  unrestrictedCleanses, selectiveCleanses, dieResultConflicts, directionConflicts, battlesWithMultipleStatusEffects }) =>
+  `${maxConcurrent} max simultaneous statuses · ${applications} applications including ${replacements} replacements · ` +
+  `${expirations} timed expirations · ${consumptions} consumptions · ${unrestrictedCleanses} unrestricted and ${selectiveCleanses} selective cleanses · ` +
+  `${dieResultConflicts + directionConflicts} movement conflicts · ${battlesWithMultipleStatusEffects} battles with multiple status effects`;
 
 function addMatch(match) {
   const failure = match.failure !== null;
@@ -44,6 +49,7 @@ function addMatch(match) {
         `${passes} passed remaining actions · ${naturalEnds} ended directly`));
     }
   }
+  details.append(el('p', describeStatuses(match.participantStatuses)));
   const row = document.createElement('li');
   row.append(details);
   list.append(row);
@@ -66,6 +72,10 @@ function renderSummary(results, count) {
     const aggregate = Object.fromEntries(Object.keys(metricNames).map(key => [key, complete.reduce((n, m) => n + m.stats[side][key], 0)]));
     summary.append(el('p', `${names[side]} across completed matches: ${describe(aggregate)}`));
   }
+  const statusMetrics = Object.fromEntries(Object.keys(complete[0].participantStatuses).map(key => [key,
+    complete.reduce((total, match) => key === 'maxConcurrent' ? Math.max(total, match.participantStatuses[key]) :
+      total + match.participantStatuses[key], 0)]));
+  summary.append(el('p', describeStatuses(statusMetrics)));
 }
 
 form.addEventListener('submit', async event => {

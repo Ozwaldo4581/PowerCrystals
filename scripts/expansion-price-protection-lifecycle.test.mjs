@@ -61,7 +61,7 @@ for (const actor of ['player', 'rival']) {
     assert.equal(cast.cost, 0);
     assert.equal(cast.effectResult.negated, true);
     assert.equal(other.crystals, 1000);
-    assert.equal(other.status, null);
+    assert.deepEqual(other.statuses, []);
 
     const creature = copy('card_194');
     const item = copy('card_250');
@@ -83,12 +83,12 @@ for (const actor of ['player', 'rival']) {
     state.round = 8;
     state.activeParticipant = enemy;
     expirePhaseStatuses(state, PHASES.SPELL);
-    assert.equal(caster.status, casting);
+    assert.equal((caster.statuses[0] ?? null), casting);
     state.activeParticipant = actor;
     expirePhaseStatuses(state, PHASES.DRAW);
-    assert.equal(caster.status, casting);
+    assert.equal((caster.statuses[0] ?? null), casting);
     expirePhaseStatuses(state, PHASES.SPELL);
-    assert.equal(caster.status, null);
+    assert.deepEqual(caster.statuses, []);
     assert.equal(quoteCardCost(state, actor, cards.card_476, cards, CARD_USE.SPELL, 30).cost, 135);
   });
 
@@ -135,11 +135,11 @@ for (const actor of ['player', 'rival']) {
     const projected = forkPublic(rivalPublicState(state));
     const projection = commitSpell(projected, actor, spell.instanceId, target, definitions, undefined, { project: true, discardInstanceIds: ids });
     assert.equal(projection.effectResult.negated, true);
-    assert.equal(projected.participants[enemy].status, null);
+    assert.deepEqual(projected.participants[enemy].statuses, []);
     assert.deepEqual(state, snapshot);
 
     const quote = previewSpell(state, actor, spell.instanceId, target, definitions, ids);
-    assert.equal(other.status, guard);
+    assert.equal((other.statuses[0] ?? null), guard);
     const consumed = [];
     const log = state.log;
     log.push = function (...events) {
@@ -153,7 +153,7 @@ for (const actor of ['player', 'rival']) {
     assert.deepEqual(protection.action, { channel: 'spell', actor, cardId: 'card_376', instanceId: spell.instanceId });
     assert.deepEqual(protection.target, { scope: 'player', id: enemy });
     assert.equal(other.shares.Fire, 2);
-    assert.equal(other.status, null);
+    assert.deepEqual(other.statuses, []);
     assert.equal(commitSpell(state, actor, spell.instanceId, target, definitions, quote).ok, false);
     assert.deepEqual(consumed, [[1000 - quote.cost, spell, discard]]);
   });
@@ -173,14 +173,14 @@ for (const actor of ['player', 'rival']) {
     const quote = previewTerritoryCommand(state, actor, command, cards);
     assert.equal(quote.cost, 50);
     assert.equal(quote.negated, true);
-    assert.equal(other.status, guard);
+    assert.equal((other.statuses[0] ?? null), guard);
     const result = executeTerritoryCommand(state, actor, command, cards, { expected: quote });
     assert.equal(result.effectResult.negated, true);
     assert.equal(result.effectResult.automaticProtection.action.channel, 'activated');
     assert.equal(result.effectResult.automaticProtection.action.spaceId, 1);
     assert.equal(caster.crystals, 0);
-    assert.equal(caster.status, casting);
-    assert.equal(other.status, null);
+    assert.equal((caster.statuses[0] ?? null), casting);
+    assert.deepEqual(other.statuses, []);
   });
 
   test(`${actor}: own-target spells can trigger Guard, but cleansing and area effects bypass it`, () => {
@@ -192,18 +192,18 @@ for (const actor of ['player', 'rival']) {
     const windfall = copy('card_379');
     caster.hand = [area, cleanse, windfall];
     assert.equal(commitSpell(state, actor, area.instanceId, 'area', cards).ok, true);
-    assert.equal(caster.status, ownGuard);
-    assert.equal(other.status, otherGuard);
+    assert.equal((caster.statuses[0] ?? null), ownGuard);
+    assert.equal((other.statuses[0] ?? null), otherGuard);
     state.phase = PHASES.SPELL;
     const result = commitSpell(state, actor, cleanse.instanceId, enemy, cards, undefined, { rng: () => 0 });
     assert.equal(result.ok, true);
     assert.equal(result.effectResult.automaticProtection, undefined);
-    assert.equal(other.status, null);
-    assert.equal(caster.status, ownGuard);
+    assert.deepEqual(other.statuses, []);
+    assert.equal((caster.statuses[0] ?? null), ownGuard);
     state.phase = PHASES.SPELL;
     const cast = commitSpell(state, actor, windfall.instanceId, actor, cards);
     assert.equal(cast.effectResult.negated, true);
-    assert.equal(caster.status, null);
+    assert.deepEqual(caster.statuses, []);
     assert.equal(state.log.filter(({ kind }) => kind === 'status-consumed').length, 1);
   });
 }

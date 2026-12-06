@@ -157,8 +157,8 @@ test('Curse Tax counts only occupied player status slots and measures the caster
   player.crystals = 101;
   rival.crystals = 97;
   assert.deepEqual(preview(state, 'player', 443, 'area', { cost: 20 }).losses, []);
-  player.status = { id: 'sprint' };
-  rival.status = { id: 'drag' };
+  player.statuses = [{ id: 'sprint' }];
+  rival.statuses = [{ id: 'drag' }];
   const quote = preview(state, 'player', 443, 'area', { cost: 20 });
   assert.deepEqual(quote.losses, [{ debtor: 'rival', amount: 29, creditor: null }, { debtor: 'player', amount: 24, creditor: null }]);
   player.crystals -= 20;
@@ -168,7 +168,7 @@ test('Curse Tax counts only occupied player status slots and measures the caster
     return {};
   } });
   assert.equal(result.commitKey, quote.commitKey);
-  assert.deepEqual([player.crystals, rival.crystals, player.status.id, rival.status.id], [57, 68, 'sprint', 'drag']);
+  assert.deepEqual([player.crystals, rival.crystals, player.statuses[0].id, rival.statuses[0].id], [57, 68, 'sprint', 'drag']);
   assert.equal(grantCrystals(state, 'rival', 100), 100);
   assert.equal(rival.crystals, 168);
 });

@@ -1,13 +1,13 @@
 import { MAP } from './config.js';
 
 function fixedRoll(number, rounds) {
-  return { name: `Roll ${number}`, classification: 'movement', scope: 'player',
+  return { name: `Roll ${number}`, classification: 'movement', polarity: 'neutral', scope: 'player',
     effect: `${rounds ? 'Each roll is' : 'Next roll is'} exactly ${number}.`,
     results: Object.freeze([number]), rounds, duration: rounds ? 'phase' : 'next-roll' };
 }
 
-function player(name, classification, effect, rounds, duration = rounds ? 'phase' : 'persistent') {
-  return { name, classification, scope: 'player', effect, duration, rounds };
+function player(name, classification, polarity, effect, rounds, duration = rounds ? 'phase' : 'persistent') {
+  return { name, classification, polarity, scope: 'player', effect, duration, rounds };
 }
 
 function territory(name, classification, effect, duration = 'persistent') {
@@ -15,8 +15,8 @@ function territory(name, classification, effect, duration = 'persistent') {
 }
 
 const definitions = {
-  sprint: { ...player('Sprint', 'movement', 'Each roll is 6–8, equally likely.', 2), results: Object.freeze([6, 7, 8]) },
-  drag: { ...player('Drag', 'movement', 'Each roll is 1–3, equally likely.', 2), results: Object.freeze([1, 2, 3]) },
+  sprint: { ...player('Sprint', 'movement', 'neutral', 'Each roll is 6–8, equally likely.', 2), results: Object.freeze([6, 7, 8]) },
+  drag: { ...player('Drag', 'movement', 'neutral', 'Each roll is 1–3, equally likely.', 2), results: Object.freeze([1, 2, 3]) },
   'roll-zero': fixedRoll(0),
   'roll-one': fixedRoll(1),
   'roll-two': fixedRoll(2),
@@ -24,29 +24,29 @@ const definitions = {
   'roll-five': fixedRoll(5, 2),
   'roll-six': fixedRoll(6),
   'roll-eight': fixedRoll(8),
-  'reverse-step': { ...player('Reverse Step', 'movement', 'Reverse the direction of the next rolled movement.', undefined, 'next-roll'), routeDirection: 'reverse' },
-  'direction-choice': { ...player('Direction choice', 'movement', 'Choose clockwise or counterclockwise for the next rolled movement.', undefined, 'next-roll'), routeDirection: 'choice' },
-  'spell-guard': player('Spell Guard', 'protection', 'Negates the next single-target spell or activated ability except status cleansing.', undefined, 'negated-target-effect'),
-  'toll-lock': player('Toll Lock', 'economy', 'Cannot collect tolls.', 2),
-  'war-chant': player('War Chant', 'combat', 'Your creatures gain 20 Attack in combat.', 4),
-  'toll-share': player('Toll Share', 'economy', 'The bank pays you half of each toll the other player actually collects.', undefined, 'until-base'),
-  'land-freeze': player('Land Freeze', 'protection', 'Your territories cannot increase or decrease in level.', 3),
-  'hand-stipend': player('Hand Stipend', 'economy', 'Gain 10 C per card in your hand at turn start, before drawing.', undefined, 'until-base'),
-  bounty: player('Bounty', 'economy', 'Gain 200 C each time one of your combat sources destroys an opposing creature.', 4),
-  'curse-ward': player('Curse Ward', 'protection', 'Single-target effects cannot apply a status to your already status-bearing territories.', 8),
-  truce: player('Truce', 'restriction', 'You pay no tolls and cannot invade enemy territories.', 2),
-  'open-roads': player('Open Roads', 'economy', 'You pay no tolls and can still invade enemy territories.', 3),
-  'summon-ban': player('Summon Ban', 'restriction', 'You cannot use creature cards, including creature assists.', 2),
-  'gentle-chant': player('Gentle Chant', 'combat', 'Your creatures deal half damage in combat.', 3),
-  'far-command': player('Remote command', 'restriction', 'Your normal command may target any owned territory.', 2),
-  'quick-command': player('Remote command', 'restriction', 'Your normal command may target any owned territory.', undefined, 'next-complete-turn'),
-  'guard-chant': player('Guard Chant', 'combat', 'Your creatures gain 20 Health in combat.', 4),
-  'beast-form': player('Beast Form', 'combat', 'Your participating creature temporarily becomes Thunder Lizard during combat.', 3),
-  'bonus-share': player('Bonus Share', 'economy', 'The bank copies the other player’s qualifying Base bonus to you.', 2),
-  'lap-boost': player('Lap Boost', 'economy', 'Your next Base arrival pays 1.5 times the bonus if you qualify for one.', undefined, 'until-base'),
-  'free-summons': player('Free Summons', 'economy', 'Pay 0 C to deploy a hand creature if a deployed creature has a higher printed crystal cost.', undefined, 'until-base'),
-  'free-casting': player('Free Casting', 'economy', 'Your hand cards cost 0 C. Ownership requirements, additional discards, and activated-ability costs still apply.', 3),
-  'double-cost': player('Double Cost', 'economy', 'Your creature and item cards cost twice as many crystals.', undefined, 'until-base'),
+  'reverse-step': { ...player('Reverse Step', 'movement', 'neutral', 'Reverse the direction of the next rolled movement.', undefined, 'next-roll'), routeDirection: 'reverse' },
+  'direction-choice': { ...player('Direction choice', 'movement', 'positive', 'Choose clockwise or counterclockwise for the next rolled movement.', undefined, 'next-roll'), routeDirection: 'choice' },
+  'spell-guard': player('Spell Guard', 'protection', 'positive', 'Negates the next single-target spell or activated ability except status cleansing.', undefined, 'negated-target-effect'),
+  'toll-lock': player('Toll Lock', 'economy', 'negative', 'Cannot collect tolls.', 2),
+  'war-chant': player('War Chant', 'combat', 'positive', 'Your creatures gain 20 Attack in combat.', 4),
+  'toll-share': player('Toll Share', 'economy', 'positive', 'The bank pays you half of each toll the other player actually collects.', undefined, 'until-base'),
+  'land-freeze': player('Land Freeze', 'protection', 'neutral', 'Your territories cannot increase or decrease in level.', 3),
+  'hand-stipend': player('Hand Stipend', 'economy', 'positive', 'Gain 10 C per card in your hand at turn start, before drawing.', undefined, 'until-base'),
+  bounty: player('Bounty', 'economy', 'positive', 'Gain 200 C each time one of your combat sources destroys an opposing creature.', 4),
+  'curse-ward': player('Curse Ward', 'protection', 'positive', 'Single-target effects cannot apply a status to your already status-bearing territories.', 8),
+  truce: player('Truce', 'restriction', 'neutral', 'You pay no tolls and cannot invade enemy territories.', 2),
+  'open-roads': player('Open Roads', 'economy', 'positive', 'You pay no tolls and can still invade enemy territories.', 3),
+  'summon-ban': player('Summon Ban', 'restriction', 'negative', 'You cannot use creature cards, including creature assists.', 2),
+  'gentle-chant': player('Gentle Chant', 'combat', 'negative', 'Your creatures deal half damage in combat.', 3),
+  'far-command': { ...player('Remote command', 'restriction', 'positive', 'Your normal command may target any owned territory.', 2), identity: 'remote-command' },
+  'quick-command': { ...player('Remote command', 'restriction', 'positive', 'Your normal command may target any owned territory.', undefined, 'next-complete-turn'), identity: 'remote-command' },
+  'guard-chant': player('Guard Chant', 'combat', 'positive', 'Your creatures gain 20 Health in combat.', 4),
+  'beast-form': player('Beast Form', 'combat', 'neutral', 'Your participating creature temporarily becomes Thunder Lizard during combat.', 3),
+  'bonus-share': player('Bonus Share', 'economy', 'positive', 'The bank copies the other player’s qualifying Base bonus to you.', 2),
+  'lap-boost': player('Lap Boost', 'economy', 'positive', 'Your next Base arrival pays 1.5 times the bonus if you qualify for one.', undefined, 'until-base'),
+  'free-summons': player('Free Summons', 'economy', 'positive', 'Pay 0 C to deploy a hand creature if a deployed creature has a higher printed crystal cost.', undefined, 'until-base'),
+  'free-casting': player('Free Casting', 'economy', 'positive', 'Your hand cards cost 0 C. Ownership requirements, additional discards, and activated-ability costs still apply.', 3),
+  'double-cost': player('Double Cost', 'economy', 'negative', 'Your creature and item cards cost twice as many crystals.', undefined, 'until-base'),
   'terrain-break': territory('Terrain Break', 'combat', 'The creature receives no terrain Health bonus in combat.'),
   'half-toll': territory('Half Toll', 'economy', 'The territory collects half its usual toll.'),
   'heavy-toll': territory('Heavy Toll', 'economy', 'The territory collects 1.5 times its usual toll. The creature loses 10 Health in combat.'),
@@ -75,11 +75,53 @@ const definitions = {
     effect: 'Territories in Crystal Circuit cannot increase or decrease in level.' },
 };
 
-for (const [id, definition] of Object.entries(definitions)) Object.freeze(Object.assign(definition, { id }));
+for (const [id, definition] of Object.entries(definitions)) {
+  if (definition.scope === 'player') definition.identity ??= id;
+  Object.freeze(Object.assign(definition, { id }));
+}
 Object.freeze(definitions);
 
 export function statusDefinition(id) {
   return Object.hasOwn(definitions, id) ? definitions[id] : null;
+}
+
+const noStatuses = Object.freeze([]);
+const allStatuses = Object.freeze({ kind: 'all' });
+const committedParticipantStatuses = new WeakSet();
+
+export function participantStatusIdentity(id) {
+  return statusDefinition(id)?.identity ?? id;
+}
+
+/** Oldest to newest, with a replacement treated as a new application. */
+export function getParticipantStatuses(participant) {
+  return participant?.statuses ?? noStatuses;
+}
+
+export function getParticipantStatus(participant, id) {
+  const identity = participantStatusIdentity(id);
+  return getParticipantStatuses(participant).find(status => participantStatusIdentity(status.id) === identity);
+}
+
+export function hasParticipantStatus(participant, id) {
+  return Boolean(getParticipantStatus(participant, id));
+}
+
+export function getRemovableParticipantStatuses(participant, { kind, identity } = allStatuses) {
+  const statuses = getParticipantStatuses(participant);
+  if (kind === 'all') return statuses;
+  if (kind === 'specific') {
+    const status = getParticipantStatus(participant, identity);
+    return status ? [status] : noStatuses;
+  }
+  if (kind === 'positive' || kind === 'negative' || kind === 'neutral') {
+    return statuses.filter(status => statusDefinition(status.id)?.polarity === kind);
+  }
+  return noStatuses;
+}
+
+export function sameStatusInstances(expected, actual) {
+  return expected.length === actual.length && expected.every((status, index) => status === actual[index]);
 }
 
 function nextCompleteTurnRound(state, target) {
@@ -97,7 +139,8 @@ export function makeStatus(id, sourceCardId, target, appliedBy, state) {
   } else if (definition.duration === 'next-complete-turn') {
     expiry = { kind: definition.duration, round: nextCompleteTurnRound(state, target), participant: target };
   }
-  return Object.freeze({ id, sourceCardId, target, appliedBy, round, phase, expiry: Object.freeze(expiry) });
+  return Object.freeze({ id, ...(definition.identity && { identity: definition.identity }),
+    sourceCardId, target, appliedBy, round, phase, expiry: Object.freeze(expiry) });
 }
 
 export function statusDeadline(status, participants, { postMovementActions } = {}) {
@@ -118,15 +161,21 @@ export function statusDeadline(status, participants, { postMovementActions } = {
 
 const beforeOrAtMove = new Set(['Start', 'Draw', 'Spell', 'Move']);
 
-/** Read the status at a projected roll without advancing the match or consuming the slot. */
-export function statusAtProjectedRoll(state, participant, status = state.participants[participant].status, offset = 0,
+export function projectedRollRound(state, participant, offset = 0, currentRollComplete = false) {
+  const rollIndex = state.turnOrder.indexOf(participant);
+  const nextRound = rollIndex < state.turnIndex || (currentRollComplete && rollIndex === state.turnIndex);
+  return state.round + Number(nextRound) + offset;
+}
+
+/** Read a status at a projected roll without advancing the match or consuming the status. */
+export function statusAtProjectedRoll(state, participant, status, offset = 0,
   currentRollComplete = false) {
   const expiry = status?.expiry;
   if (!expiry) return status;
   if (expiry.kind === 'next-roll') return offset && status.target === participant ? null : status;
   const rollIndex = state.turnOrder.indexOf(participant);
   const expiryIndex = state.turnOrder.indexOf(expiry.participant);
-  const rollRound = state.round + Number(rollIndex < state.turnIndex || (currentRollComplete && rollIndex === state.turnIndex)) + offset;
+  const rollRound = projectedRollRound(state, participant, offset, currentRollComplete);
   const expiredEarlier = expiry.round < rollRound || (expiry.round === rollRound && expiryIndex < rollIndex);
   if (expiry.kind === 'next-complete-turn') return expiredEarlier ? null : status;
   if (expiry.kind !== 'phase') return status;
@@ -136,7 +185,6 @@ export function statusAtProjectedRoll(state, participant, status = state.partici
 
 function statusSlot(state, scope, target) {
   switch (scope) {
-    case 'player': return [state.participants[target], 'status'];
     case 'territory': return [state.territories[target], 'status'];
     case 'area': return [state.areaStatuses, target];
     default: throw new Error(`Unknown status scope: ${scope}`);
@@ -148,19 +196,65 @@ function subjectLabel(state, scope, target) {
   return scope === 'territory' ? `Space ${target}` : MAP.name;
 }
 
-function logStatus(state, kind, text) {
-  state.log.push({ round: state.round, text, kind });
+function logStatus(state, kind, text, statusEvent) {
+  state.log.push({ round: state.round, text, kind, ...(statusEvent && { statusEvent }) });
 }
 
-function alreadyLoggedByMovement(status) {
+function participantStatusEvent(action, target, statuses, details) {
+  return { action, scope: 'player', target, statusIds: statuses.map(status => participantStatusIdentity(status.id)),
+    sourceCardIds: statuses.map(status => status.sourceCardId), ...details };
+}
+
+export function applyParticipantStatus(state, target, status) {
+  const participant = state.participants[target];
   const definition = statusDefinition(status.id);
-  return definition?.scope === 'player' && definition.classification === 'movement' && status.sourceCardId !== 'card_382';
+  if (!participant || definition?.scope !== 'player' || status.target !== target) return false;
+  const previous = getParticipantStatus(participant, status.id);
+  // A removed status cannot be reapplied with an instance reference held by an older quote.
+  if (committedParticipantStatuses.has(status) || !Object.isFrozen(status) || !Object.isFrozen(status.expiry)) {
+    status = Object.freeze({ ...status, expiry: Object.freeze({ ...status.expiry }) });
+  }
+  committedParticipantStatuses.add(status);
+  participant.statuses = Object.freeze([...getParticipantStatuses(participant).filter(active => active !== previous), status]);
+  const { name } = definition;
+  const subject = participant.name;
+  const event = participantStatusEvent(previous ? 'replace' : 'apply', target, [status]);
+  if (previous) logStatus(state, 'status', `${subject}'s ${name} was replaced.`, event);
+  else logStatus(state, 'status-applied', `${name} applied to ${subject}.`, event);
+  return true;
+}
+
+function discardParticipantStatuses(participant, statuses) {
+  if (!statuses.length) return;
+  const removing = new Set(statuses);
+  participant.statuses = Object.freeze(getParticipantStatuses(participant).filter(status => !removing.has(status)));
+}
+
+/** Revalidate the complete eligible set before changing any status. */
+export function removeParticipantStatuses(state, target, removal = allStatuses, { expected, reason = '' } = {}) {
+  const participant = state.participants[target];
+  const statuses = getRemovableParticipantStatuses(participant, removal);
+  if (expected && !sameStatusInstances(expected, statuses)) return null;
+  discardParticipantStatuses(participant, statuses);
+  if (statuses.length && reason) {
+    const names = statuses.map(status => statusDefinition(status.id).name);
+    const text = names.length === 1 ? `${participant.name}'s ${names[0]} was cleared ${reason}.` :
+      `${participant.name} lost ${names.join(', ')} ${reason}.`;
+    logStatus(state, 'status', text, participantStatusEvent('remove', target, statuses, { removal: removal.kind, condition: reason }));
+  }
+  return statuses;
+}
+
+export function removeParticipantStatus(state, target, identity, expected, reason = '') {
+  return removeParticipantStatuses(state, target, { kind: 'specific', identity },
+    { expected: expected && [expected], reason })?.[0] ?? null;
 }
 
 export function applyStatus(state, status) {
   const definition = statusDefinition(status.id);
   const { scope, name } = definition;
   const { target } = status;
+  if (scope === 'player') return applyParticipantStatus(state, target, status);
   const [slot, key] = statusSlot(state, scope, target);
   if (!slot || (scope === 'territory' && !slot.creature)) return false;
   const previous = statusDefinition(slot[key]?.id);
@@ -168,39 +262,61 @@ export function applyStatus(state, status) {
   slot[key] = status;
   if (previous) {
     logStatus(state, 'status', `${subject}'s ${previous.name} was replaced by ${name}.`);
-  } else if (!alreadyLoggedByMovement(status)) {
+  } else {
     logStatus(state, 'status-applied', `${name} applied to ${subject}.`);
   }
   return true;
 }
 
 export function clearStatus(state, scope, target, reason = '') {
+  if (scope === 'player') return removeParticipantStatuses(state, target, allStatuses, { reason });
   const [slot, key] = statusSlot(state, scope, target);
   if (!slot?.[key]) return null;
   const status = slot[key];
-  if (scope === 'player') slot[key] = null;
-  else delete slot[key];
+  delete slot[key];
   if (reason && statusDefinition(status.id)) {
     logStatus(state, 'status', `${subjectLabel(state, scope, target)}'s ${statusDefinition(status.id).name} was cleared ${reason}.`);
   }
   return status;
 }
 
-export function consumeStatus(state, scope, target, event, reason = '') {
+function qualifiesForConsumption(status, event) {
+  return status && (status.expiry?.kind === event || statusDefinition(status.id)?.consumeOn === event);
+}
+
+export function consumeStatus(state, scope, target, event, reason = '', expected) {
+  if (scope === 'player') {
+    const participant = state.participants[target];
+    const consumed = getParticipantStatuses(participant).filter(status =>
+      (!expected || expected === status) && qualifiesForConsumption(status, event));
+    discardParticipantStatuses(participant, consumed);
+    for (const status of consumed) {
+      const { name } = statusDefinition(status.id);
+      logStatus(state, 'status-consumed', `${name} was consumed on ${participant.name}${reason ? ` ${reason}` : ''}.`,
+        participantStatusEvent('consume', target, [status], { condition: event }));
+    }
+    return consumed.length !== 0;
+  }
   const [slot, key] = statusSlot(state, scope, target);
   const active = slot?.[key];
-  if (!active || (active.expiry?.kind !== event && statusDefinition(active.id)?.consumeOn !== event)) return false;
+  if (!qualifiesForConsumption(active, event)) return false;
   const status = clearStatus(state, scope, target);
   const { name } = statusDefinition(status.id);
-  if (!alreadyLoggedByMovement(status)) {
-    logStatus(state, 'status-consumed', `${name} was consumed on ${subjectLabel(state, scope, target)}${reason ? ` ${reason}` : ''}.`);
-  }
+  logStatus(state, 'status-consumed', `${name} was consumed on ${subjectLabel(state, scope, target)}${reason ? ` ${reason}` : ''}.`);
   return true;
 }
 
 function expireStatuses(state, matches, timing) {
+  for (const [id, participant] of Object.entries(state.participants)) {
+    const expired = getParticipantStatuses(participant).filter(status => matches(status.expiry));
+    discardParticipantStatuses(participant, expired);
+    for (const status of expired) {
+      const { name } = statusDefinition(status.id);
+      logStatus(state, 'status', `${name} expired on ${participant.name} ${timing}.`,
+        participantStatusEvent('expire', id, [status], { condition: status.expiry.kind }));
+    }
+  }
   const slots = [
-    ...Object.entries(state.participants).map(([id, participant]) => ['player', id, participant.status]),
     ...Object.entries(state.territories).map(([id, territory]) => ['territory', id, territory.status]),
     ...Object.entries(state.areaStatuses ?? {}).map(([id, status]) => ['area', id, status]),
   ];

@@ -2,6 +2,7 @@ import { createInitialState } from './state.js';
 import { loadFixedDecks } from './fixed-decks.js';
 import { dealOpeningHands, expandRecipe } from './opening-deal.js';
 import { deriveEconomy } from './economy.js';
+import { makeStatus } from './shared-status.js';
 import { PHASES, chooseTurnOrder, commitRoll, stepMovement, endTurn, checkCommandSite, checkSummonSite,
   previewLiquidation, liquidateTerritory, executeTerritoryCommand, summonCreature, discardCard, payLandingToll, createSession } from './pre-spell-fixtures.js';
 import { renderTurn, renderBoard } from './ui.js';
@@ -98,12 +99,13 @@ function run(reference) {
   check('No assets: bankruptcy preserves hand, draw pile and laps; normal handoff', () => {
     const h = harness(reference, [0, 0]); h.game.start(); const s = h.state, p = s.participants.player;
     source(s, 60);
-    Object.assign(p, { crystals: 10, direction: 'fixture reverse flag', status: 'fixture status', lapsCompleted: 3, checkpoints: { A: true, B: true } });
+    Object.assign(p, { crystals: 10, direction: 'fixture reverse flag', lapsCompleted: 3, checkpoints: { A: true, B: true },
+      statuses: [makeStatus('spell-guard', 'card_329', 'player', 'player', s)] });
     const hand = p.hand, draw = p.drawPile, handCopies = hand.slice(), drawCopies = draw.slice();
     assert(h.game.roll(), 'roll'); h.queue.shift()();
     assert(h.game.payToll(s.lastLanding), 'choose to pay');
-    eq([balances(s), p.position, p.direction, p.status, p.lapsCompleted, p.checkpoints, s.activeParticipant, s.round, s.tollObligation],
-      [[200, 210], 0, 'clockwise', null, 3, { A: false, B: false }, 'rival', 1, null], 'recovered');
+    eq([balances(s), p.position, p.direction, p.statuses, p.lapsCompleted, p.checkpoints, s.activeParticipant, s.round, s.tollObligation],
+      [[200, 210], 0, 'clockwise', [], 3, { A: false, B: false }, 'rival', 1, null], 'recovered');
     assert(p.hand === hand && p.drawPile === draw && handCopies.every((c, i) => c === p.hand[i]) && drawCopies.every((c, i) => c === p.drawPile[i]), 'original zones and copies');
     eq([s.participants.rival.hand.length, s.participants.rival.drawPile.length, count(s, 'end')], [5, 45, 1], 'next turn starts with exactly one draw');
     assert(!h.game.roll() && !h.game.end(), 'no remaining Player actions');

@@ -3,7 +3,7 @@ const board = (cost, scope, operation, parameters) => activation(cost, 'board', 
 const damage = (cost, amount, affinities, scope = 'creature') =>
   board(cost, scope, 'damage', { amount, affinities: affinities && Object.freeze(affinities) });
 const status = (cost, scope, applyStatusId, parameters) => activation(cost, 'status', scope, { operation: 'apply', applyStatusId, ...parameters });
-const cleanse = (cost, scope) => activation(cost, 'status', scope, { operation: 'clear', cleansing: true });
+const cleanse = (cost, scope, parameters) => activation(cost, 'status', scope, { operation: 'clear', cleansing: true, ...parameters });
 const economy = (cost, scope, operation, parameters) => activation(cost, 'economy', scope, { operation, ...parameters });
 const hand = (cost, scope, action, parameters) => activation(cost, 'hand', scope, { action, ...parameters });
 const evolution = (cost, resultCardId) => board(cost, 'caster', 'transform', { resultCardId });
@@ -32,7 +32,7 @@ const abilities = Object.freeze({
   card_85: damage(60, 20),
   card_86: hand(20, 'caster', 'draw', { count: 0, createdCardId: 'card_87' }),
   card_92: damage(100, 10, ['Neutral', 'Water', 'Earth', 'Air'], 'area'),
-  card_98: cleanse(30, 'all-players'),
+  card_98: cleanse(30, 'all-players', { participantRemoval: Object.freeze({ kind: 'all' }) }),
   card_101: board(0, 'owned-territory', 'release', { ownedByActor: true }),
   card_104: board(80, 'owned-territory', 'terrain', { terrain: 'Water', ownedByActor: true }),
   card_107: evolution(30, 'card_133'),

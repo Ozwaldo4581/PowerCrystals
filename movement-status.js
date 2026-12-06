@@ -1,4 +1,4 @@
-import { makeStatus, statusDefinition } from './shared-status.js';
+import { getParticipantStatuses, makeStatus, statusDefinition } from './shared-status.js';
 import { hasGlobalEffect } from './deployed-effects.js';
 
 export { statusDeadline } from './shared-status.js';
@@ -20,10 +20,24 @@ export function movementRule(id) {
   return status?.routeDirection ? { ...status, results: normalRoll.results } : normalRoll;
 }
 
-export function movementRollRule(state, actor, status = state.participants[actor].status) {
-  const rule = movementRule(status?.id);
-  if (statusDefinition(status?.id)?.results || !hasGlobalEffect(state, 'stride')) return rule;
-  return strideRoll;
+export function movementModifiers(state, actor, statuses = getParticipantStatuses(state.participants[actor])) {
+  const die = [], direction = [];
+  for (const status of statuses ?? []) {
+    const definition = statusDefinition(status.id);
+    if (definition?.results) die.push(status);
+    if (definition?.routeDirection) direction.push(status);
+  }
+  return { die, direction };
+}
+
+export function movementRollRule(state, actor, statuses) {
+  const status = movementModifiers(state, actor, statuses).die.at(-1);
+  if (status) return { ...movementRule(status.id), status };
+  return hasGlobalEffect(state, 'stride') ? strideRoll : normalRoll;
+}
+
+export function movementDirectionStatus(state, actor, statuses) {
+  return movementModifiers(state, actor, statuses).direction.at(-1);
 }
 
 const directions = Object.freeze(['clockwise', 'counterclockwise']);

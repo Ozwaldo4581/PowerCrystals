@@ -113,7 +113,7 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
       const state = createInitialState();
       state.participants.player.crystals = 1_234_567_890;
       state.participants.rival.crystals = 2_345_678_901;
-      state.participants.rival.status = makeStatus('spell-guard', null, 'rival', 'rival', state);
+      state.participants.rival.statuses = [makeStatus('spell-guard', null, 'rival', 'rival', state)];
       status.replaceWith(fixture);
       try {
         renderParticipantPanels(fixture, state);
@@ -121,7 +121,11 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
         equal(updated.map(bounds), before, 'large numbers and status leave panel dimensions fixed');
         equal($$('.participant-stats .row b').map(el => el.textContent),
           ['1,234,567,890 C', '1,234,567,890', '2,345,678,901 C', '2,345,678,901'], 'complete values and currency displayed');
-        assert(details('rival').classList.contains('has-status') && details('rival').getAttribute('aria-label').includes('Spell Guard'), 'status is visible and announced');
+        const rivalDetails = details('rival');
+        const statusCount = rivalDetails.querySelector('.participant-status-count');
+        assert(rivalDetails.classList.contains('has-status') && !statusCount.hidden && statusCount.textContent === '1' &&
+          rivalDetails.getAttribute('aria-label').includes('1 active status'),
+          'status count is visible and announced');
         for (const el of $$('.participant-panel, .participant-stats')) {
           const style = win.getComputedStyle(el);
           assert(style.overflowY === 'visible' && el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1, 'summary fits with no internal scrolling');
@@ -210,7 +214,7 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
         assert(modal.open, 'participant modal open');
         equal($('#participant-title').textContent, 'Player Details', 'details display Player');
         const info = $('#participant-info');
-        for (const label of ['Owned land value', 'Share value', 'Shares:', 'Territories owned', 'Laps completed', 'Checkpoint A', 'Checkpoint B', 'Position', 'Movement status']) {
+        for (const label of ['Owned land value', 'Share value', 'Shares:', 'Territories owned', 'Laps completed', 'Checkpoint A', 'Checkpoint B', 'Position', 'Active statuses']) {
           assert(info.textContent.includes(label), `${label} preserved`);
         }
         assert(info.querySelector('.goal-progress') && info.querySelector('.chain-counts'), 'goal progress and chain counts preserved');

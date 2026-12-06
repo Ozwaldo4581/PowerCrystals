@@ -3,6 +3,7 @@ import { hasAffinity } from './affinities.js';
 import { deployedCreatureSources } from './deployed-effects.js';
 import { deriveEconomy, ownedTerritoryCount, unmetOwnedTerrainThreshold } from './economy.js';
 import { applySharePriceChange, applyShareReduction, deriveShareMarket, quoteSharePriceChange, SHARE_ELEMENTS, shareQuantity } from './shares.js';
+import { getParticipantStatuses } from './shared-status.js';
 
 const economy = (scope, operation, parameters) => Object.freeze({ effect: 'economy', scope, operation, ...parameters });
 
@@ -134,7 +135,7 @@ export function previewEconomySpell(state, actor, spell, target, { cost = 0, car
     case 'fixed-loss':
       return compulsoryPlan(state, affected.map(player => loss(player.id, spell.amount)));
     case 'status-tax':
-      return compulsoryPlan(state, affected.filter(player => player.status).map(player => {
+      return compulsoryPlan(state, affected.filter(player => getParticipantStatuses(player).length).map(player => {
         const crystals = player.crystals - (player.id === actor ? cost : 0);
         return loss(player.id, Math.floor(crystals * spell.numerator / spell.denominator));
       }));

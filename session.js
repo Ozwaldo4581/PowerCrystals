@@ -416,7 +416,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
 
   function rollAndMove(actor, onDone) {
     if (!state || rollPending || cardPresentationPending || menuPaused || concession) return false;
-    const { name, status } = state.participants[actor];
+    const { name } = state.participants[actor];
     const committed = commitRoll(state, actor, rng);
     if (!committed.ok) return false;
 
@@ -431,11 +431,12 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       } else beginRoute(actor, committed.path, onDone);
     }
     if (rollView) {
-      // Capture the source before a forced roll consumes its status. Keep the
-      // previous board on screen so Turn Controls cannot spoil the reveal.
+      // Keep the previous board on screen so Turn Controls cannot spoil the reveal.
       rollPending = true;
-      const { source, value } = committed;
-      rollView.play(Object.freeze({ participant: actor, name, source, value, sourceCardId: status?.sourceCardId }),
+      const { source, value, sourceCardId, dieSource, directionStatusId, directionSourceCardId } = committed;
+      rollView.play(Object.freeze({ participant: actor, name, source, value, sourceCardId,
+        ...(directionStatusId && { dieSource, directionStatusId, directionSourceCardId }),
+      }),
         guardWork(beginMovement));
     } else beginMovement();
     return true;

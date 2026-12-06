@@ -184,7 +184,7 @@ for (const actor of ['player', 'rival']) {
         assert.deepEqual([tile.owner, tile.creature, tile.element, tile.level, tile.status], [actor, creature, element, level, undefined]);
         assert.deepEqual(creature, { instance: { instanceId, cardId: id }, ...printed });
         assert.deepEqual([participant.crystals, participant.hand.length, participant.drawPile.length, participant.spent.length], [0, 0, 0, 0]);
-        assert.equal(participant.status.id, 'free-casting');
+        assert.equal(participant.statuses[0].id, 'free-casting');
         assert.equal(state.boardActionUsed, true);
         assert.equal(state.quickAction, null);
         assert.deepEqual([state.battleHistory.length, state.destructionCount, state.destructionHistory.length], [0, 0, 0]);

@@ -179,7 +179,8 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
   setupPolicySeed = (seed ^ 0x85a308d3) >>> 0, legacySingleSpellPhase = false,
   postMovementActions = initialization === 'randomized' && !legacySingleSpellPhase,
 } = {}) {
-  const audit = createMatchAudit(cardsById, { twoSpellPhases: !legacySingleSpellPhase, postMovementActions });
+  const audit = createMatchAudit(cardsById, { twoSpellPhases: !legacySingleSpellPhase, postMovementActions,
+    auditParticipantStatuses: true });
   const queue = [], recent = [];
   const setupAudit = initialization === 'randomized' ? createRandomizedAudit() : null;
   const policyRng = randomStream(seed ^ 0x3c6ef372);
@@ -270,10 +271,12 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
       completedRounds: audit.completedRounds, power: [final.participants.player.totalPower, final.participants.rival.totalPower],
       stats: audit.stats, operations, failure: null, ...(audit.spells && { spells: audit.spells }),
       ...(audit.postMovement && { postMovement: audit.postMovement }),
+      participantStatuses: audit.participantStatuses,
       ...(setupAudit && { setup: { seed: setupSeed, policySeed: setupPolicySeed, ...setupAudit.summary } }) };
   } catch (error) {
     return { seed, operations, stats: audit.stats, ...(audit.spells && { spells: audit.spells }),
       ...(audit.postMovement && { postMovement: audit.postMovement }),
+      participantStatuses: audit.participantStatuses,
       failure: `${error.message}\nStep: ${action} · Round ${state?.round ?? '—'} · ${state?.activeParticipant ?? 'no actor'} · ${state?.phase ?? 'no phase'} · queued ${queue.length}`,
       trace: [...recent, ...state?.log.slice(-10).map(e => `R${e.round} ${e.text}`) ?? []] };
   } finally { game.stop(); }

@@ -10,7 +10,7 @@ import { rivalPublicState } from '../rival-public.js';
 import { checkActivatedAbility, checkInvasion, checkSpell, checkSummon, commitEquipment, commitInvasion, commitSpell,
   executeTerritoryCommand, PHASES, previewSpell, previewTerritoryCommand, processArrival, summonCreature } from '../rules.js';
 import { createSession } from '../session.js';
-import { applyStatus, makeStatus } from '../shared-status.js';
+import { applyStatus, makeStatus, removeParticipantStatus } from '../shared-status.js';
 import { createInitialState } from '../state.js';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -97,8 +97,8 @@ for (const actor of ['player', 'rival']) {
     const { check, quote } = cast(state, actor, 'card_476', enemy);
     assert.deepEqual(check.targets.map(({ id }) => id), [enemy]);
     assert.equal(quote.cost, 105);
-    assert.equal(state.participants[actor].status, null);
-    const status = state.participants[enemy].status;
+    assert.deepEqual(state.participants[actor].statuses, []);
+    const status = (state.participants[enemy].statuses[0] ?? null);
     assert.equal(status.id, 'double-cost');
     assert.equal(status.appliedBy, actor);
     assert.equal(status.expiry.kind, 'until-base');
@@ -109,9 +109,9 @@ for (const actor of ['player', 'rival']) {
     assert.equal(price(enemy, cards.card_250).cost, 150);
     assert.equal(price(enemy, cards.card_344).cost, 100);
     processArrival(state, enemy, 6);
-    assert.equal(state.participants[enemy].status, status);
+    assert.equal((state.participants[enemy].statuses[0] ?? null), status);
     processArrival(state, enemy, 0);
-    assert.equal(state.participants[enemy].status, null);
+    assert.deepEqual(state.participants[enemy].statuses, []);
     assert.equal(price(enemy, cards.card_98).cost, 82);
   });
 
@@ -121,7 +121,7 @@ for (const actor of ['player', 'rival']) {
     const { check, quote } = cast(state, actor, 'card_344', actor);
     assert.deepEqual(check.targets.map(({ id }) => id), [actor]);
     assert.equal(quote.cost, 100);
-    assert.equal(state.participants[actor].status.id, 'free-summons');
+    assert.equal(state.participants[actor].statuses[0].id, 'free-summons');
     const creature = cards.card_162;
     const price = usage => quoteCardCost(state, actor, creature, cards, usage);
     assert.equal(price(CARD_USE.DEPLOYMENT).cost, 90, 'Equal printed costs do not qualify');
@@ -135,7 +135,7 @@ for (const actor of ['player', 'rival']) {
     assert.equal(price(CARD_USE.DEPLOYMENT).cost, 0);
     assert.equal(price(CARD_USE.EQUIPMENT).cost, 90, 'Creature assist continues paying modified costs');
     processArrival(state, actor, 0, { forcedRelocation: true });
-    assert.equal(state.participants[actor].status, null);
+    assert.deepEqual(state.participants[actor].statuses, []);
     assert.equal(price(CARD_USE.DEPLOYMENT).cost, 90);
   });
 
@@ -196,6 +196,8 @@ for (const actor of ['player', 'rival']) {
       assert.equal(free.cost, 0);
       assert.equal(free.price.printedCost, 20);
       applyStatus(state, makeStatus('double-cost', 'card_476', actor, enemy, state));
+      assert.equal(quote(discardIds).cost, 0, 'Free Summons still waives the increased crystal cost');
+      removeParticipantStatus(state, actor, 'free-summons');
       participant.crystals = 60;
       assert.match(commit(free).reason, /changed/);
       assert.deepEqual(participant.hand, [incoming, discard]);

@@ -12,7 +12,7 @@ function createParticipant(id, name) {
     shares: emptyHoldings(),
     lapsCompleted: 0,
     checkpoints: { A: false, B: false },
-    status: null,
+    statuses: Object.freeze([]),
     hand: [],
     drawPile: [],
     spent: [],

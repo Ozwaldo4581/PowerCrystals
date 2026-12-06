@@ -125,7 +125,7 @@ test('A direction choice commits the pending roll once and preserves the continu
 
   assert.equal(player.position, 23);
   assert.equal(player.direction, 'clockwise');
-  assert.equal(player.status, null);
+  assert.deepEqual(player.statuses, []);
   assert.equal(state.phase, PHASES.LANDING);
   assert.equal(state.log.filter(entry => entry.kind === 'roll').length, 1);
   assert.equal(state.log.filter(entry => entry.kind === 'land').length, 1);

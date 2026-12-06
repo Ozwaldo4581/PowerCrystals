@@ -1,4 +1,4 @@
-import { clearStatus, consumeStatus, statusDefinition } from './shared-status.js';
+import { consumeStatus, getParticipantStatus, hasParticipantStatus, removeParticipantStatus, statusDefinition } from './shared-status.js';
 import { hasGlobalEffect } from './deployed-effects.js';
 
 const untargetableCreatures = new Map([
@@ -50,7 +50,7 @@ export function checkStatusTarget({ state, target, kind, channel = 'spell', appl
   if (tile?.status?.id === 'land-ward') return blocked('Land Ward prevents single-target selection.');
   if (!appliesStatus) return permitted;
   if (hasStatusTargetingImmunity(cardId)) return blocked('Stone Giant cannot be selected by status effects.');
-  if (tile?.status && state.participants[tile.owner]?.status?.id === 'curse-ward') {
+  if (tile?.status && hasParticipantStatus(state.participants[tile.owner], 'curse-ward')) {
     return blocked('Curse Ward protects this status-bearing territory from targeted status application.');
   }
   return permitted;
@@ -75,7 +75,7 @@ export function quoteAutomaticProtection(state, effect, target, action) {
   const playerId = effect.guardScope ? target.controller : target.playerId;
   const id = playerId ?? target.id;
   const participant = state.participants[id];
-  const status = participant?.status;
+  const status = getParticipantStatus(participant, 'spell-guard');
   if (!Object.hasOwn(automaticPlayerProtections, status?.id)) return null;
   const { timing } = automaticPlayerProtections[status.id];
   const { name } = statusDefinition(status.id);
@@ -91,12 +91,12 @@ export function quoteAutomaticProtection(state, effect, target, action) {
 export function resolveAutomaticProtection(state, quote, timing, { project = false } = {}) {
   if (!quote || quote.timing !== timing) return null;
   const { scope, id } = quote.target;
-  if (state.participants[id]?.status !== quote.status) return null;
+  if (getParticipantStatus(state.participants[id], quote.status.id) !== quote.status) return null;
   const { consumeOn } = automaticPlayerProtections[quote.status.id];
   if (consumeOn) {
-    // Rival forecasts see the predicted slot on their private scratch state without issuing a consumption event.
-    if (project) clearStatus(state, scope, id);
-    else if (!consumeStatus(state, scope, id, consumeOn)) return null;
+    // Rival forecasts resolve protection in the public projection without issuing a consumption event.
+    if (project) removeParticipantStatus(state, id, quote.status.id, quote.status);
+    else if (!consumeStatus(state, scope, id, consumeOn, '', quote.status)) return null;
   }
   return { ok: true, summary: quote.resolvedSummary, negated: true, automaticProtection: quote };
 }

@@ -6,6 +6,7 @@ import { FIRST_SIMULATION_SEED, simulateMatch } from '../match-simulation.js';
 import { SHARE_ELEMENTS, deriveShareMarket, shareValue } from '../shares.js';
 import { deriveEconomy } from '../economy.js';
 import { previewExchange } from '../rules.js';
+import { getParticipantStatuses } from '../shared-status.js';
 
 const sides = ['player', 'rival'];
 const opponent = side => side === 'player' ? 'rival' : 'player';
@@ -245,7 +246,7 @@ function observeMatch() {
         holdings: holdingsOf(state), adjustments: { ...state.marketAdjustments },
         wallets: Object.fromEntries(sides.map(side => [side, state.participants[side].crystals])),
         destructions: state.destructionHistory.length, overflow: new Set(),
-        tollShare: sides.some(side => state.participants[side].status?.id === 'toll-share') };
+        tollShare: sides.some(side => getParticipantStatuses(state.participants[side]).some(({ id }) => id === 'toll-share')) };
     }
     if (encounter && state.pendingDiscard && state.pendingDiscard.actor !== start.activeParticipant) {
       start.overflow.add(state.pendingDiscard.actor);

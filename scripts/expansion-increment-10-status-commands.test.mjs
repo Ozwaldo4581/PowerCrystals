@@ -97,7 +97,7 @@ for (const actor of ['player', 'rival']) {
     assert.deepEqual(state.territories[target].status,
       makeStatus('paralysis', 'card_124', target, actor, state));
     assert.equal(state.territories[target].creature, creature);
-    assert.equal(state.participants[enemy].status, guard);
+    assert.equal((state.participants[enemy].statuses[0] ?? null), guard);
     assert.equal(state.combatResult, null);
     assert.equal(state.destructionHistory.length, 0);
   });
@@ -155,7 +155,7 @@ for (const actor of ['player', 'rival']) {
     addStatus(state, 'paralysis', source, enemy);
     addStatus(state, 'poison', 4, enemy);
     addStatus(state, 'land-ward', 5, enemy);
-    addStatus(state, 'curse-ward', enemy, enemy);
+    const curseWard = addStatus(state, 'curse-ward', enemy, enemy);
     const stun = give(state, actor, 'card_418');
     const knuckles = give(state, actor, 'card_371');
     const cleanse = give(state, actor, 'card_342');
@@ -170,14 +170,14 @@ for (const actor of ['player', 'rival']) {
     assert.equal(state.territories[target].status.id, 'bare-knuckles');
     cast(state, actor, stun, 5);
     assert.equal(state.territories[5].status.id, 'paralysis');
-    assert.equal(state.participants[enemy].status, guard);
+    assert.deepEqual(state.participants[enemy].statuses, [curseWard, guard]);
     const playerTarget = give(state, actor, 'card_372');
     const cost = state.participants[actor].crystals;
     const { quote, result } = cast(state, actor, playerTarget, enemy);
     assert.equal(quote.automaticProtection.timing, 'after-payment');
     assert(result.effectResult.negated);
     assert.equal(state.participants[actor].crystals, cost - quote.cost);
-    assert.equal(state.participants[enemy].status, null);
+    assert.deepEqual(state.participants[enemy].statuses, [curseWard]);
   });
 
   test(`${enemy}: equipment selection rejects entering Paralysis and permits passing`, () => {

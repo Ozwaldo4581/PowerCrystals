@@ -149,7 +149,7 @@ for (const actor of ['player', 'rival']) {
     assert.match(previewTerritoryCommand(state, actor, { kind: 'improve', spaceId: 5, target: 2 }, cards).reason, /Land Freeze/);
     state.hasRolled = false;
     cast(state, actor, 'card_351', 'area');
-    assert.equal(state.participants[actor].status.id, 'land-freeze');
+    assert.equal(state.participants[actor].statuses[0].id, 'land-freeze');
     assert.equal(state.territories[3].status.id, 'sanctum');
     cast(state, actor, 'card_407', 4);
     assert.equal(state.territories[4].level, 2);
@@ -208,12 +208,12 @@ for (const actor of ['player', 'rival']) {
     finishBoardTurn(state, actor);
     finishBoardTurn(state, enemy);
     assert.equal(state.round, 2);
-    assert.equal(state.participants[actor].status.id, 'far-command');
+    assert.equal(state.participants[actor].statuses[0].id, 'far-command');
     finishBoardTurn(state, actor);
     finishBoardTurn(state, enemy);
     assert.equal(state.round, 3);
     assert.equal(state.phase, PHASES.SPELL);
-    assert.equal(state.participants[actor].status, null);
+    assert.deepEqual(state.participants[actor].statuses, []);
     commandReady(state, 1);
     assert.deepEqual(commandSpacesFor(state, actor), [1]);
     assert.match(previewTerritoryCommand(state, actor, { ...improve, target: 3 }, cards).reason, /Not eligible/);
@@ -233,15 +233,15 @@ for (const actor of ['player', 'rival']) {
       assert.equal(samples, 1);
       assert.deepEqual(participant.drawPile, [beforePile[0], spell.instance, beforePile[1]]);
       assert.equal(participant.spent.includes(spell.instance), false);
-      assert.equal(participant.status.expiry.round, state.round + 1);
+      assert.equal(participant.statuses[0].expiry.round, state.round + 1);
       finishBoardTurn(state, actor);
-      assert.equal(participant.status.id, 'quick-command');
+      assert.equal(participant.statuses[0].id, 'quick-command');
       finishBoardTurn(state, enemy);
       assert.equal(state.round, 2);
       commandReady(state, 1);
       assert.equal(previewTerritoryCommand(state, actor, { kind: 'improve', spaceId: 5, target: 2 }, cards).ok, true);
       finishBoardTurn(state, actor);
-      assert.equal(participant.status, null);
+      assert.deepEqual(participant.statuses, []);
       assert.match(state.log.findLast(entry => entry.text.startsWith('Remote command expired')).text, /after .*Round 2 turn/);
     });
   }
@@ -265,7 +265,7 @@ for (const actor of ['player', 'rival']) {
     assert.equal(mover.crystals - beforeLap, 364, 'Floor 1.5 × (200 Base + 40 territories + 3 dividends)');
     assert.equal(receiver.crystals - beforeShare, 200, 'Copy only the qualifying Base component');
     assert.deepEqual([stone.health, ordinary.health], [17, 15]);
-    assert.equal(mover.status, null);
+    assert.deepEqual(mover.statuses, []);
     assert.equal(state.log.at(-1).kind, 'status-consumed');
     processArrival(state, actor, 0);
     assert.equal(receiver.crystals - beforeShare, 200);
@@ -275,7 +275,7 @@ for (const actor of ['player', 'rival']) {
     const beforeForced = mover.crystals;
     processArrival(state, actor, 0, { forcedRelocation: true });
     assert.equal(mover.crystals, beforeForced);
-    assert.equal(mover.status, null);
+    assert.deepEqual(mover.statuses, []);
     assert.equal(mover.lapsCompleted, 1);
     assert.deepEqual(mover.checkpoints, { A: true, B: true });
   });
@@ -296,7 +296,7 @@ for (const actor of ['player', 'rival']) {
     assert.ok(state.log.findIndex(entry => entry.text.includes('Hand Stipend') && entry.kind === 'income') <
       state.log.findIndex(entry => entry.kind === 'draw'));
     processArrival(state, enemy, 0);
-    assert.equal(receiver.status, null);
+    assert.deepEqual(receiver.statuses, []);
   });
 
   test(`${actor}: Toll Share credits the aggregate payment once, including money collected at bankruptcy`, () => {
@@ -321,7 +321,7 @@ for (const actor of ['player', 'rival']) {
     assert.deepEqual(settlement.bankruptcy, { paid: 50, forgiven: 270 });
     assert.equal(collector.crystals - before, 50);
     assert.equal(visitor.crystals, CONFIG.startingCrystals + 25);
-    assert.equal(visitor.status, null);
+    assert.deepEqual(visitor.statuses, []);
     assert.equal(liquidateShares(state, actor, sale).ok, false);
     assert.equal(state.log.filter(entry => entry.kind === 'income' && entry.text.includes('from Toll Share')).length, 1);
   });
@@ -346,7 +346,7 @@ for (const actor of ['player', 'rival']) {
     assert.equal(result.toll, 55);
     assert.equal(state.participants[actor].crystals, before - 55 + 27);
     assert.equal(state.participants[enemy].crystals, beforeCollector + 55);
-    assert.equal(state.participants[actor].status.id, 'toll-share');
+    assert.equal(state.participants[actor].statuses[0].id, 'toll-share');
     assert.equal(state.territories[1].status.id, 'heavy-toll');
     assert.equal(state.boardActionUsed, true);
     assert.equal(payLandingToll(state, actor, landing).ok, false);

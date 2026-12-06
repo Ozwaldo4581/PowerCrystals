@@ -3,7 +3,7 @@ import { createSession } from './session.js';
 import { loadPlayableCatalog } from './playable-catalog.js';
 import { createHandsView } from './hands-view.js';
 import { createCardViewer } from './card-viewer.js';
-import { createTerritoryView, TERRITORY_ACTIONS } from './territory-view.js';
+import { createTerritoryView } from './territory-view.js';
 import { playerTurnActions } from './turn-action-options.js';
 import { createLiquidationView } from './liquidation-view.js';
 import { createCombatView } from './combat-view.js';
@@ -181,7 +181,6 @@ const territoryButtons = {
   commands: document.getElementById('turn-commands'),
   improve: document.getElementById('turn-upgrade'),
   activate: document.getElementById('turn-ability'),
-  move: document.getElementById('turn-move-creature'),
 };
 const territoryPicker = document.getElementById('turn-action-picker');
 const territoryPickerSite = document.getElementById('turn-action-site');
@@ -600,7 +599,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
       openTerritory(state, sites.includes(selected) ? selected : sites[0], kind);
       return;
     }
-    document.getElementById('turn-action-title').textContent = TERRITORY_ACTIONS[kind];
+    document.getElementById('turn-action-title').textContent = territoryButtons[kind].textContent;
     territoryPickerSite.replaceChildren(...sites.map(id => {
       const { element, level, creature } = state.territories[id];
       return new Option(`Space ${id} · ${element} · Level ${level} · ${cardsById[creature.instance.cardId].name}`, String(id));

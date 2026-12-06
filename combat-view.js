@@ -413,7 +413,9 @@ export function createCombatView(dialog, session, cardsById, {
     if (cannotAttack) card.append(node('p', 'Paralysis prevents attacks and ordinary creature abilities.', 'combat-notice'));
     if (prepared && !fighter.revived) {
       card.append(node('p', initiativeDetails(combatFighter, fighter.combatEffectsDisabled ? null : item), 'combat-modifiers'));
-      if (!fighter.combatEffectsDisabled && fighter.playerStatusId === 'gentle-chant') card.append(node('p', 'Gentle Chant halves outgoing damage', 'combat-modifiers'));
+      if (!fighter.combatEffectsDisabled && fighter.playerStatuses?.some(status => status.id === 'gentle-chant')) {
+        card.append(node('p', 'Gentle Chant halves outgoing damage', 'combat-modifiers'));
+      }
       if (!cannotAttack && !fighter.combatEffectsDisabled && fighter.attackCount > 1) card.append(node('p', `${fighter.attackCount} consecutive strikes`, 'combat-modifiers'));
       const invasionBonus = role === 'invader' && effectiveCreatureAbility(combatFighter, ABILITY.INVASION_ATTACK);
       if (invasionBonus) card.append(node('p', `Invasion bonus: ${signed(invasionBonus)} combat ATK`, 'combat-modifiers'));

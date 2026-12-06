@@ -206,7 +206,7 @@ for (const actor of actors) {
         const roll = finishTurn(s, failRng);
         assert.equal(roll.value, value);
         assert.equal(roll.path.length, value);
-        assert.equal(s.participants[target].status, null);
+        assert.deepEqual(s.participants[target].statuses, []);
         if (s.activeParticipant !== target) finishTurn(s);
         assert.equal(finishTurn(s, () => .99).value, 6);
       }
@@ -223,13 +223,13 @@ for (const actor of actors) {
         assert.deepEqual(status.expiry, { kind: 'phase', round: 3, phase: PHASES.SPELL, participant: actor });
         let forced = 0;
         while (s.round < 3 || s.activeParticipant !== actor) {
-          if (s.activeParticipant === target && s.participants[target].status) {
+          if (s.activeParticipant === target && (s.participants[target].statuses[0] ?? null)) {
             assert.equal(finishTurn(s, failRng).value, 5);
             forced++;
           } else finishTurn(s);
         }
         assert.equal(forced, 2);
-        assert.equal(s.participants[target].status, null);
+        assert.deepEqual(s.participants[target].statuses, []);
         assert.equal(s.log.filter(e => e.kind === 'status' && e.text.includes('Roll 5 expired')).length, 1);
       }
     }

@@ -17,10 +17,12 @@ import { generalCreaturePoolIssue, sampleCreatureOutcome } from './general-creat
 import { quoteCardUseRequirements } from './card-use-requirements.js';
 import { CARD_USE, quoteCardCost } from './card-costs.js';
 import { checkDeployment, exchangeDeployedCreature, payDeployment } from './creature-deployment.js';
-import { movementDirectionOptions, movementRollRule, movementRule, makeMovementStatus, statusDeadline } from './movement-status.js';
+import { movementDirectionOptions, movementModifiers, movementRollRule, movementRule, makeMovementStatus, statusDeadline } from './movement-status.js';
 import { planMovementRoute } from './participant-movement.js';
 import { transportationTargets } from './transportation-spells.js';
-import { applyStatus, clearStatus, consumeStatus, expirePhaseStatuses, finishStatusTurn, statusDefinition } from './shared-status.js';
+import { applyStatus, clearStatus, consumeStatus, expirePhaseStatuses, finishStatusTurn, getParticipantStatus, hasParticipantStatus,
+  statusDefinition } from './shared-status.js';
+import { sameParticipantStatusRemovals } from './status-spell-effects.js';
 import { DIRECT_SPELL_FAMILIES, spellCanTargetAffinity, spellEffect, spellTargetLabel } from './spell-effects.js';
 import { AFTER_PAYMENT, checkStatusTarget, instantPlayerTargetRestriction, quoteAutomaticProtection,
   resolveAutomaticProtection, territoryProtectionReason } from './status-protections.js';
@@ -95,7 +97,7 @@ export function processArrival(state, pid, spaceId, { forcedRelocation = false }
       p.lapsCompleted++;
       const dividend = qualifyingShareDividend(state, pid);
       const normalPay = lapPayment(p.lapsCompleted, ownedTerritoryCount(state, pid), dividend);
-      const boosted = p.status?.id === 'lap-boost';
+      const boosted = hasParticipantStatus(p, 'lap-boost');
       const pay = boosted ? Math.floor(normalPay * 1.5) : normalPay;
       p.crystals += pay;
       let restored = 0;
@@ -980,7 +982,9 @@ function spellTargets(state, actor, spell, cardsById, options) {
   const { effect, scope } = spell;
   const caster = state.participants[actor];
   if (effect === 'transport') return transportationTargets(state, actor, spell, { postMovement: phase === PHASES.SECOND_SPELL });
-  if (effect === 'movement-status') return Object.values(state.participants).map(p => ({ id: p.id, label: p.name, previousStatus: p.status }));
+  if (effect === 'movement-status') return Object.values(state.participants).map(p => ({
+    id: p.id, label: p.name, previousStatus: getParticipantStatus(p, spell.statusId),
+  }));
   if (effect === 'lap') return [{ id: actor, label: caster.name, gain: caster.lapsCompleted * spell.amount }];
   if (effect === 'wallet') {
     const targets = scope === 'caster' ? [caster] : Object.values(state.participants);
@@ -1218,6 +1222,7 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
   const { instance, target, cost, effect, definition, status, extraCast, summary, spell, discards, automaticProtection, spellPhase } = quote;
   if (expected && (expected.spellTurn !== quote.spellTurn || expected.instance !== instance || expected.cost !== cost || expected.target.id !== target.id ||
     expected.target.instance !== target.instance || expected.target.previousStatus !== target.previousStatus ||
+    !sameParticipantStatusRemovals(expected.target, target) ||
     expected.target.exchange?.instance !== target.exchange?.instance ||
     expected.target.label !== target.label || expected.summary !== summary || expected.commitKey !== quote.commitKey ||
     expected.automaticProtection?.status !== automaticProtection?.status ||
@@ -1736,7 +1741,7 @@ function applyCommandActivation(state, actor, plan, cardsById, options, actionDe
       addFreshHandCard(owner, definition.id, HAND_LIMIT).zone;
   }
   const transformation = effectResult.transformation;
-  const reportsCommittedEffect = transformation || effectResult.createdCardId || destroysSource;
+  const reportsCommittedEffect = transformation || effectResult.createdCardId || effectResult.statusChanges || destroysSource;
   const summary = reportsCommittedEffect ? effectResult.summary : guard?.summary ?? target.summary;
   const { activationChoice } = plan;
   const evolution = target.transformationOutcomes && { action: 'activate', actor, sourceCardId: definition.id,
@@ -1813,7 +1818,8 @@ export function executeTerritoryCommand(state, actor, command, cardsById, option
   if (!plan.ok) return plan;
   const { expected } = options;
   if (expected?.commitKey !== undefined && (expected.commitKey !== plan.commitKey || expected.cost !== plan.cost ||
-    expected.summary !== plan.target?.summary || expected.automaticProtection?.status !== plan.target?.automaticProtection?.status)) {
+    expected.summary !== plan.target?.summary || expected.automaticProtection?.status !== plan.target?.automaticProtection?.status ||
+    !sameParticipantStatusRemovals(expected.target, plan.target))) {
     return reject('The command or target changed. Preview it again.');
   }
   if (plan.exchange?.awaitingDiscards) return reject('Choose the required cards to discard before exchanging creatures.');
@@ -1897,20 +1903,33 @@ function commitMovementRoute(state, actor, value, direction) {
 export function commitRoll(state, actor, rng = Math.random) {
   if (!canRoll(state, actor)) return { ok: false, reason: 'Roll not legal now' };
   const participant = state.participants[actor];
-  const status = participant.status;
-  const { id: source, name: sourceName, results } = movementRollRule(state, actor, status);
+  const modifiers = movementModifiers(state, actor);
+  const directionStatus = modifiers.direction.at(-1);
+  const directionRule = statusDefinition(directionStatus?.id);
+  const { id: dieSource, name: dieName, results, status: dieStatus } = movementRollRule(state, actor);
+  const directionOnly = dieSource === 'normal' && directionRule;
+  const source = directionOnly ? directionRule.id : dieSource;
+  const sourceName = directionOnly ? directionRule.name : dieName;
+  const presentation = {
+    sourceCardId: (dieStatus ?? (directionOnly ? directionStatus : null))?.sourceCardId,
+    ...(directionStatus && { dieSource, directionStatusId: directionStatus.id, directionSourceCardId: directionStatus.sourceCardId }),
+  };
   const value = results.length === 1 ? results[0] : results[Math.floor(rng() * results.length)];
-  const directions = movementDirectionOptions(participant.direction, status?.id);
+  const directions = movementDirectionOptions(participant.direction, directionStatus?.id);
   state.hasRolled = true;
-  state.lastRoll = { participant: actor, value, source };
-  log(state, `${participant.name} rolled ${value} (${sourceName}).`, 'roll');
+  state.lastRoll = { participant: actor, value, source, ...(directionStatus && { dieSource, directionStatusId: directionStatus.id }) };
+  const rollDetails = (modifiers.die.length || modifiers.direction.length) && { movementModifiers: {
+    die: modifiers.die.map(status => status.id), direction: modifiers.direction.map(status => status.id),
+  } };
+  const directionText = directionRule && !directionOnly ? ` · ${directionRule.name}` : '';
+  log(state, `${participant.name} rolled ${value} (${sourceName}${directionText}).`, 'roll', rollDetails);
   consumeStatus(state, 'player', actor, 'next-roll', 'by the committed roll');
   if (value > 0 && directions.length > 1) {
     Object.freeze(directions);
     state.movement = { kind: 'choosing-direction', participant: actor, path: [], index: 0, value, directions };
-    return { ok: true, value, source, path: [], directionChoice: true, directions };
+    return { ok: true, value, source, ...presentation, path: [], directionChoice: true, directions };
   }
-  return commitMovementRoute(state, actor, value, directions[0]);
+  return { ...commitMovementRoute(state, actor, value, directions[0]), ...presentation };
 }
 
 export function chooseMovementDirection(state, actor, direction) {

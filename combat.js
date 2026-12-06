@@ -19,7 +19,7 @@ import { combatRoles as roles, opposingRole, combatDeathCheckpoints, createAttac
 import { combatReplacementDefinition, quoteDefeatReplacement, replacementSnapshot, revivedFighter } from './combat-replacements.js';
 import { applyCombatShareChange, applyCombatShareGrants, combatShareChangeForOption, combatShareRewardText,
   quoteVictoryShareOptions, resolveVictoryShareRewards, victoryShareChoiceSource } from './combat-victory-shares.js';
-import { applyStatus, clearStatus, statusDefinition } from './shared-status.js';
+import { applyStatus, clearStatus, hasParticipantStatus, statusDefinition } from './shared-status.js';
 import { enteringCombatStatus, hasBareKnuckles, isParalyzed, territoryLevelRestriction } from './status-rule-gates.js';
 import { recordTerritoryUpgrade } from './territory-upgrades.js';
 
@@ -73,7 +73,7 @@ function describeCombat(state, context, actor, creature, definition, cardsById) 
   const terrainHealth = defenderTerrainHealth(def, tile.element, tile.level, tile.status);
   const territoryStatus = tile.status && Object.freeze({ ...tile.status });
   const territoryLevelRules = Object.freeze({ areaLocked: Boolean(state.areaStatuses?.['land-lock']),
-    ownerFrozen: state.participants[tile.owner]?.status?.id === 'land-freeze' });
+    ownerFrozen: hasParticipantStatus(state.participants[tile.owner], 'land-freeze') });
   const statusTiming = Object.freeze({ round: state.round, phase: state.phase });
   const battle = {
     ...context, level: tile.level, terrain: tile.element, setupSnapshot: captureCombatSetup(state, cardsById), territoryLevelRules, statusTiming,
@@ -202,7 +202,7 @@ function resolveStrike(fighters, role, attempt, attackCount, context) {
   const criticalHit = Boolean(critical);
   const attack = attacker.combatAttack;
   const terrainBypass = !scroll && physicalTerrainBypass(attacker, target);
-  const gentleChant = attacker.playerStatusId === 'gentle-chant' && !combatEffectSuppressed(attacker, 'player');
+  const gentleChant = attacker.playerStatuses?.some(status => status.id === 'gentle-chant') && !combatEffectSuppressed(attacker, 'player');
   const physicalHalving = !scroll && Boolean(matchingCombatPredicate([
     effectiveCreatureAbility(attacker, ABILITY.OUTGOING_PHYSICAL_HALVING),
   ], attacker, target));
@@ -402,7 +402,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
           (transformed.has(role) || defeated.cardId !== defeated.permanentCardId) && { defeated }) });
       const beneficiary = opposingRole(role);
       const fighter = fighters[beneficiary];
-      if (fighter.playerStatusId !== 'bounty' || source.actor !== fighter.controller || !instance?.instanceId ||
+      if (!fighter.playerStatuses?.some(status => status.id === 'bounty') || source.actor !== fighter.controller || !instance?.instanceId ||
         effectSuppressed(beneficiary, 'timed_bounty', 'player')) return;
       credit(beneficiary, 200, instance.instanceId);
       emit({ type: 'timed_bounty', role: beneficiary, target: role, amount: 200, instanceId: instance.instanceId });

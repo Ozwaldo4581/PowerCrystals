@@ -215,7 +215,7 @@ for (const actor of Object.keys(opponents)) {
     const result = cast(quote);
     assert.ok(result.ok && result.effectResult.negated);
     assert.equal(caster.crystals, 180);
-    assert.equal(owner.status, null);
+    assert.deepEqual(owner.statuses, []);
     assert.equal(observe(), null);
     assert.equal(observe(other), null);
     assert.equal(state.phase, PHASES.SPELL);

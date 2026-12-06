@@ -120,7 +120,7 @@ function verify(cardsById, markup) {
       const tile = h.place(3, 'rival', 'card_239', { element: 'Water', level: 2, attack: 77, health: 12, maxHealth: 80, status: 'terrain-break' });
       const original = tile.creature.instance.instanceId;
       const guard = makeStatus('spell-guard', 'card_329', 'rival', 'rival', h.state);
-      h.rival.status = guard;
+      h.rival.statuses = [guard];
       const wallet = h.player.crystals;
       const before = calls;
       const spell = openWallShape(h);
@@ -147,7 +147,7 @@ function verify(cardsById, markup) {
       confirm.click();
       verifyPaidSpell(h, spell, wallet, 'card_72', 'Fire');
       verifyOccupant(h, 3, original, 'card_72', 'rival', 'Water', 2);
-      equal([h.rival.status, calls], [guard, before], 'the creature-targeted spell preserves the player’s Spell Guard and uses no random tie-break');
+      equal([(h.rival.statuses[0] ?? null), calls], [guard, before], 'the creature-targeted spell preserves the player’s Spell Guard and uses no random tie-break');
     }, { rng: () => { calls++; return 0; } });
   });
 
