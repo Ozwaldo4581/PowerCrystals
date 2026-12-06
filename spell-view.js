@@ -4,6 +4,7 @@ import { CARD_USE, quoteCardCost } from './card-costs.js';
 import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
 import { cardNode as node } from './card-detail.js';
 import { renderCardFace } from './card-face.js';
+import { createMatchConnectionNotice, matchViewActor, matchViewInputBlocked, sameOnlineDecision } from './match-view-state.js';
 
 export function createSpellView(dialog, opener, pass, roll, end, session, cardsById, onOpen = () => {}, showTargets = () => {}, {
   inspectedId,
@@ -30,16 +31,19 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   const pileText = dialog.querySelector('#spell-pile-text');
   const pileError = dialog.querySelector('#spell-pile-error');
   const pileConfirm = dialog.querySelector('#spell-pile-confirm');
+  const showConnection = createMatchConnectionNotice(dialog, { reconnect: () => session.reconnect?.(), concede: true });
   let state;
   let available;
   let spells = [];
   let targets = [];
   let blockedNotes = '';
   let quote = null;
+  let viewPreview;
   let decision;
   let discardInstanceIds;
   let shownPileChoice;
   let selectedPileCard;
+  const actor = () => matchViewActor(state);
   const option = (label, value) => new Option(label, value);
   const selectedCard = () => spells[cardInput.selectedIndex - 1];
   const destinations = target => target?.destinations ?? (target?.destination ? [target.destination] : []);
@@ -78,6 +82,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   function refreshQuote(choiceSelection) {
     session.cancelSpell();
     quote = null;
+    viewPreview = undefined;
     confirm.disabled = true;
     confirm.textContent = 'Confirm cast';
     const spell = selectedCard();
@@ -87,6 +92,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
       return;
     }
     const preview = session.previewSpell(spell.instanceId, target.id, discardInstanceIds, choiceSelection);
+    viewPreview = preview;
     showPreviewTargets(target, preview);
     if (!preview.ok) { note.textContent = preview.reason; return; }
     const cost = preview.discards.length ? ` Cost includes ${preview.discards.length} discard(s).` : '';
@@ -102,12 +108,13 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
       return;
     }
     quote = preview;
-    confirm.disabled = false;
+    confirm.disabled = matchViewInputBlocked(state);
   }
 
   function refreshTargets() {
     session.cancelSpell();
     quote = null;
+    viewPreview = undefined;
     confirm.disabled = true;
     confirm.textContent = 'Confirm cast';
     targetField.hidden = true;
@@ -118,7 +125,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     const spell = selectedCard();
     note.textContent = 'Choose a spell to see its targets and cost.';
     if (!spell) return;
-    const choice = checkSpell(state, 'player', spell.instanceId, cardsById, discardInstanceIds);
+    const choice = checkSpell(state, actor(), spell.instanceId, cardsById, discardInstanceIds);
     if (!choice.ok) { note.textContent = choice.reason; return; }
     if (choice.awaitingDiscards) {
       note.textContent = 'Choose the additional cards to discard before selecting a target.';
@@ -150,14 +157,14 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     discardPicker.hidden = true;
     const spell = selectedCard();
     const card = spell && cardsById[spell.cardId];
-    const price = card && quoteCardCost(state, 'player', card, cardsById, CARD_USE.SPELL);
+    const price = card && quoteCardCost(state, actor(), card, cardsById, CARD_USE.SPELL);
     const modifiers = cardPriceExplanation(price);
     printed.textContent = card ? card.printedText + (modifiers ? ` · ${modifiers}` : '') : '';
     if (spell) {
-      const choice = checkSpell(state, 'player', spell.instanceId, cardsById);
+      const choice = checkSpell(state, actor(), spell.instanceId, cardsById);
       if (choice.ok && choice.awaitingDiscards) {
         discardPicker.hidden = false;
-        discardPicker.append(createDeploymentDiscardPicker(choice, state.participants.player.hand, cardsById, ids => {
+        discardPicker.append(createDeploymentDiscardPicker(choice, state.participants[actor()].hand, cardsById, ids => {
           discardInstanceIds = ids;
           refreshTargets();
         }));
@@ -168,6 +175,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
 
   function cancel() {
     quote = null;
+    viewPreview = undefined;
     session.cancelSpell();
     showTargets();
     dialog.close();
@@ -183,7 +191,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
       const take = pending.effect === 'take';
       pileTitle.textContent = pending.sourceName;
       pileNote.textContent = take ? 'Choose one card from the top of your draw pile to take into your hand.' :
-        'Choose one card from the top of Rival’s draw pile to destroy.';
+        `Choose one card from the top of ${state.localParticipant ? 'your opponent’s' : 'Rival’s'} draw pile to destroy.`;
       pileText.textContent = '';
       pileError.textContent = '';
       pileConfirm.textContent = take ? 'Take selected card' : 'Destroy selected card';
@@ -202,12 +210,13 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
           for (const current of options) current.setAttribute('aria-pressed', String(current === button));
           pileText.textContent = card.printedText;
           pileError.textContent = '';
-          pileConfirm.disabled = false;
+          pileConfirm.disabled = matchViewInputBlocked(state);
         };
         return button;
       });
       pileOptions.replaceChildren(...options);
     }
+    pileConfirm.disabled = !selectedPileCard || matchViewInputBlocked(state);
     if (!dialog.open) {
       dialog.showModal();
       dialog.scrollTop = 0;
@@ -227,13 +236,13 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   }
 
   function open(instanceId = inspectedId ? inspectedId() : state?.selectedInstanceId) {
-    if (!state || !canUseSpellPhase(state, 'player') || dialog.open) return;
-    spells = state.participants.player.hand.flatMap((copy, slot) =>
+    if (!state || matchViewInputBlocked(state) || !canUseSpellPhase(state, actor()) || dialog.open) return;
+    spells = state.participants[actor()].hand.flatMap((copy, slot) =>
       cardsById[copy.cardId]?.kind === 'spell' && (!available || available.has(copy.instanceId)) ? [{ ...copy, slot }] : []);
     if (!spells.length) return;
     cardInput.replaceChildren(option('Choose a spell…', ''), ...spells.map(copy => {
       const card = cardsById[copy.cardId];
-      const price = quoteCardCost(state, 'player', card, cardsById, CARD_USE.SPELL);
+      const price = quoteCardCost(state, actor(), card, cardsById, CARD_USE.SPELL);
       return option(`Slot ${copy.slot + 1} · ${card.name} · ${cardPriceLabel(price, card.costCrystals)}`, copy.instanceId);
     }));
     const inspected = spells.findIndex(copy => copy.instanceId === instanceId);
@@ -257,7 +266,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   };
   confirm.onclick = () => {
     const current = quote;
-    if (!current) return;
+    if (!current || matchViewInputBlocked(state)) return;
     // Close the picker without canceling its quote before opening the reveal.
     showTargets();
     dialog.close();
@@ -275,8 +284,8 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   });
   dialog.querySelector('#spell-cancel').onclick = cancel;
   pileConfirm.onclick = () => {
-    if (!shownPileChoice || !selectedPileCard) return;
-    if (!session.submitPrivatePileChoice('player', shownPileChoice, selectedPileCard)) {
+    if (!shownPileChoice || !selectedPileCard || matchViewInputBlocked(state)) return;
+    if (!session.submitPrivatePileChoice(actor(), shownPileChoice, selectedPileCard)) {
       pileError.textContent = 'The selection is no longer available.';
     }
   };
@@ -284,17 +293,24 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   return {
     open,
     render(next, legalInstanceIds) {
+      const keepOpen = sameOnlineDecision(state, next);
       state = next;
       available = legalInstanceIds;
-      const pending = session.getPrivatePileDecision('player');
+      const pending = session.getPrivatePileDecision(actor());
+      showConnection(state, Boolean(pending));
       if (pending) renderPileChoice(pending);
       else if (shownPileChoice) clearPileChoice();
-      else if (dialog.open) cancel();
+      else if (dialog.open && !keepOpen) cancel();
+      else if (dialog.open) {
+        confirm.disabled = !quote || matchViewInputBlocked(state);
+        const target = targets[targetInput.selectedIndex - 1];
+        showPreviewTargets(target, viewPreview);
+      }
       if (available) return;
-      const active = canUseSpellPhase(state, 'player');
+      const active = canUseSpellPhase(state, actor());
       opener.hidden = pass.hidden = !active;
       pass.disabled = !active;
-      opener.disabled = !active || !state.participants.player.hand.some(copy => cardsById[copy.cardId]?.kind === 'spell');
+      opener.disabled = !active || !state.participants[actor()].hand.some(copy => cardsById[copy.cardId]?.kind === 'spell');
       roll.hidden = end.hidden = active || state.phase === PHASES.SPELL_CHOICE;
     },
   };

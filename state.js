@@ -21,7 +21,7 @@ function createParticipant(id, name) {
 
 let matchSequence = 0;
 
-export function createInitialState({ legacySingleSpellPhase = false, postMovementActions = false } = {}) {
+export function createInitialState({ legacySingleSpellPhase = false, postMovementActions = false, matchId, identityKey } = {}) {
   const territories = {};
   for (const space of MAP.spaces) {
     if (!SPACE_TYPES[space.type].special) {
@@ -36,7 +36,9 @@ export function createInitialState({ legacySingleSpellPhase = false, postMovemen
   }
   const state = {
     rulesProfile: RULES_PROFILE,
-    matchId: globalThis.crypto?.randomUUID?.() ?? `match-${Date.now()}-${++matchSequence}`,
+    matchId: matchId ?? globalThis.crypto?.randomUUID?.() ?? `match-${Date.now()}-${++matchSequence}`,
+    ...(matchId !== undefined && { matchSequences: {},
+      identityKey: Array.from(identityKey ?? globalThis.crypto.getRandomValues(new Uint32Array(4))) }),
     matchResult: null,
     ...(legacySingleSpellPhase && { legacySingleSpellPhase }),
     ...(postMovementActions && !legacySingleSpellPhase && { postMovementActions, postMovementSpellUsed: false,
@@ -81,11 +83,13 @@ export function createInitialState({ legacySingleSpellPhase = false, postMovemen
     destructionHistory: [],
   };
   // Older rules consumers still inspect spell debt progress. Its state now belongs to the shared queue.
-  Object.defineProperty(state, 'spellDebtQueue', { get() {
-    const kind = this.obligationSettlement?.continuation.kind;
-    return kind === 'spell' || kind === 'activated-ability' ? this.obligationSettlement : null;
-  } });
+  Object.defineProperty(state, 'spellDebtQueue', { get: readSpellDebtQueue });
   return state;
+}
+
+export function readSpellDebtQueue() {
+  const kind = this.obligationSettlement?.continuation.kind;
+  return kind === 'spell' || kind === 'activated-ability' ? this.obligationSettlement : null;
 }
 
 export function totalPower(state, participantId) {

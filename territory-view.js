@@ -9,8 +9,9 @@ import { statusDefinition } from './shared-status.js';
 import { enteringCombatStatus, equipmentSelectionBlockReason } from './status-rule-gates.js';
 import { CARD_USE, quoteCardCost } from './card-costs.js';
 import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
+import { createMatchConnectionNotice, matchViewActor, matchViewInputBlocked, sameOnlineDecision } from './match-view-state.js';
 
-export function territoryCommandOptions(state, id, cardsById) {
+export function territoryCommandOptions(state, id, cardsById, actor = matchViewActor(state)) {
   const tile = state.territories[id];
   const make = (value, text) => ({ value, text });
   const targetOption = ({ id, label, ok, ...details }) => ({ value: id,
@@ -18,14 +19,14 @@ export function territoryCommandOptions(state, id, cardsById) {
   return {
     improve: Array.from({ length: 5 - tile.level }, (_, i) => make(tile.level + i + 1, `Level ${tile.level + i + 1}`)),
     terrain: CHAIN_ELEMENTS.filter(element => element !== tile.element).map(element => make(element, element)),
-    exchange: state.quickAction ? [] : state.participants.player.hand.flatMap(({ cardId, instanceId }, slot) => {
+    exchange: state.quickAction ? [] : state.participants[actor].hand.flatMap(({ cardId, instanceId }, slot) => {
       const card = cardsById[cardId];
       if (card?.kind !== 'creature') return [];
-      const price = quoteCardCost(state, 'player', card, cardsById, CARD_USE.DEPLOYMENT);
+      const price = quoteCardCost(state, actor, card, cardsById, CARD_USE.DEPLOYMENT);
       return [make(instanceId, `${card.name} · ${cardPriceLabel(price, card.costCrystals)} · Hand slot ${slot + 1}`)];
     }),
-    move: creatureMovementTargets(state, 'player', id, cardsById).map(targetOption),
-    activate: activatedAbilityOptions(state, 'player', id, cardsById).map(targetOption),
+    move: creatureMovementTargets(state, actor, id, cardsById).map(targetOption),
+    activate: activatedAbilityOptions(state, actor, id, cardsById).map(targetOption),
   };
 }
 
@@ -36,12 +37,12 @@ export const TERRITORY_ACTIONS = {
   move: 'Move Creature',
 };
 
-export function legalTerritoryCommands(state, id, cardsById) {
-  if (!checkCommandSite(state, 'player', id).ok) return [];
-  return Object.entries(territoryCommandOptions(state, id, cardsById)).flatMap(([kind, options]) => {
+export function legalTerritoryCommands(state, id, cardsById, actor = matchViewActor(state)) {
+  if (!checkCommandSite(state, actor, id).ok) return [];
+  return Object.entries(territoryCommandOptions(state, id, cardsById, actor)).flatMap(([kind, options]) => {
     const quotes = options.flatMap(({ value: target, ok }) => {
       if (ok === false) return [];
-      const quote = previewTerritoryCommand(state, 'player', { kind, spaceId: id, target }, cardsById);
+      const quote = previewTerritoryCommand(state, actor, { kind, spaceId: id, target }, cardsById);
       return quote.ok ? [quote] : [];
     });
     return quotes.length ? [{ kind, costs: [...new Set(quotes.map(({ cost }) => cost))].sort((a, b) => a - b) }] : [];
@@ -56,6 +57,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
   const label = dialog.querySelector('#target-label');
   const details = dialog.querySelector('#command-preview');
   const confirm = dialog.querySelector('#command-confirm');
+  const showConnection = createMatchConnectionNotice(dialog, { reconnect: () => session.reconnect?.() });
   let selection = null;
   let quote = null;
   let discardPicker = null;
@@ -73,7 +75,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     if (!selection) return;
     discardPicker?.remove();
     discardPicker = null;
-    const { state, id, options } = selection;
+    const { state, id, options, actor } = selection;
     const option = target.value === '' ? undefined : options[Number(target.value)];
     if (!option) {
       session.cancelCommand();
@@ -88,18 +90,24 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     }
     update();
     if (quote?.ok && quote.discardCount) {
-      discardPicker = createDeploymentDiscardPicker(quote, state.participants.player.hand, cardsById, update);
+      discardPicker = createDeploymentDiscardPicker(quote, state.participants[actor].hand, cardsById, update);
       details.before(discardPicker);
     }
   }
 
-  function renderQuote(option) {
-    const { id, state, options } = selection;
-    const activated = kind.value === 'activate';
+  function paintQuoteControls(option) {
+    const { options, state } = selection;
     const boardTargets = option => option?.reference ? [{ kind: 'territory', id: option.reference.spaceId }] :
       option?.destinations ?? (option?.destination ? [option.destination] : []);
     showTargets(options.filter(option => option.ok !== false).flatMap(boardTargets), quote?.ok ? boardTargets(option) : []);
-    confirm.disabled = !quote?.ok || quote.awaitingDiscards;
+    confirm.disabled = !quote?.ok || quote.awaitingDiscards || matchViewInputBlocked(state);
+    showConnection(state);
+  }
+
+  function renderQuote(option) {
+    const { id, state, actor } = selection;
+    const activated = kind.value === 'activate';
+    paintQuoteControls(option);
     confirm.textContent = quote?.battle ? 'Confirm movement invasion' : activated && quote?.ok ? `Activate · ${quote.cost} C` : 'Confirm command';
     details.replaceChildren();
     if (activated) {
@@ -165,7 +173,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
         ['Destination', `Space ${battle.spaceId} · ${battle.terrain} · Level ${battle.level}`],
         ['Defender', `${name(defender)} · HP ${defender.permanentCurrentHealth}/${defender.permanentMaxHealth}`],
         ['Your equipment options', options('invader')],
-        ['Rival equipment options', options('defender')],
+        [state.localParticipant ? 'Opponent equipment options' : 'Rival equipment options', options('defender')],
       ]) facts.append(node('dt', label), node('dd', value));
       const originResult = retainsOrigin ? 'The original Pollen Swarm stays at the origin. Only its new copy enters combat.' :
         'The origin becomes vacant and resets to Level 1 even if the invasion fails. The creature never returns there automatically.';
@@ -173,8 +181,8 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
         facts, node('p', `${activated ? 'Activated movement' : 'Normal movement'} pays no printed summon cost and creates no landing toll. ` +
           'Both sides choose equipment after confirmation; only chosen cards are paid for.'));
     }
-    const previous = before.participants.player;
-    const projected = after.participants.player;
+    const previous = before.participants[actor];
+    const projected = after.participants[actor];
     const change = (a, b) => `${a} → ${b}`;
     const economy = node('dl', undefined, 'command-economy');
     for (const [name, value] of [
@@ -193,7 +201,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
       const chains = CHAIN_ELEMENTS.map(element => `${element} ${change(previous.chains[element], projected.chains[element])}`);
       details.append(node('p', `${battle && !retainsOrigin ? 'Chains after vacating' : 'Chains'} · ${chains.join('  /  ')}`, 'command-chain'));
       if (battle) {
-        const captured = quote.ifCaptured.participants.player;
+        const captured = quote.ifCaptured.participants[actor];
         const onCapture = CHAIN_ELEMENTS.map(element => `${element} ${change(projected.chains[element], captured.chains[element])}`);
         details.append(node('p', `If you capture · ${onCapture.join('  /  ')}`, 'command-chain'));
       }
@@ -210,7 +218,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
       for (const space of MAP.spaces) {
         const old = before.territories[space.id];
         const next = after.territories[space.id];
-        if (old?.owner !== 'player' && next?.owner !== 'player') continue;
+        if (old?.owner !== actor && next?.owner !== actor) continue;
         if (space.id !== id && old?.value === next?.value && old?.toll === next?.toll) continue;
         const row = body.insertRow();
         for (const text of [space.id, change(old?.value ?? 0, next?.value ?? 0), change(old?.toll ?? 0, next?.toll ?? 0)]) row.append(node('td', text));
@@ -221,18 +229,18 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
 
   function fillTargets() {
     if (!selection) return;
-    const { state, id } = selection;
-    const options = territoryCommandOptions(state, id, cardsById)[kind.value];
+    const { state, id, actor } = selection;
+    const options = territoryCommandOptions(state, id, cardsById, actor)[kind.value];
     label.textContent = { improve: 'Target level', terrain: 'New element', exchange: 'Incoming creature', move: 'Destination', activate: 'Ability target' }[kind.value];
     selection.options = options;
     selection.empty = { improve: 'This territory is already at level 5.', exchange: 'You have no creatures in hand.',
       activate: 'There are no eligible targets for this ability.', move: 'There are no destinations within this creature’s range.' }[kind.value];
-    const site = checkCommandSite(state, 'player', id, kind.value);
+    const site = checkCommandSite(state, actor, id, kind.value);
     if (!site.ok) selection.empty = site.reason;
     selection.blocked = '';
     let needsChoice = false;
     if (kind.value === 'activate') {
-      const choice = checkActivatedAbility(state, 'player', id, cardsById);
+      const choice = checkActivatedAbility(state, actor, id, cardsById);
       if (!choice.ok) selection.empty = choice.reason;
       else selection.blocked = [...new Set(choice.blockedTargets.map(target => target.reason))].join(' ');
       if (choice.decision) {
@@ -251,7 +259,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     if (!options.length) target.add(new Option('No choices available', ''));
     target.disabled = !options.length;
     if (!needsChoice && (kind.value === 'activate' || state.quickAction || kind.value === selection.preferredKind)) {
-      const legal = options.findIndex(option => previewTerritoryCommand(state, 'player',
+      const legal = options.findIndex(option => previewTerritoryCommand(state, actor,
         { kind: kind.value, spaceId: id, target: option.value }, cardsById).ok);
       if (legal >= 0) target.selectedIndex = legal;
     }
@@ -263,9 +271,11 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
   dialog.querySelector('#command-cancel').addEventListener('click', close);
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   confirm.addEventListener('click', () => {
-    if (!quote?.ok || quote.awaitingDiscards) return;
+    if (!quote?.ok || quote.awaitingDiscards || matchViewInputBlocked(selection?.state)) return;
     const invasion = Boolean(quote.battle);
+    const online = Boolean(selection.state.localParticipant);
     if (session.confirmCommand(quote)) {
+      if (online && dialog.open) close();
       if (!invasion) inspector.focus({ preventScroll: true });
     } else {
       confirm.disabled = true;
@@ -275,10 +285,11 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
   });
   return {
     open(state, id, preferredKind) {
-      if (dialog.open || !checkCommandSite(state, 'player', id).ok) return;
-      selection = { state, id, preferredKind };
+      const actor = matchViewActor(state);
+      if (dialog.open || matchViewInputBlocked(state) || !checkCommandSite(state, actor, id).ok) return;
+      selection = { state, id, preferredKind, actor };
       const { level, element, creature } = state.territories[id];
-      const quick = state.quickAction?.actor === 'player';
+      const quick = state.quickAction?.actor === actor;
       if (quickLimit) quickLimit.hidden = !quick;
       const exchange = kind.querySelector('option[value="exchange"]');
       if (exchange) exchange.disabled = Boolean(quick);
@@ -289,10 +300,15 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
         activation.textContent = ability ? `Activated Ability · ${ability.cost} C` : 'Activated Ability';
       }
       heading.textContent = `${quick ? 'Quick action · ' : ''}Space ${id} · ${element} · Level ${level}`;
-      kind.value = preferredKind ?? (quick ? legalTerritoryCommands(state, id, cardsById)[0]?.kind : null) ?? 'improve';
+      kind.value = preferredKind ?? (quick ? legalTerritoryCommands(state, id, cardsById, actor)[0]?.kind : null) ?? 'improve';
       fillTargets();
       dialog.showModal();
     },
-    reset() { if (dialog.open) close(); },
+    reset(state) {
+      if (!dialog.open) return;
+      if (!sameOnlineDecision(selection?.state, state)) { close(); return; }
+      selection.state = state;
+      paintQuoteControls(target.value === '' ? undefined : selection.options[Number(target.value)]);
+    },
   };
 }

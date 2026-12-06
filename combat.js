@@ -327,7 +327,7 @@ export function resolveCombat(encounter, { shareState, chooseCombatOption = choi
   return step.fight;
 }
 
-function* combatSteps(encounter, { shareState, liveShareState = true, battleId = 'forecast', applyHandEffect, rng = Math.random,
+function* combatSteps(encounter, { shareState, getShareState = () => shareState, liveShareState = true, battleId = 'forecast', applyHandEffect, rng = Math.random,
   createReplacementCard = (cardId, defeated) => Object.freeze({ cardId, instanceId: `projected:replacement:${defeated.instanceId}` }),
   commitDeathBatch, chooseRelocationSpace = ids => ids[Math.floor(rng() * ids.length)],
   checkChance = percent => rng() * 100 < percent }) {
@@ -593,6 +593,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
     const { spaceId } = encounter;
     const targetController = fighters[opposingRole(role)].controller;
     const quote = () => {
+      const shareState = getShareState();
       const tile = shareState.territories[spaceId];
       const marketState = tile && tile.level !== level ? { ...shareState,
         territories: { ...shareState.territories, [spaceId]: { ...tile, level } } } : shareState;
@@ -600,8 +601,9 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
     };
     // Earlier grants belong to the economy observed by a subsequent decision.
     const uncommitted = shareGrants.slice(committedShareGrants);
-    const rewarded = applyCombatShareGrants(shareState.participants, uncommitted);
-    for (const { controller } of uncommitted) shareState.participants[controller].shares = rewarded[controller].shares;
+    const { participants } = getShareState();
+    const rewarded = applyCombatShareGrants(participants, uncommitted);
+    for (const { controller } of uncommitted) participants[controller].shares = rewarded[controller].shares;
     committedShareGrants = shareGrants.length;
     const options = Object.freeze(quote().map(Object.freeze));
     if (!options.length) return;
@@ -621,7 +623,7 @@ function* combatSteps(encounter, { shareState, liveShareState = true, battleId =
       option = options.find(candidate => candidate.id === id);
     }
     const change = combatShareChangeForOption(choice, option);
-    applyCombatShareChange(shareState, change);
+    applyCombatShareChange(getShareState(), change);
     shareChanges.push(change);
     emit(change);
   }
@@ -746,7 +748,7 @@ function equipmentConflictText(event, fighters, cardNameById) {
 }
 
 // The live log and replay describe resolved values, never recalculate outcomes.
-export function combatEffectText(event, fighters, includePools = false, cardNameById) {
+export function combatEffectText(event, fighters, includePools = false, cardNameById, actorName = id => id === 'player' ? 'Player' : 'Rival') {
   if (event.combatIdentities) {
     fighters = Object.fromEntries(roles.map(role => [role, { ...fighters[role], ...event.combatIdentities[role] }]));
   }
@@ -832,10 +834,11 @@ export function combatEffectText(event, fighters, includePools = false, cardName
     return `${name}'s destruction was confirmed.`;
   }
   if (event.type === 'timed_bounty') {
-    const beneficiary = actor.controller === 'player' ? 'Player' : 'Rival';
+    const label = actorName(actor.controller);
+    const beneficiary = label === 'You' ? 'you' : label === 'Opponent' ? 'the opponent' : label;
     return `Bounty awarded ${event.amount} C to ${beneficiary} for ${fighters[event.target].cardName}'s confirmed destruction.`;
   }
-  if (event.type !== 'strike') return combatShareRewardText(event, fighters, cardNameById) || combatFollowupText(event, fighters, cardNameById);
+  if (event.type !== 'strike') return combatShareRewardText(event, fighters, cardNameById, actorName) || combatFollowupText(event, fighters, cardNameById);
   const target = fighters[event.target];
   const { damageType, attack, criticalHit, criticalMatch, scrollCriticalHit, scrollCriticalAffinity, scrollCriticalWearerAffinity, scrollAttack, outgoing,
     gentleChant, physicalHalving, immunity, immunityMatch, paidImmunity, terrainBypass, absorbed, reduction, receivedDamage, dealt, overkill, damage, defeated,
@@ -1152,7 +1155,7 @@ export function settleCombat(state, encounter, fight, handLimit, rng = Math.rand
     outcome = invader.alive ? 'retreat' : 'defended';
     if (invader.alive) {
       const participant = state.participants[invader.controller];
-      const { instance: fresh, zone } = addFreshHandCard(participant, invader.instance.cardId, handLimit);
+      const { instance: fresh, zone } = addFreshHandCard(participant, invader.instance.cardId, handLimit, state);
       returned = zone;
       // Keep the original-to-fresh link in the committed record, not in a live card zone.
       returnedCopy = Object.freeze({ fromInstanceId: invader.instanceId, instanceId: fresh.instanceId, cardId: fresh.cardId });

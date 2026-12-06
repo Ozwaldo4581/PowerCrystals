@@ -1,3 +1,5 @@
+import { nextMatchSequence } from './match-identities.js';
+
 const nextId = new WeakMap();
 
 export function hasPendingObligations(state) {
@@ -17,7 +19,8 @@ export function enqueueObligations(state, specs, continuation) {
   const resume = Object.freeze({ ...continuation });
   let sequence = nextId.get(state) ?? 0;
   const committed = specs.map(({ kind, debtor, creditor = null, amount, source, trigger, spaceId, landingId }) => Object.freeze({
-    id: kind === 'toll' ? `toll-${landingId}` : `obligation-${++sequence}`,
+    id: kind === 'toll' ? (state.matchSequences ? `${state.matchId}:toll:${landingId}` : `toll-${landingId}`) : state.matchSequences ?
+      `${state.matchId}:obligation:${nextMatchSequence(state, 'obligation')}` : `obligation-${++sequence}`,
     kind, debtor, creditor, amount, paid: 0, remaining: amount, status: 'pending',
     source: Object.freeze({ ...source }), sourceName: source.name, trigger: Object.freeze({ ...trigger }),
     continuation: resume, resumePhase: resume.phase,

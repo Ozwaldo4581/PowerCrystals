@@ -1,0 +1,37 @@
+.match-dialog.multiplayer-lobby {
+  width: min(560px, calc(100vw - 24px));
+  padding: clamp(14px, 4vw, 26px);
+  touch-action: pan-y;
+}
+body:has(#multiplayer-lobby[open]) { touch-action: auto; }
+.multiplayer-lobby[open] { display: grid; gap: 16px; }
+.multiplayer-lobby [hidden] { display: none; }
+.multiplayer-lobby h2 { font-size: clamp(23px, 5vw, 34px); }
+.multiplayer-lobby h3 { margin: 0; color: #e8c46a; }
+.multiplayer-lobby p, .multiplayer-lobby dl { margin: 0; }
+.multiplayer-lobby section, .multiplayer-join-form { display: grid; gap: 8px; }
+.multiplayer-lobby section { padding-block: 2px; }
+.multiplayer-lobby #multiplayer-create, .multiplayer-lobby #multiplayer-ready { justify-self: start; }
+.multiplayer-status { min-height: 1.25em; color: #bac8db; }
+.multiplayer-inline { display: flex; flex-wrap: wrap; gap: 8px; }
+.multiplayer-inline input { flex: 1 1 180px; }
+.multiplayer-lobby :is(input, select, button) { box-sizing: border-box; min-height: 42px; max-width: 100%; }
+.multiplayer-lobby input {
+  width: 100%;
+  padding: 8px 10px;
+  color: #eef4fc;
+  background: #101823;
+  border: 1px solid #62718a;
+  border-radius: 8px;
+  font: 500 15px ui-monospace, monospace;
+}
+.multiplayer-lobby select { width: 100%; }
+.multiplayer-lobby .multiplayer-primary:not(:disabled) { color: #172131; background: #e8c46a; border-color: #e8c46a; }
+.multiplayer-lobby .multiplayer-primary:not(:disabled):hover { background: #f3d688; }
+.multiplayer-lobby :is(input, select, button):focus-visible { outline: 2px solid #5fd3f3; outline-offset: 2px; }
+.multiplayer-seats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.multiplayer-seats div { padding: 8px 10px; background: #121b29; border: 1px solid #485365; border-radius: 8px; }
+.multiplayer-seats dt { color: #e8c46a; }
+.multiplayer-seats dd { margin: 0; font-size: 17px; }
+.multiplayer-footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.multiplayer-confirm { padding: 10px; border: 1px solid #a86150; border-radius: 8px; }

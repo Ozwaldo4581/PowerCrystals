@@ -8,15 +8,26 @@ import { getParticipantStatuses, statusDeadline, statusDefinition } from './shar
 import { enteringCombatStatus, equipmentSelectionBlockReason } from './status-rule-gates.js';
 import { affinityLabel } from './affinities.js';
 import { activeGlobalEffects } from './deployed-effects.js';
+import { matchViewActor, matchViewInputBlocked } from './match-view-state.js';
 
 const TOKEN_COLORS = { player: '#5fd3f3', rival: '#e86a6a' };
+const opposingSide = id => id === 'player' ? 'rival' : 'player';
+const participantName = (state, id) => state.localParticipant && state.participants[id] ?
+  (id === state.localParticipant ? 'You' : 'Opponent') : state.participants[id]?.name;
+const participantColor = (state, id) => TOKEN_COLORS[id === matchViewActor(state) ? 'player' : 'rival'];
+
+function localizeText(state, text) {
+  if (!state.localParticipant) return text;
+  return text.replace(/\bPlayer ([12])\b/g, (_, seat) => (seat === '1' ? 'player' : 'rival') === state.localParticipant ? 'Player' : 'Opponent')
+    .replace(/\bYou’s\b/g, 'your');
+}
 
 function statusDetails(status, state, cardsById) {
   const rule = statusDefinition(status?.id);
   if (!rule) return null;
   const source = cardsById?.[status.sourceCardId]?.name ?? rule.name;
-  const controller = state.participants[status.appliedBy]?.name;
-  return { ...rule, deadline: status.expiry && statusDeadline(status, state.participants, state),
+  const controller = participantName(state, status.appliedBy);
+  return { ...rule, deadline: status.expiry && localizeText(state, statusDeadline(status, state.participants, state)),
     source: controller ? `${source} (${controller})` : source };
 }
 
@@ -34,14 +45,18 @@ function crystalSvg(color, size) {
 }
 
 export function renderBoard(boardEl, state, onSelect, cardsById, tokenPulse) {
+  const local = matchViewActor(state);
+  const available = !matchViewInputBlocked(state);
+  const commandActor = state.localParticipant ?? state.activeParticipant;
   const focusedSpace = boardEl.contains(document.activeElement) ? document.activeElement.dataset.spaceId : undefined;
   const fixedCenter = boardEl.querySelector('[data-board-center]');
   const cells = document.createDocumentFragment();
   for (const space of MAP.spaces) {
     const territory = state.territories[space.id];
     const type = SPACE_TYPES[territory?.element.toLowerCase()] ?? SPACE_TYPES[space.type];
-    const eligible = tokenPulse?.stage !== 'arrival' && state.activeParticipant !== null && checkCommandSite(state, state.activeParticipant, space.id).ok;
-    const releasable = !state.combatResult && state.tollObligation?.status === 'pending' && state.tollObligation.debtor === 'player' && territoryOwner(state, space.id) === 'player';
+    const eligible = available && tokenPulse?.stage !== 'arrival' && commandActor !== null && checkCommandSite(state, commandActor, space.id).ok;
+    const releasable = available && !state.combatResult && state.tollObligation?.status === 'pending' &&
+      state.tollObligation.debtor === local && territoryOwner(state, space.id) === local;
     const cell = document.createElement('button');
     cell.dataset.spaceId = space.id;
     cell.className = 'space' + (type.special ? ' special' : '');
@@ -59,10 +74,10 @@ export function renderBoard(boardEl, state, onSelect, cardsById, tokenPulse) {
     if (territory?.owner && territory.creature) {
       const { owner, level, creature } = territory;
       const creatureName = cardsById?.[creature.instance.cardId]?.name ?? creature.instance.cardId;
-      const ownerName = state.participants[owner].name;
+      const ownerName = participantName(state, owner);
       const status = statusDetails(territory.status, state, cardsById);
       cell.classList.add('owned');
-      cell.style.setProperty('--owner', TOKEN_COLORS[owner]);
+      cell.style.setProperty('--owner', participantColor(state, owner));
       cell.setAttribute('aria-label', `Space ${space.id}, ${type.label}, ${ownerName}, level ${level}, ${creatureName}, Attack ${creature.attack}, Health ${creature.health} of ${creature.maxHealth}${status ? `, ${status.name} status` : ''}${eligible ? ', command eligible' : releasable ? ', available for liquidation' : ''}`);
       const marker = node('span', space.id, 'space-id-mark');
       marker.append(node('span', ownerName[0], 'owner-mark'));
@@ -82,13 +97,14 @@ export function renderBoard(boardEl, state, onSelect, cardsById, tokenPulse) {
     for (const p of Object.values(state.participants)) {
       if (p.position === space.id) {
         const token = node('span', undefined, 'token');
-        token.title = p.name;
+        token.title = participantName(state, p.id);
         token.dataset.participant = p.id;
-        token.innerHTML = crystalSvg(TOKEN_COLORS[p.id], 22);
+        const color = participantColor(state, p.id);
+        token.innerHTML = crystalSvg(color, 22);
         if (tokenPulse?.actor === p.id) {
           token.dataset.pulse = tokenPulse.stage;
           token.style.setProperty('--pulse-duration', `${tokenPulse.duration}ms`);
-          token.style.setProperty('--pulse-color', TOKEN_COLORS[p.id]);
+          token.style.setProperty('--pulse-color', color);
         }
         tokens.append(token);
       }
@@ -108,7 +124,7 @@ export function renderBoard(boardEl, state, onSelect, cardsById, tokenPulse) {
       <div class="ctitle">POWER CRYSTALS</div>
       <div class="csub">${MAP.name} · Round ${state.round} · ${state.phase} phase</div>
       <div class="cnote">${boardEl.querySelector('.release-ready') ? 'Marked lands can be released to pay the toll' : 'Non-playable center'}</div>
-      <div class="owner-legend"><span style="--owner:${TOKEN_COLORS.player}">P · Player</span><span style="--owner:${TOKEN_COLORS.rival}">R · Rival</span>${boardEl.querySelector('.command-ready') ? '<span class="command-key">▸ Command eligible</span>' : ''}</div>`;
+      <div class="owner-legend"><span style="--owner:${TOKEN_COLORS.player}">${state.localParticipant ? 'Y · You' : 'P · Player'}</span><span style="--owner:${TOKEN_COLORS.rival}">${state.localParticipant ? 'O · Opponent' : 'R · Rival'}</span>${boardEl.querySelector('.command-ready') ? '<span class="command-key">▸ Command eligible</span>' : ''}</div>`;
     boardEl.appendChild(center);
   }
   if (focusedSpace !== undefined) {
@@ -118,13 +134,16 @@ export function renderBoard(boardEl, state, onSelect, cardsById, tokenPulse) {
 
 function participantHtml(state, p, { wallet, ownedValue, shareValue, totalPower, chains }) {
   const cp = (v) => (v ? '<b class="on">visited</b>' : '<span class="off">unvisited</span>');
-  return `<div class="pcard" style="border-color:${TOKEN_COLORS[p.id]}">
-    <div class="pname" style="color:${TOKEN_COLORS[p.id]}">${crystalSvg(TOKEN_COLORS[p.id], 14)} ${p.name.toUpperCase()}</div>
+  const color = participantColor(state, p.id);
+  const label = participantName(state, p.id);
+  const progressLabel = label === 'You' ? 'Your' : label;
+  return `<div class="pcard" style="border-color:${color}">
+    <div class="pname" style="color:${color}">${crystalSvg(color, 14)} ${label.toUpperCase()}</div>
     <div class="row wallet-row"><span>Wallet</span><b>${wallet} crystals</b></div>
     <div class="row"><span>Owned land value</span><b>${ownedValue}</b></div>
     <div class="row"><span>Share value</span><b>${shareValue}</b></div>
     <div class="row power-row"><span>Total Power</span><b>${totalPower.toLocaleString('en-US')} / ${CONFIG.victoryTarget.toLocaleString('en-US')}</b></div>
-    <progress class="goal-progress" aria-label="${p.name} Total Power toward ${CONFIG.victoryTarget}" max="${CONFIG.victoryTarget}" value="${totalPower}"></progress>
+    <progress class="goal-progress" aria-label="${progressLabel} Total Power toward ${CONFIG.victoryTarget}" max="${CONFIG.victoryTarget}" value="${totalPower}"></progress>
     ${!state.matchResult && totalPower >= CONFIG.victoryTarget ? '<div class="goal-ready">Return to Base</div>' : ''}
     <div class="share-counts" aria-label="Shares held"><span>Shares:</span>${CHAIN_ELEMENTS.map(element => `<span>${element} <b>${p.shares[element]}</b></span>`).join('')}</div>
     <div class="row territory-count"><span>Territories owned</span><b>${ownedTerritoryCount(state, p.id)}</b></div>
@@ -177,17 +196,23 @@ function displayPhase(phase) {
 }
 
 export function renderTurn(el, state, actions) {
+  const local = matchViewActor(state);
+  const remote = opposingSide(local);
+  const opponent = state.localParticipant ? 'Opponent' : 'Rival';
+  const paused = state.pvpConnected === false && !state.matchResult;
+  const reconnecting = 'Waiting for opponent to reconnect';
   const obligation = state.tollObligation;
-  const die = state.lastRoll ? `${state.lastRoll.value} · ${rollModifierNames(state.lastRoll)} (${state.participants[state.lastRoll.participant].name})` : '—';
+  const die = state.lastRoll ? `${state.lastRoll.value} · ${rollModifierNames(state.lastRoll)} (${participantName(state, state.lastRoll.participant)})` : '—';
   if (!state.combatChoice && !state.combatResult && obligation?.status === 'pending') {
     const { debtor, creditor, spaceId, amount, paid, remaining } = obligation;
     const labels = { toll: 'Original toll', spell: 'Spell obligation' };
-    const recipient = state.participants[creditor]?.name ?? 'the bank';
+    const recipient = state.localParticipant && creditor === local ? 'you' : participantName(state, creditor) ?? 'the bank';
+    const payment = state.localParticipant && debtor === local ? 'You owe' : `${participantName(state, debtor)} owes`;
     const source = obligation.kind === 'toll' ? `at space ${spaceId}` : `for ${obligation.sourceName ?? 'a mandatory payment'}`;
     const notice = node('p', undefined, 'debt-notice');
     notice.setAttribute('role', 'status');
-    notice.append(node('b', debtor === 'player' ? 'Liquidation required' : 'Rival is liquidating'), node('br'),
-      `${state.participants[debtor].name} owes ${recipient} ${source}.`);
+    notice.append(node('b', paused ? reconnecting : debtor === local ? 'Liquidation required' : `${opponent} is liquidating`), node('br'),
+      `${payment} ${recipient} ${source}.`);
     const waiting = state.pendingObligations?.length ?? 0;
     if (waiting) notice.append(node('br'), `${waiting} more ${waiting === 1 ? 'payment' : 'payments'} queued.`);
     const rows = [[labels[obligation.kind] ?? 'Original obligation', `${amount} crystals`], ['Already paid', `${paid} crystals`],
@@ -203,39 +228,43 @@ export function renderTurn(el, state, actions) {
   const paidToll = obligation?.status === 'paid' && obligation.landingId === state.lastLanding?.id ? `Toll paid: ${obligation.amount} C · ` : '';
   let needs = 'Waiting…';
   if (state.matchResult) needs = 'Match complete';
-  else if (state.combatResult) needs = 'Continue from the combat result';
-  else if (state.combatChoice) needs = state.combatChoice.controller === 'player' ? 'Your input is required in combat' : 'Rival is choosing a combat effect';
+  else if (paused) needs = reconnecting;
+  else if (state.combatResult) needs = state.pvpDecision?.actors && !state.pvpDecision.actors.includes(local) ?
+    'Waiting for opponent to continue' : 'Continue from the combat result';
+  else if (state.combatChoice) needs = state.combatChoice.controller === local ? 'Your input is required in combat' : `${opponent} is choosing a combat effect`;
   else if (state.phase === PHASES.EQUIPMENT) {
     const { actor, battle, role } = state.equipmentDecision;
     const blocked = equipmentSelectionBlockReason(enteringCombatStatus(battle, role));
-    if (actor === 'player') needs = blocked ? 'Your input: pass equipment (Paralysis)' : 'Your input: choose equipment or pass';
-    else needs = blocked ? 'Rival is passing equipment (Paralysis)' : 'Rival is choosing equipment';
+    if (actor === local) needs = blocked ? 'Your input: pass equipment (Paralysis)' : 'Your input: choose equipment or pass';
+    else needs = blocked ? `${opponent} is passing equipment (Paralysis)` : `${opponent} is choosing equipment`;
   } else if (state.phase === PHASES.COMBAT) needs = 'Resolving invasion…';
   else if (state.phase === PHASES.LANDING_DECISION) {
     const decision = getLandingDecision(state, active?.id);
-    needs = decision.ok && !decision.toll ? 'Enemy territory · No toll due' : 'Resolve the enemy landing';
+    needs = state.localParticipant && active?.id !== local ? 'Opponent is resolving the enemy landing' :
+      decision.ok && !decision.toll ? 'Enemy territory · No toll due' : 'Resolve the enemy landing';
   }
-  else if (state.exchangeVisit) needs = state.exchangeVisit.actor === 'player' ? 'Exchange: trade or pass' : 'Rival is considering a trade';
-  else if (state.movement?.kind === 'choosing-direction') needs = active.id === 'player' ? 'Choose your movement direction' : 'Rival is choosing a route';
+  else if (state.exchangeVisit) needs = state.exchangeVisit.actor === local ? 'Exchange: trade or pass' : `${opponent} is considering a trade`;
+  else if (state.movement?.kind === 'choosing-direction') needs = active?.id === local ? 'Choose your movement direction' : `${opponent} is choosing a route`;
   else if (state.movement?.kind === 'transport') needs = 'Resolving transportation landing…';
   else if (state.movement?.kind === 'skipped') needs = 'Die roll skipped';
   else if (state.movement?.kind === 'route' && state.movement.path.length === 0) needs = 'Resolving current space…';
   else if (state.movement) needs = 'Moving…';
-  else if (state.pendingDiscard?.actor === 'player') needs = `Choose a card, then confirm discard (${state.participants.player.hand.length}/${HAND_LIMIT}).`;
-  else if (state.pendingDiscard?.actor === 'rival') needs = 'Rival is choosing a discard';
-  else if (state.phase === PHASES.SPELL_CHOICE) needs = state.activeParticipant === 'rival' ? 'Rival is resolving a private choice' : 'Choose a card to resolve your spell';
-  else if (state.phase === PHASES.SPELL || state.phase === PHASES.SECOND_SPELL) needs = state.activeParticipant === 'rival' ?
-    'Rival is choosing a spell' : state.phase === PHASES.SPELL ? 'Cast or pass before movement' : 'Cast or pass before ending your turn';
-  else if (state.quickAction) needs = state.quickAction.actor === 'player' ?
-    `Quick action · Command space ${state.quickAction.spaceId} or decline` : `Rival has a Quick action at space ${state.quickAction.spaceId}`;
-  else if (state.activeParticipant === 'rival') needs = 'Rival is acting automatically';
+  else if (state.pendingDiscard?.actor === local) needs = `Choose a card, then confirm discard (${state.participants[local].hand.length}/${HAND_LIMIT}).`;
+  else if (state.pendingDiscard?.actor === remote) needs = `${opponent} is choosing a discard`;
+  else if (state.phase === PHASES.SPELL_CHOICE) needs = state.activeParticipant === remote ?
+    `${opponent} is resolving a private choice` : 'Choose a card to resolve your spell';
+  else if (state.phase === PHASES.SPELL || state.phase === PHASES.SECOND_SPELL) needs = state.activeParticipant === remote ?
+    `${opponent} is choosing a spell` : state.phase === PHASES.SPELL ? 'Cast or pass before movement' : 'Cast or pass before ending your turn';
+  else if (state.quickAction) needs = state.quickAction.actor === local ?
+    `Quick action · Command space ${state.quickAction.spaceId} or decline` : `${opponent} has a Quick action at space ${state.quickAction.spaceId}`;
+  else if (state.activeParticipant === remote) needs = state.localParticipant ? 'Opponent’s turn' : 'Rival is acting automatically';
   else if (state.phase === PHASES.MOVE) needs = 'Select Roll to move';
   else if (state.phase === PHASES.END) needs = 'Ready to end your turn';
   else if (state.phase === PHASES.POST_MOVE) needs = `${paidToll}${actions?.end ? 'Ready to end your turn' : 'Choose an action or pass'}`;
   else if (state.phase === PHASES.LANDING) needs = `${paidToll}${state.boardActionUsed ? 'Board action used' : 'Board action optional'}`;
-  const order = state.turnOrder.map((id) => state.participants[id].name).join(' → ');
+  const order = state.turnOrder.map(id => participantName(state, id)).join(' → ');
   el.innerHTML = `
-    <div class="row"><span>Active</span><b style="color:${active ? TOKEN_COLORS[active.id] : '#fff'}">${active ? active.name : '—'}</b></div>
+    <div class="row"><span>Active</span><b style="color:${active ? participantColor(state, active.id) : '#fff'}">${active ? participantName(state, active.id) : '—'}</b></div>
     <div class="row"><span>Round</span><b>${state.round}</b></div>
     <div class="row"><span>Phase</span><b>${displayPhase(state.phase)}</b></div>
     <div class="row"><span>Last die</span><b>${die}</b></div>
@@ -247,20 +276,25 @@ const renderedLogs = new WeakMap();
 
 export function renderLog(el, state) {
   const previous = renderedLogs.get(el);
-  const reset = previous?.entries !== state.log;
-  const start = reset ? 0 : previous.count;
-  if (!reset && start === state.log.length) return;
+  const first = state.logStart ?? 0;
+  const end = first + state.log.length;
+  const sameLog = state.localParticipant ? previous?.matchId === state.matchId && previous?.local === state.localParticipant :
+    previous?.entries === state.log;
+  const reset = !sameLog || first < previous.first || first > previous.end || end < previous.end;
+  const start = reset ? 0 : previous.end - first;
+  if (!reset && first === previous.first && end === previous.end) return;
   // Follow new entries only if the reader was already at the end.
   const atEnd = reset || el.scrollHeight - el.clientHeight - el.scrollTop <= 2;
   if (reset) el.replaceChildren();
+  else for (let expired = previous.first; expired < first; expired++) el.firstElementChild?.remove();
   for (let i = start; i < state.log.length; i++) {
     const { kind, text } = state.log[i];
     const line = document.createElement('div');
     line.className = `log-${kind}`;
-    line.textContent = text;
+    line.textContent = localizeText(state, text);
     el.appendChild(line);
   }
-  renderedLogs.set(el, { entries: state.log, count: state.log.length });
+  renderedLogs.set(el, { entries: state.log, first, end, matchId: state.matchId, local: state.localParticipant });
   if (atEnd) el.scrollTop = el.scrollHeight;
 }
 
@@ -274,11 +308,11 @@ const staticStatusRows = `<div class="row"><span>Round limit</span><b>${CONFIG.r
 
 export function renderStatus(el, state, cardsById) {
   const { participants } = deriveEconomy(state);
-  el.innerHTML = `<h3>STATUS</h3>${staticStatusRows}
-    ${participantHtml(state, state.participants.player, participants.player)}
-    ${participantHtml(state, state.participants.rival, participants.rival)}`;
+  const local = matchViewActor(state);
+  const order = [local, opposingSide(local)];
+  el.innerHTML = `<h3>STATUS</h3>${staticStatusRows}${order.map(id => participantHtml(state, state.participants[id], participants[id])).join('')}`;
   el.querySelectorAll('.pcard').forEach((panel, index) => {
-    renderParticipantStatuses(panel, state, state.participants[index === 0 ? 'player' : 'rival'], cardsById);
+    renderParticipantStatuses(panel, state, state.participants[order[index]], cardsById);
   });
 }
 
@@ -287,19 +321,28 @@ const formatNumber = value => value.toLocaleString('en-US');
 
 export function renderParticipantPanels(el, state) {
   const { participants } = deriveEconomy(state);
+  const local = matchViewActor(state);
+  const localPanel = el.querySelector(`[data-participant="${local}"]`);
+  if (localPanel && localPanel !== el.firstElementChild) el.prepend(localPanel);
   for (const panel of el.querySelectorAll('[data-participant]')) {
     const stats = panel.querySelector('.participant-stats');
     const { participant } = panel.dataset;
     const { wallet, totalPower } = participants[participant];
     const details = panel.querySelector('.participant-details');
     const player = state.participants[participant];
+    const label = participantName(state, participant);
+    panel.dataset.perspective = local === participant ? 'local' : 'opponent';
+    const possessive = label === 'You' ? 'Your' : label;
+    panel.setAttribute('aria-label', `${possessive} status`);
+    const selector = panel.querySelector('.participant-select');
+    if (selector && selector.textContent !== label) selector.textContent = label;
     const count = getParticipantStatuses(player).length;
     if (details) {
       const badge = details.querySelector('.participant-status-count');
       badge.hidden = !count;
       badge.textContent = count || '';
       details.classList.toggle('has-status', count > 0);
-      details.setAttribute('aria-label', `${player.name} details${count ? `, ${count} active ${count === 1 ? 'status' : 'statuses'}` : ''}`);
+      details.setAttribute('aria-label', `${possessive} details${count ? `, ${count} active ${count === 1 ? 'status' : 'statuses'}` : ''}`);
     }
     const html = `<div class="row wallet-row"><span>Wallet</span><b>${formatNumber(wallet)} C</b></div>
       <div class="row power-row"><span>Total Power</span><b>${formatNumber(totalPower)}</b></div>`;
@@ -313,7 +356,9 @@ export function renderParticipantPanels(el, state) {
 export function renderParticipantDetails(dialog, state, id, cardsById) {
   const participant = state.participants[id];
   dialog.dataset.participant = id;
-  dialog.querySelector('#participant-title').textContent = `${participant.name} Details`;
+  dialog.dataset.perspective = matchViewActor(state) === id ? 'local' : 'opponent';
+  const label = participantName(state, id);
+  dialog.querySelector('#participant-title').textContent = `${label === 'You' ? 'Your' : label} Details`;
   const body = dialog.querySelector('#participant-info');
   body.innerHTML = participantHtml(state, participant, deriveEconomy(state).participants[id]);
   renderParticipantStatuses(body.querySelector('.pcard'), state, participant, cardsById);
@@ -325,11 +370,11 @@ export function renderMenuTurn(el, state) {
   const roll = state.lastRoll;
   const statuses = active ? getParticipantStatuses(active) : [];
   const fields = [
-    ['Active participant', active?.name ?? '—'], ['Current round', state.round], ['Current phase', displayPhase(state.phase)],
-    ['Last committed die', roll ? `${roll.value} · ${state.participants[roll.participant].name}` : '—'],
+    ['Active participant', participantName(state, active?.id) ?? '—'], ['Current round', state.round], ['Current phase', displayPhase(state.phase)],
+    ['Last committed die', roll ? `${roll.value} · ${participantName(state, roll.participant)}` : '—'],
     ['Die source', roll ? rollModifierNames(roll) : '—'],
     ...(statuses.length ? [['Active statuses', statuses.length]] : []),
-    ['Turn order', state.turnOrder.map(id => state.participants[id].name).join(' → ')],
+    ['Turn order', state.turnOrder.map(id => participantName(state, id)).join(' → ')],
   ];
   el.replaceChildren(...fields.map(([label, value]) => {
     const row = node('div', undefined, 'row');
@@ -338,31 +383,39 @@ export function renderMenuTurn(el, state) {
   }));
 }
 
-export function renderMatchResult(dialog, result) {
-  const outcome = result.winner === 'player' ? 'Victory' : result.winner === 'rival' ? 'Defeat' : 'Draw';
-  const winner = result.winner === 'player' ? 'Player' : 'Rival';
+export function renderMatchResult(dialog, result, localParticipant) {
+  const local = localParticipant ?? 'player';
+  const opponent = opposingSide(local);
+  const remoteName = localParticipant ? 'Opponent' : 'Rival';
+  const outcome = result.winner === local ? 'Victory' : result.winner === opponent ? 'Defeat' : 'Draw';
+  const winner = result.winner === local ? (localParticipant ? 'You' : 'Player') : remoteName;
   const reasons = {
     'base-victory': `${winner} reached Base with at least ${CONFIG.victoryTarget.toLocaleString('en-US')} Total Power.`,
     'round-limit': result.winner ? `${winner} finished the round limit with higher Total Power.` : 'Both sides finished the round limit with equal Total Power.',
-    concession: 'Player conceded the match.',
+    concession: localParticipant ? (result.winner === local ? 'Opponent conceded the match.' : 'You conceded the match.') : 'Player conceded the match.',
     'dev-victory': 'Development shortcut: victory granted to the Player.',
   };
   dialog.dataset.outcome = outcome.toLowerCase();
   dialog.querySelector('#match-result-title').textContent = outcome;
   dialog.querySelector('#match-result-reason').textContent = `${reasons[result.reason]} Final round: ${result.finalRound}.`;
-  const { player, rival } = result.participants;
+  const player = result.participants[local];
+  const remote = result.participants[opponent];
+  const headings = dialog.querySelectorAll('thead th');
+  if (headings[1]) headings[1].textContent = localParticipant ? 'You' : 'Player';
+  if (headings[2]) headings[2].textContent = remoteName;
   const rows = [['Wallet crystals', 'wallet'], ['Owned territory value', 'ownedValue'], ['Share market value', 'shareValue'],
     ['Territories owned', 'territoryCount'], ['Completed laps', 'lapsCompleted'], ['Total Power', 'totalPower']];
   dialog.querySelector('tbody').replaceChildren(...rows.map(([label, key]) => {
     const row = node('tr');
     const heading = node('th', label);
     heading.scope = 'row';
-    row.append(heading, node('td', player[key].toLocaleString('en-US')), node('td', rival[key].toLocaleString('en-US')));
+    row.append(heading, node('td', player[key].toLocaleString('en-US')), node('td', remote[key].toLocaleString('en-US')));
     return row;
   }));
 }
 
 export function renderInspector(el, state, cardsById, onCommands, commandsBySpace) {
+  const local = matchViewActor(state);
   const id = state.selectedSpaceId;
   const globals = activeGlobalEffects(state, cardsById);
   if (id === null) {
@@ -389,7 +442,7 @@ export function renderInspector(el, state, cardsById, onCommands, commandsBySpac
     return section;
   }
   const spaceFields = [['Space ID', id], [type.special ? 'Type' : 'Terrain', type.label], ['Grid (row, col)', `${space.row}, ${space.col}`],
-    ['Movement tokens', here.map(p => p.name).join(', ') || '—']];
+    ['Movement tokens', here.map(p => participantName(state, p.id)).join(', ') || '—']];
   if (type.special) {
     group('Special space', spaceFields);
     if (space.type === 'exchange') {
@@ -400,7 +453,7 @@ export function renderInspector(el, state, cardsById, onCommands, commandsBySpac
     el.append(node('p', 'Special space: not claimable.', 'notclaim'));
   } else {
     const valuation = deriveEconomy(state).territories[id];
-    group('Territory', [...spaceFields, ['Owner', valuation ? state.participants[valuation.owner].name : 'None (vacant)'], ['Level', territory.level]]);
+    group('Territory', [...spaceFields, ['Owner', valuation ? participantName(state, valuation.owner) : 'None (vacant)'], ['Level', territory.level]]);
     const values = [['Base value', `${territory.baseValue} crystals`]];
     if (valuation) values.push(['Unchained value', `${valuation.unchainedValue} crystals`], ['Current value', `${valuation.value} crystals`],
       ['Chain count', valuation.chainSize], ['Chain multiplier', `×${(valuation.multiplierTenths / 10).toFixed(1)}`],
@@ -420,10 +473,10 @@ export function renderInspector(el, state, cardsById, onCommands, commandsBySpac
       appendStatusDetails(effect, status);
     }
 
-    if (onCommands) {
-      const site = checkCommandSite(state, 'player', id);
+    if (onCommands && !matchViewInputBlocked(state)) {
+      const site = checkCommandSite(state, local, id);
       if (site.ok) {
-        const actions = commandsBySpace ? commandsBySpace.get(id) ?? [] : legalTerritoryCommands(state, id, cardsById);
+        const actions = commandsBySpace ? commandsBySpace.get(id) ?? [] : legalTerritoryCommands(state, id, cardsById, local);
         if (actions.length) {
           const row = node('div', undefined, 'inspector-action-row inspector-actions');
           for (const [kind, label] of Object.entries(TERRITORY_ACTIONS)) {
@@ -441,13 +494,13 @@ export function renderInspector(el, state, cardsById, onCommands, commandsBySpac
           grid.before(row);
         }
       } else {
-        const summon = checkSummonSite(state, 'player');
-        const costs = summon.ok && summon.spaceId === id && cardsById ? new Set(state.participants.player.hand.flatMap(({ instanceId }) => {
-          const quote = checkSummon(state, 'player', instanceId, cardsById);
+        const summon = checkSummonSite(state, local);
+        const costs = summon.ok && summon.spaceId === id && cardsById ? new Set(state.participants[local].hand.flatMap(({ instanceId }) => {
+          const quote = checkSummon(state, local, instanceId, cardsById);
           return quote.ok ? [quote.cost] : [];
         })) : new Set();
         const action = costs.size ? `Summon: ${[...costs].sort((a, b) => a - b).join(' / ')} C. ` :
-          !state.combatResult && state.tollObligation?.status === 'pending' && valuation?.owner === 'player' && state.tollObligation.debtor === 'player' ? `Release for ${valuation.value} C in Sell Assets. ` : '';
+          !state.combatResult && state.tollObligation?.status === 'pending' && valuation?.owner === local && state.tollObligation.debtor === local ? `Release for ${valuation.value} C in Sell Assets. ` : '';
         el.append(node('p', action + site.reason, 'hint command-hint'));
       }
     }
@@ -460,7 +513,7 @@ export function renderInspector(el, state, cardsById, onCommands, commandsBySpac
   for (const p of here) {
     for (const active of getParticipantStatuses(p)) {
       const status = statusDetails(active, state, cardsById);
-      el.append(node('p', `${p.name} · ${status.name}${status.deadline ? ` · ${status.deadline}` : ''}`, 'hint'));
+      el.append(node('p', `${participantName(state, p.id)} · ${status.name}${status.deadline ? ` · ${status.deadline}` : ''}`, 'hint'));
     }
   }
 
@@ -470,7 +523,7 @@ export function renderInspector(el, state, cardsById, onCommands, commandsBySpac
     effectSummary.append(node('h4', 'Deployed global effects'));
     for (const { label, description, sources } of globals) {
       const row = node('div', undefined, 'movement-status');
-      const locations = sources.map(({ cardName, spaceId, controller }) => `${cardName} · ${state.participants[controller].name} · Space ${spaceId}`);
+      const locations = sources.map(({ cardName, spaceId, controller }) => `${cardName} · ${participantName(state, controller)} · Space ${spaceId}`);
       row.append(node('b', label), node('div', description), node('div', locations.join(' / ')));
       effectSummary.append(row);
     }

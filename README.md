@@ -1,6 +1,6 @@
 # Power Crystals
 
-Power Crystals is a single-player board and card strategy game. Face the Rival on the 24-space Crystal Circuit, summon creatures, build elemental chains, and trade shares at the Exchange. Win by reaching 5,000 Total Power and then reaching or passing Base, or by finishing round 100 ahead. Between matches, open packs, manage your collection and build decks.
+Power Crystals is a board and card strategy game with single-player matches against the Rival and private online matches between friends. On the 24-space Crystal Circuit, summon creatures, build elemental chains, and trade shares at the Exchange. Win by reaching 5,000 Total Power and then reaching or passing Base, or by finishing round 100 ahead. Between matches, open packs, manage your collection and build decks.
 
 ## Local development
 
@@ -24,6 +24,14 @@ Open the URL printed by Vite, normally `http://localhost:5173/`. Choose **Play M
 - **Reroll Board** is available to the second placer. It shuffles territory elements again and preserves their current counts.
 
 Select a token to see its effect, then use **Confirm Token** to commit it. **Cancel Setup** returns to the title menu and leaves saved progress intact. After both tokens resolve, the market uses the resulting territory counts, both sides receive four opening cards, and the coin-flip winner takes the first normal turn. [Phase 36 rules and verification](docs/PHASE_36_COMPLETION.md)
+
+### Private multiplayer
+
+Choose **Multiplayer** to create a private room or join with a friend's invitation code. Select a legal saved deck and press **Ready**. Both players place one token after the shared board randomization and coin flip. Each player controls their own decisions, including defensive equipment and other choices that occur on the opponent's turn.
+
+Use **Reconnect** to reclaim a saved seat from the same browser profile. An unfinished room pauses when either player disconnects and expires after 24 hours without meaningful activity. A completed match can be replayed when both players agree to a rematch. PvP results carry no persistent rewards.
+
+The itch.io frontend connects to the separate `power-crystals-pvp` Worker. The deployment guide includes Windows commands, the exact iframe origin configuration, and the live checklist. [Multiplayer deployment](multiplayer/README.md) · [Phase 38 report](docs/PHASE_38_FINAL_COMPLETION.md)
 
 ## Taking a turn
 

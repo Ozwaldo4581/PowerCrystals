@@ -95,7 +95,8 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
   gap: clamp(5px, .5vw, 10px); padding-block: clamp(9px, .9vw, 17px);
   cursor: pointer; border-color: color-mix(in srgb, var(--side-accent) 55%, var(--border));
 }
-#game-screen .participant-panel[data-participant="rival"], #participant-dialog[data-participant="rival"] { --side-accent: #f57878; }
+#game-screen .participant-panel[data-perspective="opponent"], #participant-dialog[data-perspective="opponent"],
+#game-screen .participant-panel[data-participant="rival"]:not([data-perspective]), #participant-dialog[data-participant="rival"]:not([data-perspective]) { --side-accent: #f57878; }
 #game-screen .participant-panel:has(.participant-select[aria-pressed="true"]) { border-color: var(--side-accent); box-shadow: inset 0 0 0 1px var(--side-accent), 0 0 12px color-mix(in srgb, var(--side-accent) 18%, transparent); }
 .participant-heading { display: flex; align-items: center; justify-content: space-between; gap: .3em; }
 .participant-select { background: none; padding: 0; border: 0; border-radius: 3px; color: var(--side-accent); font: 700 1em 'Oxanium', system-ui, sans-serif; text-align: left; text-transform: uppercase; cursor: pointer; }

@@ -83,16 +83,17 @@ export function applyCombatShareGrants(participants, grants = []) {
   return result;
 }
 
-export function combatShareRewardText(event, fighters, cardNameById) {
+export function combatShareRewardText(event, fighters, cardNameById, actorName) {
   if (!['share-grant', 'share-loss', 'share-price'].includes(event.effect)) return '';
   const fighter = fighters[event.role];
   const name = fighter.cardId === event.sourceCardId ? fighter.cardName :
     cardNameById?.(event.sourceCardId) ?? (event.effect === 'share-price' ? 'Tithe Pike' : 'Victory Coin');
   if (event.effect === 'share-grant') return `${name} earned its controller ${event.amount} ${event.element} shares on victory.`;
-  const controller = event.controller === 'player' ? 'Player' : 'Rival';
+  const controller = actorName?.(event.controller) ?? (event.controller === 'player' ? 'Player' : 'Rival');
+  const owner = controller === 'You' ? 'Your' : `${controller}’s`;
   if (event.effect === 'share-loss') {
-    return `${controller}’s ${name} destroyed ${event.amount} ${event.element} shares from the opposing controller (${event.quantity} → ${event.quantity - event.amount}) without compensation.`;
+    return `${owner} ${name} destroyed ${event.amount} ${event.element} shares from the opposing controller (${event.quantity} → ${event.quantity - event.amount}) without compensation.`;
   }
-  if (event.price === event.priceAfter) return `${controller}’s ${name} left the ${event.element} share price at the ${event.priceAfter} C minimum.`;
-  return `${controller}’s ${name} reduced the ${event.element} share price from ${event.price} C to ${event.priceAfter} C.`;
+  if (event.price === event.priceAfter) return `${owner} ${name} left the ${event.element} share price at the ${event.priceAfter} C minimum.`;
+  return `${owner} ${name} reduced the ${event.element} share price from ${event.price} C to ${event.priceAfter} C.`;
 }

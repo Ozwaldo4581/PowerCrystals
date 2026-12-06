@@ -89,6 +89,12 @@ const noStatuses = Object.freeze([]);
 const allStatuses = Object.freeze({ kind: 'all' });
 const committedParticipantStatuses = new WeakSet();
 
+export function restoreParticipantStatusInstances(state) {
+  for (const participant of Object.values(state.participants)) {
+    for (const status of getParticipantStatuses(participant)) committedParticipantStatuses.add(status);
+  }
+}
+
 export function participantStatusIdentity(id) {
   return statusDefinition(id)?.identity ?? id;
 }

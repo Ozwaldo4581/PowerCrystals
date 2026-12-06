@@ -43,7 +43,7 @@ export function destroyBoardCreature(state, spaceId, { kind = 'spell', actor, ca
     if (creatureRuleGates(instance.cardId)?.returnsOnEffectDestruction) {
       const participant = state.participants[tile.owner];
       const zone = project ? returnToHand(participant, { cardId: instance.cardId, instanceId: `projected:return:${instance.instanceId}` }) :
-        addFreshHandCard(participant, instance.cardId).zone;
+        addFreshHandCard(participant, instance.cardId, undefined, state).zone;
       const destination = zone === 'hand' ? 'to hand as a fresh copy' : 'to spent because its owner’s hand was full';
       state.log.push({ round: state.round, text: `${participant.name}'s Toll Imp returned ${destination}.`, kind: 'return' });
     }

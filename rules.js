@@ -1,6 +1,7 @@
 // Authoritative rules layer. Every action validates legality and returns { ok, reason?, ... }.
 import { MAP, SPACE_TYPES, CONFIG } from './config.js';
 import { buildDrawPile, createMatchCard, startingDecks } from './opening-deal.js';
+import { nextMatchSequence } from './match-identities.js';
 import { CHAIN_ELEMENTS, deriveEconomy, landingToll, ownedTerrainCount, ownedTerritoryCount, territoryOwner } from './economy.js';
 import { deriveShareMarket, qualifyingShareDividend, quoteShareTrade, shareValue } from './shares.js';
 import { applyObligationCash, enqueueObligations, hasPendingObligations, projectObligations } from './obligations.js';
@@ -649,23 +650,71 @@ function battlePaymentSnapshot(obligation, outcomes) {
   return { status: remaining ? 'pending' : 'paid', paid, remaining };
 }
 
+function combatCheckpoint(state, encounter) {
+  // These are the mutable inputs used before settlement. Keep immutable card
+  // instances shared across snapshots so each card still identifies one copy.
+  const fighters = [encounter.invader.instanceId, encounter.defender.instanceId];
+  const participants = Object.fromEntries(Object.entries(state.participants).map(([id, participant]) => [id, {
+    id, name: participant.name, crystals: participant.crystals, shares: { ...participant.shares },
+    hand: participant.hand.slice(), drawPile: participant.drawPile.slice(), spent: [],
+  }]));
+  const territories = Object.fromEntries(Object.entries(state.territories).map(([id, tile]) => [id, {
+    ...tile, creature: tile.creature && { ...tile.creature },
+  }]));
+  return {
+    matchId: state.matchId, round: state.round, activeParticipant: state.activeParticipant, phase: PHASES.COMBAT,
+    selectedInstanceId: state.selectedInstanceId, marketAdjustments: state.marketAdjustments, participants, territories,
+    destructionCount: state.destructionCount, creatureDeaths: state.creatureDeaths.filter(({ instance }) => fighters.includes(instance.instanceId)),
+    destructionHistory: [], log: [],
+  };
+}
+
+function initializeCombat(state, encounter, drawOptions, battleId, recovery) {
+  const combat = { state, encounter, drawOptions, recovery, discardDecisions: [], loggedEvents: 0 };
+  const sample = drawOptions?.rng ?? Math.random;
+  const rng = () => {
+    if (combat.replay) {
+      const value = recovery.randomSamples[combat.replay.randomIndex++];
+      if (value === undefined) throw new Error('Missing committed combat random sample.');
+      return value;
+    }
+    const value = sample();
+    recovery?.randomSamples.push(value);
+    return value;
+  };
+  combat.resolution = startCombatResolution(encounter, {
+    rng, getShareState: () => combat.state, battleId,
+    createReplacementCard(cardId) {
+      if (combat.replay) {
+        const card = recovery.generatedCards[combat.replay.cardIndex++];
+        if (card?.cardId !== cardId) throw new Error('Missing committed combat replacement.');
+        return card;
+      }
+      const card = createMatchCard(cardId, combat.state);
+      recovery?.generatedCards.push(card);
+      return card;
+    },
+    commitDeathBatch: progress => { combat.committed = commitCombatProgress(combat.state, encounter, progress, combat.committed); },
+    applyHandEffect: effect => resolveCombatHandEffect(combat.state, effect, combat.discardDecisions, rng),
+  });
+  return combat;
+}
+
 export function completeInvasion(state, encounter, drawOptions) {
   if (!encounter || state.phase !== PHASES.COMBAT || state.combatEncounter !== encounter) return reject('This encounter is no longer pending.');
   let combat = combatBeforeSettlement.get(state);
   if (!combat) {
-    const discardDecisions = [];
-    const rng = drawOptions?.rng ?? Math.random;
-    const battleId = `${state.matchId}:combat:${state.battleHistory.length + 1}`;
-    combat = { encounter, discardDecisions, drawOptions, loggedEvents: 0 };
-    combat.resolution = startCombatResolution(encounter, {
-      rng, shareState: state, battleId, createReplacementCard: createMatchCard,
-      commitDeathBatch: progress => { combat.committed = commitCombatProgress(state, encounter, progress, combat.committed); },
-      applyHandEffect: effect => resolveCombatHandEffect(state, effect, discardDecisions, rng),
-    });
+    const sequence = nextMatchSequence(state, 'battle') ?? state.battleHistory.length + 1;
+    const battleId = `${state.matchId}:combat:${sequence}`;
+    const recovery = state.matchSequences && {
+      battleId, checkpoint: combatCheckpoint(state, encounter), actions: [], randomSamples: [], generatedCards: [],
+    };
+    combat = initializeCombat(state, encounter, drawOptions, battleId, recovery);
     combatBeforeSettlement.set(state, combat);
     const cardName = id => drawOptions?.cardsById?.[id]?.name;
+    const actorName = state.matchSequences ? id => name(state, id) : undefined;
     for (const event of [...(encounter.equipmentEvents ?? []), ...(encounter.formEvents ?? [])]) {
-      log(state, combatEffectText(event, encounter, false, cardName), 'combat-effect');
+      log(state, combatEffectText(event, encounter, false, cardName, actorName), 'combat-effect');
     }
   }
   return advanceCombat(state, combat);
@@ -701,15 +750,17 @@ function advanceCombat(state, combat, optionId) {
   if (!combat.fight) {
     const step = combat.resolution.advance(optionId);
     if (!step) return reject('Choose a current legal combat option.');
+    if (!combat.replay) combat.recovery?.actions.push({ kind: 'advance', optionId: optionId ?? null });
     combat.pendingChoice = null;
     const resolved = step.fight ?? step.progress;
     const cardName = id => drawOptions?.cardsById?.[id]?.name;
+    const actorName = state.matchSequences ? id => name(state, id) : undefined;
     const newEvents = resolved.events.slice(combat.loggedEvents);
     for (const event of newEvents) {
       // Replacement battles log their confirmed deaths before the replacement can enter the log.
       const destruction = event.type === 'death_checkpoint';
       if (destruction && !event.defeated?.cardName) continue;
-      const text = combatEffectText(event, encounter, false, cardName);
+      const text = combatEffectText(event, encounter, false, cardName, actorName);
       if (text) log(state, text, destruction ? 'destroy' : 'combat-effect');
     }
     combat.loggedEvents = resolved.events.length;
@@ -731,6 +782,7 @@ function advanceCombat(state, combat, optionId) {
       return { ok: true, awaitingDiscard: true };
     }
   }
+  if (combat.replay) throw new Error('A suspended combat transcript cannot contain settlement.');
   combatBeforeSettlement.delete(state);
   const { fight } = combat;
   const settlement = settleCombat(state, encounter, fight, HAND_LIMIT, drawOptions?.rng, combat.committed);
@@ -777,6 +829,41 @@ function advanceCombat(state, combat, optionId) {
   state.battleHistory.push(record);
   state.combatResult = Object.freeze({ encounter, fight, ...settlement, ...payment, summary, record });
   return { ok: true, ...payment };
+}
+
+/** Capture one suspended battle, without its live generator or rule closures. */
+export function captureCombatContinuation(state) {
+  const combat = combatBeforeSettlement.get(state);
+  if (!combat) return undefined;
+  if (!combat.recovery) throw new Error('This combat was started without recoverable state.');
+  return { ...combat.recovery, committed: combat.committed, pendingChoice: combat.pendingChoice, loggedEvents: combat.loggedEvents };
+}
+
+/** Rebuild the battle iterator in an isolated board and rebind it at the saved boundary. */
+export function restoreCombatContinuation(state, saved, drawOptions) {
+  if (!saved) return;
+  const { committed, pendingChoice, loggedEvents, ...recovery } = saved;
+  const encounter = state.combatEncounter;
+  if (!encounter) throw new Error('Combat continuation has no encounter.');
+  const scratch = { ...combatCheckpoint(recovery.checkpoint, encounter), combatEncounter: encounter };
+  const battle = initializeCombat(scratch, encounter, drawOptions, recovery.battleId, recovery);
+  battle.replay = { randomIndex: 0, cardIndex: 0 };
+  for (const action of recovery.actions) {
+    const result = action.kind === 'advance' ? advanceCombat(scratch, battle, action.optionId ?? undefined) :
+      discardCard(scratch, action.actor, action.instanceId, action.drawId);
+    if (!result.ok) throw new Error('Combat transcript contains an invalid committed action.');
+  }
+  if (battle.replay.randomIndex !== recovery.randomSamples.length || battle.replay.cardIndex !== recovery.generatedCards.length ||
+    battle.loggedEvents !== loggedEvents || JSON.stringify(battle.pendingChoice) !== JSON.stringify(pendingChoice) ||
+    JSON.stringify(battle.committed) !== JSON.stringify(committed) ||
+    JSON.stringify(scratch.pendingDiscard ?? null) !== JSON.stringify(state.pendingDiscard ?? null)) {
+    throw new Error('Combat transcript did not reproduce its saved decision boundary.');
+  }
+  battle.state = state;
+  battle.committed = committed;
+  battle.pendingChoice = pendingChoice;
+  battle.replay = null;
+  combatBeforeSettlement.set(state, battle);
 }
 
 function showCombatChoice(state, combat) {
@@ -831,9 +918,13 @@ function commitMatchResult(state, reason, winner = null, economy = deriveEconomy
   return result;
 }
 
-export function concedeMatch(state) {
-  if (state.matchResult || state.activeParticipant === null) return reject('No active match to concede.');
-  return { ok: true, matchResult: commitMatchResult(state, 'concession', 'rival') };
+export function concedeMatch(state, actor = 'player', { allowSetup = false } = {}) {
+  const duringSetup = allowSetup && state.phase === PHASES.SETUP && state.setup?.status === 'placing-tokens';
+  if (!Object.hasOwn(state.participants, actor) || state.matchResult || (state.activeParticipant === null && !duringSetup)) {
+    return reject('No active match to concede.');
+  }
+  const winner = Object.keys(state.participants).find(id => id !== actor);
+  return { ok: true, matchResult: commitMatchResult(state, 'concession', winner) };
 }
 
 /** Development shortcut: immediately award the Player a victory. */
@@ -918,7 +1009,7 @@ function beginTurn(state, drawOptions) {
     const overflowDrawIds = [];
     for (let index = 0; index < drawCount; index += 1) {
       if (participant.drawPile.length === 0) {
-        participant.drawPile = buildDrawPile(id, decks, drawOptions?.shuffleRng);
+        participant.drawPile = buildDrawPile(id, decks, drawOptions?.shuffleRng, state);
         log(state, `${participant.name} shuffled a fresh draw pile.`, 'draw');
       }
       const drawn = participant.drawPile.pop();
@@ -1152,7 +1243,8 @@ function suspendForPrivatePileChoice(state, actor, quote, resumePhase) {
   const cards = Object.freeze(topPrivatePileCards(state.participants[pileOwnerId].drawPile).map(card => Object.freeze({
     instanceId: card.instanceId, cardId: card.cardId,
   })));
-  const id = `private-pile:${state.matchId}:${++nextPrivatePileChoiceId}`;
+  const sequence = nextMatchSequence(state, 'privatePile') ?? ++nextPrivatePileChoiceId;
+  const id = `private-pile:${state.matchId}:${sequence}`;
   const observation = Object.freeze({ id, sourceName: definition.name, sourceCardId: definition.id,
     effect, participantId: actor, pileOwnerId, cards });
   const options = cards.map(card => ({ id: card.instanceId, card }));
@@ -1257,11 +1349,11 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
   } else if (spell.family) {
     const domain = DIRECT_SPELL_FAMILIES[spell.family];
     effectResult = domain.apply(state, actor, spell, target, {
-      ...options, decksById, cardsById, cost, instance, definition, discards,
+      ...options, decksById, cardsById, cost, instance, definition, discards, matchState: state,
       rng: options.rng ?? Math.random,
       addCreatedCardToHand(owner, cardId) {
         const participant = state.participants[owner];
-        if (!options.project) return addFreshHandCard(participant, cardId, HAND_LIMIT);
+        if (!options.project) return addFreshHandCard(participant, cardId, HAND_LIMIT, state);
         const instance = { cardId, instanceId: `projected:${owner}:${instanceId}:${cardId}` };
         return { instance, zone: returnToHand(participant, instance, HAND_LIMIT) };
       },
@@ -1378,6 +1470,8 @@ export function discardCard(state, actor, instanceId, drawId) {
   const continuation = obligationAfterDiscard.get(state);
   const participant = state.participants[actor];
   discardHandCard(state, actor, instanceId);
+  const combat = combatBeforeSettlement.get(state);
+  if (!combat?.replay) combat?.recovery?.actions.push({ kind: 'discard', actor, instanceId, drawId });
   log(state, `${participant.name} discarded a card (${participant.hand.length} in hand).`, 'discard');
   if (participant.hand.length > HAND_LIMIT && state.pendingDiscard.subsequentDrawIds?.length) {
     const [nextId, ...subsequentDrawIds] = state.pendingDiscard.subsequentDrawIds;
@@ -1721,7 +1815,7 @@ function applyCommandActivation(state, actor, plan, cardsById, options, actionDe
   });
   const domain = DIRECT_SPELL_FAMILIES[ability.family];
   const effectResult = guard ?? domain.apply(state, actor, ability, target, {
-    ...options, cardsById, instance, channel: 'activated', sourceSpaceId: spaceId,
+    ...options, cardsById, instance, channel: 'activated', sourceSpaceId: spaceId, matchState: state,
     mandatoryLosses: losses => shortages.push(...losses),
     requestDiscard: (owner, drawId) => discards.push({ actor: owner, drawId }),
     destroyCreature,
@@ -1738,7 +1832,7 @@ function applyCommandActivation(state, actor, plan, cardsById, options, actionDe
     const owner = state.participants[actor];
     effectResult.sourceZone = options.project ?
       returnToHand(owner, { cardId: definition.id, instanceId: `projected:return:${instance.instanceId}` }, HAND_LIMIT) :
-      addFreshHandCard(owner, definition.id, HAND_LIMIT).zone;
+      addFreshHandCard(owner, definition.id, HAND_LIMIT, state).zone;
   }
   const transformation = effectResult.transformation;
   const reportsCommittedEffect = transformation || effectResult.createdCardId || effectResult.statusChanges || destroysSource;
@@ -2012,7 +2106,8 @@ export function stepMovement(state) {
     return { ok: true, done: false, exchangeVisit: state.exchangeVisit };
   }
   state.movement = null;
-  const result = resolveLanding(state, { id: ++nextLandingId, visitor: m.participant, spaceId: entered,
+  const landingId = nextMatchSequence(state, 'landing') ?? ++nextLandingId;
+  const result = resolveLanding(state, { id: landingId, visitor: m.participant, spaceId: entered,
     ...(m.spellResumePhase && { spellPhase: PHASES.SECOND_SPELL }) }, m.spellResumePhase);
   return { ok: true, done: true, ...result };
 }
@@ -2051,4 +2146,33 @@ function advanceTurn(state, actor, drawOptions) {
     state.round++;
   }
   beginTurn(state, drawOptions);
+}
+
+/** Server-only persistence. Capture these alongside state to preserve exact references. */
+export function captureRuleContinuations(state) {
+  const obligation = obligationAfterDiscard.get(state);
+  const spellCombat = spellCombats.get(state);
+  let serialSpellCombat;
+  if (spellCombat) {
+    // Only the live draw/RNG context is supplied again on restoration.
+    const { options: _options, ...serial } = spellCombat;
+    serialSpellCombat = serial;
+  }
+  return {
+    sealedEquipment: sealedEquipment.get(state),
+    obligationAfterDiscard: obligation && { kind: obligation.kind },
+    privatePileChoice: privatePileChoices.get(state),
+    spellCombat: serialSpellCombat,
+    spellLandingCombatEnd: spellLandingCombatEnd.has(state),
+  };
+}
+
+export function restoreRuleContinuations(state, continuations, drawOptions) {
+  if (continuations.sealedEquipment) sealedEquipment.set(state, continuations.sealedEquipment);
+  if (continuations.obligationAfterDiscard) {
+    obligationAfterDiscard.set(state, { ...continuations.obligationAfterDiscard, drawOptions });
+  }
+  if (continuations.privatePileChoice) privatePileChoices.set(state, continuations.privatePileChoice);
+  if (continuations.spellCombat) spellCombats.set(state, { ...continuations.spellCombat, options: drawOptions });
+  if (continuations.spellLandingCombatEnd) spellLandingCombatEnd.set(state, { drawOptions });
 }

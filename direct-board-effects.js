@@ -4,7 +4,7 @@ import { activatedAbility } from './activated-abilities.js';
 import { hasSummoningConditions } from './card-use-requirements.js';
 import { MAP, SPACE_TYPES } from './config.js';
 import { CHAIN_ELEMENTS, deriveEconomy, ownedTerrainCount, unmetOwnedTerrainThreshold } from './economy.js';
-import { expandRecipe } from './opening-deal.js';
+import { createMatchCard } from './opening-deal.js';
 import { creatureTerrainReason } from './creature-movement.js';
 import { transformBoardCreature } from './creature-transformations.js';
 import { returnSpentToDrawPile } from './direct-hand-effects.js';
@@ -545,7 +545,7 @@ function placeFromSpell(state, playerId, spell, target, ops) {
   const canPlace = tile && !tile.creature && !tile.owner && !definition.forbiddenTerrains.includes(tile.element);
   if (canPlace) {
     const instance = ops.project ? Object.freeze({ cardId: definition.id, instanceId: `projected:${playerId}:${location}:${definition.id}` }) :
-      expandRecipe({ [definition.id]: 1 })[0];
+      createMatchCard(definition.id, state);
     clearStatus(state, 'territory', location, 'before placement');
     Object.assign(tile, { owner: playerId, creature: { instance, attack: definition.attack, health: definition.health, maxHealth: definition.maxHealth } });
   }

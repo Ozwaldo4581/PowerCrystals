@@ -107,7 +107,8 @@ export function applyCreatureRelocation(state, plan, { project = false, source }
   if (plan.relocationKey !== endpointKey(state, originId, destinationId)) return reject('The movement changed. Choose it again.');
 
   const plannedCreature = plan.invasion?.creature ?? plan.changes[destinationId].creature;
-  const creature = retainsOrigin && !project ? { ...permanentStats(plannedCreature), instance: createMatchCard(originalInstance.cardId) } : plannedCreature;
+  const creature = retainsOrigin && !project ?
+    { ...permanentStats(plannedCreature), instance: createMatchCard(originalInstance.cardId, state) } : plannedCreature;
   if (!project) usedRelocations.add(plan);
   for (const [id, change] of Object.entries(plan.changes)) {
     clearStatus(state, 'territory', id, 'when the creature left');
