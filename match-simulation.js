@@ -5,8 +5,9 @@ import { PHASES, canDiscard, checkSpell, previewSpell, checkSummon, checkInvasio
   activatedAbilityOptions, creatureMovementTargets } from './rules.js';
 import { checkEquipment } from './equipment.js';
 import { enteringCombatStatus } from './status-rule-gates.js';
+import { chooseSetupToken } from './rival-setup.js';
 import { SHARE_ELEMENTS, deriveShareMarket } from './shares.js';
-import { createMatchAudit, requireState } from './simulation-audit.js';
+import { createMatchAudit, createRandomizedAudit, requireState } from './simulation-audit.js';
 
 const PLAYER = 'player';
 const MAX_OPERATIONS = 20000; // Diagnostic watchdog only; no synthetic match result on failure.
@@ -153,24 +154,67 @@ function playerAction(s, game, cards, rng, exchangePolicy) {
 }
 
 // Yield to the browser regularly without changing the order of engine callbacks.
-export function* simulateMatch(seed, { cardsById, decksById }, observe, { exchangePolicy, observeMatchRandom } = {}) {
+export function* simulateMatch(seed, { cardsById, decksById }, observe, {
+  exchangePolicy, observeMatchRandom, initialization = 'legacy', setupSeed = (seed ^ 0xb7e15162) >>> 0,
+  setupPolicySeed = (seed ^ 0x85a308d3) >>> 0,
+} = {}) {
   const audit = createMatchAudit(cardsById), queue = [], recent = [];
+  const setupAudit = initialization === 'randomized' ? createRandomizedAudit() : null;
   const policyRng = randomStream(seed ^ 0x3c6ef372);
   const matchRng = randomStream(seed);
+  const shuffleRng = randomStream(seed ^ 0x9e3779b9);
   let state, operations = 0, action = 'start match';
-  const rng = observeMatchRandom ? () => {
+  let matchSamples = 0, shuffleSamples = 0;
+  const rng = observeMatchRandom || setupAudit ? () => {
     const value = matchRng();
-    observeMatchRandom(value, state?.log.length ?? 0);
+    matchSamples++;
+    observeMatchRandom?.(value, state?.log.length ?? 0);
     return value;
   } : matchRng;
-  const game = createSession({ cardsById, decksById, rng, shuffleRng: randomStream(seed ^ 0x9e3779b9),
+  const game = createSession({ cardsById, decksById, rng,
+    setupRng: setupAudit ? randomStream(setupSeed) : undefined,
+    shuffleRng: setupAudit ? () => { shuffleSamples++; return shuffleRng(); } : shuffleRng,
     schedule: fn => queue.push(fn), render(s) {
       state = s;
+      if (setupAudit && s.setup?.status !== 'finalized') return;
+      setupAudit?.observe(s);
       audit.observe(s);
       observe?.(s);
     } });
   try {
-    game.start();
+    if (setupAudit) {
+      const policy = randomStream(setupPolicySeed);
+      const checkSetup = () => setupAudit.observePending(state, { matchSamples, shuffleSamples, queued: queue.length });
+      const started = game.startSetup();
+      requireState(started.ok, started.reason);
+      setupAudit.recordStart(started.setup, state);
+      checkSetup();
+      action = 'commit setup coin flip';
+      const flipped = game.flipSetupCoin(started.setup.id);
+      requireState(flipped.ok, flipped.reason);
+      setupAudit.recordCoin(flipped.setup);
+      checkSetup();
+      let setup = flipped.setup;
+      const rivalRecipe = Object.freeze({ ...decksById.rival_fixed.recipe });
+      for (const actor of setup.placementOrder) {
+        action = `commit ${actor} setup token`;
+        const tokenId = actor === PLAYER ? setup.legalTokens[Math.floor(policy() * setup.legalTokens.length)].id :
+          chooseSetupToken(setup, rivalRecipe, cardsById);
+        const committed = game.commitSetupToken(setup.id, actor, tokenId);
+        requireState(committed.ok, committed.reason);
+        setupAudit.recordToken(setup, committed);
+        checkSetup();
+        setup = committed.setup;
+      }
+      action = 'finalize setup';
+      const launched = game.finalizeSetup(setup.id);
+      requireState(launched.ok, launched.reason);
+      requireState(matchSamples === 0 && shuffleSamples === 98, 'Unexpected RNG use during finalization');
+      requireState(!game.finalizeSetup(setup.id).ok, 'Setup finalized more than once');
+    } else {
+      requireState(initialization === 'legacy', `Unknown initialization mode: ${initialization}`);
+      game.startLegacy();
+    }
     while (!state.matchResult) {
       action = 'select next action';
       requireState(++operations <= MAX_OPERATIONS, `Watchdog: exceeded ${MAX_OPERATIONS} operations without a result`);
@@ -201,7 +245,8 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, { exchan
       'Completed match accepted another action or changed after the result');
     return { seed, winner: final.winner, reason: final.reason, finalRound: final.finalRound,
       completedRounds: audit.completedRounds, power: [final.participants.player.totalPower, final.participants.rival.totalPower],
-      stats: audit.stats, operations, failure: null };
+      stats: audit.stats, operations, failure: null,
+      ...(setupAudit && { setup: { seed: setupSeed, policySeed: setupPolicySeed, ...setupAudit.summary } }) };
   } catch (error) {
     return { seed, operations, stats: audit.stats, failure: `${error.message}\nStep: ${action} · Round ${state?.round ?? '—'} · ${state?.activeParticipant ?? 'no actor'} · ${state?.phase ?? 'no phase'} · queued ${queue.length}`,
       trace: [...recent, ...state?.log.slice(-10).map(e => `R${e.round} ${e.text}`) ?? []] };

@@ -1,7 +1,7 @@
 import { movementRule } from './movement-status.js';
 
 // Presentation cadence only. Cycling the public faces never samples the game RNG.
-const FLIP_DELAYS = [55, 58, 62, 68, 75, 84, 94, 107, 120, 135, 150, 170, 190];
+export const FLIP_DELAYS = Object.freeze([55, 58, 62, 68, 75, 84, 94, 107, 120, 135, 150, 170, 190]);
 const EXTRA_RESULT_HOLD_MS = 1000;
 
 export function createDiceRollView(cardsById, {

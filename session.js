@@ -1,6 +1,8 @@
 import { createInitialState } from './state.js';
 import { dealOpeningHands } from './opening-deal.js';
 import { matchDecks } from './match-deck.js';
+import { cancelMatchSetup, commitMatchSetupToken, finalizeMatchSetup, flipMatchSetupCoin, getPublicSetup,
+  setupIsPending, startMatchSetup } from './prematch.js';
 import { chooseTurnOrder, commitRoll, chooseMovementDirection, stepMovement, endTurn, discardCard, summonCreature,
   previewTerritoryCommand, executeTerritoryCommand, previewLiquidation, liquidateTerritory,
   payLandingToll, checkInvasion, commitInvasion, commitEquipment, completeInvasion, commitCombatChoice, acknowledgeCombat,
@@ -24,7 +26,7 @@ const FAST_TOKEN_PULSE_MS = 160;
 
 // The browser uses real randomness and timers. A separate development page
 // supplies a deterministic clock and random source to drive this same loop.
-export function createSession({ render, rng = Math.random, schedule = setTimeout, decksById, cardsById, deckCardsById = cardsById, shuffleRng = Math.random,
+export function createSession({ render, rng = Math.random, schedule = setTimeout, decksById, cardsById, deckCardsById = cardsById, shuffleRng = Math.random, setupRng,
   fastRival = () => false, chunkRival = false, rollView, summonView, animateTokens = false, reducedMotion = () => false }) {
   let state;
   let generation = 0;
@@ -41,6 +43,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
   let resumeAfterPlayerDraw;
   let resumeAfterPrivatePile;
   const drawOptions = { decksById, shuffleRng, rng };
+  let setupRecipes;
   let concession = null;
   let menuPaused = false;
   let rollPending = false;
@@ -419,7 +422,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
 
   // Session-level presentation pause: never edits the match or pending decisions.
   function pauseForMenu() {
-    if (!state || state.matchResult || concession || menuPaused || rollPending || cardPresentationPending) return false;
+    if (!state || !state.activeParticipant || state.matchResult || concession || menuPaused || rollPending || cardPresentationPending) return false;
     menuPaused = true;
     return true;
   }
@@ -473,32 +476,91 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
     later(() => continueAfterDiscards(rivalSpellThenMove), RIVAL_THINK_MS);
   }
 
+  /** Historical fixtures deal and start immediately with the fixed board and gameplay coin stream. */
+  function startLegacy({ playerDeck = null } = {}) {
+    const matchRecipes = decksById ? matchDecks(decksById, playerDeck, deckCardsById) : decksById;
+    stop();
+    state = createInitialState();
+    drawOptions.decksById = matchRecipes;
+    // The movement-only development harness can omit decks. Ordinary Play supplies both.
+    if (decksById) dealOpeningHands(state, drawOptions.decksById, shuffleRng);
+    chooseTurnOrder(state, rng, drawOptions);
+    afterTurnChange();
+  }
+
+  function stop() {
+    if (setupIsPending(state)) cancelMatchSetup(state, state.setup.id);
+    invalidateWork();
+    setupRecipes = undefined;
+    state = null;
+  }
+
+  function renderSetup(result) {
+    if (!result.ok) return result;
+    const setup = getPublicSetup(state);
+    render(state);
+    return { ...result, setup };
+  }
+
   return {
-    /**
-     * playerDeck ({ id, name, recipe }) replaces the Player's fixed recipe for this
-     * match only; omitted, the fixed Player deck is used (headless fixtures).
-     */
-    start({ playerDeck = null } = {}) {
-      const matchRecipes = decksById ? matchDecks(decksById, playerDeck, deckCardsById) : decksById;
-      invalidateWork();
-      state = createInitialState();
-      drawOptions.decksById = matchRecipes;
-      // The movement-only development harness can omit decks. Ordinary Play supplies both.
-      if (decksById) dealOpeningHands(state, drawOptions.decksById, shuffleRng);
-      chooseTurnOrder(state, rng, drawOptions);
+    start: startLegacy,
+    startLegacy,
+    startSetup({ playerDeck = null } = {}) {
+      if (setupIsPending(state)) return { ok: false, reason: 'A setup is already pending.' };
+      let recipes;
+      try {
+        recipes = decksById ? matchDecks(decksById, playerDeck, deckCardsById) : decksById;
+      } catch (error) {
+        return { ok: false, reason: error.message };
+      }
+      const nextState = createInitialState();
+      const started = startMatchSetup(nextState, setupRng);
+      if (!started.ok) return started;
+      stop();
+      state = nextState;
+      setupRecipes = recipes;
+      drawOptions.decksById = undefined;
+      return renderSetup(started);
+    },
+    flipSetupCoin(setupId) {
+      return renderSetup(flipMatchSetupCoin(state, setupId, setupRng));
+    },
+    commitSetupToken(setupId, actor, tokenId) {
+      return renderSetup(commitMatchSetupToken(state, setupId, actor, tokenId, setupRng));
+    },
+    finalizeSetup(setupId, { playerDeck } = {}) {
+      if (state?.setup?.id !== setupId || state?.setup?.status !== 'ready') {
+        return { ok: false, reason: 'This setup is no longer ready to launch.' };
+      }
+      let recipes = setupRecipes;
+      try {
+        if (playerDeck !== undefined && decksById) recipes = matchDecks(decksById, playerDeck, deckCardsById);
+      } catch (error) {
+        return { ok: false, reason: error.message };
+      }
+      const finalized = finalizeMatchSetup(state, setupId, { ...drawOptions, decksById: recipes });
+      if (!finalized.ok) return finalized;
+      setupRecipes = undefined;
+      drawOptions.decksById = recipes;
+      const setup = getPublicSetup(state);
       afterTurnChange();
+      return { ...finalized, setup };
     },
-    stop() {
-      invalidateWork();
-      state = null;
+    cancelSetup(setupId) {
+      const cancelled = cancelMatchSetup(state, setupId);
+      if (!cancelled.ok) return cancelled;
+      const setup = getPublicSetup(state);
+      stop();
+      return { ...cancelled, setup };
     },
+    stop,
     guardWork,
     whenResumed,
     isTokenPulsing,
     pauseForMenu,
     resumeFromMenu,
     requestConcession() {
-      if (!state || state.matchResult || concession || rollPending || cardPresentationPending) return null;
+      if (!state || !state.activeParticipant || state.matchResult || concession || rollPending || cardPresentationPending) return null;
       concession = Object.freeze({ matchId: state.matchId });
       return concession;
     },
@@ -714,7 +776,7 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
       return true;
     },
     inspect(id) {
-      if (!state || state.matchResult || tokenPulse || cardPresentationPending) return;
+      if (!state || !state.activeParticipant || state.matchResult || tokenPulse || cardPresentationPending) return;
       pendingCommand = null;
       state.selectedSpaceId = id;
       state.selectedInstanceId = null;

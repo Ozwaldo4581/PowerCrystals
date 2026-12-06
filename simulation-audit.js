@@ -1,7 +1,8 @@
 // Development-only observer. Match state remains owned by the production session.
 import { MAP, SPACE_TYPES, CONFIG } from './config.js';
-import { PHASES, HAND_LIMIT } from './rules.js';
+import { PHASES, HAND_LIMIT, creatureNeighbors } from './rules.js';
 import { deriveEconomy } from './economy.js';
+import { SHARE_ELEMENTS, deriveShareMarket } from './shares.js';
 
 export function requireState(condition, message) {
   if (!condition) throw new Error(message);
@@ -251,4 +252,121 @@ export function createMatchAudit(cards) {
     } else check(!endings && !result, 'Result ledger disagrees with live match');
   }
   return { observe, stats, get completedRounds() { return Math.floor(turnsEnded / 2); } };
+}
+
+const layoutOf = territories => Object.fromEntries(Object.entries(territories).map(([id, tile]) => [id, tile.element]));
+const countElements = layout => Object.fromEntries(SHARE_ELEMENTS.map(element => [element,
+  Object.values(layout).filter(value => value === element).length]));
+const same = (before, after) => JSON.stringify(before) === JSON.stringify(after);
+
+export function createRandomizedAudit() {
+  const check = requireState;
+  const choices = [];
+  const coverage = {};
+  const fixed = Object.fromEntries(MAP.spaces.filter(({ type }) => !SPACE_TYPES[type].special)
+    .map(({ id, type }) => [id, SPACE_TYPES[type].label]));
+  const count = (label, amount = 1) => { coverage[label] = (coverage[label] ?? 0) + amount; };
+  let initialLayout, finalLayout, first, previousBoard, logIndex = 0, battleIndex = 0, launched = false;
+  const obligations = new Set();
+
+  function recordStart(initial, state) {
+    initialLayout = layoutOf(state.territories);
+    finalLayout = initialLayout;
+    check(initial.status === 'awaiting-coin' && same(Object.keys(initialLayout), Object.keys(fixed)) &&
+      Object.values(countElements(initialLayout)).every(value => value === 5), 'Invalid initial randomized circuit');
+    for (const tile of Object.values(state.territories)) {
+      check(tile.owner === null && tile.creature === null && !tile.status && tile.level === CONFIG.territoryStartLevel &&
+        tile.baseValue === CONFIG.territoryBaseValue, 'Randomized tile differs from ordinary starting properties');
+    }
+  }
+
+  function recordCoin(setup) {
+    first = setup.firstParticipant;
+    check(sides.includes(first) && setup.turnOrder[0] === first && setup.actor === setup.turnOrder[1] &&
+      same(setup.placementOrder, setup.turnOrder.toReversed()), 'Incorrect reverse token placement order');
+  }
+
+  function recordToken(before, { setup, outcome }) {
+    const layout = layoutOf(setup.territories);
+    const token = before.legalTokens.find(({ id }) => id === outcome.tokenId);
+    const nextActor = before.placementOrder[choices.length + 1] ?? null;
+    check(token && outcome.actor === before.actor && setup.entitlements[outcome.actor] === 0 && setup.actor === nextActor &&
+      setup.status === (nextActor ? 'placing-tokens' : 'ready'), 'Token commitment did not advance exactly one legal placement');
+    if (token.element) {
+      const changed = Object.keys(layout).filter(id => layout[id] !== finalLayout[id]);
+      const { spaceId, from, to } = outcome.conversion;
+      check(changed.length === 1 && Number(changed[0]) === spaceId && finalLayout[spaceId] === from &&
+        layout[spaceId] === to && to === token.element && from !== before.protectedElement, 'Invalid committed conversion or protected source');
+    } else if (token.id === 'reroll') {
+      check(choices.length === 1 && same(countElements(layout), countElements(finalLayout)), 'Reroll changed the element distribution');
+    } else {
+      check(token.id === 'skip' && outcome.bonus === 50 && same(layout, finalLayout), 'Skip changed the circuit or granted an incorrect bonus');
+    }
+    choices.push(outcome);
+    finalLayout = layout;
+  }
+
+  function observePending(state, { matchSamples, shuffleSamples, queued }) {
+    check(!matchSamples && !shuffleSamples && !queued && !state.matchResult && state.activeParticipant === null &&
+      !state.log.some(({ kind }) => kind === 'turn' || kind === 'draw'), 'Setup started gameplay, shuffled a deck, or scheduled the Rival');
+    for (const participant of Object.values(state.participants)) {
+      check(!participant.hand.length && !participant.drawPile.length && participant.crystals === CONFIG.startingCrystals,
+        'Setup dealt cards or modified a wallet before finalization');
+    }
+  }
+
+  function observe(state) {
+    if (!launched) {
+      launched = true;
+      const market = deriveShareMarket(state);
+      const counts = countElements(finalLayout);
+      check(choices.length === 2 && state.round === 1 && state.activeParticipant === first && state.turnOrder[0] === first &&
+        same(layoutOf(state.territories), finalLayout), 'Finalization changed the board or the committed first turn');
+      for (const side of sides) {
+        const { crystals, hand, drawPile } = state.participants[side];
+        const bonus = choices.find(({ actor }) => actor === side)?.bonus ?? 0;
+        check(crystals === CONFIG.startingCrystals + bonus && hand.length === 4 + Number(side === first) &&
+          hand.length + drawPile.length === 50, 'Incorrect opening hand, normal turn draw, or starting wallet');
+      }
+      check(SHARE_ELEMENTS.every(element => market[element].price === 10 + counts[element]), 'Incorrect prices on the final circuit');
+    }
+    for (const obligation of [...state.pendingObligations, state.tollObligation].filter(Boolean)) {
+      if (obligations.has(obligation.id)) continue;
+      obligations.add(obligation.id);
+      count('observedObligations');
+    }
+    if (logIndex < state.log.length) {
+      const board = JSON.stringify(Object.values(state.territories));
+      for (; logIndex < state.log.length; logIndex++) {
+        const { kind, text, transformations, transformation } = state.log[logIndex];
+        if (kind === 'roll') count('movementRolls');
+        if (kind === 'toll') count('tollsSettled');
+        if (kind === 'income' && / reached Checkpoint [AB]:/.test(text)) count('checkpoints');
+        if (kind === 'income' && / completed lap \d+ at Base:/.test(text)) count('completedLaps');
+        if (kind === 'exchange') count('exchangeVisits');
+        if (kind === 'spell' && / cast /.test(text) && previousBoard && previousBoard !== board) count('boardChangingSpells');
+        if (transformations?.length || transformation) count('permanentTransformations', transformations?.length ?? 1);
+        if (kind !== 'summon') continue;
+        const [, id, element] = / on space (\d+) \((Fire|Water|Earth|Air)\)/.exec(text) ?? [];
+        check(SHARE_ELEMENTS.includes(element) && state.territories[id].element === element, 'Deployment recorded stale terrain');
+        count(`summonsOn${element}`);
+        if (element !== fixed[id]) count('summonsOnChangedTerrain');
+      }
+      previousBoard = board;
+    }
+    for (; battleIndex < state.battleHistory.length; battleIndex++) {
+      const record = state.battleHistory[battleIndex];
+      const settlement = record.events.find(({ type }) => type === 'settlement');
+      check(settlement.terrain === state.territories[record.spaceId].element, 'Combat settlement recorded stale terrain');
+      count('battles');
+      if (record.movement?.path?.length === 1 || record.originId !== null &&
+          creatureNeighbors(record.originId).includes(record.spaceId)) count('adjacentInvasions');
+      if (Object.values(record.fighters).some(fighter => fighter.adjacencyAttack > 0)) count('battlesWithAdjacencyAttack');
+      if (Object.values(record.fighters).some(fighter => fighter.terrainBonusHealth > 0)) count('terrainHealthBonuses');
+      if (record.events.some(({ type }) => type === 'temporary_transformation')) count('battlesWithTemporaryForms');
+    }
+  }
+
+  return { recordStart, recordCoin, recordToken, observePending, observe,
+    get summary() { return { first, choices, initialLayout, finalLayout, coverage }; } };
 }

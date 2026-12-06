@@ -74,7 +74,7 @@ function baseBonus(k) {
 
 /** Processes route income on entry, including pass-through; tolls are landing-only. */
 export function processArrival(state, pid, spaceId, { forcedRelocation = false } = {}) {
-  if (state.matchResult) return;
+  if (state.matchResult || state.phase === PHASES.SETUP) return;
   const p = state.participants[pid];
   const type = MAP.spaces[spaceId].type;
   if (forcedRelocation) {
@@ -128,6 +128,7 @@ export function processArrival(state, pid, spaceId, { forcedRelocation = false }
 }
 
 export const PHASES = {
+  SETUP: 'Pre-Match',
   FINISHED: 'Match finished',
   START: 'Start',
   DRAW: 'Draw',
@@ -353,7 +354,9 @@ function resolveLanding(state, event) {
   } else if (territoryOwner(state, spaceId) === visitor && !state.commandSpaces.includes(spaceId)) {
     state.commandSpaces.push(spaceId);
   }
-  log(state, `${name(state, visitor)} landed on space ${spaceId} (${SPACE_TYPES[MAP.spaces[spaceId].type].label}).`, 'land');
+  const legacyLabel = SPACE_TYPES[MAP.spaces[spaceId].type].label;
+  const label = state.setup ? state.territories[spaceId]?.element ?? legacyLabel : legacyLabel;
+  log(state, `${name(state, visitor)} landed on space ${spaceId} (${label}).`, 'land');
   const owner = territoryOwner(state, spaceId);
   if (owner && owner !== visitor) {
     state.phase = PHASES.LANDING_DECISION;
@@ -786,13 +789,32 @@ function name(state, id) {
 
 /** Unbiased coin flip to pick who goes first. `rng` must return a value in [0, 1). */
 export function chooseTurnOrder(state, rng = Math.random, drawOptions) {
-  if (state.matchResult || state.activeParticipant !== null) return;
-  const first = rng() < 0.5 ? 'player' : 'rival';
+  if (state.matchResult || state.activeParticipant !== null || state.setup) return;
+  recordTurnOrder(state, rng() < 0.5 ? 'player' : 'rival');
+  beginFirstTurn(state, drawOptions);
+}
+
+/** Record the committed coin result without drawing or entering the first turn. */
+export function commitTurnOrder(state, first) {
+  if (state.matchResult || state.activeParticipant !== null || state.turnOrder.length || !Object.hasOwn(state.participants, first)) {
+    return reject('Turn order cannot be committed.');
+  }
+  recordTurnOrder(state, first);
+  return { ok: true };
+}
+
+function recordTurnOrder(state, first) {
   state.turnOrder = first === 'player' ? ['player', 'rival'] : ['rival', 'player'];
   state.turnIndex = 0;
   state.round = 1;
   log(state, `Coin flip: ${name(state, first)} goes first.`, 'system');
+}
+
+export function beginFirstTurn(state, drawOptions) {
+  if (state.matchResult || state.activeParticipant !== null || state.turnOrder.length !== 2 ||
+      (state.setup && state.setup.status !== 'finalized')) return reject('The first turn cannot begin.');
   beginTurn(state, drawOptions);
+  return { ok: true };
 }
 
 /** Called only when a new turn is committed. No view or discard re-enters it. */

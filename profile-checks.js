@@ -227,13 +227,32 @@ async function run({ decksById, cardsById }) {
     });
     await load();
     const doc = frame.contentDocument;
-    await delay(300);
+    const win = frame.contentWindow;
+    const matchMedia = win.matchMedia.bind(win);
+    win.matchMedia = query => query === '(prefers-reduced-motion: reduce)' ? { matches: true } : matchMedia(query);
+    const getRandomValues = win.crypto.getRandomValues.bind(win.crypto);
+    win.crypto.getRandomValues = values => {
+      if (!(values instanceof win.Uint32Array) || values.length !== 1) return getRandomValues(values);
+      values[0] = 0;
+      return values;
+    };
+    async function finishSetup() {
+      await until(() => doc.querySelector('#setup-token-dialog')?.dataset.stage === 'selection', 'Player token selection did not open');
+      doc.querySelector('#setup-token-dialog input[value="skip"]').click();
+      doc.querySelector('#setup-confirm-token').click();
+      await until(() => !doc.querySelector('#spells-btn').hidden, 'first Player turn did not start');
+    }
     doc.querySelector('#play-btn').click();
-    await until(() => doc.querySelector('.space'), 'match did not start');
-    await delay(300);
-    const afterMatchStart = await storage.read();
+    await finishSetup();
+    doc.querySelector('#match-menu-btn').click();
+    doc.querySelector('#concede-btn').click();
+    doc.querySelector('#concede-confirm').click();
+    await until(() => doc.querySelector('#match-result-dialog')?.open, 'concession did not open results');
+    doc.querySelector('#result-restart').click();
+    await finishSetup();
+    const afterRematch = await storage.read();
     check('Browser refresh, match start and rematch leave the saved profile untouched', () => {
-      equal(afterMatchStart, first, 'identical persistent data after reload and restart');
+      equal(afterRematch, first, 'identical persistent data after reload and restart');
     });
   } catch (error) {
     check('Real browser refresh fixture', () => { throw error; });
