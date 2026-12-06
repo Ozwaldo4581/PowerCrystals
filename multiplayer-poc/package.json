@@ -1,0 +1,21 @@
+{
+  "name": "power-crystals-multiplayer-poc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run test/worker.test.js",
+    "test:browser": "node --test test/browser.test.js"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.3",
+    "playwright-core": "1.65.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.171.0"
+  }
+}
