@@ -10,6 +10,7 @@ export function createAudioSettingsView({ dialog, manager, persist = async () =>
   const status = $('#audio-status');
   let saveTimer = null;
   let pendingSave;
+  const changed = new Set();
 
   const pct = v => `${Math.round(v * 100)}%`;
   function render(s = manager.getSettings()) {
@@ -25,27 +26,35 @@ export function createAudioSettingsView({ dialog, manager, persist = async () =>
     return { master: Number(sliders.master.value) / 100, music: Number(sliders.music.value) / 100,
       sfx: Number(sliders.sfx.value) / 100, muted: mute.checked };
   }
-  async function save({ settings = manager.getSettings(), context = getSaveContext() } = {}) {
+  function saveSnapshot() {
+    return { settings: manager.getSettings(), context: getSaveContext(), fields: [...changed] };
+  }
+  async function save({ settings, context, fields } = saveSnapshot()) {
     clearTimeout(saveTimer);
     saveTimer = null;
     pendingSave = null;
-    try { await persist(settings, context); status.textContent = ''; }
+    changed.clear();
+    try { await persist(settings, context, fields); status.textContent = ''; }
     catch (error) { status.textContent = `Settings apply now but could not be saved: ${error?.message ?? error}`; }
   }
   // Coalesce rapid slider drags into one write.
   const scheduleSave = () => {
     clearTimeout(saveTimer);
-    pendingSave = { settings: manager.getSettings(), context: getSaveContext() };
+    pendingSave = saveSnapshot();
     saveTimer = setTimeout(() => save(pendingSave), 250);
   };
-  function applyFromControls() { render(manager.applySettings(read())); }
+  function applyFromControls(field) { changed.add(field); render(manager.applySettings(read())); }
 
-  for (const slider of Object.values(sliders)) {
-    slider.addEventListener('input', () => { applyFromControls(); scheduleSave(); });
-    slider.addEventListener('change', () => { applyFromControls(); save(); });
+  for (const [field, slider] of Object.entries(sliders)) {
+    slider.addEventListener('input', () => { applyFromControls(field); scheduleSave(); });
+    slider.addEventListener('change', () => { applyFromControls(field); save(); });
   }
-  mute.addEventListener('change', () => { applyFromControls(); save(); });
-  $('#audio-defaults').addEventListener('click', () => { render(manager.applySettings(DEFAULT_AUDIO_SETTINGS)); save(); });
+  mute.addEventListener('change', () => { applyFromControls('muted'); save(); });
+  $('#audio-defaults').addEventListener('click', () => {
+    for (const field of Object.keys(DEFAULT_AUDIO_SETTINGS)) changed.add(field);
+    render(manager.applySettings(DEFAULT_AUDIO_SETTINGS));
+    save();
+  });
   $('#audio-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => { if (pendingSave) save(pendingSave); });
 

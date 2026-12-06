@@ -139,7 +139,11 @@ async function run({ decksById }) {
   const dialog = document.getElementById('audio-dialog');
   const f = fakeFactory(); const manager = createAudioManager({ bgm, sfx, createElement: f.create });
   const saves = [];
-  const view = createAudioSettingsView({ dialog, manager, persist: async s => { saves.push(s); } });
+  const changedFields = [];
+  const view = createAudioSettingsView({ dialog, manager, getSaveContext: () => 'test-profile', persist: async (settings, profileId, fields) => {
+    saves.push(settings);
+    changedFields.push([profileId, fields]);
+  } });
   manager.applySettings({ master: 0.5, music: 0.5, sfx: 0.5, muted: false });
   view.open();
   const slider = dialog.querySelector('#audio-music');
@@ -153,11 +157,17 @@ async function run({ decksById }) {
     equal(dialog.querySelector('#audio-music-value').textContent, '20%', 'label');
   });
   await delay(320);
-  check('Slider drag is persisted once (debounced)', () => equal(saves.map(s => s.music), [0.2], 'one save'));
+  check('Slider drag is persisted once (debounced)', () => {
+    equal(saves.map(s => s.music), [0.2], 'one save');
+    equal(changedFields, [['test-profile', ['music']]], 'only the edited setting is saved for this profile');
+  });
   const mute = dialog.querySelector('#audio-mute');
   mute.checked = true; mute.dispatchEvent(new Event('change'));
   await delay(0);
-  check('Mute applies and persists', () => equal([manager.getSettings().muted, saves.at(-1).muted], [true, true], 'muted'));
+  check('Mute applies and persists', () => {
+    equal([manager.getSettings().muted, saves.at(-1).muted], [true, true], 'muted');
+    equal(changedFields.at(-1), ['test-profile', ['muted']], 'other settings stay as persisted');
+  });
   dialog.querySelector('#audio-defaults').click();
   await delay(0);
   check('Restore Defaults applies, renders and persists', () => {

@@ -300,10 +300,12 @@ let audioSaveChain = Promise.resolve();
 let audioSettingsProfileId;
 // Serialized so rapid changes never interleave read-modify-write cycles. Shared by
 // Audio Settings and the Match Menu Sound modal (one audio manager, one profile field).
-const persistAudioSettings = (settings, profileId) => (audioSaveChain = audioSaveChain.catch(() => {}).then(async () => {
+const persistAudioSettings = (settings, profileId, fields) => (audioSaveChain = audioSaveChain.catch(() => {}).then(async () => {
+  if (!fields.length) return;
   const latest = await profileAccess.getProfile();
   if (latest.profileId !== profileId) throw new Error('The profile changed. Reopen Audio Settings to try again.');
-  await profileAccess.updateProfile(latest, profile => setAudioSettings(profile, settings));
+  const changes = Object.fromEntries(fields.map(field => [field, settings[field]]));
+  await profileAccess.updateProfile(latest, profile => setAudioSettings(profile, { ...profile.audioSettings, ...changes }));
 }));
 const audioSettingsView = createAudioSettingsView({
   dialog: document.getElementById('audio-dialog'),
