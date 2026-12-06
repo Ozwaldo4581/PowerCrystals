@@ -397,7 +397,8 @@ export function renderMatchResult(dialog, result, localParticipant) {
   };
   dialog.dataset.outcome = outcome.toLowerCase();
   dialog.querySelector('#match-result-title').textContent = outcome;
-  dialog.querySelector('#match-result-reason').textContent = `${reasons[result.reason]} Final round: ${result.finalRound}.`;
+  const rewardNote = ['concession', 'dev-victory'].includes(result.reason) ? ' Rewards require normal match completion.' : '';
+  dialog.querySelector('#match-result-reason').textContent = `${reasons[result.reason]} Final round: ${result.finalRound}.${rewardNote}`;
   const player = result.participants[local];
   const remote = result.participants[opponent];
   const headings = dialog.querySelectorAll('thead th');

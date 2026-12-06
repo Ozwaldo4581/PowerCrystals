@@ -14,7 +14,7 @@
           <h1>Power Crystals</h1>
           <p class="circuit-label">Crystal Circuit</p>
           <dl class="title-resources" aria-live="polite">
-            <div><dt>Crystal Shards (CS)</dt><dd data-crystal-shards>…</dd></div>
+            <div><dt>Crystal Shards (CR)</dt><dd data-crystal-shards>…</dd></div>
             <div><dt>Unopened packs</dt><dd data-unopened-packs>…</dd></div>
           </dl>
           <div class="title-play-actions">
@@ -147,6 +147,10 @@
       </header>
       <section class="menu-status" aria-labelledby="menu-status-title"><h3 id="menu-status-title">STATUS</h3><div id="menu-status"></div></section>
       <section class="menu-status" aria-labelledby="menu-turn-title"><h3 id="menu-turn-title">TURN STATUS</h3><div id="menu-turn"></div></section>
+      <div id="match-reward-recovery" hidden>
+        <p id="match-reward-status" role="status"></p>
+        <button class="deck-control" id="match-reward-retry" type="button" hidden>Retry rewards</button>
+      </div>
       <button class="deck-control menu-action" type="button" aria-haspopup="dialog" data-reference-dialog="rules-dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 6C9 3 6 3 2 4v14c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-1-10 2Zm0 0v14"/></svg> How to Play
       </button>

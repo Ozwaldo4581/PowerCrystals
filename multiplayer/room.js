@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { calculateMatchReward, MATCH_REWARD_RULES_VERSION } from "../match-rewards.js";
 import { catalog, createRoomDecks, validateRoomRecipe } from "./catalog.js";
 import { getCatalogVersion } from "./catalog-version.js";
 import { applyAction, createMatch, restoreMatch } from "./match.js";
@@ -7,6 +8,7 @@ import {
   PROTOCOL_VERSION,
   ROOM_CODE_PATTERN,
   failure,
+  hasMismatchedProtocol,
   makeToken,
   parseClientMessage,
   roomResponse,
@@ -18,7 +20,8 @@ const AUTH_TIMEOUT_MS = 15_000;
 const RATE_WINDOW_MS = 10_000;
 const MAX_MESSAGES_PER_WINDOW = 32;
 const MAX_RECENT_ACTIONS = 128;
-const ROOM_SCHEMA_VERSION = 1;
+const MAX_PENDING_REWARDS_PER_SEAT = 64;
+const ROOM_SCHEMA_VERSION = 2;
 const ACTORS = ["player", "rival"];
 const OPEN = 1;
 const CLOSING = 2;
@@ -44,7 +47,47 @@ async function digest(text) {
 }
 
 function makeSeat(seat) {
-  return { seat, tokenHash: null, connectionId: null, ready: false, recipe: null };
+  return { seat, tokenHash: null, connectionId: null, ready: false, recipe: null, profileBinding: null };
+}
+
+function resetReadiness(seat) {
+  seat.ready = false;
+  seat.profileBinding = null;
+}
+
+function upgradeRoom(room) {
+  if (room.schemaVersion === 1) {
+    room.schemaVersion = ROOM_SCHEMA_VERSION;
+    room.rewardEntitlements = [];
+    // Older matches can finish, but their launch did not bind a profile or rules version.
+    for (const seat of room.seats) {
+      if (room.lifecycle === "active") seat.profileBinding = null;
+      else resetReadiness(seat);
+    }
+  }
+  if (room.schemaVersion !== ROOM_SCHEMA_VERSION) throw new Error("Unsupported room record version");
+  return room;
+}
+
+function pendingRewards(room, seat) {
+  return room.rewardEntitlements.filter(reward => !reward.acknowledged && (seat === undefined || reward.seat === seat));
+}
+
+function recordMatchRewards(room, result) {
+  if (!room.matchRewardBindings) return;
+  for (const [index, profileBinding] of room.matchRewardBindings.entries()) {
+    if (!profileBinding) continue;
+    const reward = calculateMatchReward(result, ACTORS[index], room.matchRewardRulesVersion);
+    if (!reward?.eligible) continue;
+    const seat = index + 1;
+    room.rewardEntitlements.push({
+      ...reward,
+      seat,
+      receiptId: reward.matchId + ":" + seat,
+      profileBinding,
+      acknowledged: false,
+    });
+  }
 }
 
 function send(socket, type, fields) {
@@ -63,6 +106,11 @@ function sendError(socket, code, message, actionId) {
 function terminate(socket, code, message = roomErrors[code]) {
   send(socket, "closed", { code, message });
   if (socket.readyState === OPEN) socket.close(4000, code);
+}
+
+function rejectProtocol(socket) {
+  sendError(socket, "protocol_mismatch", "This game build is incompatible with the multiplayer service. Refresh or update the game.");
+  if (socket.readyState === OPEN) socket.close(1008, "protocol_mismatch");
 }
 
 export class Room extends DurableObject {
@@ -96,7 +144,7 @@ export class Room extends DurableObject {
     if (creating && (room || reason !== "room_not_found")) {
       return failure("room_exists", "That room code is already in use.", 409);
     }
-    if (!creating && !room) {
+    if (!creating && (!room || room.lifecycle === "closed")) {
       return failure(reason, roomErrors[reason], reason === "room_not_found" ? 404 : 410);
     }
 
@@ -112,6 +160,7 @@ export class Room extends DurableObject {
         lifecycle: "lobby",
         seats: [makeSeat(1), makeSeat(2)],
         recentActions: [],
+        rewardEntitlements: [],
       };
       room.seats[0].tokenHash = tokenHash;
       await this.ctx.storage.transaction(async (txn) => {
@@ -181,6 +230,11 @@ export class Room extends DurableObject {
     }
 
     const message = parseClientMessage(raw);
+    if ((attachment.seat && attachment.protocolVersion !== PROTOCOL_VERSION) ||
+        (!message && hasMismatchedProtocol(raw))) {
+      rejectProtocol(socket);
+      return;
+    }
     if (!message) {
       sendError(socket, "invalid_message", "The multiplayer message is invalid. Refresh if your game is out of date.");
       return;
@@ -200,7 +254,7 @@ export class Room extends DurableObject {
     const fingerprint = message.type === "action" ? await digest(JSON.stringify(canonicalValue({
       action: message.action, decisionId: message.decisionId, expectedRevision: message.expectedRevision,
     }))) : null;
-    const { room, reason } = await this.loadRoom();
+    const { room, reason, closure } = await this.loadRoom();
     if (!room) {
       terminate(socket, reason);
       return;
@@ -208,6 +262,14 @@ export class Room extends DurableObject {
     const seat = room.seats[attachment.seat - 1];
     if (seat.connectionId !== attachment.connectionId || socket.readyState !== OPEN) {
       this.closeStaleSocket(socket);
+      return;
+    }
+    if (message.type === "reward-ack") {
+      await this.acknowledgeReward(room, seat, socket, message.receiptId, closure);
+      return;
+    }
+    if (room.lifecycle === "closed") {
+      sendError(socket, "room_closed", roomErrors.room_closed);
       return;
     }
 
@@ -224,7 +286,7 @@ export class Room extends DurableObject {
         break;
       case "leave":
         if (room.lifecycle === "active") sendError(socket, "match_active", "Concede the match before closing this room.");
-        else await this.endRoom("room_closed");
+        else await this.endRoom("room_closed", room);
         break;
     }
   }
@@ -236,7 +298,7 @@ export class Room extends DurableObject {
       return;
     }
     const tokenHash = await digest(token);
-    const { room, reason } = await this.loadRoom();
+    const { room, reason, closure } = await this.loadRoom();
     if (socket.readyState !== OPEN) return;
     if (!room) {
       terminate(socket, reason);
@@ -258,11 +320,16 @@ export class Room extends DurableObject {
       socket.close(1008, "invalid_token");
       return;
     }
+    if (room.lifecycle === "closed" && !pendingRewards(room, seat.seat).length) {
+      terminate(socket, "room_closed");
+      return;
+    }
 
     seat.connectionId = crypto.randomUUID();
-    socket.serializeAttachment({ ...attachment, seat: seat.seat, connectionId: seat.connectionId });
+    socket.serializeAttachment({ ...attachment, seat: seat.seat, connectionId: seat.connectionId, protocolVersion: PROTOCOL_VERSION });
     const state = this.startIfReady(room);
     if (state) await this.commit(room);
+    else if (closure) await this.ctx.storage.put("closure", closure);
     else await this.ctx.storage.put("room", room);
     for (const other of this.ctx.getWebSockets()) {
       if (other !== socket && other.deserializeAttachment()?.seat === seat.seat) this.closeStaleSocket(other);
@@ -291,12 +358,12 @@ export class Room extends DurableObject {
       return;
     }
     seat.recipe = nextRecipe;
-    seat.ready = false;
+    resetReadiness(seat);
     await this.commit(room);
     this.broadcast(room);
   }
 
-  async setReady(room, seat, socket, { type, ready }) {
+  async setReady(room, seat, socket, { type, ready, profileBinding }) {
     if (room.lifecycle !== (type === "ready" ? "lobby" : "complete")) {
       sendError(socket, "invalid_room_state", "Readiness is unavailable at this point in the match.");
       return;
@@ -305,21 +372,31 @@ export class Room extends DurableObject {
       sendError(socket, "invalid_deck", "Select a legal deck before confirming readiness.");
       return;
     }
-    if (seat.ready === ready) {
+    if (ready && room.seats.some(participant => pendingRewards(room, participant.seat).length >= MAX_PENDING_REWARDS_PER_SEAT)) {
+      sendError(socket, "pending_rewards_full", "A seat has too many unsaved rewards. Save pending rewards or close the room and create another.");
+      return;
+    }
+    if (seat.ready === ready && seat.profileBinding === profileBinding) {
       this.sendSnapshot(socket, room);
       return;
     }
     seat.ready = ready;
+    seat.profileBinding = profileBinding;
     const state = this.startIfReady(room);
     await this.commit(room);
     this.broadcast(room, undefined, state);
   }
 
   startIfReady(room) {
-    if (room.lifecycle === "active" || !room.seats.every(seat => seat.ready) || this.currentSockets(room).size !== 2) return;
+    if (!["lobby", "complete"].includes(room.lifecycle) ||
+        !room.seats.every(seat => seat.ready) || this.currentSockets(room).size !== 2) return;
     const [player, rival] = room.seats;
     const decksById = createRoomDecks(player.recipe, rival.recipe);
     room.match = createMatch({ decksById });
+    room.matchRewardRulesVersion = MATCH_REWARD_RULES_VERSION;
+    room.matchRewardBindings = room.seats.map(seat => seat.profileBinding);
+    // A new match may retire saved receipts, but any unsaved receipt still belongs to its original seat.
+    room.rewardEntitlements = pendingRewards(room);
     room.lifecycle = "active";
     room.recentActions = [];
     room.revision += 1;
@@ -370,11 +447,35 @@ export class Room extends DurableObject {
     room.recentActions.push({ actionId, seat: seat.seat, fingerprint, revision: room.revision });
     if (result.state.matchResult) {
       room.lifecycle = "complete";
-      for (const participant of room.seats) participant.ready = false;
+      recordMatchRewards(room, result.state.matchResult);
+      for (const participant of room.seats) resetReadiness(participant);
     }
     await this.commit(room);
     send(socket, "ack", { actionId, matchId, revision: room.revision, duplicate: false });
     this.broadcast(room, undefined, result.state);
+  }
+
+  async acknowledgeReward(room, seat, socket, receiptId, closure) {
+    const reward = room.rewardEntitlements.find(entry => entry.seat === seat.seat && entry.receiptId === receiptId);
+    if (!reward) {
+      sendError(socket, "reward_not_found", "This receipt is unavailable for your seat.");
+      return;
+    }
+    if (!reward.acknowledged) {
+      reward.acknowledged = true;
+      if (closure) {
+        if (!pendingRewards(room).length) {
+          delete closure.room;
+          delete closure.rewardDeleteAt;
+        }
+        await this.ctx.storage.put("closure", closure);
+      } else await this.ctx.storage.put("room", room);
+    }
+    send(socket, "reward-acknowledged", { receiptId });
+    if (closure && !pendingRewards(room, seat.seat).length) {
+      terminate(socket, "room_closed", "Your match rewards were saved. A player closed this room.");
+    }
+    else this.sendSnapshot(socket, room);
   }
 
   async commit(room, now = Date.now()) {
@@ -387,7 +488,8 @@ export class Room extends DurableObject {
     for (const socket of this.ctx.getWebSockets()) {
       if (socket === excludedSocket || socket.readyState !== OPEN) continue;
       const attachment = socket.deserializeAttachment();
-      if (attachment?.seat && room.seats[attachment.seat - 1].connectionId === attachment.connectionId) {
+      if (attachment?.seat && attachment.protocolVersion === PROTOCOL_VERSION &&
+          room.seats[attachment.seat - 1].connectionId === attachment.connectionId) {
         sockets.set(attachment.seat, socket);
       }
     }
@@ -409,6 +511,9 @@ export class Room extends DurableObject {
         hasDeck: Boolean(participant.recipe),
       })),
       selectedRecipe: room.lifecycle === "active" ? null : room.seats[seat - 1].recipe,
+      matchRewardRulesVersion: room.matchRewardRulesVersion ?? null,
+      rewardEntitlements: room.rewardEntitlements.filter(reward => reward.seat === seat &&
+        (!reward.acknowledged || reward.matchId === room.match?.matchId)),
       match: state ? projectMatch(state, ACTORS[seat - 1]) : null,
     };
   }
@@ -455,33 +560,58 @@ export class Room extends DurableObject {
       return { reason: "room_expired" };
     }
     if (room) {
-      if (room.schemaVersion !== ROOM_SCHEMA_VERSION) throw new Error("Unsupported room record version");
-      return { room };
+      return { room: upgradeRoom(room) };
     }
     const closure = records.get("closure");
-    if (closure && closure.deleteAt > Date.now()) return { reason: closure.reason, deleteAt: closure.deleteAt };
+    if (closure && closure.deleteAt > Date.now()) {
+      if (closure.room && closure.rewardDeleteAt > Date.now()) {
+        return { room: closure.room, reason: closure.reason, deleteAt: closure.rewardDeleteAt, closure };
+      }
+      if (closure.room) {
+        delete closure.room;
+        delete closure.rewardDeleteAt;
+        await this.ctx.storage.put("closure", closure);
+        for (const socket of this.ctx.getWebSockets()) terminate(socket, closure.reason);
+      }
+      return { reason: closure.reason, deleteAt: closure.deleteAt };
+    }
     if (closure) {
       // Removing individual keys leaves Durable Object storage metadata behind.
       await Promise.all([this.ctx.storage.deleteAlarm(), this.ctx.storage.deleteAll()]);
+      if (closure.room) for (const socket of this.ctx.getWebSockets()) terminate(socket, closure.reason);
     }
     return { reason: "room_not_found" };
   }
 
-  async endRoom(reason) {
+  async endRoom(reason, room) {
     const deleteAt = Date.now() + this.ttl;
+    const closure = { reason, deleteAt };
+    if (room && pendingRewards(room).length) {
+      // Closing removes gameplay and new joins immediately. The previous inactivity deadline still applies to recovery.
+      room.lifecycle = "closed";
+      for (const seat of room.seats) resetReadiness(seat);
+      closure.room = room;
+      closure.rewardDeleteAt = room.lastActivityAt + this.ttl;
+    }
     await this.ctx.storage.transaction(async (txn) => {
       await txn.delete("room");
-      await txn.put("closure", { reason, deleteAt });
-      await txn.setAlarm(deleteAt);
+      await txn.put("closure", closure);
+      await txn.setAlarm(closure.rewardDeleteAt ?? deleteAt);
     });
-    for (const socket of this.ctx.getWebSockets()) terminate(socket, reason);
+    const sockets = room ? this.currentSockets(room) : new Map();
+    for (const socket of this.ctx.getWebSockets()) {
+      const seat = socket.deserializeAttachment()?.seat;
+      if (closure.room && sockets.get(seat) === socket && pendingRewards(room, seat).length) {
+        this.sendSnapshot(socket, room);
+      } else terminate(socket, reason);
+    }
   }
 
   async alarm() {
     const { room, deleteAt } = await this.loadRoom();
     // Activity records the new expiration without rewriting the alarm on every turn.
     // When an older alarm fires, schedule the current deadline if the room is still active.
-    if (room) await this.ctx.storage.setAlarm(room.lastActivityAt + this.ttl);
     if (deleteAt) await this.ctx.storage.setAlarm(deleteAt);
+    else if (room) await this.ctx.storage.setAlarm(room.lastActivityAt + this.ttl);
   }
 }

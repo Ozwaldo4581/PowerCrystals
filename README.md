@@ -29,9 +29,15 @@ Select a token to see its effect, then use **Confirm Token** to commit it. **Can
 
 Choose **Multiplayer** to create a private room or join with a friend's invitation code. Select a legal saved deck and press **Ready**. Both players place one token after the shared board randomization and coin flip. Each player controls their own decisions, including defensive equipment and other choices that occur on the opponent's turn.
 
-Use **Reconnect** to reclaim a saved seat from the same browser profile. An unfinished room pauses when either player disconnects and expires after 24 hours without meaningful activity. A completed match can be replayed when both players agree to a rematch. PvP results carry no persistent rewards.
+Use **Reconnect** to reclaim a saved seat from the same browser profile. An unfinished room pauses when either player disconnects and expires after 24 hours without meaningful activity. Both players can agree to a rematch and use the same reward rules as single-player. Use the original browser profile and hosting origin to recover a pending reward. [Multiplayer reward recovery](multiplayer/README.md#match-rewards-and-recovery)
 
-The itch.io frontend connects to the separate `power-crystals-pvp` Worker. The deployment guide includes Windows commands, the exact iframe origin configuration, and the live checklist. [Multiplayer deployment](multiplayer/README.md) · [Phase 38 report](docs/PHASE_38_FINAL_COMPLETION.md)
+The itch.io frontend connects to the `power-crystals-pvp` Worker. The deployment guide includes Windows commands, exact iframe origin configuration, and the live checklist. [Multiplayer deployment](multiplayer/README.md) · [Phase 39 report](docs/PHASE_39_COMPLETION.md)
+
+## Match rewards
+
+After a normal Base or round-limit finish, each human participant earns one CR for every 100 points of their own final Total Power, rounded down. Total Power includes wallet crystals, owned territory value and share value. A victory also earns one unopened standard booster pack. Defeat and draw earn CR only. Concessions, incomplete matches and development shortcuts earn zero CR and zero packs.
+
+**Match Rewards** shows your outcome, final Total Power, earnings and save status. A completed match can earn 0 CR and still save a receipt. If a save fails, choose **Retry**. The profile transaction credits each eligible match once even if you reconnect or retry. [Rewards and verification](docs/PHASE_39_COMPLETION.md)
 
 ## Taking a turn
 
@@ -124,25 +130,25 @@ Swap Allies exchanges two legal creatures on your territories, preserving their 
 | Entry point and presentation | `index.html` and `main.js` initialize the game. `ui.js` and view modules render the board, cards, dialogs, and animations. `game.css` loads the styles in cascade order, and `match-layout.css` handles desktop and mobile match layouts. |
 | Game logic | `config.js` defines board geometry and constants. `state.js` creates match state, `prematch.js` owns randomized setup and token commitments, `rules.js` applies legal transitions, and `session.js` coordinates turns and presentation. `rival-setup.js` evaluates tokens using public setup and its own recipe. The normal Rival evaluator uses public state assembled by `rival-public.js` and the same rule gates as live actions. `shared-status.js` supplies status metadata, the participant collection helpers and scoped clocks. |
 | Cards and decks | `Power_Crystals_Fixed_Decks.json` holds the foundation definitions and original Starter and Rival recipes. `playable-catalog.js` supplies the enabled cards and ordinary pack and deckbuilding pools. `match-deck.js` resolves the saved Player deck for a new match. The complete design catalog is under [`docs/catalog/`](docs/catalog/README.md). |
-| Profile and audio | `profile.js` defines and migrates stored progress. `profile-store.js` commits profile transactions. `audio-registry.js` defines the local soundtrack and synthesized cues, and `audio.js` applies saved settings and unlocks playback after the first gesture. See [Audio Asset Reference](./AUDIO_ASSETS.md). |
+| Profile and audio | `profile.js` defines and migrates stored progress. `match-rewards.js` calculates rewards from committed results and `profile-store.js` credits them in the existing profile transaction. `audio-registry.js` defines the local soundtrack and synthesized cues, and `audio.js` applies saved settings and unlocks playback after the first gesture. [Audio Asset Reference](./AUDIO_ASSETS.md) |
 | Verification | `verification.js` runs the fixture pages. `match-simulation.js` and `simulation-audit.js` drive and check seeded matches. |
 
 Oxanium and Rajdhani are bundled locally with their SIL Open Font License notices. [Oxanium](./public/font-licenses/Oxanium-OFL.txt) · [Rajdhani](./public/font-licenses/Rajdhani-OFL.txt)
 
 ## Collection and deck management
 
-The title shows your Crystal Shards (CS) and unopened packs. Match crystals (C) are spent on the board during a match. A fresh profile starts with 200 CS and two standard packs alongside the original starter collection and deck. A Player victory earns 50 CS and one unopened standard pack. A loss, draw or concession earns no reward.
+The title shows your Crystal Shards (CR) and unopened packs. Match crystals (C) are spent on the board during a match. A fresh profile starts with 200 CR and two standard packs alongside the original starter collection and deck.
 
-In **Pack Store**, confirm a purchase to spend 200 CS for one standard pack. In **Open Packs**, open an owned pack and reveal cards individually or use **Reveal All**. Each pack grants five Common, three Uncommon and one Rare card, sampled uniformly per rarity with replacement from the ordinary collectible catalog. Results are saved when you open a pack and can be revisited after leaving the reveal or reloading the game.
+In **Pack Store**, confirm a purchase to spend 200 CR for one standard pack. In **Open Packs**, open an owned pack and reveal cards individually or use **Reveal All**. Each pack grants five Common, three Uncommon and one Rare card, sampled uniformly per rarity with replacement from the ordinary collectible catalog. Results are saved when you open a pack and can be revisited after leaving the reveal or reloading the game.
 
-In **Card Collection**, filter owned cards, search by name or ID, and sort by name, numerical ID or printed crystal cost in either direction. You can destroy surplus copies for 5 CS per Common, 10 CS per Uncommon and 15 CS per Rare. The quantity protected for each ID is the larger of its original starter quantity and the greatest quantity in any one saved deck. Saved decks share the same collection, and illegal recipes still protect their copies.
+In **Card Collection**, filter owned cards, search by name or ID, and sort by name, numerical ID or printed crystal cost in either direction. You can destroy surplus copies for 5 CR per Common, 10 CR per Uncommon and 15 CR per Rare. The quantity protected for each ID is the larger of its original starter quantity and the greatest quantity in any one saved deck. Saved decks share the same collection, and illegal recipes still protect their copies.
 
 In **Deck Management**, create, edit or copy saved decks. The minimum and maximum deck sizes apply at match selection. A playable deck has exactly 50 cards and uses available definitions within your owned quantities. **Select Deck** lists legal recipes. An illegal or deleted selection must be replaced with a legal deck before play.
 
 ## Persistent storage
 
-The game stores a version 2 profile under `power-crystals.profile` in the browser's IndexedDB. It holds the collection, saved decks and selection, settings, victory reward history, Crystal Shards, pack inventory and opening records. Existing localStorage profiles migrate after a successful database commit. Version 1 profiles keep their progress and start the new economy with zero CS and zero packs. Progress remains read-only when saved data is unreadable or storage fails.
+The game stores a version 2 profile under `power-crystals.profile` in the browser's IndexedDB. It holds the collection, saved decks and selection, settings, match reward receipts, Crystal Shards, pack inventory and opening records. Existing localStorage profiles migrate after a successful database commit. Version 1 profiles keep their progress and start the persistent economy with zero CR and zero packs. When storage is unavailable, single-player can continue in read-only practice.
 
 Storage belongs to the browser and origin, which includes the protocol, hostname, and port. A profile on the original hosted game stays there. Local development, build preview, and a new deployment each use their own profile whenever their origins differ.
 
-Use **Settings → Delete Profile** to start over. Two confirmations precede the permanent replacement of your profile with a fresh starter profile. Pack results and match rewards commit before presentation. Matches start fresh each time. [Profile schema and persistence limits](docs/PHASE_35_COMPLETION.md#persistence)
+Use **Settings → Delete Profile** to start over. Two confirmations precede the permanent replacement of your profile with a fresh starter profile. Pending match rewards belong to the original profile. Pack openings and match reward credits are confirmed after the IndexedDB commit. [Profile schema](docs/PHASE_35_COMPLETION.md#persistence) · [Reward recovery limits](docs/PHASE_39_COMPLETION.md#compatibility-and-recovery-limits)

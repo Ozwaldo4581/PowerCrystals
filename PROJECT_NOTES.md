@@ -3,6 +3,14 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+Each prompt entry describes the rules and verification at that checkpoint.
+
+## Prompt 39 FINAL — Unified match rewards
+
+Phase 39 starts from the merged Phase 38 FINAL revision `1cf3a95e048f7c004db4346c4c2e5ac14424c380`. Single-player and private PvP earn CR from the committed final Total Power at a rate of one CR per 100 points, rounded down. Normal victories also earn one unopened standard pack. A concession or incomplete match grants no reward, and the fixed Phase 35 victory payout is retired. The existing Crystal Shards balance now displays as CR.
+
+The browser commits the reward, pack identity and match receipt together. The multiplayer Worker persists each authenticated seat's entitlement before delivery. The browser binds the reward to the profile used at readiness and acknowledges only once the profile transaction commits. [Completion and verification](docs/PHASE_39_COMPLETION.md) · [Windows deployment and recovery](multiplayer/README.md)
+
 ## Prompt 38 FINAL — Private online head-to-head
 
 Phase 38 starts at the merged Phase 38A revision `af32f076652cfe155d6f30f04dd53138c75852b7`. Private PvP uses the production catalogue and shared rules with a two-human command runtime. A SQLite-backed Cloudflare Durable Object owns each room, commits gameplay, and sends each authenticated seat a tailored view. Versioned checkpoints preserve live decisions and replay a single suspended combat when the room wakes.

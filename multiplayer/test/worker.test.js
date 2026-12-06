@@ -3,12 +3,15 @@ import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'c
 import { afterEach, describe, expect, it } from 'vitest';
 import { CONFIG } from '../../config.js';
 import { PRIVATE_PILE_LIMIT } from '../../direct-hand-effects.js';
+import { deriveEconomy } from '../../economy.js';
+import { MATCH_REWARD_RULES_VERSION } from '../../match-rewards.js';
 import { PHASES, previewSpell } from '../../rules.js';
 import { applyStatus, makeStatus } from '../../shared-status.js';
 import { catalog, createRoomDecks } from '../catalog.js';
 import { getCatalogVersion } from '../catalog-version.js';
 import { encodeMatchState } from '../engine-state.js';
-import { createMatch, restoreMatch } from '../match.js';
+import { applyAction, createMatch, restoreMatch } from '../match.js';
+import { PROTOCOL_VERSION } from '../protocol.js';
 import { insertCard, occupy } from './engine-fixtures.js';
 
 const workerOrigin = 'https://power-crystals-pvp.powercrystals.workers.dev';
@@ -16,6 +19,7 @@ const gameOrigin = 'https://game.example';
 const roomsPath = '/api/rooms';
 const catalogVersion = await getCatalogVersion(catalog.cardsById);
 const recipes = [catalog.decksById.starter_fire_earth.recipe, catalog.decksById.rival_fixed.recipe];
+const profileBindings = ['profile-one', 'profile-two'];
 const clients = new Set();
 
 function request(path, { origin = workerOrigin, headers, ...init } = {}) {
@@ -49,12 +53,18 @@ async function openSocket(roomCode, origin) {
   const queued = [];
   const awaiting = [];
   const dropped = new Set();
+  const dropNext = [];
   const messages = [];
   const closed = new Promise(resolve => socket.addEventListener('close', resolve, { once: true }));
   socket.addEventListener('message', event => {
     const message = JSON.parse(event.data);
     messages.push(message);
     if (message.type === 'ack' && dropped.delete(message.actionId)) return;
+    const dropIndex = dropNext.findIndex(waiter => waiter.accepts(message));
+    if (dropIndex !== -1) {
+      dropNext.splice(dropIndex, 1)[0].resolve(message);
+      return;
+    }
     const index = awaiting.findIndex(waiter => waiter.accepts(message));
     if (index === -1) queued.push(message);
     else awaiting.splice(index, 1)[0].resolve(message);
@@ -64,7 +74,10 @@ async function openSocket(roomCode, origin) {
   return {
     socket, closed, messages,
     dropAcknowledgement(id) { dropped.add(id); },
-    send(type, properties = {}) { socket.send(JSON.stringify({ v: 1, type, ...properties })); },
+    dropNext(type, predicate = () => true) {
+      return new Promise(resolve => dropNext.push({ accepts: message => message.type === type && predicate(message), resolve }));
+    },
+    send(type, properties = {}) { socket.send(JSON.stringify({ v: PROTOCOL_VERSION, type, ...properties })); },
     next(type, predicate = () => true) {
       const types = Array.isArray(type) ? type : [type];
       const accepts = message => types.includes(message.type) && predicate(message);
@@ -79,22 +92,30 @@ async function openSocket(roomCode, origin) {
 async function connect(claim, origin) {
   const peer = await openSocket(claim.roomCode, origin);
   peer.send('auth', { token: claim.token, catalogVersion });
-  expect(await peer.next('authenticated')).toMatchObject({ v: 1, seat: claim.seat });
+  expect(await peer.next('authenticated')).toMatchObject({ v: PROTOCOL_VERSION, seat: claim.seat });
   const room = await snapshot(peer, state => state.seats[claim.seat - 1].connected);
-  return { ...peer, room, claim };
+  return {
+    ...peer, room, claim,
+    send(type, properties = {}) {
+      const binding = type === 'ready' || type === 'rematch'
+        ? { profileBinding: properties.ready ? profileBindings[claim.seat - 1] : null }
+        : {};
+      peer.send(type, { ...binding, ...properties });
+    },
+  };
 }
 
 async function snapshot(peer, predicate = () => true) {
   for (;;) {
     const message = await peer.next('snapshot');
-    expect(message.v).toBe(1);
+    expect(message.v).toBe(PROTOCOL_VERSION);
     if (predicate(message.room)) return message.room;
   }
 }
 
 async function rejection(peer, actionId) {
   const message = await peer.next('error', candidate => actionId === undefined || candidate.actionId === actionId);
-  expect(message).toMatchObject({ v: 1, code: expect.any(String) });
+  expect(message).toMatchObject({ v: PROTOCOL_VERSION, code: expect.any(String) });
   return message;
 }
 
@@ -189,6 +210,40 @@ function setTurn(state, actor, phase) {
   }
 }
 
+function prepareRoundLimit(state, totals, { assetValues = true } = {}) {
+  setTurn(state, 'rival', PHASES.END);
+  Object.assign(state, { round: CONFIG.roundLimit, turnOrder: ['player', 'rival'], turnIndex: 1 });
+  if (assetValues) {
+    occupy(state, 1, 'player', 'card_1', { level: 2 });
+    occupy(state, 3, 'rival', 'card_2');
+    state.participants.player.shares.Fire = 12;
+    state.participants.rival.shares.Air = 10;
+  }
+  const economy = deriveEconomy(state);
+  for (const [actor, total] of Object.entries(totals)) {
+    const { ownedValue, shareValue } = economy.participants[actor];
+    state.participants[actor].crystals = total - ownedValue - shareValue;
+  }
+}
+
+async function roundLimitRoom(totals = { player: 4250, rival: 4875 }, options) {
+  const pair = await startRoom();
+  await completeSetup(pair);
+  const before = await fixture(pair, state => prepareRoundLimit(state, totals, options));
+  return { pair, before };
+}
+
+async function completeRoundLimit(pair, before) {
+  const rival = await commit(pair, before, { type: 'end-turn' });
+  const player = await snapshot(pair.player, current => current.revision === rival.revision);
+  return { player, rival };
+}
+
+async function acknowledgeReward(peer, entitlement) {
+  peer.send('reward-ack', { receiptId: entitlement.receiptId });
+  expect(await peer.next(['reward-acknowledged', 'error'])).toMatchObject({ type: 'reward-acknowledged', receiptId: entitlement.receiptId });
+}
+
 function hidden(room, secrets) {
   const serialized = JSON.stringify(room);
   for (const secret of secrets) expect(serialized).not.toContain(secret);
@@ -247,6 +302,10 @@ describe('Private invitations and matchmaking-free lobby', () => {
     expect((await rejection(anonymous)).code).toBe('authentication_required');
     anonymous.send('auth', { token: stranger.token, catalogVersion });
     expect((await rejection(anonymous)).code).toBe('invalid_token');
+    const legacyProtocol = await openSocket(room.roomCode);
+    legacyProtocol.send('auth', { v: 1, token: room.token, catalogVersion });
+    expect((await rejection(legacyProtocol)).code).toBe('protocol_mismatch');
+    await legacyProtocol.closed;
     const obsolete = await openSocket(room.roomCode);
     obsolete.send('auth', { token: room.token, catalogVersion: `pc1-${'f'.repeat(64)}` });
     const mismatch = await rejection(obsolete);
@@ -288,10 +347,11 @@ describe('Private invitations and matchmaking-free lobby', () => {
       peer.socket.send(input);
       expect((await rejection(peer)).code).toBe('invalid_message');
     }
-    peer.send('action', { ...command, v: 2 });
-    expect((await rejection(peer)).code).toBe('invalid_message');
     peer.send('action', { ...command, seat: 2 });
     expect((await rejection(peer)).code).toBe('invalid_message');
+    peer.send('action', { ...command, v: PROTOCOL_VERSION + 1 });
+    expect((await rejection(peer)).code).toBe('protocol_mismatch');
+    await peer.closed;
     expect(await storedRoom(pair.roomCode)).toEqual(stored);
   });
 });
@@ -575,6 +635,13 @@ describe('Match results and room lifetime', () => {
     expect(ended.match.state.matchResult).toMatchObject({ winner, reason });
     expect(other.match.state.matchResult).toEqual(ended.match.state.matchResult);
     expect(ended.match.decision).toBeNull();
+    if (reason === 'base-victory') {
+      for (const [actor, view] of Object.entries({ player: other, rival: ended })) {
+        const { totalPower } = view.match.state.matchResult.participants[actor];
+        expect(view.rewardEntitlements).toEqual([expect.objectContaining({ participantId: actor, reason,
+          finalTotalPower: totalPower, cr: Math.floor(totalPower / 100), packCount: Number(actor === winner) })]);
+      }
+    }
   });
 
   it('concedes while paused and launches a new match only after rematch consent from both seats', async () => {
@@ -626,5 +693,211 @@ describe('Match results and room lifetime', () => {
     });
     expect(await runDurableObjectAlarm(stub)).toBe(true);
     expect(await runInDurableObject(stub, async (_, context) => (await context.storage.list()).size)).toBe(0);
+  });
+});
+
+describe('Phase 39 authoritative reward entitlements', () => {
+  it.each([
+    { player: 5250, rival: 3000, winner: 'player' },
+    { player: 4250, rival: 4875, winner: 'rival' },
+    { player: 4250, rival: 4250, winner: null },
+    { player: 0, rival: 99, winner: 'rival' },
+  ])('issues the correct receipt for both authenticated seats at $player against $rival', async ({ player, rival, winner }) => {
+    const totals = { player, rival };
+    const assetValues = player >= 100;
+    const { pair, before } = await roundLimitRoom(totals, { assetValues });
+    const original = await storedRoom(pair.roomCode);
+    const expected = applyAction(original.match, 'rival', { type: 'end-turn' }, { decisionId: before.match.decision.id });
+    expect(expected.ok).toBe(true);
+    const views = await completeRoundLimit(pair, before);
+    const authoritative = await storedRoom(pair.roomCode);
+    expect(authoritative.match).toEqual(expected.checkpoint);
+    const result = views.player.match.state.matchResult;
+    expect(result).toEqual(views.rival.match.state.matchResult);
+    expect(result).toMatchObject({ reason: 'round-limit', winner });
+
+    for (const [seatIndex, actor] of ['player', 'rival'].entries()) {
+      const stats = result.participants[actor];
+      expect(stats.totalPower).toBe(totals[actor]);
+      if (assetValues) {
+        expect(stats.ownedValue).toBeGreaterThan(0);
+        expect(stats.shareValue).toBeGreaterThan(0);
+        expect(Math.floor(stats.wallet / 100)).toBeLessThan(Math.floor(totals[actor] / 100));
+      }
+      const own = views[actor].rewardEntitlements;
+      expect(own).toEqual([{
+        eligible: true, seat: seatIndex + 1, profileBinding: profileBindings[seatIndex], acknowledged: false,
+        receiptId: expect.any(String), matchId: result.matchId, participantId: actor, rulesVersion: MATCH_REWARD_RULES_VERSION,
+        reason: 'round-limit', outcome: winner === null ? 'draw' : winner === actor ? 'victory' : 'defeat',
+        finalTotalPower: totals[actor], cr: Math.floor(totals[actor] / 100), packCount: Number(winner === actor),
+      }]);
+      const opponent = actor === 'player' ? 'rival' : 'player';
+      hidden(views[opponent], [own[0].receiptId, own[0].profileBinding]);
+    }
+  });
+
+  it.each(['player', 'rival'])('grants neither participant a reward when %s concedes', async actor => {
+    const pair = await startRoom();
+    const before = await completeSetup(pair);
+    const ended = await commit(pair, before, { type: 'concede' }, actor);
+    const other = actor === 'player' ? 'rival' : 'player';
+    const otherView = await snapshot(pair[other], current => current.revision === ended.revision);
+    expect(ended.match.state.matchResult).toMatchObject({ reason: 'concession', winner: other });
+    expect(ended.rewardEntitlements).toEqual([]);
+    expect(otherView.rewardEntitlements).toEqual([]);
+  });
+
+  it('does not issue a reward when setup is canceled from the lobby', async () => {
+    const pair = await pairRoom();
+    await prepareDecks(pair);
+    pair.player.send('ready', { ready: true });
+    const lobby = await snapshot(pair.rival, room => room.seats[0].ready);
+    expect(lobby.rewardEntitlements).toEqual([]);
+    pair.rival.send('leave');
+    for (const peer of [pair.player, pair.rival]) {
+      expect(await peer.next('closed')).toMatchObject({ code: 'room_closed' });
+      await peer.closed;
+    }
+    expect(await storedRoom(pair.roomCode)).toBeUndefined();
+    const reconnect = await openSocket(pair.roomCode);
+    expect(await reconnect.next('closed')).toMatchObject({ code: 'room_closed' });
+  });
+
+  it('rejects submitted reward amounts, unauthenticated acknowledgement, and another seat’s receipt', async () => {
+    const { pair, before } = await roundLimitRoom();
+    const { player, rival } = await completeRoundLimit(pair, before);
+    const playerReward = player.rewardEntitlements[0];
+    const rivalReward = rival.rewardEntitlements[0];
+    const stored = await storedRoom(pair.roomCode);
+    pair.player.send('reward-ack', { receiptId: playerReward.receiptId, cr: 999, finalTotalPower: 99_999, packCount: 8 });
+    expect((await rejection(pair.player)).code).toBe('invalid_message');
+    pair.player.send('reward-ack', { receiptId: rivalReward.receiptId });
+    expect((await rejection(pair.player)).code).toBe('reward_not_found');
+    pair.player.send('reward-ack', { receiptId: crypto.randomUUID() });
+    expect((await rejection(pair.player)).code).toBe('reward_not_found');
+    pair.player.send('reward-claim', { ...rivalReward, outcome: 'victory', cr: 999 });
+    expect((await rejection(pair.player)).code).toBe('invalid_message');
+    const anonymous = await openSocket(pair.roomCode);
+    anonymous.send('reward-ack', { receiptId: playerReward.receiptId });
+    expect((await rejection(anonymous)).code).toBe('authentication_required');
+    hidden(anonymous.messages, [playerReward.receiptId, rivalReward.receiptId, ...profileBindings]);
+    expect(await storedRoom(pair.roomCode)).toEqual(stored);
+  });
+
+  it('recovers a lost result and acknowledgement through forced Durable Object reconstruction', async () => {
+    const { pair, before } = await roundLimitRoom();
+    const lostResult = pair.player.dropNext('snapshot', message => message.room.lifecycle === 'complete');
+    const rival = await commit(pair, before, { type: 'end-turn' });
+    const completed = await storedRoom(pair.roomCode);
+    const original = (await lostResult).room.rewardEntitlements[0];
+    expect(original.acknowledged).toBe(false);
+    let recovered = await reconnect(pair, { both: true });
+    expect(recovered.rewardEntitlements).toEqual(rival.rewardEntitlements);
+    expect(pair.player.room.rewardEntitlements).toEqual([original]);
+    const lostAck = pair.player.dropNext('reward-acknowledged');
+    pair.player.send('reward-ack', { receiptId: original.receiptId });
+    expect(await lostAck).toMatchObject({ receiptId: original.receiptId });
+    recovered = await reconnect(pair);
+    expect(recovered.rewardEntitlements).toEqual([{ ...original, acknowledged: true }]);
+    const credited = await storedRoom(pair.roomCode);
+    await acknowledgeReward(pair.player, original);
+    expect(await storedRoom(pair.roomCode)).toEqual(credited);
+    expect(credited.revision).toBe(rival.revision);
+    expect(credited.match).toEqual(completed.match);
+  });
+
+  it('completes a normal result with rewards scoped to the seat that bound a profile', async () => {
+    const pair = await pairRoom();
+    await prepareDecks(pair);
+    pair.player.send('ready', { ready: true, profileBinding: null });
+    await snapshot(pair.rival, room => room.seats[0].ready);
+    pair.rival.send('ready', { ready: true });
+    await completeSetup(pair, await snapshot(pair.player, active));
+    const before = await fixture(pair, state => prepareRoundLimit(state, { player: 5250, rival: 3000 }));
+    const { player, rival } = await completeRoundLimit(pair, before);
+    expect(player.match.state.matchResult).toMatchObject({ winner: 'player', reason: 'round-limit' });
+    expect(player.rewardEntitlements).toEqual([]);
+    expect(rival.rewardEntitlements).toEqual([expect.objectContaining({ seat: 2, outcome: 'defeat', cr: 30, packCount: 0 })]);
+  });
+
+  it('resumes a previous pending reward across rematch and a changed profile binding', async () => {
+    const { pair, before } = await roundLimitRoom();
+    const { player, rival } = await completeRoundLimit(pair, before);
+    await acknowledgeReward(pair.rival, rival.rewardEntitlements[0]);
+    pair.player.send('rematch', { ready: true, profileBinding: 'replacement-profile' });
+    await snapshot(pair.rival, current => current.seats[0].ready);
+    pair.rival.send('rematch', { ready: true });
+    const rematch = await snapshot(pair.player, active);
+    expect(rematch.match.state.matchId).not.toBe(player.match.state.matchId);
+    expect(rematch.rewardEntitlements).toEqual(player.rewardEntitlements);
+    const recovered = await reconnect(pair, { actor: 'player' });
+    expect(recovered.rewardEntitlements).toEqual(player.rewardEntitlements);
+    expect(recovered.rewardEntitlements[0].profileBinding).toBe(profileBindings[0]);
+    await acknowledgeReward(pair.player, player.rewardEntitlements[0]);
+    const afterCredit = await reconnect(pair, { actor: 'player' });
+    expect(afterCredit.rewardEntitlements).toEqual([]);
+  });
+
+  it('lets a disconnected participant recover an unsaved reward after the other seat closes', async () => {
+    const { pair, before } = await roundLimitRoom();
+    const { player, rival } = await completeRoundLimit(pair, before);
+    await acknowledgeReward(pair.player, player.rewardEntitlements[0]);
+    pair.rival.disconnect();
+    await snapshot(pair.player, current => !current.seats[1].connected);
+    await pair.rival.closed;
+    pair.player.send('leave');
+    expect(await pair.player.next('closed')).toMatchObject({ code: 'room_closed' });
+    await pair.player.closed;
+    expect((await joinRoom(pair.roomCode)).status).toBe(410);
+    expect(await storedRoom(pair.roomCode)).toBeUndefined();
+
+    pair.rival = await connect(pair.rival.claim, gameOrigin);
+    expect(pair.rival.room).toMatchObject({ lifecycle: 'closed', rewardEntitlements: rival.rewardEntitlements });
+    await acknowledgeReward(pair.rival, rival.rewardEntitlements[0]);
+    expect(await pair.rival.next('closed')).toMatchObject({ code: 'room_closed' });
+    await pair.rival.closed;
+    const afterCredit = await openSocket(pair.roomCode);
+    expect(await afterCredit.next('closed')).toMatchObject({ code: 'room_closed' });
+  });
+
+  it('expires undelivered receipts at the original inactivity deadline after ordinary closure', async () => {
+    const { pair, before } = await roundLimitRoom();
+    await completeRoundLimit(pair, before);
+    pair.player.send('leave');
+    await snapshot(pair.player, current => current.lifecycle === 'closed');
+    const stub = roomStub(pair.roomCode);
+    await runInDurableObject(stub, async (_, context) => {
+      const closure = await context.storage.get('closure');
+      expect(closure.rewardDeleteAt).toBe(closure.room.lastActivityAt + 24 * 60 * 60 * 1000);
+      await context.storage.put('closure', { ...closure, rewardDeleteAt: Date.now() - 1 });
+    });
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    const reconnecting = await openSocket(pair.roomCode);
+    expect(await reconnecting.next('closed')).toMatchObject({ code: 'room_closed' });
+    const closure = await runInDurableObject(stub, (_, context) => context.storage.get('closure'));
+    expect(closure).not.toHaveProperty('room');
+  });
+
+  it.each(['active', 'complete'])('does not award Phase 39 rewards to a resumed %s Phase 38 match', async lifecycle => {
+    const { pair, before } = await roundLimitRoom();
+    const stub = roomStub(pair.roomCode);
+    await runInDurableObject(stub, async (_, context) => {
+      const { roomCode, createdAt, lastActivityAt, revision, match, seats, recentActions } = await context.storage.get('room');
+      const saved = lifecycle === 'active' ? match : applyAction(match, 'rival', { type: 'end-turn' }, {
+        decisionId: before.match.decision.id,
+      }).checkpoint;
+      await context.storage.put('room', { schemaVersion: 1, roomCode, createdAt, lastActivityAt, revision, match: saved,
+        lifecycle, seats: seats.map(({ seat, tokenHash, connectionId, ready, recipe }) => ({ seat, tokenHash, connectionId,
+          ready: lifecycle === 'active' && ready, recipe })), recentActions });
+    });
+    const recovered = await reconnect(pair, { both: true });
+    expect(recovered.lifecycle).toBe(lifecycle);
+    const views = lifecycle === 'active' ? await completeRoundLimit(pair, recovered) : {
+      player: pair.player.room, rival: recovered,
+    };
+    for (const view of Object.values(views)) {
+      expect(view.match.state.matchResult).toMatchObject({ winner: 'rival', reason: 'round-limit' });
+      expect(view.rewardEntitlements).toEqual([]);
+    }
   });
 });

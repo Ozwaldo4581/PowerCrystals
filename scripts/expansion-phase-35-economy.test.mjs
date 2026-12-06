@@ -8,6 +8,7 @@ import { simulateMatch } from '../match-simulation.js';
 import { createPlayableCatalog, validateExpansionCards, validateGeneratedCards, validateRivalOnlyCards } from '../playable-catalog.js';
 import { DEFAULT_AUDIO_SETTINGS, PROFILE_KEY, PROFILE_VERSION, STARTER_DECK_ID, saveDeck, selectDeck, setAudioSettings, validateDeck } from '../profile.js';
 import { buildStandardPackPools, createProfileStore, getLatestOpening, getUnopenedPacks, rollStandardPack } from '../profile-store.js';
+import { calculateReward, completedMatch } from './phase-39-reward-fixture.mjs';
 
 const read = async path => JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
 const fixed = validateFixedDecks(await read('../Power_Crystals_Fixed_Decks.json'));
@@ -20,7 +21,7 @@ const { deckCardsById, decksById } = catalog;
 const starter = decksById.starter_fire_earth.recipe;
 const pools = buildStandardPackPools(deckCardsById);
 const rarities = { Common: 5, Uncommon: 3, Rare: 1 };
-const victory = { matchId: 'match-won', winner: 'player', reason: 'base-victory' };
+const victory = calculateReward(completedMatch('match-won'));
 const total = cards => Object.values(cards).reduce((sum, copies) => sum + copies, 0);
 const countRarities = cards => Object.fromEntries(Object.keys(rarities).map(rarity =>
   [rarity, cards.filter(card => card.rarity === rarity).length]));
@@ -78,7 +79,7 @@ function legacyProfile() {
   };
 }
 
-test('A new profile grants an original starter deck, 200 CS and two unique unopened packs exactly once', async () => {
+test('A new profile grants an original starter deck, 200 CR and two unique unopened packs exactly once', async () => {
   const storage = memory();
   const locks = serialLocks();
   const a = createStore(storage, { locks });
@@ -108,8 +109,9 @@ test('Version 1 migration retains selected and illegal saved decks, audio, colle
   for (const key of ['createdAt', 'collection', 'decks', 'selectedDeckId', 'matchRewards', 'audioSettings', 'savedPreferences']) {
     assert.deepEqual(profile[key], old[key], `${key} preserved`);
   }
-  const historicalVictory = await store.rewardVictory(profile.profileId, { ...victory, matchId: 'old-victory' });
-  assert.equal(historicalVictory.granted, false);
+  const historicalVictory = await store.claimMatchReward(profile.profileId, { ...victory, matchId: 'old-victory' });
+  assert.equal(historicalVictory.status, 'already-credited');
+  assert.deepEqual(historicalVictory.receipt, old.matchRewards['old-victory'].reward);
   assert.deepEqual(historicalVictory.profile, profile);
   assert.deepEqual((await createStore(storage).initialize()).profile, profile);
   assert.equal(storage.writes, 1);
@@ -177,7 +179,7 @@ test('Each ordinary card occupies its own uniform interval and neither generated
   assert.deepEqual(buildStandardPackPools({ ...deckCardsById, ...excluded, ...disabled }), pools);
 });
 
-test('A purchase costs 200 CS exactly once and insufficient funds leave inventory and balance unchanged', async () => {
+test('A purchase costs 200 CR exactly once and insufficient funds leave inventory and balance unchanged', async () => {
   const store = createStore(memory());
   const { profile } = await store.initialize();
   const purchase = await store.purchase(profile, 'a-purchase');
@@ -185,7 +187,7 @@ test('A purchase costs 200 CS exactly once and insufficient funds leave inventor
   assert.equal(getUnopenedPacks(purchase.profile).length, 3);
   assert(getUnopenedPacks(purchase.profile).some(pack => pack.id === purchase.pack.id));
   assert.deepEqual((await store.purchase(profile, 'a-purchase')).profile, purchase.profile);
-  await assert.rejects(store.purchase(purchase.profile, 'cannot-afford-pack'), /shard|fund|afford/i);
+  await assert.rejects(store.purchase(purchase.profile, 'cannot-afford-pack'), /You need 200 CR to buy a standard pack\./);
   assert.deepEqual(store.read(), purchase.profile);
 });
 
@@ -258,24 +260,21 @@ test('Committed opening recovery reuses the original identities, labels and quan
   assert.equal(storage.writes, 2, 'initialize and open are the only writes');
 });
 
-test('Victory adds 50 CS and one unopened pack once, then that pack commits ownership when opened', async () => {
+test('Normal victory adds the final power payout and one pack once; only opening the pack commits ownership', async () => {
   const store = createStore(memory(), { rng: () => 0.5 });
   const { profile } = await store.initialize();
-  for (const result of [
-    { matchId: 'a-loss', winner: 'rival', reason: 'base-victory' },
-    { matchId: 'a-draw', winner: null, reason: 'round-limit' },
-    { matchId: 'a-concession', winner: 'rival', reason: 'concession' },
-    { matchId: 'invalid-concession', winner: 'player', reason: 'concession' },
-  ]) {
-    assert.equal((await store.rewardVictory(profile.profileId, result)).granted, false);
+  for (const winner of ['rival', 'player']) {
+    const claim = calculateReward(completedMatch(`concession-${winner}`, { winner, reason: 'concession' }));
+    assert.equal((await store.claimMatchReward(profile.profileId, claim)).status, 'ineligible');
     assert.deepEqual(store.read(), profile);
   }
   const [first, repeat] = await Promise.all([
-    store.rewardVictory(profile.profileId, victory),
-    store.rewardVictory(profile.profileId, victory),
+    store.claimMatchReward(profile.profileId, victory),
+    store.claimMatchReward(profile.profileId, victory),
   ]);
-  assert.deepEqual([first.granted, repeat.granted, first.packId, repeat.packId], [true, false, first.packId, first.packId]);
-  assert.equal(first.profile.crystalShards, 250);
+  assert.deepEqual([first.status, repeat.status], ['credited', 'already-credited']);
+  assert.deepEqual(first.receipt, repeat.receipt);
+  assert.equal(first.profile.crystalShards, 252);
   assert.equal(getUnopenedPacks(first.profile).length, 3);
   assert.deepEqual(first.profile.collection, profile.collection);
   assert.deepEqual(Object.keys(first.profile.matchRewards), [victory.matchId]);
@@ -293,7 +292,7 @@ test('Purchases, opening, destruction and reset do not report success when a wri
   storage.failWrites = true;
   await assert.rejects(store.purchase(profile, 'retry-purchase'), /storage|save/i);
   await assert.rejects(store.openPack(profile, first.id), /storage|save/i);
-  await assert.rejects(store.rewardVictory(profile.profileId, victory), /storage|save/i);
+  await assert.rejects(store.claimMatchReward(profile.profileId, victory), /storage|save/i);
   await assert.rejects(store.reset(profile), /storage|save/i);
   assert.equal(storage.getItem(PROFILE_KEY), raw);
   assert.deepEqual(store.read(), profile);
@@ -310,7 +309,7 @@ test('Purchases, opening, destruction and reset do not report success when a wri
     acquired.profile.collection[id] - 1);
 });
 
-test('Destruction pays 5, 10 and 15 CS for Common, Uncommon and Rare and is idempotent', async () => {
+test('Destruction pays 5, 10 and 15 CR for Common, Uncommon and Rare and is idempotent', async () => {
   const store = createStore(memory(), { rng: () => 0 });
   const { profile } = await store.initialize();
   const acquired = await store.openPack(profile, getUnopenedPacks(profile)[0].id);
@@ -378,7 +377,7 @@ test('Profile reset creates fresh starter data and rejects stale pack, purchase,
   const storage = memory({ unrelated: 'preserved' });
   const store = createStore(storage, { rng: () => 0 });
   const { profile } = await store.initialize();
-  const victoryResult = await store.rewardVictory(profile.profileId, victory);
+  const victoryResult = await store.claimMatchReward(profile.profileId, victory);
   const opened = await store.openPack(victoryResult.profile, victoryResult.packId);
   const progressed = await store.update(opened.profile, latest => saveDeck(setAudioSettings(latest, { muted: true }), {
     id: 'earned-deck', name: 'Acquired cards', cards: { [opened.opening.cards[0].cardId]: 1 },
@@ -393,8 +392,8 @@ test('Profile reset creates fresh starter data and rejects stale pack, purchase,
   assert.deepEqual(replacement.audioSettings, DEFAULT_AUDIO_SETTINGS);
   assert.deepEqual(replacement.matchRewards, {});
   assert.equal(storage.getItem('unrelated'), 'preserved');
+  assert.equal((await store.claimMatchReward(progressed.profileId, victory)).status, 'profile-changed');
   for (const work of [
-    () => store.rewardVictory(progressed.profileId, victory),
     () => store.update(progressed, current => setAudioSettings(current, { muted: true })),
     () => store.openPack(progressed, opened.opening.packId),
     () => store.purchase(progressed, 'stale-buy'),

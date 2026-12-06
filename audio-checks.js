@@ -10,6 +10,7 @@ import { createPackViews } from './pack-view.js';
 import { loadPlayableCatalog } from './playable-catalog.js';
 import { createRewardView } from './reward-view.js';
 import { createProfileStore } from './profile-store.js';
+import { calculateReward, completedMatch } from './scripts/phase-39-reward-fixture.mjs';
 import { createProfile, saveProfile, loadProfile, setAudioSettings, saveDeck, DEFAULT_AUDIO_SETTINGS,
   normalizeAudioSettings, STARTER_DECK_ID } from './profile.js';
 
@@ -388,10 +389,11 @@ async function run({ decksById }) {
   const catalog = await loadPlayableCatalog();
   const store = createProfileStore({ ...catalog, storage: memory(), rng: () => 0 });
   const { profile: beforeVictory } = await store.initialize();
-  const victory = await store.rewardVictory(beforeVictory.profileId, { matchId: 'audio-victory', winner: 'player', reason: 'base-victory' });
+  const award = calculateReward(completedMatch('audio-victory'));
+  const victory = await store.claimMatchReward(beforeVictory.profileId, award);
   const packSounds = [];
   const victoryView = createRewardView();
-  const victoryShown = victoryView.present(Promise.resolve(victory));
+  const victoryShown = victoryView.present(award, victory);
   await tick();
   const victoryReceiptQuiet = victoryView.dialog.dataset.sfx === 'none';
   victoryView.dialog.querySelector('.reward-continue').click();

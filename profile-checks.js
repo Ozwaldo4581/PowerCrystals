@@ -7,6 +7,7 @@ import { PROFILE_KEY, PROFILE_VERSION, STARTER_DECK_ID, initializeProfile, loadP
 import { createIndexedProfileStorage } from './profile-indexed-db.js';
 import { createProfileResetView } from './profile-reset-view.js';
 import { createProfileStore, getUnopenedPacks } from './profile-store.js';
+import { calculateReward, completedMatch } from './scripts/phase-39-reward-fixture.mjs';
 
 const { check, assert, equal, finish, fail } = createCheckReport();
 const KEY = 'test-profile';
@@ -205,6 +206,45 @@ async function run({ decksById, cardsById }) {
       equal(opened[0].opening, opened[1].opening, 'same cards even though clients would draw differently');
       equal([getUnopenedPacks(durable).length, Object.values(durable.collection).reduce((sum, copies) => sum + copies, 0)],
         [1, 59], 'one pack consumed and nine cards granted');
+    });
+    const claim = calculateReward(completedMatch('concurrent-match'));
+    const claims = await Promise.all(clients.map(client => client.claimMatchReward(durable.profileId, claim)));
+    const indexed = createIndexedProfileStorage(indexedDB, concurrencyKey);
+    const after = await indexed.read();
+    check('Two IndexedDB clients credit one match exactly once and return the same receipt', () => {
+      equal(claims.map(result => result.status).sort(), ['already-credited', 'credited'], 'one client writes');
+      equal(claims[0].receipt, claims[1].receipt, 'one durable receipt and pack identity');
+      equal(after.matchRewards[claim.matchId].reward, claims[0].receipt, 'stored receipt');
+      equal([after.crystalShards, getUnopenedPacks(after).length], [252, 2], 'only one balance and inventory increment');
+    });
+
+    const failed = calculateReward(completedMatch('aborted-write-match'));
+    const originalPut = IDBObjectStore.prototype.put;
+    let failure;
+    try {
+      IDBObjectStore.prototype.put = function (record, key) {
+        const request = originalPut.call(this, record, key);
+        if (key === concurrencyKey) this.transaction.abort();
+        return request;
+      };
+      await clients[0].claimMatchReward(durable.profileId, failed);
+    } catch (error) { failure = error; }
+    finally { IDBObjectStore.prototype.put = originalPut; }
+    const afterAbort = await indexed.read();
+    const retry = await clients[1].claimMatchReward(durable.profileId, failed);
+    check('An aborted native IndexedDB reward leaves every field intact and can retry', () => {
+      assert(failure, 'a transaction abort cannot report a successful credit');
+      equal(afterAbort, after, 'ledger, balance and pack inventory rolled back together');
+      equal([retry.status, retry.profile.crystalShards, getUnopenedPacks(retry.profile).length],
+        ['credited', 304, 3], 'retry commits once');
+    });
+    const pending = calculateReward(completedMatch('old-profile-match'));
+    const reset = await clients[1].reset(retry.profile);
+    const stale = await clients[0].claimMatchReward(durable.profileId, pending);
+    const afterReset = await indexed.read();
+    check('A reward issued before an IndexedDB profile reset cannot credit the replacement profile', () => {
+      equal(stale.status, 'profile-changed', 'claim starts against the current saved identity');
+      equal(afterReset, reset.profile, 'the replacement profile keeps exactly its starter grants');
     });
   } finally {
     await removeFixtureProfile(concurrencyKey);

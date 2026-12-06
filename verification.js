@@ -30,7 +30,7 @@ const suites = [
   ['deck-editor', 'Foundation · Deck editor', 'deck-editor-checks.html'],
   ['deck-select', 'Foundation · Main menu deck selection', 'deck-select-checks.html'],
   ['match-deck', 'Foundation · Selected deck in matches', 'match-deck-checks.html'],
-  ['victory-rewards', 'Foundation · Victory rewards', 'reward-checks.html'],
+  ['victory-rewards', 'Match rewards and standard packs', 'reward-checks.html'],
   ['audio', 'Foundation · Audio management and settings', 'audio-checks.html'],
   ['stability', 'Foundation · Exact economy constants and state invariants', 'stability-checks.html'],
 ];

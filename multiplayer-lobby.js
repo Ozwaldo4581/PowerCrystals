@@ -13,6 +13,10 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
   dialog.innerHTML = `
     <h2 id="multiplayer-title">Multiplayer</h2>
     <p id="multiplayer-status" role="status" class="multiplayer-status"></p>
+    <section id="multiplayer-reward-recovery" aria-label="Match reward recovery" hidden>
+      <p id="multiplayer-reward-status" role="status"></p>
+      <div class="multiplayer-footer"><button id="multiplayer-retry-rewards" class="deck-control" type="button">Retry</button></div>
+    </section>
     <section id="multiplayer-entry" aria-label="Private rooms">
       <button id="multiplayer-create" class="deck-control multiplayer-primary" type="button">Create Room</button>
       <form id="multiplayer-join-form" class="multiplayer-join-form">
@@ -40,7 +44,7 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
     </section>
     <section id="multiplayer-confirm" class="multiplayer-confirm" aria-labelledby="multiplayer-confirm-title" hidden>
       <h3 id="multiplayer-confirm-title">Leave and close this room?</h3>
-      <p>Both seats will lose access to this invitation.</p>
+      <p id="multiplayer-confirm-message"></p>
       <div class="multiplayer-footer">
         <button id="multiplayer-stay" class="deck-control" type="button">Stay</button>
         <button id="multiplayer-close-room" class="deck-control" type="button">Close Room</button>
@@ -67,6 +71,9 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
   const stay = element('stay');
   const deckPicker = element('saved-deck');
   const ready = element('ready');
+  const rewardRecovery = element('reward-recovery');
+  const retryRewards = element('retry-rewards');
+  const closeRoom = element('close-room');
   const updateStatus = element('status');
   const deckLegality = element('deck-legality');
 
@@ -106,27 +113,41 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
     const previousRoomCode = connection?.room?.roomCode;
     connection = next;
     if (!dialog.open || !connection) return;
-    const { room, seat, roomCode, status, error, canReconnect, storageAvailable } = connection;
+    const { room, seat, roomCode, status, error, canReconnect, storageAvailable, rewardIssue, rewardPractice, readyInFlight } = connection;
     const connected = status === 'connected';
     const busy = status === 'connecting' || status === 'reconnecting';
     const seating = room?.seats.find(candidate => candidate.seat === seat);
     const opponent = room?.seats.find(candidate => candidate.seat !== seat);
     const rematch = room?.lifecycle === 'complete';
-    const hasRoom = Boolean(room && room.lifecycle !== 'active');
+    const recoveryOnly = room?.lifecycle === 'closed';
+    const hasRoom = Boolean(room && (room.lifecycle === 'lobby' || rematch));
+    const canForget = Boolean(roomCode && (recoveryOnly || canReconnect));
     if (previousRoomCode !== room?.roomCode) {
       localMessage = '';
       resumeReady = null;
       confirm.hidden = true;
       chooseLocalDeck(room, false);
     }
-    entry.hidden = hasRoom;
+    entry.hidden = hasRoom || recoveryOnly;
     roomPanel.hidden = !hasRoom;
-    title.textContent = rematch ? 'Rematch' : 'Multiplayer';
+    title.textContent = recoveryOnly ? 'Match Reward Recovery' : rematch ? 'Rematch' : 'Multiplayer';
     create.disabled = join.disabled = joinCode.disabled = busy || connected || canReconnect;
     reconnect.disabled = !canReconnect || busy || connected;
     reconnect.hidden = connected;
-    leave.hidden = !hasRoom || !connected;
-    if (!hasRoom || !connected) confirm.hidden = true;
+    leave.hidden = !(canForget || (hasRoom && connected));
+    leave.disabled = canForget && rewardIssue?.status === 'saving';
+    leave.textContent = canForget ? 'Forget Room' : 'Leave Room';
+    if (leave.hidden) confirm.hidden = true;
+    element('confirm-title').textContent = canForget ? 'Forget this saved room?' : 'Leave and close this room?';
+    element('confirm-message').textContent = canForget ?
+      'This removes your saved seat. This browser will stop recovering any unsaved rewards for the room.' :
+      'This closes the room for play. Pending match rewards stay recoverable until the room expires.';
+    closeRoom.textContent = canForget ? 'Forget Room and Unsaved Rewards' : 'Close Room';
+    closeRoom.disabled = leave.disabled;
+    rewardRecovery.hidden = !rewardIssue;
+    retryRewards.hidden = rewardIssue?.status !== 'failed';
+    element('reward-status').textContent = rewardIssue?.status === 'saving' ? 'Saving match rewards…' :
+      rewardIssue?.status === 'failed' ? 'Match rewards could not be saved. Choose Retry to try again.' : rewardIssue?.message ?? '';
     if (hasRoom) {
       invite.value = room.roomCode;
       element('you').textContent = `Player ${seat} · ${seating?.ready ? 'Ready' : 'Not ready'}`;
@@ -136,19 +157,21 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
       const selection = decks.find(deck => deck.id === selectedId);
       const legal = Boolean(selection?.legal);
       const same = legal && sameRecipe(profile.decks[selectedId].cards, room.selectedRecipe);
-      deckPicker.disabled = !connected || profilePending || !decks.some(deck => deck.legal);
+      deckPicker.disabled = !connected || profilePending || readyInFlight || !decks.some(deck => deck.legal);
       deckLegality.textContent = profilePending ? 'Checking your saved decks…' : legal ? 'Legal · 50 cards' :
         'Open Manage Decks from the main menu to prepare a legal 50-card deck.';
       ready.textContent = seating?.ready && same ? 'Set Not Ready' : rematch ? 'Ready for Rematch' : 'Ready';
       if (resumeReady && next.error) resumeReady = null;
-      ready.disabled = !legal || !connected || profilePending || Boolean(resumeReady);
+      ready.disabled = !legal || !connected || profilePending || readyInFlight || Boolean(resumeReady);
       if (resumeReady && connected && sameRecipe(room.selectedRecipe, resumeReady)) {
         resumeReady = null;
-        setReady(true);
+        void setReady(true);
       }
     }
     updateStatus.textContent = error || localMessage || (busy ? 'Connecting to the room…' : status === 'closed' ? 'This room is closed.' :
+      recoveryOnly ? 'This room is closed for play. You can still recover pending rewards.' :
       !connected && roomCode ? 'Reconnect to return to your saved seat.' :
+      rewardPractice && hasRoom ? 'Read-only practice. This match will have no persistent rewards for this seat.' :
       storageAvailable === false && hasRoom ? 'Browser storage is unavailable. Keep this tab open to preserve your seat.' :
       seating?.ready && !opponent?.ready ? 'Waiting for your opponent to become ready.' :
       !hasRoom ? 'Create a private room or join a friend with their invitation code.' : '');
@@ -179,8 +202,8 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
   }
 
   function setReady(value) {
-    if (connection.room?.lifecycle === 'complete') return transport.rematch(value);
-    return transport.ready(value);
+    if (connection.room?.lifecycle === 'complete') return transport.rematch(value, profile?.profileId);
+    return transport.ready(value, profile?.profileId);
   }
 
   async function submitDeck(makeReady) {
@@ -199,7 +222,7 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
     if (sameRecipe(recipe, connection.room.selectedRecipe)) {
       if (makeReady) {
         const seat = connection.room.seats.find(candidate => candidate.seat === connection.seat);
-        setReady(!seat.ready);
+        void setReady(!seat.ready);
       }
       return;
     }
@@ -244,9 +267,14 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
   };
   deckPicker.onchange = () => { selectedId = deckPicker.value; void submitDeck(false); };
   ready.onclick = () => { void submitDeck(true); };
+  retryRewards.onclick = () => transport.retryRewards();
   leave.onclick = () => { confirm.hidden = false; stay.focus(); };
   stay.onclick = () => { confirm.hidden = true; leave.focus(); };
-  element('close-room').onclick = () => { confirm.hidden = true; transport.leave(); };
+  closeRoom.onclick = () => {
+    confirm.hidden = true;
+    if (connection.room?.lifecycle === 'closed' || connection.canReconnect) transport.forgetRoom();
+    else transport.leave();
+  };
   element('return').onclick = returnToTitle;
   dialog.oncancel = event => {
     event.preventDefault();

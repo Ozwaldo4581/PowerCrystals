@@ -1,6 +1,7 @@
 import { createCheckReport } from './check-report.js';
 import { loadPlayableCatalog } from './playable-catalog.js';
-import { isRewardEligible, saveDeck, STARTER_DECK_ID } from './profile.js';
+import { saveDeck, STARTER_DECK_ID } from './profile.js';
+import { calculateMatchReward, MATCH_REWARD_RULES_VERSION } from './match-rewards.js';
 import { buildStandardPackPools, createProfileStore, getUnopenedPacks, rollStandardPack, STANDARD_PACK_COMPOSITION } from './profile-store.js';
 import { summarizeCollection } from './collection-view.js';
 import { createRewardView } from './reward-view.js';
@@ -9,18 +10,22 @@ const { check, assert, equal, finish, fail } = createCheckReport();
 const nextTurn = () => new Promise(resolve => setTimeout(resolve, 0));
 const countRarities = cards => Object.fromEntries(Object.keys(STANDARD_PACK_COMPOSITION).map(rarity =>
   [rarity, cards.filter(card => card.rarity === rarity).length]));
-const matchResult = { matchId: 'match-1', winner: 'player', reason: 'base-victory' };
+const power = (wallet, ownedValue, shareValue) => ({ wallet, ownedValue, shareValue,
+  totalPower: wallet + ownedValue + shareValue });
+const matchResult = { matchId: 'match-1', winner: 'player', reason: 'base-victory', finalRound: 30,
+  participants: { player: power(1000, 3500, 750), rival: power(800, 1900, 300) } };
+const calculate = (result, participant = 'player') => calculateMatchReward(result, participant, MATCH_REWARD_RULES_VERSION);
+const victory = calculate(matchResult);
 
 async function run({ deckCardsById, decksById, generatedCardIds, rivalOnlyCardIds }) {
   const pools = buildStandardPackPools(deckCardsById);
-  check('Eligibility: only Player victories', () => {
+  check('Eligibility includes normal victories, defeats and draws', () => {
     equal([
-      matchResult,
-      { matchId: 'a', winner: 'player', reason: 'round-limit' },
-      { matchId: 'b', winner: 'rival', reason: 'base-victory' },
-      { matchId: 'c', winner: null, reason: 'round-limit' },
-      { matchId: 'd', winner: 'rival', reason: 'concession' },
-    ].map(isRewardEligible), [true, true, false, false, false], 'victory / victory / defeat / draw / concession');
+      victory, calculate(matchResult, 'rival'),
+      calculate({ ...matchResult, winner: null, reason: 'round-limit', finalRound: 100,
+        participants: { player: power(250, 0, 0), rival: power(250, 0, 0) } }),
+      calculate({ ...matchResult, winner: 'rival', reason: 'concession' }),
+    ].map(reward => reward.eligible), [true, true, true, false], 'victory / defeat / draw / concession');
   });
 
   check('A standard pack is nine ordinary cards, with exact rarity counts and replacement', () => {
@@ -50,26 +55,26 @@ async function run({ deckCardsById, decksById, generatedCardIds, rivalOnlyCardId
   const store = makeStore();
   const { profile } = await store.initialize();
   const before = await store.update(profile, latest => saveDeck(latest, { id: 'deck-x', name: 'Extra', cards: { ...latest.collection } }));
-  const first = await store.rewardVictory(before.profileId, matchResult);
+  const first = await store.claimMatchReward(before.profileId, victory);
   const after = store.read();
 
-  check('Victory adds 50 CS and one unopened standard pack and leaves saved recipes and card ownership intact', () => {
-    assert(first.granted, 'granted');
-    equal(after.crystalShards, before.crystalShards + 50, '50 CS credit');
+  check('Victory adds CR from final Total Power and one unopened pack, with saved recipes and ownership intact', () => {
+    equal(first.status, 'credited', 'granted');
+    equal(after.crystalShards, before.crystalShards + 52, '52 CR credit');
     equal(getUnopenedPacks(after).length, getUnopenedPacks(before).length + 1, 'unopened pack added');
-    equal(after.matchRewards[matchResult.matchId].reward, { type: 'victory', packId: first.packId, crystalShards: 50 }, 'pack recorded under its match ID');
+    equal(after.matchRewards[matchResult.matchId].reward, first.receipt, 'pack recorded under its match ID');
     equal(after.collection, before.collection, 'collection unchanged before opening');
     equal(after.decks, before.decks, 'saved decks intact');
   });
 
   const reload = makeStore();
   await reload.initialize();
-  const again = await reload.rewardVictory(after.profileId, matchResult);
-  const second = await reload.rewardVictory(after.profileId, { ...matchResult, matchId: 'match-2' });
+  const again = await reload.claimMatchReward(after.profileId, victory);
+  const second = await reload.claimMatchReward(after.profileId, calculate({ ...matchResult, matchId: 'match-2' }));
   check('The same victory returns its stored receipt after refresh and a second victory earns its own pack', () => {
-    equal([again.granted, again.already, again.packId], [false, true, first.packId], 'original receipt');
+    equal([again.status, again.packId], ['already-credited', first.packId], 'original receipt');
     equal(again.profile, after, 'repeat has no economic effect');
-    assert(second.granted && second.packId !== first.packId, 'another match earns its own pack');
+    assert(second.status === 'credited' && second.packId !== first.packId, 'another match earns its own pack');
   });
 
   const opened = await reload.openPack(second.profile, first.packId);
@@ -87,19 +92,21 @@ async function run({ deckCardsById, decksById, generatedCardIds, rivalOnlyCardId
 
   const view = createRewardView();
   let continued = false;
-  const shown = view.present(Promise.resolve(first)).then(() => { continued = true; });
+  const shown = view.present(victory, first).then(() => { continued = true; });
   await nextTurn();
-  check('Victory Rewards modal presents the committed pack and Crystal Shards', () => {
+  check('Match Rewards shows the victory, final Total Power and committed receipt', () => {
     assert(view.isOpen(), 'dialog open');
-    equal(view.dialog.querySelector('h2').textContent, 'Victory Rewards', 'title');
+    equal(view.dialog.querySelector('h2').textContent, 'Victory', 'title');
+    equal(view.dialog.querySelector('.reward-total-power').textContent, '5,250', 'final power');
     assert(!view.dialog.querySelector('.reward-receipt').hidden, 'persisted receipt visible');
-    equal(view.dialog.querySelector('.reward-pack').textContent, '1 unopened standard pack', 'pack award');
-    equal(view.dialog.querySelector('.reward-shards').textContent, '50 Crystal Shards (CS)', 'Crystal Shard award');
+    equal(view.dialog.querySelector('.reward-pack').textContent, '1 unopened standard booster pack', 'pack award');
+    equal(view.dialog.querySelector('.reward-shards').textContent, '52 CR', 'CR award');
   });
   view.dialog.querySelector('.reward-continue').click();
   await shown;
 
-  const retry = view.present(Promise.reject(new Error('Fixture storage unavailable')), { retry: () => Promise.resolve(first) });
+  const retry = view.present(victory, { status: 'failed', message: 'Fixture storage unavailable.' },
+    { onRetry: () => view.update(first) });
   await nextTurn();
   check('A failed victory write leaves its receipt hidden and offers retry', () => {
     assert(view.dialog.querySelector('.reward-receipt').hidden, 'no success presentation');

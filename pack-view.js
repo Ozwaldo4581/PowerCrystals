@@ -14,7 +14,7 @@ function createPackDialog(id, title, content) {
     <button class="deck-control" type="button" data-pack-close autofocus>Back to Menu</button>
   </header>
   <div class="pack-resources">
-    <span><strong data-crystal-shards>—</strong> Crystal Shards (CS)</span>
+    <span><strong data-crystal-shards>—</strong> Crystal Shards (CR)</span>
     <span><strong data-pack-count>—</strong> unopened packs</span>
   </div>
   ${content}
@@ -30,13 +30,13 @@ export function createPackViews(cardsById, { getProfile, purchasePack, openPack,
       <div class="pack-product-art" aria-hidden="true"><span class="pack-emblem"></span></div>
       <div class="pack-product-info">
         <h3>Standard pack</h3>
-        <p class="pack-price">${STANDARD_PACK_PRICE} CS</p>
+        <p class="pack-price">${STANDARD_PACK_PRICE} CR</p>
         <ul class="pack-composition" aria-label="Cards per pack">${Object.entries(STANDARD_PACK_COMPOSITION)
           .map(([rarity, number]) => `<li data-rarity="${rarity}">${number} ${rarity}</li>`).join('')}</ul>
         <p class="pack-help">Copies may repeat within a pack.</p>
         <button class="deck-control pack-primary" id="purchase-pack-btn" type="button" disabled>Buy Standard Pack</button>
         <div class="pack-confirm" id="pack-purchase-confirmation" role="group" aria-label="Confirm purchase" hidden>
-          <p>Spend ${STANDARD_PACK_PRICE} CS for one unopened standard pack?</p>
+          <p>Spend ${STANDARD_PACK_PRICE} CR for one unopened standard pack?</p>
           <button class="deck-control" id="cancel-pack-purchase" type="button">Cancel</button>
           <button class="deck-control pack-primary" id="confirm-pack-purchase" type="button">Confirm Purchase</button>
         </div>
@@ -110,7 +110,7 @@ export function createPackViews(cardsById, { getProfile, purchasePack, openPack,
     confirmation.hidden = !intent;
     buy.disabled = pending || !profile || shortfall > 0 || Boolean(intent);
     fundsNote.hidden = shortfall === 0;
-    fundsNote.textContent = shortfall ? `You need ${shortfall} more Crystal Shards to buy a pack.` : '';
+    fundsNote.textContent = shortfall ? `You need ${shortfall} more CR to buy a pack.` : '';
     const complete = opening && revealed.size === opening.cards.length;
     const latest = profile && getLatestOpening(profile);
     history.hidden = !latest || latest.packId === opening?.packId;
@@ -289,7 +289,7 @@ export function createPackViews(cardsById, { getProfile, purchasePack, openPack,
       if (store.open && document.activeElement === document.body) store.querySelector('#store-open-packs-btn').focus();
     }
     if (!receipt) return;
-    if (profileId === expected.profileId) storeStatus.textContent = `Standard pack purchased for ${STANDARD_PACK_PRICE} CS.`;
+    if (profileId === expected.profileId) storeStatus.textContent = `Standard pack purchased for ${STANDARD_PACK_PRICE} CR.`;
     onChange();
   };
 

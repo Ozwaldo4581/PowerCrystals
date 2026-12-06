@@ -54,7 +54,8 @@ function start(args, cwd, env) {
 }
 
 async function ready(service, url, expectedStatus) {
-  for (let attempt = 0; attempt < 120 && service.running(); attempt++) {
+  const deadline = Date.now() + 45_000;
+  while (Date.now() < deadline && service.running()) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(600) });
       await response.body?.cancel();
@@ -110,7 +111,7 @@ export function useBrowserHarness({ workerEntry, workerVars, reuseOrigin = true 
     browser = await chromium.launch({
       executablePath: process.env.CHROMIUM_PATH || (existsSync(systemChromium) ? systemChromium : undefined),
     });
-  }, { timeout: 60_000 });
+  }, { timeout: 120_000 });
 
   after(async () => {
     await browser?.close();
@@ -167,6 +168,20 @@ export async function useSavedDecks(page, label, recipe = catalog.decksById.riva
   return id;
 }
 
+export function failNextRewardWrite(page) {
+  return page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    let fail = true;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (fail && this.name === 'profiles' && Object.keys(value?.matchRewards ?? {}).length) {
+        fail = false;
+        throw new DOMException('Fixture interrupted the reward write', 'QuotaExceededError');
+      }
+      return put.call(this, value, key);
+    };
+  });
+}
+
 export async function waitForCondition(predicate, description, timeout = 12_000) {
   const deadline = Date.now() + timeout;
   do {
@@ -182,3 +197,79 @@ export const waitForRoom = (client, predicate, description) => waitForCondition(
   const room = roomNow(client);
   return room && predicate(room) && room;
 }, description);
+
+export function profileEconomy(page) {
+  return page.evaluate(key => new Promise((resolve, reject) => {
+    const request = indexedDB.open('power-crystals');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      const transaction = database.transaction('profiles');
+      const profile = transaction.objectStore('profiles').get(key);
+      transaction.oncomplete = () => {
+        database.close();
+        const { profileId, crystalShards, packs, collection, matchRewards } = profile.result;
+        resolve({ profileId, crystalShards, packs, collection, matchRewards });
+      };
+      transaction.onabort = () => {
+        database.close();
+        reject(transaction.error);
+      };
+    };
+  }), PROFILE_KEY);
+}
+
+export async function expectReward(page, { outcome, finalTotalPower, cr, packCount, replay = false }) {
+  const dialog = page.locator('#reward-dialog[open]');
+  const status = dialog.locator('.reward-status');
+  await status.filter({ hasText: replay ? /Rewards already credited\./ : /Rewards saved\./ }).waitFor();
+  assert.equal(await dialog.locator('#reward-title').textContent(), outcome[0].toUpperCase() + outcome.slice(1));
+  assert.equal(await dialog.locator('.reward-total-power').textContent(), finalTotalPower.toLocaleString('en-US'));
+  assert.equal(await dialog.locator('.reward-shards').textContent(), cr.toLocaleString('en-US') + ' CR');
+  assert.equal(await dialog.locator('.reward-pack').isVisible(), packCount === 1);
+  assert(await dialog.evaluate(modal => {
+    const bounds = modal.getBoundingClientRect();
+    return bounds.left >= -1 && bounds.top >= -1 && bounds.right <= innerWidth + 1 && bounds.bottom <= innerHeight + 1;
+  }), 'the reward dialog fits the viewport');
+  await dialog.locator('.reward-continue').click();
+  await page.locator('#match-result-dialog[open]').waitFor();
+}
+
+export function expectEconomyCredit(before, after, { matchId, participantId, reason, outcome, finalTotalPower, cr, packCount }) {
+  assert.equal(after.profileId, before.profileId);
+  assert.equal(after.crystalShards, before.crystalShards + cr);
+  assert.deepEqual(after.collection, before.collection);
+  assert.equal(after.packs.length, before.packs.length + packCount);
+  const { [matchId]: entry, ...previous } = after.matchRewards;
+  assert(entry, 'the completed match has a persisted receipt');
+  assert.equal(entry.matchId, matchId);
+  assert.deepEqual(previous, before.matchRewards);
+  const { reward } = entry;
+  assert.deepEqual(
+    { matchId: reward.matchId, participantId: reward.participantId, reason: reward.reason, outcome: reward.outcome,
+      finalTotalPower: reward.finalTotalPower, cr: reward.cr, packCount: reward.packCount },
+    { matchId, participantId, reason, outcome, finalTotalPower, cr, packCount },
+  );
+  if (packCount) {
+    const pack = after.packs.find(pack => pack.id === reward.packId);
+    assert.equal(pack.source, 'victory');
+    assert.equal(pack.sourceId, matchId);
+    assert.equal(pack.opening, null);
+    assert.deepEqual(after.packs.filter(({ id }) => id !== pack.id), before.packs);
+  } else {
+    assert.equal(reward.packId, null);
+    assert.deepEqual(after.packs, before.packs);
+  }
+}
+
+export async function expectTitleEconomy(page, economy) {
+  await page.locator('#title-screen:not([hidden])').waitFor();
+  const expected = {
+    cr: String(economy.crystalShards),
+    packs: String(economy.packs.filter(pack => pack.opening === null).length),
+  };
+  await page.waitForFunction(({ cr, packs }) =>
+    document.querySelector('#title-screen [data-crystal-shards]').textContent === cr &&
+    document.querySelector('#title-screen [data-unopened-packs]').textContent === packs, expected);
+  assert.match(await page.locator('.title-resources').textContent(), /Crystal Shards \(CR\)/);
+}

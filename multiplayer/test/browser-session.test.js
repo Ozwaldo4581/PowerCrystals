@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createMultiplayerRewards } from '../../multiplayer-rewards.js';
 import { createMultiplayerSession } from '../../multiplayer-session.js';
+import { calculateMatchReward, MATCH_REWARD_RULES_VERSION } from '../../match-rewards.js';
 import { checkSummon, chooseTurnOrder, PHASES } from '../../rules.js';
 import { createInitialState } from '../../state.js';
 import { projectMatch } from '../projection.js';
@@ -114,4 +116,116 @@ test('a completed match clears a match menu pause before the same seats start ag
   session.receive(transport.room.match.state, { connected: true });
   assert.equal(session.canPlay(), true);
   assert.equal(session.passSpell(), true);
+});
+
+const rewardScope = { roomCode: '0123456789ABCDEF01234567', seat: 2, token: 'credential' };
+const awaitDelivery = () => new Promise(resolve => setImmediate(resolve));
+
+function rewardFixture(profileBinding, overrides = {}) {
+  const result = { matchId: 'fixture-reward', reason: 'round-limit', winner: 'rival', finalRound: 100,
+    participants: { player: { wallet: 800, ownedValue: 500, shareValue: 450, totalPower: 1750 },
+      rival: { wallet: 900, ownedValue: 700, shareValue: 625, totalPower: 2225 } } };
+  const reward = { ...calculateMatchReward(result, 'rival', MATCH_REWARD_RULES_VERSION), seat: 2, receiptId: 'fixture-reward:2',
+    profileBinding, acknowledged: false, ...overrides };
+  return { room: { match: { state: { matchId: result.matchId, matchResult: result } }, rewardEntitlements: [reward] }, reward };
+}
+
+function rewardEnvironment(t) {
+  const entries = new Map();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    get length() { return entries.size; }, key: i => [...entries.keys()][i], getItem: key => entries.get(key) ?? null,
+    setItem: (key, value) => entries.set(key, value), removeItem: key => entries.delete(key),
+  } });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else delete globalThis.localStorage;
+  });
+  const acks = [];
+  const claims = [];
+  const options = { storageKey: 'browser-session-checks', getProfile: async () => ({ profile: { profileId: 'original' }, persisted: true }),
+    claimMatchReward: async (id, reward) => {
+      claims.push([id, reward]);
+      return { status: 'credited', receipt: reward };
+    }, onChange: () => {}, acknowledge: id => { acks.push(id); return true; } };
+  function create(overrides) {
+    const delivery = createMultiplayerRewards({ ...options, ...overrides });
+    t.after(() => delivery.detach());
+    return delivery;
+  }
+  return { acks, claims, entries, create };
+}
+
+test('seat rewards are staged before saving and repeat delivery acknowledges the original credit', async t => {
+  const { acks, entries, create } = rewardEnvironment(t);
+  let commit;
+  const delivery = create({ claimMatchReward: (_id, reward) => new Promise(resolve => {
+    commit = () => resolve({ status: 'credited', receipt: reward });
+  }) });
+  const { room, reward } = rewardFixture(delivery.bind(rewardScope, 'original'));
+  delivery.receive(rewardScope, room, true);
+  await awaitDelivery();
+  const staged = [...entries.values()].find(value => value.startsWith('{'));
+  assert.equal(JSON.parse(staged).reward.receiptId, reward.receiptId);
+  assert.equal(JSON.parse(staged).scope.token, undefined);
+  assert.equal(delivery.getMatchReward(rewardScope, reward.matchId).status, 'saving');
+  assert.deepEqual(acks, []);
+  commit();
+  await awaitDelivery();
+  assert.equal(delivery.getMatchReward(rewardScope, reward.matchId).status, 'credited');
+  assert.deepEqual(acks, [reward.receiptId]);
+  delivery.detach();
+  delivery.receive(rewardScope, room, true);
+  assert.equal(delivery.getMatchReward(rewardScope, reward.matchId).status, 'already-credited');
+  assert.deepEqual(acks, [reward.receiptId, reward.receiptId]);
+  delivery.receive(rewardScope, { match: { state: { matchId: 'rematch' } }, rewardEntitlements: [] }, false);
+  assert.deepEqual(acks, [reward.receiptId, reward.receiptId]);
+  assert.ok([...entries.values()].every(value => !value.startsWith('{')));
+});
+
+test('a failed seat save recovers from local staging after refresh independently of the room', async t => {
+  const { acks, claims, create } = rewardEnvironment(t);
+  const original = create({ claimMatchReward: async () => { throw new Error('Storage interruption'); } });
+  const { room, reward } = rewardFixture(original.bind(rewardScope, 'original'));
+  original.receive(rewardScope, room, true);
+  await awaitDelivery();
+  assert.equal(original.issue.status, 'failed');
+  assert.deepEqual(acks, []);
+  original.detach();
+  const reloaded = create();
+  reloaded.restore();
+  await awaitDelivery();
+  assert.equal(reloaded.getMatchReward(rewardScope, reward.matchId).status, 'credited');
+  assert.equal(claims.length, 1);
+  assert.deepEqual(acks, []);
+  reloaded.receive(rewardScope, room, true);
+  assert.deepEqual(acks, [reward.receiptId]);
+});
+
+test('a replaced profile, the opposite seat, and changed result fields cannot credit the delivered reward', async t => {
+  const { acks, claims, create } = rewardEnvironment(t);
+  const delivery = create({ getProfile: async () => ({ profile: { profileId: 'replacement' }, persisted: true }) });
+  const binding = delivery.bind(rewardScope, 'original');
+  const fabricated = rewardFixture(binding, { finalTotalPower: 6000, cr: 60 });
+  delivery.receive(rewardScope, fabricated.room, true);
+  assert.equal(delivery.getMatchReward(rewardScope, fabricated.reward.matchId).status, 'practice');
+  const wrongSeat = rewardFixture(binding, { seat: 1 });
+  delivery.receive(rewardScope, wrongSeat.room, false);
+  assert.deepEqual(claims, []);
+  const { room, reward } = rewardFixture(binding);
+  delivery.receive(rewardScope, room, false);
+  await awaitDelivery();
+  assert.equal(delivery.getMatchReward(rewardScope, reward.matchId).status, 'unavailable');
+  assert.deepEqual(claims, []);
+  assert.deepEqual(acks, []);
+});
+
+test('a local receipt for the other seat does not acknowledge or credit this seat entitlement', async t => {
+  const { acks, create } = rewardEnvironment(t);
+  const delivery = create({ claimMatchReward: async () => ({ status: 'already-credited', receipt: { participantId: 'player' } }) });
+  const { room, reward } = rewardFixture(delivery.bind(rewardScope, 'original'));
+  delivery.receive(rewardScope, room, true);
+  await awaitDelivery();
+  assert.equal(delivery.getMatchReward(rewardScope, reward.matchId).status, 'unavailable');
+  assert.deepEqual(acks, []);
 });
