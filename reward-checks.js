@@ -1,123 +1,123 @@
 import { createCheckReport } from './check-report.js';
-import { loadFixedDecks } from './fixed-decks.js';
-import { createProfile, saveProfile, loadProfile, saveDeck, rollRewardCards, grantVictoryReward, isRewardEligible,
-  REWARD_CARD_COUNT, STARTER_DECK_ID } from './profile.js';
+import { loadPlayableCatalog } from './playable-catalog.js';
+import { isRewardEligible, saveDeck, STARTER_DECK_ID } from './profile.js';
+import { buildStandardPackPools, createProfileStore, getUnopenedPacks, rollStandardPack, STANDARD_PACK_COMPOSITION } from './profile-store.js';
 import { summarizeCollection } from './collection-view.js';
 import { createRewardView } from './reward-view.js';
 
 const { check, assert, equal, finish, fail } = createCheckReport();
-const KEY = 'reward-checks.profile';
-const seeded = seed => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
-function memory() {
-  const data = new Map();
-  return { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) };
-}
-const delay = ms => new Promise(r => setTimeout(r, ms));
+const nextTurn = () => new Promise(resolve => setTimeout(resolve, 0));
+const countRarities = cards => Object.fromEntries(Object.keys(STANDARD_PACK_COMPOSITION).map(rarity =>
+  [rarity, cards.filter(card => card.rarity === rarity).length]));
+const matchResult = { matchId: 'match-1', winner: 'player', reason: 'base-victory' };
 
-async function run({ cardsById, decksById }) {
-  const catalog = Object.keys(cardsById);
-  const rivalOnly = Object.keys(decksById.rival_fixed.recipe).filter(id => !decksById.starter_fire_earth.recipe[id]);
-  const unowned = catalog.filter(id => !decksById.starter_fire_earth.recipe[id] && !decksById.rival_fixed.recipe[id]);
-
+async function run({ deckCardsById, decksById, generatedCardIds, rivalOnlyCardIds }) {
+  const pools = buildStandardPackPools(deckCardsById);
   check('Eligibility: only Player victories', () => {
     equal([
-      isRewardEligible({ matchId: 'a', winner: 'player', reason: 'base-victory' }),
-      isRewardEligible({ matchId: 'b', winner: 'player', reason: 'round-limit' }),
-      isRewardEligible({ matchId: 'c', winner: 'rival', reason: 'base-victory' }),
-      isRewardEligible({ matchId: 'd', winner: null, reason: 'round-limit' }),
-      isRewardEligible({ matchId: 'e', winner: 'rival', reason: 'concession' }),
-    ], [true, true, false, false, false], 'victory / victory / defeat / draw / concession');
+      matchResult,
+      { matchId: 'a', winner: 'player', reason: 'round-limit' },
+      { matchId: 'b', winner: 'rival', reason: 'base-victory' },
+      { matchId: 'c', winner: null, reason: 'round-limit' },
+      { matchId: 'd', winner: 'rival', reason: 'concession' },
+    ].map(isRewardEligible), [true, true, false, false, false], 'victory / victory / defeat / draw / concession');
   });
 
-  check('A pack is nine catalog cards, independent and with replacement', () => {
-    const pack = rollRewardCards(catalog, seeded(1));
-    equal(pack.length, REWARD_CARD_COUNT, 'nine cards');
-    assert(pack.every(id => cardsById[id]), 'catalog cards only');
-    equal(rollRewardCards(catalog, () => 0), Array(9).fill(catalog[0]), 'duplicates allowed (same card nine times)');
-    equal(rollRewardCards(catalog, () => 0.999999), Array(9).fill(catalog.at(-1)), 'last card reachable');
-    equal(rollRewardCards([...catalog, ...catalog], () => 0.5)[0], catalog[Math.floor(catalog.length / 2)], 'distinct definitions, not copies, are weighted');
+  check('A standard pack is nine ordinary cards, with exact rarity counts and replacement', () => {
+    const pack = rollStandardPack(pools, () => 0);
+    equal(countRarities(pack), { Common: 5, Uncommon: 3, Rare: 1 }, 'five Common, three Uncommon and one Rare');
+    equal(pack.map(card => card.cardId), Object.entries(STANDARD_PACK_COMPOSITION)
+      .flatMap(([rarity, copies]) => Array(copies).fill(pools[rarity][0])), 'first card reachable and duplicates allowed in each rarity');
+    equal(rollStandardPack(pools, () => 0.999999).map(card => card.cardId), Object.entries(STANDARD_PACK_COMPOSITION)
+      .flatMap(([rarity, copies]) => Array(copies).fill(pools[rarity].at(-1))), 'last card reachable in each rarity');
   });
 
-  check('Every distinct card has equal probability (whole catalog, incl. Rival-only and unowned)', () => {
-    const counts = Object.fromEntries(catalog.map(id => [id, 0]));
-    const rng = seeded(42);
-    const packs = 8000;
-    for (let i = 0; i < packs; i++) for (const id of rollRewardCards(catalog, rng)) counts[id]++;
-    const expected = packs * 9 / catalog.length;
-    const worst = Math.max(...Object.values(counts).map(n => Math.abs(n - expected) / expected));
-    assert(worst < 0.08, `max deviation ${(worst * 100).toFixed(1)}% under 8%`);
-    assert(rivalOnly.every(id => counts[id] > 0), 'Rival-only cards appear');
-    assert(unowned.every(id => counts[id] > 0), 'cards in neither deck appear');
-    equal(catalog.length, 32, 'all 32 implemented definitions eligible');
+  check('All ordinary definitions are reachable equally within their own rarity and match-only cards are excluded', () => {
+    const all = Object.values(pools).flat();
+    equal([...all].sort(), Object.keys(deckCardsById).sort(), 'exact ordinary catalogue');
+    assert([...generatedCardIds, ...rivalOnlyCardIds].every(id => !all.includes(id)), 'generated forms and reserved Specials absent');
+    for (const [rarity, ids] of Object.entries(pools)) {
+      const slots = STANDARD_PACK_COMPOSITION[rarity];
+      assert(ids.every((id, i) => [0.001, 0.999].every(offset =>
+        rollStandardPack(pools, () => (i + offset) / ids.length).filter(card => card.cardId === id).length === slots)),
+      `the full uniform partition is reachable for ${rarity}`);
+    }
   });
 
-  const store = memory();
-  let profile = createProfile(decksById);
-  profile = saveDeck(profile, { id: 'deck-x', name: 'Extra', cards: { ...profile.collection } });
-  saveProfile(profile, store, KEY);
-  const before = loadProfile(store, KEY).profile;
-  const pack = [rivalOnly[0], rivalOnly[0], rivalOnly[0], 'card_16', 'card_16', catalog[0], catalog[1], catalog[2], unowned[0] ?? catalog[3]];
-  const first = grantVictoryReward(before, 'match-1', pack, 0);
-  saveProfile(first.profile, store, KEY);
-  const after = loadProfile(store, KEY).profile;
+  const data = new Map();
+  const storage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+  const makeStore = () => createProfileStore({ decksById, deckCardsById, storage, rng: () => 0 });
+  const store = makeStore();
+  const { profile } = await store.initialize();
+  const before = await store.update(profile, latest => saveDeck(latest, { id: 'deck-x', name: 'Extra', cards: { ...latest.collection } }));
+  const first = await store.rewardVictory(before.profileId, matchResult);
+  const after = store.read();
 
-  check('Rewards add owned copies, accumulating duplicates, and persist', () => {
+  check('Victory adds 50 CS and one unopened standard pack and leaves saved recipes and card ownership intact', () => {
     assert(first.granted, 'granted');
-    const expected = { ...before.collection };
-    for (const id of pack) expected[id] = (expected[id] ?? 0) + 1;
-    equal(after.collection, expected, 'collection +1 per rewarded card');
-    equal(after.collection[rivalOnly[0]] - (before.collection[rivalOnly[0]] ?? 0), 3, 'triple duplicate counted 3×');
-    equal(after.matchRewards['match-1'].reward.cards, pack, 'pack recorded under its match ID');
-    equal(after.decks, before.decks, 'saved decks untouched');
+    equal(after.crystalShards, before.crystalShards + 50, '50 CS credit');
+    equal(getUnopenedPacks(after).length, getUnopenedPacks(before).length + 1, 'unopened pack added');
+    equal(after.matchRewards[matchResult.matchId].reward, { type: 'victory', packId: first.packId, crystalShards: 50 }, 'pack recorded under its match ID');
+    equal(after.collection, before.collection, 'collection unchanged before opening');
+    equal(after.decks, before.decks, 'saved decks intact');
   });
 
-  check('The same match never rewards twice (repeat, re-presentation, refresh)', () => {
-    const again = grantVictoryReward(after, 'match-1', rollRewardCards(catalog, seeded(3)));
-    assert(!again.granted, 'refused');
-    equal(again.profile.collection, after.collection, 'collection unchanged');
-    equal(again.cards, pack, 'original pack returned for display');
-    const reloaded = loadProfile(store, KEY).profile; // simulated refresh
-    equal(grantVictoryReward(reloaded, 'match-1', pack).granted, false, 'refused after reload');
-    const other = grantVictoryReward(after, 'match-2', pack);
-    assert(other.granted, 'a different match still earns its own pack');
-    let threw = false;
-    try { grantVictoryReward(after, 'match-3', pack.slice(1)); } catch { threw = true; }
-    assert(threw, 'packs must have exactly nine cards');
+  const reload = makeStore();
+  await reload.initialize();
+  const again = await reload.rewardVictory(after.profileId, matchResult);
+  const second = await reload.rewardVictory(after.profileId, { ...matchResult, matchId: 'match-2' });
+  check('The same victory returns its stored receipt after refresh and a second victory earns its own pack', () => {
+    equal([again.granted, again.already, again.packId], [false, true, first.packId], 'original receipt');
+    equal(again.profile, after, 'repeat has no economic effect');
+    assert(second.granted && second.packId !== first.packId, 'another match earns its own pack');
   });
 
-  check('Rewarded cards appear in Card Collection data immediately', () => {
-    const s = summarizeCollection(after, cardsById);
-    equal(s.totalOwned, summarizeCollection(before, cardsById).totalOwned + 9, 'nine more owned');
-    assert(s.entries.some(e => e.card.id === rivalOnly[0] && e.quantity === after.collection[rivalOnly[0]]), 'new card listed');
-    equal(after.decks[STARTER_DECK_ID], before.decks[STARTER_DECK_ID], 'not auto-added to Starter Deck');
+  const opened = await reload.openPack(second.profile, first.packId);
+  const recovered = await reload.openPack(second.profile, first.packId);
+  check('Opening awards owned copies once, accumulates duplicates and leaves the starter recipe intact', () => {
+    const collection = summarizeCollection(opened.profile, deckCardsById);
+    equal(collection.totalOwned, summarizeCollection(before, deckCardsById).totalOwned + 9, 'nine more owned');
+    const id = pools.Common[0];
+    equal(opened.profile.collection[id] - (before.collection[id] ?? 0), 5, 'all five Common duplicates counted');
+    assert(collection.entries.some(entry => entry.card.id === id && entry.quantity === opened.profile.collection[id]), 'new card listed');
+    equal(opened.profile.decks[STARTER_DECK_ID], before.decks[STARTER_DECK_ID], 'original starter recipe');
+    equal(recovered.opening, opened.opening, 'retry recovers the original opening');
+    equal(recovered.profile, opened.profile, 'retry never grants copies again');
   });
 
-  // Presentation
-  const view = createRewardView(cardsById);
+  const view = createRewardView();
   let continued = false;
-  const shown = view.present(Promise.resolve({ cards: pack, already: false })).then(() => { continued = true; });
-  await delay(30);
-  const faces = [...view.dialog.querySelectorAll('.reward-entry .hand-card')];
-  check('Victory Rewards modal shows all nine cards, duplicates individually', () => {
-    assert(view.isOpen(), 'open');
+  const shown = view.present(Promise.resolve(first)).then(() => { continued = true; });
+  await nextTurn();
+  check('Victory Rewards modal presents the committed pack and Crystal Shards', () => {
+    assert(view.isOpen(), 'dialog open');
     equal(view.dialog.querySelector('h2').textContent, 'Victory Rewards', 'title');
-    equal(faces.map(f => f.dataset.cardId), pack, 'nine portrait faces in pack order');
-    assert(faces.every(f => f.querySelector('.hand-art')), 'artwork areas reserved');
+    assert(!view.dialog.querySelector('.reward-receipt').hidden, 'persisted receipt visible');
+    equal(view.dialog.querySelector('.reward-pack').textContent, '1 unopened standard pack', 'pack award');
+    equal(view.dialog.querySelector('.reward-shards').textContent, '50 Crystal Shards (CS)', 'Crystal Shard award');
   });
-  faces[2].click();
-  const viewer = [...document.querySelectorAll('.card-viewer')].find(v => v.open);
-  check('Rewarded cards open the enlarged viewer', () => {
-    assert(viewer, 'viewer open');
-    equal(viewer.querySelector('.viewer-position').textContent, 'Card 3 of 9', 'browses the pack with duplicates');
-  });
-  viewer?.close();
   view.dialog.querySelector('.reward-continue').click();
   await shown;
-  check('Continue closes the modal and proceeds', () => assert(continued && !view.isOpen(), 'continued'));
-  view.dialog.remove();
-  document.querySelectorAll('.card-viewer').forEach(n => n.remove());
 
-  finish('Live: win a match and confirm the rewards, then Continue to results and check Card Collection and the deck editor.');
+  const retry = view.present(Promise.reject(new Error('Fixture storage unavailable')), { retry: () => Promise.resolve(first) });
+  await nextTurn();
+  check('A failed victory write leaves its receipt hidden and offers retry', () => {
+    assert(view.dialog.querySelector('.reward-receipt').hidden, 'no success presentation');
+    assert(!view.dialog.querySelector('.reward-retry').hidden, 'retry visible');
+    assert(view.dialog.querySelector('.reward-status').textContent.includes('could not be saved'), 'failure feedback');
+  });
+  view.dialog.querySelector('.reward-retry').click();
+  await nextTurn();
+  check('A successful retry shows the same receipt, and Continue closes the modal and proceeds', () => {
+    assert(continued, 'first Continue resolved');
+    assert(!view.dialog.querySelector('.reward-receipt').hidden, 'retry shows committed award');
+    view.dialog.querySelector('.reward-continue').click();
+    assert(!view.isOpen(), 'modal closed');
+  });
+  await retry;
+  view.dialog.remove();
+
+  finish('Live: win a match, continue to the main menu, and open the earned standard pack from Open Packs.');
 }
 
-loadFixedDecks().then(run).catch(fail);
+loadPlayableCatalog().then(run).catch(fail);

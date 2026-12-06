@@ -3,6 +3,12 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 35 — Booster packs and persistent economy
+
+Phase 35 starts from merged Phase 34 `3fabc06e259a7eb9b95058d89908ab054f8c35ad`. The version 2 profile adds Crystal Shards, unopened standard packs, committed opening receipts and transaction identities. Version 1 migration preserves progress and starts the new balances at zero. A new profile starts with 200 CS and two packs. A Player victory grants 50 CS and one unopened pack. [Completion and verification](docs/PHASE_35_COMPLETION.md)
+
+The title now links to Card Collection, Deck Management, Pack Store and Open Packs. Card Collection sorts and filters owned copies and can destroy surplus copies. Deck Management preserves recipes of any size, supports independent copies and uses the shared 50-card match legality check. The original production recipes carry forward. [Economy and deck rules](README.md#collection-and-deck-management)
+
 ## Prompt 34 FINAL — Complete card catalog
 
 Phase 34 starts at merged D3 `3a1ecf1920781ab94d86005a1f25fba6c8f62e4f`. D4 adds Substitute and Seven Wishes. Increment 13 completes Hush Stone, Sanctuary Stone, Solitude Stone, Renewal Stone, Coal Golem and Pyre Hound. Increment 14 releases the four general transformation sources with all 244 eligible ordinary creatures and registers the eight remaining reserved Specials. [D4 implementation](docs/INCREMENT_12_COMPLETION.md#d4-substitute-and-seven-wishes) · [Increment 13](docs/INCREMENT_13_COMPLETION.md) · [Increment 14](docs/INCREMENT_14_COMPLETION.md)

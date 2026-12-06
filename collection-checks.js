@@ -1,7 +1,8 @@
 import { createCheckReport } from './check-report.js';
 import { loadPlayableCatalog } from './playable-catalog.js';
-import { createProfile, saveDeck, PROFILE_KEY, loadProfile } from './profile.js';
-import { createCollectionView, summarizeCollection } from './collection-view.js';
+import { createProfile, saveDeck, PROFILE_KEY, PROFILE_VERSION } from './profile.js';
+import { createIndexedProfileStorage } from './profile-indexed-db.js';
+import { createCollectionView, sortCollectionEntries, summarizeCollection } from './collection-view.js';
 
 const { check, assert, equal, finish, fail } = createCheckReport();
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -101,8 +102,12 @@ async function run(reference, markup) {
 
   await guarded('Saved decks list names, totals, selection, legality and editor actions', custom, h => {
     const rows = [...h.dialog.querySelectorAll('.collection-deck')];
-    equal(rows.map(r => [r.dataset.deckId, r.querySelector('.collection-deck-name').textContent, r.querySelector('.collection-deck-count').textContent]),
-      [['starter-deck', 'Starter Deck', '50 cards · Selected'], ['deck-b', 'Water Test', '5 cards · Not match-legal']], 'deck rows');
+    equal(rows.map(r => [r.dataset.deckId, r.querySelector('.collection-deck-name').textContent, r.dataset.invalid]),
+      [['starter-deck', 'Starter Deck', 'true'], ['deck-b', 'Water Test', 'true']], 'deck names and legality');
+    assert(rows[0].querySelector('.collection-deck-count').textContent.startsWith('50/50 — Illegal'), '50 cards can still be illegal');
+    assert(!rows[0].querySelector('.collection-deck-count').textContent.includes('Selected'), 'illegal starter is not the playable selection');
+    assert(rows[0].querySelector('.collection-deck-problems').textContent.includes(cardsById.card_18.name), 'unowned starter copies reported separately');
+    equal(rows[1].querySelector('.collection-deck-count').textContent, '5/50 — Illegal: 45 cards missing.', 'undersized deck summary');
     assert(rows.every(r => !r.querySelector('[data-open-deck]')?.disabled), 'Edit enabled per deck');
     assert(!h.$('#create-deck-btn').disabled && h.$('#create-deck-btn').textContent === 'Create New Deck', 'Create New Deck enabled');
   });
@@ -130,26 +135,72 @@ async function run(reference, markup) {
   try {
     await new Promise(resolve => { frame.addEventListener('load', resolve, { once: true }); frame.src = './index.html'; });
     const doc = frame.contentDocument;
-    await until(() => localStorage.getItem(PROFILE_KEY) !== null, 'profile was not initialized');
-    const before = localStorage.getItem(PROFILE_KEY);
-    const buttons = [...doc.querySelectorAll('#title-screen .title-actions button')].map(b => b.textContent);
+    const balance = doc.querySelector('#title-screen [data-crystal-shards]');
+    const packs = doc.querySelector('#title-screen [data-unopened-packs]');
+    await until(() => /^\d+$/.test(balance.textContent), 'saved profile resources were not rendered');
+    const storage = createIndexedProfileStorage(indexedDB, PROFILE_KEY);
+    const before = await storage.read();
+    const labels = selector => [...doc.querySelectorAll(selector)].map(b => b.textContent);
     doc.querySelector('#title-screen [data-card-collection]').click();
     await until(() => doc.querySelectorAll('#collection-grid .collection-entry').length, 'collection did not render');
+    const after = await storage.read();
     check('Title shows Card Collection matching the saved profile; fixed deck displays are gone', () => {
-      equal(buttons, ['Card Collection', 'How to Play', 'Settings'], 'main menu buttons');
+      equal(labels('#title-screen .title-actions button'), ['Card Collection', 'Deck Management', 'Pack Store', 'Open Packs'], 'main menu buttons');
+      equal(labels('#title-screen .title-settings button'), ['How to Play', 'Settings', 'Audio'], 'help and settings buttons');
       assert(!doc.querySelector('#deck-dialog, [data-view-decks], [data-deck-id="rival_fixed"]'), 'no fixed Player/Rival deck display');
-      const saved = summarizeCollection(loadProfile(localStorage).profile, cardsById);
+      equal(before.version, PROFILE_VERSION, 'live startup reads a current profile');
+      equal([Number(balance.textContent), Number(packs.textContent)],
+        [before.crystalShards, before.packs.filter(pack => pack.opening === null).length], 'title economy matches saved state');
+      const saved = summarizeCollection(before, cardsById);
       equal(doc.querySelector('#collection-summary').textContent, `${saved.totalOwned} cards owned · ${saved.distinctOwned} distinct cards`, 'saved totals');
       equal(doc.querySelectorAll('#collection-deck-list .collection-deck').length, saved.decks.length, 'saved deck count');
       const dialog = doc.querySelector('#collection-dialog').getBoundingClientRect();
       const panel = doc.querySelector('.collection-panel');
       assert(dialog.height <= 720 && dialog.width <= 1280, 'fixed dimensions fit the viewport');
       assert(frame.contentWindow.getComputedStyle(panel).overflowY === 'auto', 'internal scrolling');
-      equal(localStorage.getItem(PROFILE_KEY), before, 'viewing never writes the profile');
+      equal(after, before, 'viewing never writes the profile');
     });
   } catch (error) {
     check('Live title-screen collection', () => { throw error; });
   } finally { frame.remove(); }
+
+  check('All six catalogue sorts use numerical IDs and stable ties', () => {
+    const entries = [
+      { card: { id: 'card_100', name: 'Amulet', costCrystals: 20 }, quantity: 3 },
+      { card: { id: 'card_2_10', name: 'Amulet', costCrystals: 20 }, quantity: 1 },
+      { card: { id: 'card_2', name: 'Wand', costCrystals: 0 }, quantity: 2 },
+      { card: { id: 'card_10', name: 'Shield', costCrystals: 80, dynamicCost: 0 }, quantity: 4 },
+      { card: { id: 'card_9', name: 'Book', costCrystals: null }, quantity: 2 },
+      { card: { id: 'card_2_2', name: 'Amulet', costCrystals: 20 }, quantity: 3 },
+    ];
+    const before = JSON.stringify(entries);
+    const result = order => sortCollectionEntries(entries, order).map(({ card }) => card.id.replace('card_', ''));
+    equal(result('id-asc'), ['2', '2_2', '2_10', '9', '10', '100'], 'ID ascending including numeric suffixes');
+    equal(result('id-desc'), ['100', '10', '9', '2_10', '2_2', '2'], 'ID descending');
+    equal(result('name-asc'), ['2_2', '2_10', '100', '9', '10', '2'], 'name ascending and numerical tie-break');
+    equal(result('name-desc'), ['2', '10', '9', '2_2', '2_10', '100'], 'name descending and numerical tie-break');
+    equal(result('cost-asc'), ['2', '2_2', '2_10', '100', '10', '9'], 'printed cost ascending with inapplicable costs last');
+    equal(result('cost-desc'), ['10', '2_2', '2_10', '100', '2', '9'], 'printed cost descending with inapplicable costs last');
+    equal(JSON.stringify(entries), before, 'the sort does not change entries or ownership');
+  });
+
+  await guarded('Search and sorting compose with ownership and type filters', starter, h => {
+    const search = h.$('[data-collection-search]');
+    const sort = h.$('[data-collection-sort]');
+    const expected = Object.keys(playerRecipe).filter(id => cardsById[id].kind === 'spell' && id.includes('card_4'));
+    assert(expected.length >= 2, 'filtered fixture contains multiple owned cards');
+    h.$('[data-kind="spell"]').click();
+    search.value = '  CARD_4 ';
+    search.dispatchEvent(new Event('input'));
+    sort.value = 'id-desc';
+    sort.dispatchEvent(new Event('change'));
+    equal(h.entries().map(([id]) => id), expected.sort((a, b) => Number(b.slice(5)) - Number(a.slice(5))), 'filtered results sorted by ID');
+    search.value = cardsById[expected[0]].name.toUpperCase();
+    search.dispatchEvent(new Event('input'));
+    equal(h.entries().map(([id]) => id), [expected[0]], 'case-insensitive search by name');
+    equal(starter.collection, playerRecipe, 'filters leave the collection unchanged');
+  });
+
   finish('See the live checklist for layout at both desktop sizes.');
 }
 

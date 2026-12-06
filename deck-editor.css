@@ -48,19 +48,33 @@
 .deck-select-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .deck-select-row[data-selected] { border-color: #e8c46a; background: #2e3446; box-shadow: inset 4px 0 0 #e8c46a, 0 0 14px #e8c46a33; }
 .deck-select-row[data-selected] .collection-deck-count { color: #e8c46a; }
-.deck-select-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.deck-select-row { flex-wrap: wrap; }
+.deck-select-info { flex: 1 1 170px; }
+.deck-select-issues { margin: 4px 0 0; padding-inline-start: 18px; color: #f0a48f; font-size: 15px; }
+.deck-select-row .deck-select-actions, .deck-delete-confirm .deck-select-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.deck-delete-confirm { flex: 1 0 100%; display: grid; justify-items: end; gap: 6px; }
+.deck-delete-confirm[hidden] { display: none; }
+.deck-delete-confirm p { margin: 0; }
+.deck-delete-action { border-color: #e06a5a; color: #ffc0b3; }
 .deck-select-pick:disabled { opacity: .55; cursor: not-allowed; }
 .deck-select-row[data-selected] .deck-select-pick { opacity: 1; background: #e8c46a; color: #151923; border-color: #e8c46a; }
-.deck-select-footer { display: flex; justify-content: flex-end; }
+.deck-select-footer { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .current-deck { margin: 4px 0 0; color: #b1bed1; font-size: 18px; }
 .current-deck strong { color: #e8c46a; }
-/* Victory Rewards modal: collection shell, nine portrait cards. */
-.reward-dialog { width: min(1180px, calc(100vw - 32px)); height: min(860px, calc(100dvh - 32px)); }
-.reward-dialog[open] { grid-template-rows: auto auto minmax(0, 1fr) auto; }
-.reward-status { margin: 0; color: #b1bed1; }
-.reward-grid { list-style: none; margin: 0; padding: 4px; display: grid; grid-template-columns: repeat(5, minmax(0, 170px)); justify-content: center; gap: 18px; }
-.reward-entry .hand-card { width: 100%; font-size: 15px; }
-.reward-footer { display: flex; justify-content: flex-end; }
-.reward-continue { background: #e8c46a; color: #151923; border-color: #e8c46a; min-width: 140px; }
 .deck-problem-actions { display: flex; gap: 10px; justify-content: center; }
 .deck-problem-actions[hidden] { display: none; }
+
+@media (max-width: 1050px) {
+  .deck-editor-body { grid-template-columns: minmax(0, 1fr) minmax(240px, 36%); }
+}
+@media (max-width: 640px) {
+  .deck-editor, .deck-select-dialog { padding: 12px; }
+  .deck-editor-header { gap: 8px; }
+  .deck-editor-name { flex-basis: 100%; }
+  .deck-editor-count { font-size: 15px; padding-inline: 7px; }
+  .deck-editor-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .deck-editor .collection-panel { padding: 8px; }
+  .deck-editor-grid { grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 10px; }
+  .deck-editor-step { min-height: 34px; }
+  .deck-select-footer { justify-content: flex-start; }
+}

@@ -1,33 +1,21 @@
 import { cardNode as node, KIND_LABEL } from './card-detail.js';
 import { renderCardFace } from './card-face.js';
 import { createCardViewer } from './card-viewer.js';
-import { DECK_SIZE, validateDeck, saveDeck, createDeckId } from './profile.js';
+import { validateDeck, createDeckId } from './profile.js';
+import { describeDeckLegality, describeDeckIssues } from './match-deck.js';
+import { DECK_NAME_MAX, saveDeckDraft } from './deck-management.js';
 import { affinityLabel, catalogAffinities, hasAffinity } from './affinities.js';
 
-export const DECK_NAME_MAX = 40;
 export const NEW_DECK_NAME = 'New Deck';
-
-/** Human-readable validation messages for a deck draft. */
-export function describeDeckIssues(result, cardsById) {
-  return result.issues.map(issue => {
-    if (issue.type === 'size') {
-      const diff = issue.required - issue.total;
-      return diff > 0
-        ? `The deck has ${issue.total} of ${issue.required} cards. Add ${diff} more.`
-        : `The deck has ${issue.total} cards. Remove ${-diff} to reach ${issue.required}.`;
-    }
-    const name = cardsById[issue.cardId]?.name ?? issue.cardId;
-    if (issue.type === 'unavailable') return `${name} is unavailable for starting decks.`;
-    return `${name}: ${issue.inDeck} in the deck, but you own ${issue.owned}.`;
-  });
-}
 
 /**
  * Shared deck building/editing modal. Edits a private draft; nothing touches the
  * profile until Save Deck. Decks only reference owned cards, so saving never
  * changes the collection.
  */
-export function createDeckEditor(cardsById, { getProfile, persistProfile, onSaved = () => {} }) {
+export function createDeckEditor(cardsById, {
+  getProfile, persistProfile, updateProfile = (profile, updater) => persistProfile(updater(profile)), onSaved = () => {},
+}) {
   const dialog = node('dialog', undefined, 'deck-editor');
   dialog.setAttribute('aria-labelledby', 'deck-editor-title');
   dialog.innerHTML = `<header class="deck-header deck-editor-header">
@@ -74,15 +62,15 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
   const order = Object.keys(cardsById);
   const rank = id => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
   let draft = null, kind = 'all', saving = false, notice = '';
+  let opening = null;
 
   const owned = id => draft.collection[id] ?? 0;
   const inDeck = id => draft.cards[id] ?? 0;
-  const total = () => Object.values(draft.cards).reduce((a, b) => a + b, 0);
 
   function change(id, delta) {
     if (!draft || saving) return;
     const next = inDeck(id) + delta;
-    if (delta > 0 && (!cardsById[id] || next > owned(id) || total() >= DECK_SIZE)) return;
+    if (delta > 0 && (!cardsById[id] || next > owned(id))) return;
     if (next < 0) return;
     if (next === 0) delete draft.cards[id]; else draft.cards[id] = next;
     notice = '';
@@ -97,7 +85,7 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
   function stepButton(label, id, delta, disabled, cardName) {
     const button = node('button', label, 'deck-control deck-editor-step');
     button.type = 'button';
-    button.disabled = disabled;
+    button.disabled = disabled || saving;
     button.dataset.cardId = id;
     button.dataset.step = delta > 0 ? 'add' : 'remove';
     button.setAttribute('aria-label', `${delta > 0 ? 'Add' : 'Remove'} one ${cardName}`);
@@ -105,7 +93,7 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
     return button;
   }
 
-  function renderPool(full) {
+  function renderPool() {
     const element = elementInput.value;
     const ids = Object.keys(draft.collection).filter(id => owned(id) > 0 && cardsById[id] &&
       (kind === 'all' || cardsById[id].kind === kind) && (element === 'all' || hasAffinity(cardsById[id], element)))
@@ -128,13 +116,13 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
         counts.append(node('dt', label), dd);
       }
       const steps = node('div', undefined, 'deck-editor-steps');
-      steps.append(stepButton('−', id, -1, used === 0, card.name), stepButton('+', id, 1, left === 0 || full, card.name));
+      steps.append(stepButton('−', id, -1, used === 0, card.name), stepButton('+', id, 1, left === 0, card.name));
       item.append(face, counts, steps);
       return item;
     }));
   }
 
-  function renderDeck(full) {
+  function renderDeck() {
     const ids = Object.keys(draft.cards).sort((a, b) => rank(a) - rank(b));
     list.replaceChildren(...ids.map(id => {
       const card = cardsById[id], used = inDeck(id), have = owned(id);
@@ -151,7 +139,7 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
       label.onclick = () => inspect(ids, id);
       const qty = node('span', `×${used}`, 'deck-editor-row-qty');
       qty.title = `${used} in deck · ${have} owned`;
-      row.append(label, qty, stepButton('−', id, -1, false, name), stepButton('+', id, 1, !card || used >= have || full, name));
+      row.append(label, qty, stepButton('−', id, -1, false, name), stepButton('+', id, 1, !card || used >= have, name));
       return row;
     }));
     empty.hidden = ids.length > 0;
@@ -162,23 +150,22 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
     const focusKey = dialog.contains(focused) && focused.dataset?.step
       ? [focused.closest('.deck-editor-grid, .deck-editor-list'), focused.dataset.cardId, focused.dataset.step] : null;
     const result = validateDeck(draft, draft.collection, cardsById);
-    const full = result.total >= DECK_SIZE;
     for (const b of kindButtons) b.setAttribute('aria-pressed', String(b.dataset.editorKind === kind));
     elementInput.disabled = kind === 'item' || kind === 'spell';
     if (elementInput.disabled) elementInput.value = 'all';
-    renderPool(full);
-    renderDeck(full);
-    count.textContent = `${result.total} / ${DECK_SIZE} cards`;
+    renderPool();
+    renderDeck();
+    count.textContent = describeDeckLegality(result);
     count.dataset.valid = String(result.valid);
     const messages = [];
     if (!nameInput.value.trim()) messages.push(['error', 'Enter a deck name.']);
     for (const text of describeDeckIssues(result, cardsById)) messages.push(['error', text]);
-    if (result.valid) messages.push(['ok', `Legal ${DECK_SIZE}-card deck. It can be used in matches.`]);
-    else if (draft.selected) messages.push(['error', 'This is your selected match deck, so it must be legal before it can be saved.']);
-    else messages.push(['warn', 'You can save an incomplete deck, but it cannot be used in matches until it is legal.']);
+    if (result.valid) messages.push(['ok', 'This deck can be used in matches.']);
+    else if (draft.selected) messages.push(['warn', 'Saving this deck clears your current match deck selection.']);
     if (notice) messages.unshift(['error', notice]);
     feedback.replaceChildren(...messages.map(([tone, text]) => { const li = node('li', text); li.dataset.tone = tone; return li; }));
-    saveBtn.disabled = saving || !nameInput.value.trim() || (draft.selected && !result.valid);
+    nameInput.disabled = saving;
+    saveBtn.disabled = saving || !nameInput.value.trim();
     if (focusKey) {
       const [panel, id, step] = focusKey;
       const target = panel?.querySelector(`[data-card-id="${id}"][data-step="${step}"]`);
@@ -188,57 +175,85 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
   }
 
   async function open(deckId = null) {
-    if (dialog.open) return;
-    const profile = await getProfile();
-    const saved = deckId ? profile.decks[deckId] : null;
-    if (deckId && !saved) throw new Error(`Deck ${deckId} no longer exists.`);
-    // Deep copies: the saved deck and collection stay untouched until Save Deck.
-    draft = { id: saved?.id ?? null, cards: { ...(saved?.cards ?? {}) }, collection: { ...profile.collection },
-      selected: Boolean(saved) && saved.id === profile.selectedDeckId };
-    nameInput.value = saved?.name ?? NEW_DECK_NAME;
-    $('#deck-editor-title').textContent = saved ? 'Edit Deck' : 'Create New Deck';
-    kind = 'all';
-    elementInput.value = 'all';
-    notice = '';
-    saving = false;
-    render();
-    dialog.showModal();
-    grid.parentElement.scrollTop = 0;
-    list.parentElement.scrollTop = 0;
-    nameInput.focus();
-    nameInput.select();
+    if (dialog.open || opening) return;
+    const request = Symbol();
+    opening = request;
+    try {
+      const profile = await getProfile();
+      if (opening !== request) return;
+      const saved = deckId ? profile.decks[deckId] : null;
+      if (deckId && !saved) throw new Error(`Deck ${deckId} no longer exists.`);
+      draft = { id: saved?.id ?? null, cards: { ...(saved?.cards ?? {}) }, collection: { ...profile.collection },
+        profileId: profile.profileId, original: JSON.stringify(saved),
+        selected: Boolean(saved) && saved.id === profile.selectedDeckId };
+      nameInput.value = saved?.name ?? NEW_DECK_NAME;
+      $('#deck-editor-title').textContent = saved ? 'Edit Deck' : 'Create New Deck';
+      kind = 'all';
+      elementInput.value = 'all';
+      notice = '';
+      saving = false;
+      render();
+      dialog.showModal();
+      grid.parentElement.scrollTop = 0;
+      list.parentElement.scrollTop = 0;
+      nameInput.focus();
+      nameInput.select();
+    } finally {
+      if (opening === request) opening = null;
+    }
   }
 
   function close() {
+    opening = null;
     viewer.reset();
     if (dialog.open) dialog.close();
     draft = null;
     saving = false;
   }
 
+  async function refresh() {
+    if (!draft || saving) return;
+    const editing = draft;
+    try {
+      const profile = await getProfile();
+      if (draft !== editing) return;
+      if (profile.profileId !== draft.profileId) { close(); return; }
+      draft.collection = profile.collection;
+      draft.selected = Boolean(draft.id) && draft.id === profile.selectedDeckId;
+      render();
+    } catch (error) {
+      if (draft !== editing) return;
+      notice = `Collection unavailable: ${error.message}`;
+      render();
+    }
+  }
+
   async function save() {
     if (!draft || saving) return false;
     const name = nameInput.value.trim();
-    const result = validateDeck(draft, draft.collection, cardsById);
-    if (!name || (draft.selected && !result.valid)) { render(); if (!name) nameInput.focus(); return false; }
+    if (!name) { render(); nameInput.focus(); return false; }
+    const editing = draft;
     saving = true;
     render();
     try {
-      // Merge into the latest saved profile so other decks and records are preserved.
       const latest = await getProfile();
-      const id = draft.id ?? createDeckId(latest);
-      if (draft.id && !latest.decks[draft.id]) throw new Error('This deck was removed elsewhere.');
-      if (draft.id === latest.selectedDeckId && !validateDeck(draft, latest.collection, cardsById).valid) {
-        throw new Error('The selected deck must stay legal.');
+      if (draft !== editing) return false;
+      if (latest.profileId !== editing.profileId) throw new Error('The profile was replaced. Reopen the editor.');
+      if (editing.id && JSON.stringify(latest.decks[editing.id]) !== editing.original) {
+        throw new Error('This deck changed elsewhere. Reopen the editor to load the saved version.');
       }
-      await persistProfile(saveDeck(latest, { id, name, cards: { ...draft.cards } }));
-      close();
+      const id = editing.id ?? createDeckId(latest);
+      const deck = { id, name, cards: { ...editing.cards } };
+      await updateProfile(latest, current => saveDeckDraft(current, deck, cardsById));
+      if (draft === editing) close();
       onSaved(id);
       return true;
     } catch (error) {
-      saving = false;
-      notice = `Deck not saved: ${error.message}`;
-      if (draft) render();
+      if (draft === editing) {
+        saving = false;
+        notice = `Deck not saved: ${error.message}`;
+        render();
+      }
       return false;
     }
   }
@@ -251,7 +266,7 @@ export function createDeckEditor(cardsById, { getProfile, persistProfile, onSave
   $('[data-editor-cancel]').addEventListener('click', cancel);
   dialog.addEventListener('cancel', event => { event.preventDefault(); cancel(); });
   for (const b of kindButtons) b.addEventListener('click', () => { kind = b.dataset.editorKind; if (draft) { render(); grid.parentElement.scrollTop = 0; } });
-  elementInput.addEventListener('change', () => { if (draft) { renderPool(total() >= DECK_SIZE); grid.parentElement.scrollTop = 0; } });
+  elementInput.addEventListener('change', () => { if (draft) { renderPool(); grid.parentElement.scrollTop = 0; } });
 
-  return { dialog, open, close, save, cancel, isOpen: () => dialog.open };
+  return { dialog, open, close, refresh, save, cancel, isOpen: () => dialog.open };
 }

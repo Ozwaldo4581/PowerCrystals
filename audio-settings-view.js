@@ -2,13 +2,15 @@
 // hands persistence to the caller (the profile owner). Never touches match state.
 import { DEFAULT_AUDIO_SETTINGS } from './profile.js';
 
-export function createAudioSettingsView({ dialog, manager, persist = async () => {} }) {
+export function createAudioSettingsView({ dialog, manager, persist = async () => {}, getSaveContext = () => undefined }) {
   const $ = sel => dialog.querySelector(sel);
   const sliders = { master: $('#audio-master'), music: $('#audio-music'), sfx: $('#audio-sfx') };
   const outputs = { master: $('#audio-master-value'), music: $('#audio-music-value'), sfx: $('#audio-sfx-value') };
   const mute = $('#audio-mute');
   const status = $('#audio-status');
   let saveTimer = null;
+  let pendingSave;
+  const changed = new Set();
 
   const pct = v => `${Math.round(v * 100)}%`;
   function render(s = manager.getSettings()) {
@@ -24,24 +26,37 @@ export function createAudioSettingsView({ dialog, manager, persist = async () =>
     return { master: Number(sliders.master.value) / 100, music: Number(sliders.music.value) / 100,
       sfx: Number(sliders.sfx.value) / 100, muted: mute.checked };
   }
-  async function save() {
+  function saveSnapshot() {
+    return { settings: manager.getSettings(), context: getSaveContext(), fields: [...changed] };
+  }
+  async function save({ settings, context, fields } = saveSnapshot()) {
     clearTimeout(saveTimer);
     saveTimer = null;
-    try { await persist(manager.getSettings()); status.textContent = ''; }
+    pendingSave = null;
+    changed.clear();
+    try { await persist(settings, context, fields); status.textContent = ''; }
     catch (error) { status.textContent = `Settings apply now but could not be saved: ${error?.message ?? error}`; }
   }
   // Coalesce rapid slider drags into one write.
-  const scheduleSave = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 250); };
-  function applyFromControls() { render(manager.applySettings(read())); }
+  const scheduleSave = () => {
+    clearTimeout(saveTimer);
+    pendingSave = saveSnapshot();
+    saveTimer = setTimeout(() => save(pendingSave), 250);
+  };
+  function applyFromControls(field) { changed.add(field); render(manager.applySettings(read())); }
 
-  for (const slider of Object.values(sliders)) {
-    slider.addEventListener('input', () => { applyFromControls(); scheduleSave(); });
-    slider.addEventListener('change', () => { applyFromControls(); save(); });
+  for (const [field, slider] of Object.entries(sliders)) {
+    slider.addEventListener('input', () => { applyFromControls(field); scheduleSave(); });
+    slider.addEventListener('change', () => { applyFromControls(field); save(); });
   }
-  mute.addEventListener('change', () => { applyFromControls(); save(); });
-  $('#audio-defaults').addEventListener('click', () => { render(manager.applySettings(DEFAULT_AUDIO_SETTINGS)); save(); });
+  mute.addEventListener('change', () => { applyFromControls('muted'); save(); });
+  $('#audio-defaults').addEventListener('click', () => {
+    for (const field of Object.keys(DEFAULT_AUDIO_SETTINGS)) changed.add(field);
+    render(manager.applySettings(DEFAULT_AUDIO_SETTINGS));
+    save();
+  });
   $('#audio-close').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => { if (saveTimer) save(); });
+  dialog.addEventListener('close', () => { if (pendingSave) save(pendingSave); });
 
   return {
     dialog,

@@ -1,6 +1,6 @@
 import { createCheckReport } from './check-report.js';
 import { loadFixedDecks } from './fixed-decks.js';
-import { createProfile, saveProfile, loadProfile, saveDeck, selectDeck, validateDeck, DECK_SIZE, STARTER_DECK_ID } from './profile.js';
+import { createProfile, saveProfile, loadProfile, saveDeck, selectDeck, validateDeck, STARTER_DECK_ID } from './profile.js';
 import { createDeckEditor } from './deck-editor.js';
 import { createCollectionView } from './collection-view.js';
 
@@ -46,11 +46,10 @@ async function run({ cardsById, decksById }, markup) {
       assert(d.open, 'editor open');
       equal($('#deck-editor-title').textContent, 'Create New Deck', 'title');
       equal($('.deck-editor-name input').value, 'New Deck', 'editable default name');
-      equal($('.deck-editor-count').textContent, `0 / ${DECK_SIZE} cards`, 'count');
+      equal($('.deck-editor-count').textContent, '0/50 — Illegal: 50 cards missing.', 'count');
       equal(d.querySelectorAll('.deck-editor-entry').length, Object.values(read().collection).filter(q => q > 0).length, 'one entry per owned card');
       equal(counts('card_108'), { owned: 2, 'in-deck': 0, available: 2 }, 'owned / in deck / available');
       assert(d.querySelector('.deck-editor-entry .hand-card .hand-name'), 'existing portrait card faces');
-      assert(feedback().includes('Add 50 more'), 'size feedback');
     });
     step('.deck-editor-grid', 'card_108', 'add').click();
     step('.deck-editor-grid', 'card_108', 'add').click();
@@ -62,14 +61,16 @@ async function run({ cardsById, decksById }, markup) {
     });
     step('.deck-editor-list', 'card_108', 'remove').click();
     equal(counts('card_108')['in-deck'], 1, 'removal from deck list');
-    // Fill to exactly 50 with every available copy.
+    // Fill to exactly 50 while leaving two owned copies available.
     for (const entry of [...d.querySelectorAll('.deck-editor-entry')]) {
+      if ($('.deck-editor-count').dataset.valid === 'true') break;
       const id = entry.dataset.cardId;
-      while (!step('.deck-editor-grid', id, 'add')?.disabled) step('.deck-editor-grid', id, 'add').click();
+      while ($('.deck-editor-count').dataset.valid !== 'true' &&
+        !step('.deck-editor-grid', id, 'add')?.disabled) step('.deck-editor-grid', id, 'add').click();
     }
-    check('Deck size is capped at 50 and legality is reported', () => {
-      equal($('.deck-editor-count').textContent, `50 / ${DECK_SIZE} cards`, 'exactly 50');
-      assert([...d.querySelectorAll('.deck-editor-grid [data-step="add"]')].every(b => b.disabled), 'no adds past 50');
+    check('Exactly 50 owned cards is match-legal and editing can continue', () => {
+      equal($('.deck-editor-count').textContent, '50/50 — Legal', 'exactly 50');
+      assert(d.querySelector('.deck-editor-grid [data-step="add"]:not(:disabled)'), 'available owned copies can still be added');
       equal($('.deck-editor-count').dataset.valid, 'true', 'legal');
       assert(feedback().includes('can be used in matches'), 'legal feedback');
     });
@@ -113,23 +114,31 @@ async function run({ cardsById, decksById }, markup) {
       assert(threw, 'an illegal deck cannot be selected for matches');
     });
 
-    // ---- Selected Starter must stay legal; rename works ----
+    // ---- A selected recipe can be edited beyond 50 and made legal again ----
     await editor.open(STARTER_DECK_ID);
-    const starterCard = Object.keys(read().decks[STARTER_DECK_ID].cards)[0];
-    step('.deck-editor-list', starterCard, 'remove').click();
-    check('The selected deck cannot be saved while illegal', () => {
-      assert($('[data-editor-save]').disabled, 'Save blocked');
-      assert(feedback().includes('Add 1 more') && feedback().includes('selected match deck'), 'clear feedback');
+    const extra = step('.deck-editor-grid', 'card_108', 'add');
+    extra.click();
+    check('The selected deck can grow beyond 50 cards with owned copies', () => {
+      equal($('.deck-editor-count').textContent, '51/50 — Illegal: 1 excess card.', 'oversize status');
+      assert(!$('[data-editor-save]').disabled, 'saving is available');
+      assert(feedback().includes('clears your current match deck selection'), 'selection feedback');
     });
-    const blockedRaw = store.raw(KEY);
     await editor.save();
-    equal(store.raw(KEY), blockedRaw, 'blocked save writes nothing');
-    step('.deck-editor-grid', starterCard, 'add').click();
+    check('Saving an oversized selected deck keeps the recipe and clears selection', () => {
+      const p = read();
+      equal(p.selectedDeckId, null, 'playable selection cleared');
+      equal(sum(p.decks[STARTER_DECK_ID].cards), 51, 'all 51 cards saved');
+      equal(p.collection, created.collection, 'collection untouched');
+      assert(!validateDeck(p.decks[STARTER_DECK_ID], p.collection).valid, 'cannot play oversized deck');
+    });
+    await editor.open(STARTER_DECK_ID);
+    step('.deck-editor-list', 'card_108', 'remove').click();
     setName('My Starter');
     await editor.save();
-    check('Starter Deck can be renamed and re-saved under its own ID', () => {
+    check('Editing back to 50 restores eligibility under the original ID', () => {
       const p = read();
-      equal([p.decks[STARTER_DECK_ID].name, p.selectedDeckId, sum(p.decks[STARTER_DECK_ID].cards)], ['My Starter', STARTER_DECK_ID, 50], 'renamed');
+      equal([p.decks[STARTER_DECK_ID].name, p.selectedDeckId, sum(p.decks[STARTER_DECK_ID].cards)], ['My Starter', null, 50], 'renamed and legal');
+      equal(selectDeck(p, STARTER_DECK_ID, cardsById).selectedDeckId, STARTER_DECK_ID, 'can be explicitly selected');
     });
 
     // ---- Cancel discards ----
@@ -190,7 +199,7 @@ async function run({ cardsById, decksById }, markup) {
     check('Card Collection Edit and Create New Deck use the editor and refresh the list', () => {
       equal(editedName, 'Ember Rush II', 'Edit opened the right deck');
       equal(dialog.querySelectorAll('.collection-deck').length, Object.keys(read().decks).length, 'all decks listed');
-      assert(dialog.querySelector('.collection-deck[data-invalid] .collection-deck-count').textContent.includes('Not match-legal'), 'legality shown');
+      assert(dialog.querySelector('.collection-deck[data-invalid] .collection-deck-count').textContent.includes('Illegal'), 'legality shown');
     });
     view.close();
     dialog.remove();

@@ -24,7 +24,7 @@ const FAST_TOKEN_PULSE_MS = 160;
 
 // The browser uses real randomness and timers. A separate development page
 // supplies a deterministic clock and random source to drive this same loop.
-export function createSession({ render, rng = Math.random, schedule = setTimeout, decksById, cardsById, shuffleRng = Math.random,
+export function createSession({ render, rng = Math.random, schedule = setTimeout, decksById, cardsById, deckCardsById = cardsById, shuffleRng = Math.random,
   fastRival = () => false, chunkRival = false, rollView, summonView, animateTokens = false, reducedMotion = () => false }) {
   let state;
   let generation = 0;
@@ -479,9 +479,10 @@ export function createSession({ render, rng = Math.random, schedule = setTimeout
      * match only; omitted, the fixed Player deck is used (headless fixtures).
      */
     start({ playerDeck = null } = {}) {
+      const matchRecipes = decksById ? matchDecks(decksById, playerDeck, deckCardsById) : decksById;
       invalidateWork();
       state = createInitialState();
-      drawOptions.decksById = decksById ? matchDecks(decksById, playerDeck) : decksById;
+      drawOptions.decksById = matchRecipes;
       // The movement-only development harness can omit decks. Ordinary Play supplies both.
       if (decksById) dealOpeningHands(state, drawOptions.decksById, shuffleRng);
       chooseTurnOrder(state, rng, drawOptions);

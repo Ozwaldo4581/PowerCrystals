@@ -1,6 +1,6 @@
 # Power Crystals
 
-Power Crystals is a single-player board and card strategy game. Face the Rival on the 24-space Crystal Circuit, summon creatures, build elemental chains, and trade shares at the Exchange. Win by reaching 5,000 Total Power and then reaching or passing Base, or by finishing round 100 ahead. Between matches, use Card Collection to browse your cards and build 50-card decks.
+Power Crystals is a single-player board and card strategy game. Face the Rival on the 24-space Crystal Circuit, summon creatures, build elemental chains, and trade shares at the Exchange. Win by reaching 5,000 Total Power and then reaching or passing Base, or by finishing round 100 ahead. Between matches, open packs, manage your collection and build decks.
 
 ## Local development
 
@@ -43,7 +43,7 @@ On `verification.html`, use **Seeded match simulation** to play through the prod
 
 The verification runner also links to the manual liquidation, Exchange, and match-ending checks. The independent catalog comparison on `stage2-checks.html` requires the original approved catalog JSON supplied by the tester.
 
-Run `npm run validate:catalog` to verify the design catalog, reference IDs, and current playable definitions and recipes. Run `npm run test:expansion` for deterministic coverage of expanded abilities, prerequisites, acquisition and saved decks. [Design references](docs/README.md)
+Run `npm run validate:catalog` to verify the design catalog, reference IDs, and current playable definitions and recipes. Run `npm run test:expansion` for deterministic coverage of expanded abilities, prerequisites, the persistent economy and saved decks. [Design references](docs/README.md) · [Phase 35 verification](docs/PHASE_35_COMPLETION.md)
 
 Run `node scripts/simulate-expansion-a.mjs 20270701 100` to exercise the Prompt 33A additions in two test-only 50-card recipes. The simulator alternates recipes between the Player and Rival and reports which additions each participant draws and plays.
 
@@ -99,14 +99,26 @@ Swap Allies exchanges two legal creatures on your territories, preserving their 
 | --- | --- |
 | Entry point and presentation | `index.html` and `main.js` initialize the game. `ui.js` and view modules render the board, cards, dialogs, and animations. `game.css` loads the styles in cascade order, and `match-layout.css` handles desktop and mobile match layouts. |
 | Game logic | `config.js` defines the board and constants. `state.js` creates match state, `rules.js` applies legal transitions, and `session.js` coordinates turns and presentation. `shared-status.js` supplies status metadata and clocks. The Rival evaluator uses the public state assembled by `rival-public.js` and the same rule gates as live actions. |
-| Cards and decks | `Power_Crystals_Fixed_Decks.json` holds the foundation definitions and original Starter and Rival recipes. `playable-catalog.js` supplies the enabled cards and ordinary reward and deckbuilding pools. `match-deck.js` resolves the saved Player deck for a new match. The complete design catalog is under [`docs/catalog/`](docs/catalog/README.md). |
-| Profile and audio | `profile.js` handles stored progress. `audio-registry.js` defines the local soundtrack and synthesized cues, and `audio.js` applies saved settings and unlocks playback after the first gesture. See [Audio Asset Reference](./AUDIO_ASSETS.md). |
+| Cards and decks | `Power_Crystals_Fixed_Decks.json` holds the foundation definitions and original Starter and Rival recipes. `playable-catalog.js` supplies the enabled cards and ordinary pack and deckbuilding pools. `match-deck.js` resolves the saved Player deck for a new match. The complete design catalog is under [`docs/catalog/`](docs/catalog/README.md). |
+| Profile and audio | `profile.js` defines and migrates stored progress. `profile-store.js` commits profile transactions. `audio-registry.js` defines the local soundtrack and synthesized cues, and `audio.js` applies saved settings and unlocks playback after the first gesture. See [Audio Asset Reference](./AUDIO_ASSETS.md). |
 | Verification | `verification.js` runs the fixture pages. `match-simulation.js` and `simulation-audit.js` drive and check seeded matches. |
 
 Oxanium and Rajdhani are bundled locally with their SIL Open Font License notices. [Oxanium](./public/font-licenses/Oxanium-OFL.txt) · [Rajdhani](./public/font-licenses/Rajdhani-OFL.txt)
 
+## Collection and deck management
+
+The title shows your Crystal Shards (CS) and unopened packs. Match crystals (C) are spent on the board during a match. A fresh profile starts with 200 CS and two standard packs alongside the original starter collection and deck. A Player victory earns 50 CS and one unopened standard pack. A loss, draw or concession earns no reward.
+
+In **Pack Store**, confirm a purchase to spend 200 CS for one standard pack. In **Open Packs**, open an owned pack and reveal cards individually or use **Reveal All**. Each pack grants five Common, three Uncommon and one Rare card, sampled uniformly per rarity with replacement from the ordinary collectible catalog. Results are saved when you open a pack and can be revisited after leaving the reveal or reloading the game.
+
+In **Card Collection**, filter owned cards, search by name or ID, and sort by name, numerical ID or printed crystal cost in either direction. You can destroy surplus copies for 5 CS per Common, 10 CS per Uncommon and 15 CS per Rare. The quantity protected for each ID is the larger of its original starter quantity and the greatest quantity in any one saved deck. Saved decks share the same collection, and illegal recipes still protect their copies.
+
+In **Deck Management**, create, edit or copy saved decks. The minimum and maximum deck sizes apply at match selection. A playable deck has exactly 50 cards and uses available definitions within your owned quantities. **Select Deck** lists legal recipes. An illegal or deleted selection must be replaced with a legal deck before play.
+
 ## Persistent storage
 
-The game stores a version 1 profile in browser `localStorage` under `power-crystals.profile`. It holds the card collection, saved decks, selected deck, claimed victory rewards, and audio settings. Each match starts fresh. On the first visit to an origin, the game creates a profile with the Starter Deck. If storage is unavailable or saved data is unreadable, the game uses an in-memory starter profile and leaves any stored data intact.
+The game stores a version 2 profile under `power-crystals.profile` in the browser's IndexedDB. It holds the collection, saved decks and selection, settings, victory reward history, Crystal Shards, pack inventory and opening records. Existing localStorage profiles migrate after a successful database commit. Version 1 profiles keep their progress and start the new economy with zero CS and zero packs. Progress remains read-only when saved data is unreadable or storage fails.
 
 Storage belongs to the browser and origin, which includes the protocol, hostname, and port. A profile on the original hosted game stays there. Local development, build preview, and a new deployment each use their own profile whenever their origins differ.
+
+Use **Settings → Delete Profile** to start over. Two confirmations precede the permanent replacement of your profile with a fresh starter profile. Pack results and match rewards commit before presentation. Matches start fresh each time. [Profile schema and persistence limits](docs/PHASE_35_COMPLETION.md#persistence)

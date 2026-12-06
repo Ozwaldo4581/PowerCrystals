@@ -9,22 +9,32 @@
   <body>
     <div id="game-container">
       <div id="stage">
-        <div class="proto">Foundation · Elemental Exchange</div>
         <div id="title-screen">
-          <svg width="120" height="168" viewBox="0 0 20 28" aria-hidden="true"><polygon points="10,0 20,12 10,28 0,12" fill="#4fb8d8" stroke="#bff" stroke-width=".6"/><polygon points="10,0 10,28 0,12" fill="rgba(0,0,0,.25)"/></svg>
+          <svg class="title-crystal" width="120" height="168" viewBox="0 0 20 28" aria-hidden="true"><polygon points="10,0 20,12 10,28 0,12" fill="#4fb8d8" stroke="#bff" stroke-width=".6"/><polygon points="10,0 10,28 0,12" fill="rgba(0,0,0,.25)"/></svg>
           <h1>Power Crystals</h1>
           <p class="circuit-label">Crystal Circuit</p>
-          <p>Single-player strategy duel against Rival.</p>
+          <dl class="title-resources" aria-live="polite">
+            <div><dt>Crystal Shards (CS)</dt><dd data-crystal-shards>…</dd></div>
+            <div><dt>Unopened packs</dt><dd data-unopened-packs>…</dd></div>
+          </dl>
           <button class="btn" id="play-btn" type="button">Play Match</button>
-          <p class="current-deck" id="current-deck" aria-live="polite">Current Deck: <strong id="current-deck-name">Loading…</strong></p>
-          <button class="btn small" id="select-deck-btn" type="button" aria-haspopup="dialog">Select Deck</button>
-          <div class="title-actions">
-            <button class="btn small" type="button" aria-haspopup="dialog" data-card-collection>Card Collection</button>
-            <button class="btn small" type="button" aria-haspopup="dialog" data-reference-dialog="rules-dialog">How to Play</button>
-            <button class="btn small alt" type="button" aria-haspopup="dialog" data-reference-dialog="settings-dialog">Settings</button>
-            <button class="btn small alt" type="button" aria-haspopup="dialog" data-audio-settings>Audio</button>
+          <div class="title-deck">
+            <p class="current-deck" id="current-deck" aria-live="polite">Current Deck <strong id="current-deck-name">Loading…</strong></p>
+            <button class="deck-control" id="select-deck-btn" type="button" aria-haspopup="dialog">Select Deck</button>
           </div>
+          <nav class="title-actions" aria-label="Main menu">
+            <button class="btn small" type="button" aria-haspopup="dialog" data-card-collection>Card Collection</button>
+            <button class="btn small" id="manage-decks-btn" type="button" aria-haspopup="dialog">Deck Management</button>
+            <button class="btn small" id="pack-store-btn" type="button" aria-haspopup="dialog">Pack Store</button>
+            <button class="btn small" id="open-packs-btn" type="button" aria-haspopup="dialog">Open Packs</button>
+          </nav>
+          <nav class="title-settings" aria-label="Help and settings">
+            <button class="deck-control" type="button" aria-haspopup="dialog" data-reference-dialog="rules-dialog">How to Play</button>
+            <button class="deck-control" type="button" aria-haspopup="dialog" data-reference-dialog="settings-dialog" data-open-settings>Settings</button>
+            <button class="deck-control" type="button" aria-haspopup="dialog" data-audio-settings>Audio</button>
+          </nav>
           <p class="session-note">Matches are not saved. Closing or refreshing this page ends an unfinished match.</p>
+          <p id="profile-storage-status" role="status" hidden></p>
           <p id="start-message" role="status" hidden></p>
           <div id="deck-problem-actions" class="deck-problem-actions" hidden>
             <button class="btn small" id="deck-problem-select" type="button" aria-haspopup="dialog">Select Deck</button>
@@ -291,7 +301,23 @@
       </header>
       <p>Change playback speed without changing Rival’s strategy.</p>
       <label class="rival-speed"><input id="title-fast-rival" type="checkbox" /> Fast Rival</label>
-      <div class="command-buttons"><button class="deck-control" type="button" aria-haspopup="dialog" data-audio-settings>Audio Settings</button></div>
+      <div class="command-buttons">
+        <button class="deck-control" type="button" aria-haspopup="dialog" data-audio-settings>Audio Settings</button>
+        <button class="deck-control profile-danger" id="delete-profile-btn" type="button" aria-haspopup="dialog">Delete Profile</button>
+      </div>
+    </dialog>
+    <dialog class="match-dialog" id="delete-profile-dialog" aria-labelledby="delete-profile-title" aria-describedby="delete-profile-description">
+      <h2 id="delete-profile-title">Delete Profile?</h2>
+      <p id="delete-profile-description"></p>
+      <p class="delete-profile-status" role="status" hidden></p>
+      <div class="delete-profile-actions" data-delete-profile-first>
+        <button class="deck-control" type="button" data-delete-profile-next>Continue</button>
+        <button class="deck-control" type="button" data-delete-profile-cancel autofocus>Cancel</button>
+      </div>
+      <div class="delete-profile-actions" data-delete-profile-final hidden>
+        <button class="deck-control" type="button" data-delete-profile-cancel>Cancel</button>
+        <button class="deck-control profile-danger" type="button" data-delete-profile-confirm>Permanently Delete Profile</button>
+      </div>
     </dialog>
     <dialog class="match-dialog" id="audio-dialog" aria-labelledby="audio-title">
       <header class="deck-header">

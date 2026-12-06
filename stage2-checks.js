@@ -17,7 +17,7 @@ const handShell = () => {
   return hand;
 };
 const opposite = id => id === 'player' ? 'rival' : 'player';
-const { equal, check, finish, fail } = createCheckReport({ normalize: ordered });
+const { assert, equal, check, finish, fail } = createCheckReport({ normalize: ordered });
 
 function ordered(value) {
   if (Array.isArray(value)) return value.map(ordered);

@@ -7,7 +7,9 @@ import { validateFixedDecks } from '../fixed-decks.js';
 import { matchDecks, resolveSelectedDeck } from '../match-deck.js';
 import { expandRecipe } from '../opening-deal.js';
 import { createPlayableCatalog, validateExpansionCards, validateRivalOnlyCards } from '../playable-catalog.js';
-import { PROFILE_KEY, createProfile, initializeProfile, rollRewardCards } from '../profile.js';
+import { PROFILE_KEY, createProfile, initializeProfile } from '../profile.js';
+import { versionOneFixture } from './legacy-reward-fixture.mjs';
+import { buildStandardPackPools, rollStandardPack, STANDARD_PACK_COMPOSITION } from '../profile-store.js';
 import { HAND_LIMIT, PHASES, acknowledgeCombat, checkInvasion, checkSummon, commitCombatChoice, commitEquipment,
   commitInvasion, completeInvasion, devSkipToVictory, discardCard, endTurn, liquidateShares, payLandingToll,
   previewDebtShareSale, stepMovement, summonCreature } from '../rules.js';
@@ -844,11 +846,16 @@ test('Version 1 saved profiles and both original recipes remain playable with th
     selectedDeckId: 'existing-deck', decks: { ...profile.decks, 'existing-deck': { id: 'existing-deck', name: 'Existing Deck',
       cards: recipe } },
     audioSettings: { master: 0.15, music: 0.4, sfx: 0.8, muted: true } };
-  const stored = JSON.stringify(saved);
-  const storage = { getItem: key => { assert.equal(key, PROFILE_KEY); return stored; }, setItem: () => assert.fail('Profile was rewritten') };
+  let stored = JSON.stringify(versionOneFixture(saved));
+  const storage = {
+    getItem: key => { assert.equal(key, PROFILE_KEY); return stored; },
+    setItem: (key, value) => { assert.equal(key, PROFILE_KEY); stored = value; },
+  };
   const loaded = initializeProfile(fixed.decksById, storage);
-  assert.equal(loaded.status, 'loaded');
-  assert.deepEqual(loaded.profile, saved);
+  assert.equal(loaded.status, 'migrated');
+  assert.deepEqual(JSON.parse(stored), loaded.profile);
+  assert.deepEqual(versionOneFixture(loaded.profile), versionOneFixture(saved));
+  assert.deepEqual([loaded.profile.crystalShards, loaded.profile.packs], [0, []]);
   const selected = resolveSelectedDeck(loaded.profile, catalog.deckCardsById);
   assert(selected.ok, selected.problems.join('\n'));
   const live = matchDecks(fixed.decksById, selected.deck);
@@ -862,9 +869,11 @@ test('Version 1 saved profiles and both original recipes remain playable with th
     assert(!Object.hasOwn(recipe, ids.rakshasa));
     assert(!Object.hasOwn(recipe, ids.pike));
   }
-  const rewardIds = catalog.rewardCardIds;
-  const pick = (rewardIds.indexOf(ids.rakshasa) + 0.5) / rewardIds.length;
-  assert.deepEqual(rollRewardCards(rewardIds, () => pick), Array(9).fill(ids.rakshasa));
-  assert(!rewardIds.includes('card_240'));
+  const pools = buildStandardPackPools(catalog.deckCardsById);
+  const rarity = catalog.deckCardsById[ids.rakshasa].rarity;
+  const pool = pools[rarity];
+  const pick = (pool.indexOf(ids.rakshasa) + 0.5) / pool.length;
+  assert.equal(rollStandardPack(pools, () => pick).filter(card => card.cardId === ids.rakshasa).length, STANDARD_PACK_COMPOSITION[rarity]);
+  assert(!Object.values(pools).flat().includes('card_240'));
   assert(catalog.rivalOnlyCardIds.includes('card_240'));
 });

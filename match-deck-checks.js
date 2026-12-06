@@ -45,7 +45,7 @@ function run({ cardsById, decksById }) {
     const short = structuredClone(profileWithCustom);
     delete short.decks['deck-custom'].cards.card_108;
     const r1 = resolveSelectedDeck(short, cardsById);
-    assert(!r1.ok && r1.problems.some(p => p.includes('47 cards') && p.includes('exactly 50')), 'size problem');
+    assert(!r1.ok && r1.problems.some(p => p.includes('47/50') && p.includes('3 cards missing')), 'size problem');
     const over = structuredClone(profileWithCustom);
     over.collection.card_108 = 1;
     const r2 = resolveSelectedDeck(over, cardsById);
@@ -108,6 +108,19 @@ function run({ cardsById, decksById }) {
     assert(s.participants.player.drawPile.every(c => !firstIds.has(c.instanceId)), 'fresh copies');
     game.start({ playerDeck: built.deck });
     equal(deckOf(state().participants.player), sorted(custom), 'rematch with the same deck');
+  });
+
+  check('Session initialization rejects an oversized custom recipe before replacing the running match', () => {
+    const { game, state } = startWith(built.deck, 21);
+    const before = state();
+    let oversizedRefused = false;
+    try {
+      game.start({ playerDeck: { ...built.deck, recipe: { ...custom, card_108: 4 } } });
+    } catch (error) {
+      oversizedRefused = error.message.includes('51/50') && error.message.includes('1 excess card');
+    }
+    assert(oversizedRefused, '51-card recipe rejected');
+    equal(state().matchId, before.matchId, 'running match preserved');
   });
 
   check('Match play never changes owned quantities or saved recipes', () => {
