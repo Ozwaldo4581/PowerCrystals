@@ -3,6 +3,14 @@
 Design references are indexed in [docs/](docs/README.md).
 Rules profile: **foundation_v0_1** (unchanged).
 
+## Prompt 37A — Flexible post-roll actions
+
+Phase 37A starts from the Phase 37 merge at `d4878697049152368333401de4fd633459f23623`. Either participant can now take an ordinary board action and cast their second spell in either order after resolving the landing. The allowances are independent and carry through mandatory continuations. **Pass** forfeits the optional actions that remain, and **End Turn** commits the handoff. The second-spell status clock runs once at the opening of the combined phase.
+
+Turn Controls keep **Summon** and **Cast Spell** visible during the combined phase. The Inspector follows the selected card or territory. The Rival compares both action categories and can forecast one follow-up using public state. [Rules](docs/RULES_OVERRIDES.md#phase-37a-turn-and-spell-timing) · [Completion and verification](docs/PHASE_37A_COMPLETION.md)
+
+All 2,539 deterministic tests, 33 layout checks and 15 focused production workflows passed. The Chromium regression matched Phase 37's 13 historical failures. All 280 historical comparisons matched, 16 Phase 37A replays reproduced exactly, and all 860 randomized audit matches completed with both action orders observed for each participant and zero invariant failures. [Verification results](docs/PHASE_37A_COMPLETION.md#verification)
+
 ## Prompt 37 FINAL — Second spell phase, action controls and HUD refinement
 
 Phase 37 starts from merged PR #25 at `442022d3eb8212ddb1468895faa57d325969aff6`. Player and Rival receive their own spell window before movement and another after board actions. The rules retain each spell’s originating phase through extra casts and mandatory continuations. The Rival evaluates the two windows independently using the current public match state.
