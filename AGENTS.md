@@ -21,6 +21,8 @@ Record verified implementation differences in `docs/RULES_OVERRIDES.md`. Raise s
 
 `config.js` defines the map and constants, `state.js` creates match state, `rules.js` owns legal transitions, and `session.js` orchestrates turns and timed decisions. The Rival evaluator receives only the public projection built by `rival-public.js`. Keep that information boundary and use the same rules for both participants.
 
+Production setup owns the randomized territory arrangement, committed coin flip and one token per participant. Use static map space data for geometry and special spaces, and live territory state for elemental rules and rendering. Keep setup, gameplay, deck-shuffle and profile randomness independent. Commit both tokens and validate the profile and recipe before dealing opening hands or starting a turn. Keep the fixed-board initializer available for historical fixtures and replay comparisons. [Phase 36 rules](docs/RULES_OVERRIDES.md#phase-36-match-setup)
+
 `combat-preparation.js` uses a public snapshot for layered stats, ranked initiative and setup rolls. Capture terrain qualification before temporary affinity changes. Use sampled setup only after live equipment reveal and public outcomes for Rival forecasts. `combat.js` resolves attacks and writes surviving persistent Health from exposed and suppressed base Health. Check active Hush Stone and Renewal Stone sources at the relevant combat event. The general transformation manifest must match the complete ordinary creature set.
 
 The direct board, economy and hand registries quote effects from current state and apply them through `commitSpell`. Capture exact casting discards and targets before payment. Use authoritative match RNG for live effects and public estimates for Rival forecasts. Keep the match’s starting recipes private and immutable, and use `destruction.js` to record qualifying creature deaths independently of the resettable count.
@@ -33,7 +35,7 @@ The direct board, economy and hand registries quote effects from current state a
 
 `index.html` and `main.js` provide the shell and bootstrap. `ui.js`, the view modules, and CSS handle presentation. The title menu and match layout reflow between landscape and portrait. Test changes to dialogs and animations during relevant pending decisions as well as at rest. Keep audio registrations in `audio-registry.js` and preserve the first-gesture playback behavior.
 
-To exercise the core loop, choose **Play Match**, resolve any required discard, cast or pass, then roll. A landing on space 12 offers an Exchange trade or pass. Inspect spaces or public hand cards, take an available board action, and end the turn. Reach 5,000 Total Power and reach or pass Base, or finish round 100 ahead. **Concede Match** requires confirmation, and **Rematch** creates a fresh session.
+To exercise the core loop, choose **Play Match** and confirm a setup token when prompted. Once the first turn begins, resolve any required discard, cast or pass, then roll. A landing on space 12 offers an Exchange trade or pass. Inspect spaces or public hand cards, take an available board action, and end the turn. Reach 5,000 Total Power and reach or pass Base, or finish round 100 ahead. **Concede Match** requires confirmation. **Rematch** creates a fresh board and setup.
 
 ## Expanding playable cards
 

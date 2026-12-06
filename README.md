@@ -15,6 +15,16 @@ npm run dev
 
 Open the URL printed by Vite, normally `http://localhost:5173/`. Choose **Play Match** to start or **How to Play** for the complete rules.
 
+## Starting a match
+
+**Play Match** and **Rematch** validate your selected deck and shuffle five territories of each element around Crystal Circuit. Base, both checkpoints and the Exchange keep their positions. The coin flip sets who takes the first turn. The other participant places their setup token first.
+
+- **+1 Fire, Water, Earth or Air** converts a random eligible territory to the chosen element. The first placer’s chosen element is protected from the second conversion across the circuit. Both participants can choose the same element.
+- **Skip** adds 50 C to your starting wallet. Each participant starts with 200 C, or 250 C if they Skip.
+- **Reroll Board** is available to the second placer. It shuffles territory elements again and preserves their current counts.
+
+Select a token to see its effect, then use **Confirm Token** to commit it. **Cancel Setup** returns to the title menu and leaves saved progress intact. After both tokens resolve, the market uses the resulting territory counts, both sides receive four opening cards, and the coin-flip winner takes the first normal turn. [Phase 36 rules and verification](docs/PHASE_36_COMPLETION.md)
+
 ## Production build
 
 ```sh
@@ -39,11 +49,11 @@ Start the development server or preview the production build, then open these pa
 | [`layered-combat-view-checks.html`](./layered-combat-view-checks.html) | Exercises setup previews, Health pools, initiative overrides, consecutive strikes and replay. |
 | [`phase-34-final-smoke.html`](./phase-34-final-smoke.html) | Runs the final catalog's production smoke cases. Use `?gate=A`, `?gate=B`, `?gate=C` or `?gate=D` to run one cohort. |
 
-On `verification.html`, use **Seeded match simulation** to play through the production rules and Rival with a seeded Player policy. Choose a start seed and match count, then select **Run Simulation**. The default is ten matches starting at seed `20270701`. Replay a reported seed by setting the count to one.
+On `verification.html`, use **Seeded match simulation** to exercise the legacy fixed-board start and normal gameplay with a seeded Player policy. Choose a start seed and match count, then select **Run Simulation**. The default is ten matches starting at seed `20270701`. Replay a reported seed by setting the count to one. Run `node scripts/phase-36-audit.mjs 20270701 100` to audit the randomized production setup with the fixed recipes. [Randomized audit commands](docs/PHASE_36_COMPLETION.md#randomized-board-simulation)
 
 The verification runner also links to the manual liquidation, Exchange, and match-ending checks. The independent catalog comparison on `stage2-checks.html` requires the original approved catalog JSON supplied by the tester.
 
-Run `npm run validate:catalog` to verify the design catalog, reference IDs, and current playable definitions and recipes. Run `npm run test:expansion` for deterministic coverage of expanded abilities, prerequisites, the persistent economy and saved decks. [Design references](docs/README.md) · [Phase 35 verification](docs/PHASE_35_COMPLETION.md)
+Run `npm run validate:catalog` to verify the design catalog, reference IDs, and current playable definitions and recipes. Run `npm run test:expansion` for deterministic coverage of expanded abilities, prerequisites, the persistent economy, saved decks and pre-match setup. [Design references](docs/README.md) · [Phase 36 verification](docs/PHASE_36_COMPLETION.md#verification)
 
 Run `node scripts/simulate-expansion-a.mjs 20270701 100` to exercise the Prompt 33A additions in two test-only 50-card recipes. The simulator alternates recipes between the Player and Rival and reports which additions each participant draws and plays.
 
@@ -98,7 +108,7 @@ Swap Allies exchanges two legal creatures on your territories, preserving their 
 | Area | Source |
 | --- | --- |
 | Entry point and presentation | `index.html` and `main.js` initialize the game. `ui.js` and view modules render the board, cards, dialogs, and animations. `game.css` loads the styles in cascade order, and `match-layout.css` handles desktop and mobile match layouts. |
-| Game logic | `config.js` defines the board and constants. `state.js` creates match state, `rules.js` applies legal transitions, and `session.js` coordinates turns and presentation. `shared-status.js` supplies status metadata and clocks. The Rival evaluator uses the public state assembled by `rival-public.js` and the same rule gates as live actions. |
+| Game logic | `config.js` defines board geometry and constants. `state.js` creates match state, `prematch.js` owns randomized setup and token commitments, `rules.js` applies legal transitions, and `session.js` coordinates turns and presentation. `rival-setup.js` evaluates tokens using public setup and its own recipe. The normal Rival evaluator uses public state assembled by `rival-public.js` and the same rule gates as live actions. `shared-status.js` supplies status metadata and clocks. |
 | Cards and decks | `Power_Crystals_Fixed_Decks.json` holds the foundation definitions and original Starter and Rival recipes. `playable-catalog.js` supplies the enabled cards and ordinary pack and deckbuilding pools. `match-deck.js` resolves the saved Player deck for a new match. The complete design catalog is under [`docs/catalog/`](docs/catalog/README.md). |
 | Profile and audio | `profile.js` defines and migrates stored progress. `profile-store.js` commits profile transactions. `audio-registry.js` defines the local soundtrack and synthesized cues, and `audio.js` applies saved settings and unlocks playback after the first gesture. See [Audio Asset Reference](./AUDIO_ASSETS.md). |
 | Verification | `verification.js` runs the fixture pages. `match-simulation.js` and `simulation-audit.js` drive and check seeded matches. |
