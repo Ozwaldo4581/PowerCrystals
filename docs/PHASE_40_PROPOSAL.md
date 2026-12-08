@@ -70,3 +70,9 @@ Total Power is wallet plus owned chained land value plus current portfolio value
 | Scoped choice | Commit the initiating action before exposing eligible cards. The chooser completes the pending step using opaque handles. |
 
 The audit uses seeds 20270701–20270800 with the fixed recipes and the same randomized setup policy. Record finish distributions and unresolved outliers, including lap, toll, dividend, liquidation and action frequency, in the completion report. Human session length requires timed sessions. The seeded audit does not impose a target-duration gate.
+
+## Recorded Phase 39 baseline
+
+Node 24.22.3 and npm 11.19.1 passed the locked installs. Catalog validation reported 487 definitions, 471 ordinary collectibles and two legal 50-card recipes. The expansion suite passed 2,565 checks and the production build passed. Multiplayer passed 39 engine checks and 33 Worker checks. The browser verification page recorded 551 passes and 12 failures on the untouched baseline. The completion report tracks browser fixture results and pacing in detail.
+
+The original seeded audit completed all 100 matches as Rival Base wins, with a median of 29 rounds and 58 turns started. An independent scripted match reached the round-100 exact-tie draw. The 100 matches recorded 841 laps, 359 liquidations, 32 bankruptcies, and 5,658 C in dividends.
