@@ -20,6 +20,27 @@ function openingSpellAndQuickAction(state) {
   }
 }
 
+function substituteFromPrivateHand(state) {
+  state.phase = PHASES.SPELL;
+  occupy(state, 3, 'rival', 'card_238');
+  insertCard(state, 'player', 'card_438', 'substitute');
+  insertCard(state, 'rival', 'card_18', 'private-substitute-rat');
+  insertCard(state, 'rival', 'card_16', 'private-substitute-mercenary');
+  insertCard(state, 'rival', 'card_261', 'private-substitute-chainmail');
+  insertCard(state, 'rival', 'card_409', 'private-substitute-force-bolt');
+}
+
+function battleWithPrepaidGear(state) {
+  Object.assign(state, { phase: PHASES.POST_MOVE, hasRolled: true, commandSpaces: [3] });
+  state.participants.player.position = 3;
+  state.territories[4].element = 'Air';
+  occupy(state, 3, 'player', 'card_16');
+  occupy(state, 4, 'rival', 'card_238', { health: 10 });
+  insertCard(state, 'player', 'card_258', 'returning-disc');
+  insertCard(state, 'player', 'card_274', 'fire-scroll');
+  insertCard(state, 'player', 'card_288', 'fresh-sword');
+}
+
 function landingCombat(state) {
   const spaceId = 9;
   Object.assign(state, { phase: PHASES.LANDING_DECISION, hasRolled: true,
@@ -44,6 +65,8 @@ function roundLimit(state, crystals) {
 
 const fixtures = Object.freeze({
   'spell-quick-pile': openingSpellAndQuickAction,
+  'substitute-private-hand': substituteFromPrivateHand,
+  'prepaid-equipped-scroll': battleWithPrepaidGear,
   'oracle-combat': landingCombat,
   'round-limit-draw': state => roundLimit(state, { player: 4250, rival: 4250 }),
   'round-limit-win': state => roundLimit(state, { player: 525, rival: 390 }),

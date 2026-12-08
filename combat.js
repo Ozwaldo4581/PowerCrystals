@@ -1,4 +1,5 @@
 import { CONFIG, MAP, nextSpaceId } from './config.js';
+import { compatibleAttachment } from './attachments.js';
 import { territoryOwner } from './economy.js';
 import { affinitiesOf, hasAffinity } from './affinities.js';
 import { DEFAULT_HAND_LIMIT, addFreshHandCard, returnToDrawPile, returnToHand } from './direct-hand-effects.js';
@@ -8,8 +9,8 @@ import { captureCreatureIdentity, creatureWithPrintedStats, transformCombatCreat
 import { activeGlobalSources, hasGlobalEffect } from './deployed-effects.js';
 import { captureCombatSetup, combatDeployedSources, defenderTerrainHealth, prepareCombatants, healCombatHealth, restoreCombatHealth,
   survivingHealth } from './combat-preparation.js';
-import { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, matchingCombatPredicate, combatMatchText,
-  combatAttackBlockReason, combatAttackCount, combatEffectSuppressed, combatEquipmentForEffects, combatScroll,
+import { ABILITY, INITIATIVE, activeCombatEquipment, getCreatureAbility, hasAbility, matchingCombatPredicate, combatMatchText,
+  combatAttackBlockReason, combatAttackCount, combatEffectSuppressed, combatEquipmentForEffects, combatEquipmentItems, combatScroll,
   combatSuppressionSource, effectiveCreatureAbility } from './combat-abilities.js';
 import { selectDefensiveResponse } from './combat-responses.js';
 import { combatFollowupText, reserveSuccessfulHit, resolveCreatureAfterCombat, resolveEquipmentAfterCombat,
@@ -22,6 +23,7 @@ import { applyCombatShareChange, applyCombatShareGrants, combatShareChangeForOpt
 import { applyStatus, clearStatus, hasParticipantStatus, statusDefinition } from './shared-status.js';
 import { enteringCombatStatus, hasBareKnuckles, isParalyzed, territoryLevelRestriction } from './status-rule-gates.js';
 import { recordTerritoryUpgrade } from './territory-upgrades.js';
+import { markCreatureEntry } from './turn-allowances.js';
 
 export { ABILITY, INITIATIVE, getCreatureAbility, hasAbility, survivingHealth, defenderTerrainHealth,
   combatAttackBlockReason, combatSuppressionSource };
@@ -43,13 +45,15 @@ function describeFighter(controller, creature, definition, adjacencyAttack, terr
     identity: captureCreatureIdentity(definition),
     affinities, affinity: affinities.join(' + '), permanentAttack: attack, permanentCurrentHealth: health,
     permanentMaxHealth: maxHealth, adjacencyAttack, terrainBonusHealth,
+    ...(creature.readiness && { readiness: creature.readiness }),
+    ...(creature.attachment && { attachment: creature.attachment }),
   });
 }
 
 export const INVASION = Object.freeze({ LANDING: 'landing_invasion', MOVEMENT: 'movement_invasion', SPELL: 'spell_invasion' });
 
 export function describeLandingCombat(state, landing, instance, definition, cardsById, cost) {
-  const creature = creatureWithPrintedStats(instance, definition);
+  const creature = markCreatureEntry(state, landing.visitor, creatureWithPrintedStats(instance, definition));
   return describeCombat(state, { kind: INVASION.LANDING, landing, spaceId: landing.spaceId, cost },
     landing.visitor, creature, definition, cardsById);
 }
@@ -60,7 +64,7 @@ export function describeMovementCombat(state, originId, spaceId, actor, creature
 }
 
 export function describeSpellInvasion(state, spaceId, actor, instance, definition, cardsById, cost, spellCombat) {
-  const creature = creatureWithPrintedStats(instance, definition);
+  const creature = markCreatureEntry(state, actor, creatureWithPrintedStats(instance, definition));
   return describeCombat(state, { kind: INVASION.SPELL, spaceId, cost, spellCombat }, actor, creature, definition, cardsById);
 }
 
@@ -70,13 +74,15 @@ function describeCombat(state, context, actor, creature, definition, cardsById) 
   const tile = state.territories[spaceId];
   const defender = tile.creature;
   const def = cardsById?.[defender.instance.cardId];
-  const terrainHealth = defenderTerrainHealth(def, tile.element, tile.level, tile.status);
+  const { rulesVersion } = state;
+  const terrainHealth = defenderTerrainHealth(def, tile.element, tile.level, tile.status, { rulesVersion });
   const territoryStatus = tile.status && Object.freeze({ ...tile.status });
   const territoryLevelRules = Object.freeze({ areaLocked: Boolean(state.areaStatuses?.['land-lock']),
     ownerFrozen: hasParticipantStatus(state.participants[tile.owner], 'land-freeze') });
   const statusTiming = Object.freeze({ round: state.round, phase: state.phase });
   const battle = {
     ...context, level: tile.level, terrain: tile.element, setupSnapshot: captureCombatSetup(state, cardsById), territoryLevelRules, statusTiming,
+    ...(rulesVersion !== undefined && { rulesVersion }),
     ...(territoryStatus && { territoryStatus }),
     invader: describeFighter(actor, creature, definition, adjacency(state, spaceId, actor), 0),
     defender: describeFighter(tile.owner, defender, def, adjacency(state, spaceId, tile.owner), terrainHealth),
@@ -185,8 +191,8 @@ function confusionRecoil(fighters, role, dealt, attempt) {
 function resolveStrike(fighters, role, attempt, attackCount, context) {
   const other = opposingRole(role);
   const attacker = fighters[role], target = fighters[other];
-  const equipment = combatEquipmentForEffects(attacker);
   const scroll = combatScroll(attacker);
+  const equipment = scroll?.equipment ?? combatEquipmentForEffects(attacker);
   const scrollAttack = scroll?.attack ?? null;
   const statusPayload = scroll?.status;
   const relocationChance = scroll?.relocation;
@@ -209,6 +215,12 @@ function resolveStrike(fighters, role, attempt, attackCount, context) {
   const outgoing = statusOnly ? 0 : Math.floor((scrollAttack ?? attack) * (criticalHit || scrollCriticalHit ? 1.5 : 1) *
     (gentleChant ? 0.5 : 1) * (physicalHalving ? 0.5 : 1));
   const response = selectDefensiveResponse(attacker, target, { scroll, terrainBypass, outgoing });
+  if (scroll?.equipment) context.useEquipment(scroll.equipment.instance.instanceId);
+  if (!scroll && equipment &&
+    ((criticalHit && matchingCombatPredicate([equipment.physicalCritical], attacker, target) === critical) ||
+      (terrainBypass && (equipment.terrainBypass === true ||
+        matchingCombatPredicate([equipment.terrainBypass], attacker, target))))) context.useEquipment(equipment.instance?.instanceId);
+  if (response?.source.kind === 'equipment' && (outgoing > 0 || statusOnly)) context.useEquipment(response.source.instanceId);
   const immunity = response?.kind === 'immunity';
   const immunityMatch = immunity ? response.match : null;
   const absorbed = response?.kind === 'absorption' ? outgoing : 0;
@@ -225,7 +237,9 @@ function resolveStrike(fighters, role, attempt, attackCount, context) {
     criticalMatch: critical ? combatMatchText(critical, attacker, target) : null,
     scrollAttack, scrollCriticalHit, scrollCriticalAffinity: matchingScrollAffinity ?? null,
     ...(matchingScrollWearerAffinity && { scrollCriticalWearerAffinity: matchingScrollWearerAffinity }),
-    scrollSource: scroll?.source ?? null, terrainBypass, damageType: scroll ? 'scroll' : 'physical',
+    scrollSource: scroll?.source ?? null,
+    ...(scroll?.equipment && { equipmentSource: scroll.equipment.instance }),
+    terrainBypass, damageType: scroll ? 'scroll' : 'physical',
     physicalDamage: scroll ? null : outgoing, outgoing, ...(gentleChant && { gentleChant }), ...(physicalHalving && { physicalHalving }),
     immunity, immunityMatch, absorbed,
     ...(response && { response }), ...(absorption && { absorption }), ...(paidImmunity && { paidImmunity }),
@@ -260,7 +274,7 @@ function resolveStrike(fighters, role, attempt, attackCount, context) {
 function strikeSource(attacker, strike) {
   const cardId = attacker.cardId ?? attacker.instance?.cardId;
   return { kind: 'combat-strike', actor: attacker.controller, cardId,
-    instanceId: attacker.instanceId, equipmentCardId: combatEquipmentForEffects(attacker)?.instance?.cardId ?? null,
+    instanceId: attacker.instanceId, equipmentCardId: strike.equipmentSource?.cardId ?? combatEquipmentForEffects(attacker)?.instance?.cardId ?? null,
     attackType: strike.damageType, attempt: strike.attempt };
 }
 
@@ -336,7 +350,9 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
   const fighters = Object.fromEntries(roles.map(role => {
     const fighter = encounter[role];
     const equipmentAtReveal = encounter.originalEquipment ? encounter.originalEquipment[role] : fighter.equipment ?? null;
-    return [role, withCreatureIdentity({ ...fighter, combatStatus: initialStatuses[role], equipmentAtReveal }, fighter.identity)];
+    const itemsAtReveal = encounter.originalItems?.[role];
+    return [role, withCreatureIdentity({ ...fighter, combatStatus: initialStatuses[role], equipmentAtReveal,
+      ...(itemsAtReveal && { itemsAtReveal }) }, fighter.identity)];
   }));
   const attackOrder = Object.freeze(fighters.defender.initiative > fighters.invader.initiative ? ['defender', 'invader'] : ['invader', 'defender']);
   const strikes = [];
@@ -347,6 +363,10 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
   const obligations = [];
   const replacements = [];
   const replacementEquipment = [];
+  const separateEquipment = Boolean(encounter.originalItems);
+  const usedEquipment = new Set(roles.flatMap(role => encounter[role].usedEquipment ?? []));
+  const equipmentDestinations = {};
+  const retiredGear = [];
   const relocations = [];
   const regenerated = new Set();
   const transformed = new Set();
@@ -354,7 +374,8 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
   const participants = encounter.setupSnapshot?.participants;
   const usesReplacementRules = roles.some(role => {
     const fighter = fighters[role];
-    return [fighter.cardId, fighter.instance?.cardId, fighter.equipment?.instance?.cardId, fighter.equipmentAtReveal?.instance?.cardId]
+    return [fighter.cardId, fighter.instance?.cardId, ...combatEquipmentItems(fighter).map(item => item.instance?.cardId),
+      fighter.equipmentAtReveal?.instance?.cardId]
       .some(combatReplacementDefinition);
   });
   const wallets = Object.fromEntries(roles.map(role => [role,
@@ -428,6 +449,18 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
     const sourceCardId = kind === 'equipment' ? fighter.equipment.instance.cardId : fighter.cardId;
     return destination && !afterCombatBlocked(role, 'after_combat', kind, sourceCardId) ? destination : null;
   }
+  function retainReturnDestinations(role) {
+    const fighter = fighters[role];
+    for (const item of activeCombatEquipment(fighter)) {
+      if (item.carried && !usedEquipment.has(item.instance.instanceId)) continue;
+      const destination = gearReturnDestination(fighter, item);
+      const kind = destination === 'hand' ? 'equipment' : 'creature';
+      const sourceCardId = kind === 'equipment' ? item.instance.cardId : fighter.cardId;
+      if (destination && !afterCombatBlocked(role, 'after_combat', kind, sourceCardId)) {
+        equipmentDestinations[item.instance.instanceId] = destination;
+      }
+    }
+  }
   const progress = () => ({ attackOrder, events, defeats: checkpoints.confirmed, cashGains });
   const fighterInstance = role => fighters[role].instanceId ?? role;
   function describeDefeat(role, defeated) {
@@ -454,9 +487,13 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
       emit(returned);
       return;
     }
-    if (equipment) {
+    if (equipment && !separateEquipment) {
       replacementEquipment.push(Object.freeze({ role, controller, instance: equipment,
         reason: source.kind === 'equipment' ? 'revival' : 'defeat-replacement' }));
+    }
+    if (separateEquipment) {
+      if (source.kind === 'equipment') usedEquipment.add(source.instanceId);
+      retiredGear.push(...combatEquipmentItems(fighter).map(item => ({ role, item, reason: 'defeat-replacement' })));
     }
     fighters[role] = revivedFighter(fighter, instance, definition, replacement);
     reportCombatIdentities = true;
@@ -473,9 +510,10 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
     if (!definition) return null;
     const reversion = temporaryCombatReversion(encounter, fighter, role);
     const affinities = Object.freeze([...affinitiesOf(definition)]);
+    if (separateEquipment && relocation) retainReturnDestinations(role);
     fighters[role] = withCreatureIdentity({ ...remaining, cardId: definition.id, cardName: definition.name, affinities,
       affinity: affinities.join(' + '), combatStatus: null, combatAttack: fighter.permanentAttack, attackCount: 0,
-      ...(relocation && { relocatedTo: relocation.destinationId, equipmentExitReturn: eligibleEquipmentReturn(role) }),
+      ...(relocation && { relocatedTo: relocation.destinationId, equipmentExitReturn: !separateEquipment && eligibleEquipmentReturn(role) }),
       exposedBaseHealth: 0, suppressedBaseHealth: 0, temporaryBonusHealth: 0, terrainBonusHealth: 0, alive: false, escaped: true },
     identity && Object.freeze({ ...identity, combatDefinition: definition }));
     if (reversion) {
@@ -495,6 +533,7 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
   const context = {
     encounter, fighters, initialStatuses, strikes, emit, statusTiming: encounter.statusTiming,
     attackTotals: attack.totals, deployed, credit, effectSuppressed, afterCombatBlocked,
+    useEquipment: instanceId => { if (separateEquipment && instanceId) usedEquipment.add(instanceId); },
     lap: role => participants?.[fighters[role].controller]?.lapsCompleted ?? 0,
     checkChance: percent => percent >= 100 || (percent > 0 && checkChance(percent)),
     explicitlyDestroyed: checkpoints.explicitlyDestroyed,
@@ -526,13 +565,25 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
         role, spaceId: encounter.spaceId, phase, sourceCardId, source, attempt, allowProvisional,
       });
       if (!change) return;
+      if (source?.kind === 'equipment') context.useEquipment(source.instanceId);
       fighters[role] = change.fighter;
+      if (separateEquipment) {
+        const equipped = combatEquipmentItems(change.fighter);
+        const incompatible = equipped.find(item => item.carried && !usedEquipment.has(item.instance.instanceId) &&
+          !compatibleAttachment(item, change.fighter.identity.permanentDefinition));
+        if (incompatible) {
+          const remaining = equipped.filter(item => item !== incompatible);
+          change.fighter.combatItems = remaining;
+          if (change.fighter.equipment === incompatible) change.fighter.equipment = remaining[0] ?? null;
+          retiredGear.push({ role, item: incompatible, reason: 'incompatible-form' });
+        }
+      }
       if (source) {
         transformed.add(role);
         reportCombatIdentities ||= change.event.combatDefinitionChanged;
         if (phase === 'hit' && change.event.combatDefinitionChanged) {
           const fighter = change.fighter;
-          fighter.attackCount = combatAttackCount(fighter.cardId, combatEquipmentForEffects(fighter));
+          fighter.attackCount = combatAttackCount(fighter.cardId, activeCombatEquipment(fighter).find(item => item.attacksTwice));
         }
       }
       emit(change.event);
@@ -580,9 +631,10 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
     const sourceRole = reflected ? strike.target : strike.role;
     const event = Object.freeze({ type: 'combat_relocation', role, controller: fighter.controller, sourceRole,
       attackerRole: strike.role, fromSpaceId: encounter.spaceId, destinationId, terrain, reflected, sourceCardId,
-      sourceInstanceId: fighters[strike.role].equipment?.instance?.instanceId, attempt: strike.attempt,
+      sourceInstanceId: strike.equipmentSource?.instanceId ?? fighters[strike.role].equipment?.instance?.instanceId, attempt: strike.attempt,
       cardName: definition.name, affinities: Object.freeze([...affinitiesOf(definition)]),
-      creature: Object.freeze({ instance: fighter.instance, ...stats }), clearedStatusId: fighter.combatStatus?.id ?? null });
+      creature: Object.freeze({ instance: fighter.instance, ...stats, ...(fighter.readiness && { readiness: fighter.readiness }) }),
+      clearedStatusId: fighter.combatStatus?.id ?? null });
     relocations.push(event);
     emit(event);
   }
@@ -623,6 +675,7 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
       option = options.find(candidate => candidate.id === id);
     }
     const change = combatShareChangeForOption(choice, option);
+    if (stage === 'equipment') context.useEquipment(source.sourceInstanceId);
     applyCombatShareChange(getShareState(), change);
     shareChanges.push(change);
     emit(change);
@@ -648,6 +701,10 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
         break;
       }
       const { strike, resolveHit } = resolveStrike(fighters, role, attempt, attackCount, context);
+      if (attempt > 1 && !effectiveCreatureAbility(attacker, ABILITY.ATTACKS_TWICE)) {
+        const doubleStrike = activeCombatEquipment(attacker).find(item => item.attacksTwice);
+        if (doubleStrike) context.useEquipment(doubleStrike.instance?.instanceId);
+      }
       const lethalStrikeSource = strike.defeated ? strikeSource(attacker, strike) : null;
       strikes.push(strike);
       attack.strike(strike);
@@ -707,17 +764,21 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
     if (!alive || !equipment?.selfDestructAfterCombat || effectSuppressed(role, 'equipment_self_destruction', 'equipment')) continue;
     const { cardId, instanceId: equipmentInstanceId } = equipment.instance;
     if (afterCombatBlocked(role, 'after_combat', 'equipment', cardId)) continue;
+    context.useEquipment(equipmentInstanceId);
     context.defeat(role, { kind: 'combat-equipment', actor: controller, cardId, instanceId, equipmentInstanceId });
     emit({ type: 'equipment_self_destruction', role, sourceCardId: cardId });
     yield* checkpoints.confirm();
   }
   for (const role of roles) {
     const fighter = fighters[role];
-    if (fighter.alive && equipmentReturnDestination(fighter) && !eligibleEquipmentReturn(role)) {
+    if (separateEquipment && fighter.alive) retainReturnDestinations(role);
+    else if (!separateEquipment && fighter.alive && equipmentReturnDestination(fighter) && !eligibleEquipmentReturn(role)) {
       fighter.equipmentReturnSuppressed = true;
     }
   }
+  const gear = separateEquipment && finishCombatGear(encounter, fighters, equipmentDestinations, retiredGear, usedEquipment);
   return { ...fighters, attackOrder, strikes, regeneration, events, defeats: checkpoints.confirmed, cashGains, level,
+    ...(gear && { gear, usedEquipment: Object.freeze([...usedEquipment]) }),
     ...(relocations.length && { relocations: Object.freeze(relocations) }),
     ...(replacements.length && { replacements: Object.freeze(replacements), replacementEquipment: Object.freeze(replacementEquipment) }),
     attackTotals: attack.totals, ...(shareGrants.length && { shareGrants }),
@@ -727,12 +788,13 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
 }
 
 function equipmentConflictText(event, fighters, cardNameById) {
-  const { operation, outcome, reason, equipment, displaced, protection, sourceCardId, role, target } = event;
+  const { operation, outcome, reason, equipment, displaced, displacedItems, protection, sourceCardId, role, target } = event;
   const actor = fighters[role].cardName, recipient = fighters[target].cardName;
   const name = id => cardNameById?.(id) ?? id;
   const source = event.sourceKind === 'creature' ? actor : name(sourceCardId);
   const card = equipment && name(equipment.cardId);
-  const replacement = displaced ? ` ${name(displaced.cardId)} was displaced and spent.` : '';
+  const replacement = displacedItems ? ` ${displacedItems.map(item => name(item.cardId)).join(' and ')} were displaced and spent.` :
+    displaced ? ` ${name(displaced.cardId)} was displaced and spent.` : '';
   if (outcome === 'destroyed') return `${source} destroyed ${recipient}'s ${card}.`;
   if (outcome === 'transferred') {
     return (operation === 'gift' ? `${source} forced ${recipient} to equip ${card}.` : `${source} stole ${card} from ${recipient}.`) + replacement;
@@ -901,15 +963,18 @@ export function combatEffectText(event, fighters, includePools = false, cardName
 
 function battleFighterSnapshots(encounter, loadout, entering = false) {
   return Object.freeze(Object.fromEntries(roles.map(role => {
-    const { instance, equipment, identity, ...fighter } = (entering && encounter.enteringFighters?.[role]) || encounter[role];
+    const { instance, equipment, identity, combatItems, usedEquipment, ...fighter } =
+      (entering && encounter.enteringFighters?.[role]) || encounter[role];
     const equippedItem = loadout ? loadout[role] : equipment;
-    let item = null;
-    if (equippedItem) {
-      const { instance: equipped, category, ...effects } = equippedItem;
-      item = Object.freeze({ ...effects, cardId: equipped.cardId, instanceId: equipped.instanceId,
+    function snapshotItem(item) {
+      if (!item) return null;
+      const { instance: equipped, category, ...effects } = item;
+      return Object.freeze({ ...effects, cardId: equipped.cardId, instanceId: equipped.instanceId,
         assist: Boolean(effects.assist), firstStrike: Boolean(effects.firstStrike) });
     }
-    return [role, Object.freeze({ ...fighter, equipment: item })];
+    const items = entering ? encounter.originalItems?.[role] : combatItems;
+    return [role, Object.freeze({ ...fighter, equipment: snapshotItem(equippedItem),
+      ...(items && { combatItems: Object.freeze(items.map(snapshotItem)) }) })];
   })));
 }
 
@@ -1021,33 +1086,56 @@ export function recordBattle(encounter, fight, settlement, tile, payment) {
       owner: tile.owner, level: tile.level, terrain: tile.element, occupant, returnedCopy: settlement.returnedCopy,
       ...(settlement.relocations?.length && { relocations: settlement.relocations }),
       ...(settlement.equipmentReturns?.length && { equipmentReturns: settlement.equipmentReturns }),
-      ...(settlement.equipmentConsumptions?.length && { equipmentConsumptions: settlement.equipmentConsumptions }), ...settledStatuses }));
+    ...(settlement.equipmentConsumptions?.length && { equipmentConsumptions: settlement.equipmentConsumptions }),
+    ...(settlement.equipmentDispositions?.length && { equipmentDispositions: settlement.equipmentDispositions }), ...settledStatuses }));
   for (const item of payment.combatObligationOutcomes ?? []) events.push(event('combat_obligation', { health: cleanup, ...item, ...settledStatuses }));
   if (payment.toll !== null) events.push(event('landing_toll', { health: cleanup, amount: payment.toll, ...payment.tollResolution, ...settledStatuses }));
   return Object.freeze({ ...record, attackTotals: fight.attackTotals, events: Object.freeze(events) });
 }
 
+function attachmentFor(gear, role) {
+  const item = gear?.find(copy => copy.role === role && copy.to === 'attached');
+  if (!item) return null;
+  const { instance, category, owner, bearerId, pricePaid } = item;
+  return Object.freeze({ instance, category, owner, bearerId, pricePaid });
+}
+
 // The board outcome is shared by live settlement and public combat projections.
-export function combatTerritory(tile, { invader, defender, level }) {
+export function combatTerritory(tile, { invader, defender, level, gear }, state) {
   const { status, ...rest } = tile;
   const finalLevel = level ?? tile.level;
   if (defender.alive) {
     const survivingStatus = Object.hasOwn(defender, 'combatStatus') ? defender.combatStatus : status;
+    const creature = { ...(!defender.revived && tile.creature), instance: defender.instance ?? tile.creature.instance, ...persistentStats(defender) };
+    if (gear) {
+      delete creature.attachment;
+      const attachment = attachmentFor(gear, 'defender');
+      if (attachment) creature.attachment = attachment;
+    }
+    if (defender.revived) markCreatureEntry(state, defender.controller, creature);
     return { ...rest, level: finalLevel, ...(survivingStatus && { status: survivingStatus }),
-      creature: { ...(!defender.revived && tile.creature), instance: defender.instance ?? tile.creature.instance, ...persistentStats(defender) } };
+      creature };
   }
   if (!invader.alive) return { ...rest, owner: null, creature: null, level: CONFIG.territoryStartLevel };
-  return { ...rest, level: finalLevel, owner: invader.controller, ...(invader.combatStatus && { status: invader.combatStatus }),
-    creature: { instance: invader.instance, ...persistentStats(invader) } };
+  const creature = { instance: invader.instance, ...persistentStats(invader), ...(invader.readiness && { readiness: invader.readiness }) };
+  const attachment = attachmentFor(gear, 'invader');
+  if (attachment) creature.attachment = attachment;
+  if (invader.revived) markCreatureEntry(state, invader.controller, creature);
+  return { ...rest, level: finalLevel, owner: invader.controller, ...(invader.combatStatus && { status: invader.combatStatus }), creature };
 }
 
 /** Apply the already resolved destinations to either a live settlement or public board projection. */
-export function combatRelocationTerritories(state, { relocations }) {
+export function combatRelocationTerritories(state, fight) {
+  const { relocations, gear } = fight;
   if (!relocations?.length) return state.territories;
   const territories = { ...state.territories };
-  for (const { destinationId, controller, creature } of relocations) {
+  for (const { destinationId, controller, creature, role } of relocations) {
     const { status, ...land } = territories[destinationId];
-    territories[destinationId] = { ...land, owner: controller, creature: { ...creature } };
+    const resident = { ...creature };
+    const attachment = attachmentFor(gear, role);
+    if (attachment) resident.attachment = attachment;
+    if (fight[role]?.revived) markCreatureEntry(state, controller, resident);
+    territories[destinationId] = { ...land, owner: controller, creature: resident };
   }
   return territories;
 }
@@ -1065,8 +1153,28 @@ export function equipmentReturnDestination(fighter) {
   if (fighter.relocatedTo !== undefined) return fighter.equipmentExitReturn;
   const item = combatEquipmentForEffects(fighter);
   if (!fighter.alive || !item || fighter.equipmentReturnSuppressed) return null;
+  return gearReturnDestination(fighter, item);
+}
+
+function gearReturnDestination(fighter, item) {
   if (item.returnToHand) return 'hand';
   return !item.assist && !item.equipmentCreature && effectiveCreatureAbility(fighter, ABILITY.RETURN_EQUIPPED_ITEMS_TO_DECK) ? 'deck' : null;
+}
+
+function finishCombatGear(encounter, fighters, destinations, retired, used) {
+  const original = new Map(roles.flatMap(role => encounter.originalItems[role]).map(item => [item.instance.instanceId, item]));
+  const resolved = [...retired, ...roles.flatMap(role => combatEquipmentItems(fighters[role]).map(item => ({ role, item })))];
+  return Object.freeze(resolved.map(({ role, item, reason }) => {
+    const fighter = fighters[role];
+    const { instance, category, owner, bearerId, pricePaid, carried } = item;
+    const itemUsed = used.has(instance.instanceId);
+    const staysOnBoard = fighter.relocatedTo !== undefined || (fighter.alive && (role === 'defender' || !fighters.defender.alive));
+    const definition = fighter.identity?.permanentDefinition ?? encounter.cardDefinitions?.[fighter.instance?.cardId];
+    const canKeep = !reason && carried && !itemUsed && staysOnBoard && !fighter.revived && compatibleAttachment(item, definition);
+    const to = canKeep ? 'attached' : destinations[instance.instanceId] ?? 'spent';
+    return Object.freeze({ role, instance, category, owner, originalOwner: original.get(instance.instanceId)?.owner,
+      bearerId, pricePaid, used: itemUsed, to, ...(reason && { reason }) });
+  }));
 }
 
 function returnCombatEquipment(state, fight, handLimit, rng) {
@@ -1080,6 +1188,33 @@ function returnCombatEquipment(state, fight, handLimit, rng) {
     if (destination === 'deck') returnToDrawPile(participant, instance, rng);
     return [Object.freeze({ role, controller, cardId: instance.cardId, instanceId: instance.instanceId, to })];
   }));
+}
+
+function settleCombatGear(state, encounter, fight, handLimit, rng) {
+  const returns = [], consumptions = [];
+  const items = fight.gear.map(({ role, instance, owner, to: destination, reason, ...record }) => {
+    const isReturn = destination === 'hand' || destination === 'deck';
+    const controller = isReturn ? fight[role].controller : owner;
+    const participant = state.participants[controller];
+    let to = destination;
+    if (destination === 'hand') to = returnToHand(participant, instance, handLimit);
+    if (destination === 'deck') returnToDrawPile(participant, instance, rng);
+    if (isReturn) returns.push(Object.freeze({ role, controller, ...instance, to }));
+    if (destination === 'spent') {
+      participant.spent.push(instance);
+      consumptions.push(Object.freeze({ role, controller: owner, ...instance, reason: reason ?? 'spent' }));
+    }
+    return Object.freeze({ role, ...instance, owner, ...record, to, ...(isReturn && { recipient: controller }) });
+  });
+  const used = new Set(fight.usedEquipment);
+  for (const { role, controller, instance, reason, item } of encounter.equipmentConsumedBeforeCombat) {
+    const original = roles.flatMap(side => encounter.originalItems[side]).find(copy => copy.instance.instanceId === instance.instanceId);
+    consumptions.push(Object.freeze({ role, controller, ...instance, reason }));
+    items.push(Object.freeze({ role, ...instance, owner: controller, originalOwner: original.owner, bearerId: item.bearerId,
+      pricePaid: item.pricePaid, used: used.has(instance.instanceId), to: 'spent' }));
+  }
+  return { equipmentReturns: Object.freeze(returns), equipmentConsumptions: Object.freeze(consumptions),
+    equipmentDispositions: Object.freeze(items) };
 }
 
 function recordCombatDeath(state, encounter, { role, source, previousStats, controller, instance, defeated }) {
@@ -1134,13 +1269,14 @@ export function settleCombat(state, encounter, fight, handLimit, rng = Math.rand
   const rewarded = applyCombatShareGrants(state.participants, newGrants);
   for (const { controller } of newGrants) state.participants[controller].shares = rewarded[controller].shares;
   if (!fight.shareChangesCommitted) for (const change of fight.shareChanges ?? []) applyCombatShareChange(state, change);
-  const equipmentReturns = returnCombatEquipment(state, fight, handLimit, rng);
+  const equipment = fight.gear ? settleCombatGear(state, encounter, fight, handLimit, rng) :
+    { equipmentReturns: returnCombatEquipment(state, fight, handLimit, rng) };
   const relocatedTerritories = combatRelocationTerritories(state, fight);
   for (const { destinationId } of relocations ?? []) {
     clearStatus(state, 'territory', destinationId, 'before relocation');
     Object.assign(state.territories[destinationId], relocatedTerritories[destinationId]);
   }
-  const { status, creature, ...land } = combatTerritory(tile, fight);
+  const { status, creature, ...land } = combatTerritory(tile, fight, state);
   if (!defender.alive || defender.revived) clearStatus(state, 'territory', spaceId,
     defender.relocatedTo !== undefined ? 'when its creature relocated' :
       defender.escaped ? 'when its creature returned to hand' : 'when its creature was defeated');
@@ -1163,5 +1299,5 @@ export function settleCombat(state, encounter, fight, handLimit, rng = Math.rand
   } else {
     outcome = invader.alive ? 'captured' : 'vacant';
   }
-  return { outcome, returned, returnedCopy, deaths, equipmentReturns, owner: tile.owner, ...(relocations?.length && { relocations }) };
+  return { outcome, returned, returnedCopy, deaths, ...equipment, owner: tile.owner, ...(relocations?.length && { relocations }) };
 }

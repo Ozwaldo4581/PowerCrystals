@@ -144,7 +144,8 @@ function run(reference) {
     const s = setup({ crystals: 300 }); claim(s, 5); claim(s, 3);
     const before = JSON.stringify(s);
     const q = preview(s, cmd('terrain', 'Earth')); assert(q.ok, 'quote');
-    equal([q.cost, q.after.participants.player], [300, { wallet: 0, ownedValue: 400, totalPower: 400, chains: { Fire: 1, Water: 0, Earth: 2, Air: 0 } }], 'projected totals');
+    equal([q.cost, q.after.participants.player], [300, { wallet: 0, ownedValue: 400, shareValue: 0, totalPower: 400,
+      chains: { Fire: 1, Water: 0, Earth: 2, Air: 0 } }], 'projected totals');
     equal(JSON.stringify(s), before, 'preview pure');
     assert(execute(s, cmd('terrain', 'Earth')).ok, 'conversion');
     equal([land(s, 5), land(s, 1), land(s, 3)], [[100, 20], [150, 30], [150, 30]], 'old and new chain tiles updated');

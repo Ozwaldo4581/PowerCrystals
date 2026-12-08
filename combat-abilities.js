@@ -192,6 +192,9 @@ export function combatEffectSuppressed(fighter, source) {
 }
 
 export const combatEquipmentForEffects = fighter => combatEffectSuppressed(fighter, 'equipment') ? null : fighter.equipment;
+export const combatEquipmentItems = fighter => fighter.combatItems ?? (fighter.equipment ? [fighter.equipment] : []);
+export const activeCombatEquipment = fighter => combatEffectSuppressed(fighter, 'equipment') ? [] : combatEquipmentItems(fighter);
+export const equipmentScroll = items => items.find(item => item.scrollStatus || item.scrollRelocation != null || item.scrollAttack != null);
 export const effectiveCreatureAbility = (fighter, ability) =>
   combatEffectSuppressed(fighter, 'creature') ? undefined : getCreatureAbility(fighter.cardId, ability);
 export const combatAttackBlockReason = fighter =>
@@ -219,18 +222,21 @@ export const combatAttackCount = (cardId, equipment) =>
   hasAbility(cardId, ABILITY.ATTACKS_TWICE) || equipment?.attacksTwice ? 2 : 1;
 
 export const blocksScrollPayload = fighter =>
-  Boolean(effectiveCreatureAbility(fighter, ABILITY.SCROLL_IMMUNITY) || combatEquipmentForEffects(fighter)?.scrollImmunity);
+  Boolean(effectiveCreatureAbility(fighter, ABILITY.SCROLL_IMMUNITY) || activeCombatEquipment(fighter).some(item => item.scrollImmunity));
 
 export function combatScroll(fighter) {
   if (combatAttackBlockReason(fighter)) return null;
-  const equipment = combatEquipmentForEffects(fighter);
-  if (equipment) {
+  const items = activeCombatEquipment(fighter);
+  if (items.length) {
+    const equipment = equipmentScroll(items);
+    const sourceItem = fighter.combatItems && equipment ? { equipment } : {};
+    if (!equipment) return null;
     const status = equipment.scrollStatus;
-    if (status) return { status, source: 'equipment' };
+    if (status) return { status, source: 'equipment', ...sourceItem };
     const relocation = equipment.scrollRelocation;
-    if (relocation != null) return { relocation, source: 'equipment' };
+    if (relocation != null) return { relocation, source: 'equipment', ...sourceItem };
     const attack = equipment.scrollAttack;
-    return attack != null ? { attack, source: 'equipment' } : null;
+    return attack != null ? { attack, source: 'equipment', ...sourceItem } : null;
   }
   const intrinsic = effectiveCreatureAbility(fighter, ABILITY.INTRINSIC_SCROLL);
   if (intrinsic == null) return null;

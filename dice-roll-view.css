@@ -52,3 +52,12 @@
 .dice-roll[data-stage="result"] .dice-face { border: 2px solid #efc665; }
 .dice-caption { align-self: end; margin: 0 0 4px; font-size: 13px; }
 .dice-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.dice-selection-instructions, .dice-selection-preview { font-size: .9em; }
+.dice-selection-options, .dice-selection-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dice-selection-options button[aria-pressed="true"] { border-color: #e8c46a; background: #423c35; color: #fff0b4; }
+.dice-selection-actions { justify-content: flex-end; }
+.participant-dice { display: flex; flex-wrap: wrap; gap: 4px; color: #b1bed1; font-size: .76em; }
+.public-die { display: inline-flex; align-items: baseline; gap: 3px; padding: 2px 4px; border: 1px solid #485c76; border-radius: 4px; }
+.public-die strong { color: #fff; font-variant-numeric: tabular-nums; }
+.public-die small { font-size: .8em; }

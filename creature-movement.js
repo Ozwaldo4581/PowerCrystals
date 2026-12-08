@@ -7,6 +7,7 @@ import { createMatchCard } from './opening-deal.js';
 import { clearStatus } from './shared-status.js';
 import { checkStatusTarget } from './status-protections.js';
 import { invasionBlockReason } from './status-rule-gates.js';
+import { markCreatureEntry } from './turn-allowances.js';
 
 export { creatureTerrainReason };
 
@@ -78,7 +79,7 @@ export function planCreatureRelocation(state, actor, originId, target, cardsById
   // ordinary combat abilities and activations, so the original can retain it.
   const retainsOrigin = multipliesWhenMoving(cardId);
   const movement = { originId, destinationId: target, retainsOrigin, controller: actor, originalInstance: creature.instance };
-  const moved = retainsOrigin ? projectedMovementCopy(state, creature, originId, target) : { ...creature };
+  const moved = retainsOrigin ? markCreatureEntry(state, actor, projectedMovementCopy(state, creature, originId, target)) : { ...creature };
   delete moved.status;
   const changes = retainsOrigin ? {} : { [originId]: { owner: null, creature: null, level: CONFIG.territoryStartLevel } };
   let invasion;
@@ -108,7 +109,7 @@ export function applyCreatureRelocation(state, plan, { project = false, source }
 
   const plannedCreature = plan.invasion?.creature ?? plan.changes[destinationId].creature;
   const creature = retainsOrigin && !project ?
-    { ...permanentStats(plannedCreature), instance: createMatchCard(originalInstance.cardId, state) } : plannedCreature;
+    { ...plannedCreature, instance: createMatchCard(originalInstance.cardId, state) } : plannedCreature;
   if (!project) usedRelocations.add(plan);
   for (const [id, change] of Object.entries(plan.changes)) {
     clearStatus(state, 'territory', id, 'when the creature left');

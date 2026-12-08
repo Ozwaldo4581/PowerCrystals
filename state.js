@@ -1,4 +1,4 @@
-import { CONFIG, MAP, SPACE_TYPES, RULES_PROFILE } from './config.js';
+import { CONFIG, MAP, PHASE_40_RULES_VERSION, SPACE_TYPES, RULES_PROFILE } from './config.js';
 import { deriveEconomy } from './economy.js';
 import { emptyHoldings } from './shares.js';
 
@@ -21,7 +21,7 @@ function createParticipant(id, name) {
 
 let matchSequence = 0;
 
-export function createInitialState({ legacySingleSpellPhase = false, postMovementActions = false, matchId, identityKey } = {}) {
+export function createInitialState({ legacySingleSpellPhase = false, postMovementActions = false, matchId, identityKey, rulesVersion } = {}) {
   const territories = {};
   for (const space of MAP.spaces) {
     if (!SPACE_TYPES[space.type].special) {
@@ -36,8 +36,9 @@ export function createInitialState({ legacySingleSpellPhase = false, postMovemen
   }
   const state = {
     rulesProfile: RULES_PROFILE,
+    ...(rulesVersion !== undefined && { rulesVersion }),
     matchId: matchId ?? globalThis.crypto?.randomUUID?.() ?? `match-${Date.now()}-${++matchSequence}`,
-    ...(matchId !== undefined && { matchSequences: {},
+    ...((matchId !== undefined || rulesVersion === PHASE_40_RULES_VERSION) && { matchSequences: {},
       identityKey: Array.from(identityKey ?? globalThis.crypto.getRandomValues(new Uint32Array(4))) }),
     matchResult: null,
     ...(legacySingleSpellPhase && { legacySingleSpellPhase }),

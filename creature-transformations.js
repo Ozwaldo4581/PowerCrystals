@@ -1,4 +1,5 @@
 import { affinitiesOf } from './affinities.js';
+import { compatibleAttachment, discardAttachment } from './attachments.js';
 import { clearStatus } from './shared-status.js';
 
 /** Printed definitions are immutable catalog entries. The match instance is tracked separately. */
@@ -53,6 +54,7 @@ export function transformBoardCreature(state, spaceId, definition, source) {
   });
   if (!change) return null;
   clearStatus(state, 'territory', spaceId, 'when its creature transformed');
+  if (!compatibleAttachment(creature.attachment, definition)) discardAttachment(state, creature);
   Object.assign(creature, change.next);
   return Object.freeze(change.event);
 }

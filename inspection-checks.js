@@ -1,5 +1,6 @@
 import { loadFixedDecks } from './fixed-decks.js';
 import { createCardViewer } from './card-viewer.js';
+import { cardRulesText } from './phase-40-card-text.js';
 import { createCheckReport, reportType } from './check-report.js';
 
 const summary = document.querySelector('#summary');
@@ -50,7 +51,7 @@ if (fixture) {
         equal(field('Crystal cost'), `${card.costCrystals} crystals`, 'matches printed cost');
         if (card.kind === 'creature') equal([field('Printed Attack'), field('Printed Health'), field('Max Health')],
           [card.attack, card.health, card.maxHealth].map(String), 'matches printed stats, including zero');
-        equal(detail.querySelector('.printed-text').textContent, card.printedText || 'No printed abilities.', 'entire printed rules');
+        equal(detail.querySelector('.printed-text').textContent, cardRulesText(card) || 'No printed abilities.', 'entire current rules');
         assert(prev.disabled && next.disabled, 'single-card arrows disabled');
       } finally { close.click(); }
     });

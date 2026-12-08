@@ -50,15 +50,15 @@ export function createDiceRollView(cardsById, {
   }
 
   function play({ participant, name, source, dieSource = source, sourceCardId, directionStatusId, directionSourceCardId, value,
-    colorActor = participant }, onDone) {
+    selectedDice, possibleDistances, colorActor = participant }, onDone) {
     reset();
     const current = generation;
     const rule = movementRule(dieSource);
-    const { results } = rule;
+    const results = possibleDistances ?? rule.results;
     const direction = statusDefinition(directionStatusId);
-    const combined = Boolean(direction && dieSource !== 'normal');
+    const combined = Boolean(direction && (selectedDice || dieSource !== 'normal'));
     const card = cardsById[combined ? sourceCardId : directionSourceCardId ?? sourceCardId];
-    const stride = dieSource === 'stride';
+    const stride = dieSource === 'stride' || dieSource === 'bag-stride';
     const reduce = reducedMotion();
     const fast = participant === 'rival' && fastRival();
     const pace = fast ? .25 : 1;
@@ -69,15 +69,20 @@ export function createDiceRollView(cardsById, {
     dialog.dataset.participant = participant;
     dialog.style.setProperty('--roll-accent', colorActor === 'rival' ? '#f57878' : '#5fd3f3');
     dialog.classList.toggle('dice-roll-combined', combined);
-    title.textContent = `${name} rolling`;
-    modifier.dataset.modified = String(stride || combined || Boolean(card ?? direction));
+    title.textContent = selectedDice ? `${name} committed dice` : `${name} rolling`;
+    modifier.dataset.modified = String(Boolean(selectedDice) || stride || combined || Boolean(card ?? direction));
     cardName.textContent = stride || combined ? rule.name : card?.name ?? direction?.name ?? '';
-    effect.textContent = stride ? `Normal roll results · ${results.join(', ')}` :
-      combined ? rule.effect : card?.printedText ?? direction?.effect ?? 'Normal roll';
+    if (selectedDice) {
+      cardName.textContent = rule.name;
+      effect.textContent = `Faces ${selectedDice.map(die => die.value).join(' + ')} · Movement ${results.join(', ')}`;
+    } else {
+      effect.textContent = stride ? `Normal roll results · ${results.join(', ')}` :
+        combined ? rule.effect : card?.printedText ?? direction?.effect ?? 'Normal roll';
+    }
     directionText.hidden = !combined;
     directionText.textContent = combined ? `${direction.name} · ${direction.effect}` : '';
     face.textContent = '';
-    caption.textContent = 'Rolling…';
+    caption.textContent = selectedDice ? 'Resolving movement…' : 'Rolling…';
     spokenNumber.textContent = '';
     dialog.showModal();
 

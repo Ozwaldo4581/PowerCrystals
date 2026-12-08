@@ -1,3 +1,6 @@
+import { usesPhase40 } from '../../config.js';
+import { attachmentOptions } from '../../attachments.js';
+import { movementDiceChoices } from '../../dice-bag.js';
 import { checkEquipment } from '../../equipment.js';
 import { getPublicSetup } from '../../prematch.js';
 import { commandCandidates } from '../../rival-candidates.js';
@@ -79,21 +82,33 @@ export function createPlayPolicy(seed, cardsById) {
   function choose(state, decision, actor) {
     const participant = state.participants[actor];
     const cast = () => pick(spells(state, actor, cardsById));
-    const boardAction = () => state.boardActionUsed ? undefined :
-      pick(deployments(state, actor, cardsById, checkSummon, 'summon')) ?? pick(commands(state, actor, cardsById, false));
+    const boardAction = () => {
+      if (!usesPhase40(state) && state.boardActionUsed) return undefined;
+      const action = pick(deployments(state, actor, cardsById, checkSummon, 'summon')) ??
+        pick(commands(state, actor, cardsById, false));
+      if (action || !usesPhase40(state)) return action;
+      const attachment = pick(attachmentOptions(state, actor, cardsById));
+      return attachment && { type: 'attach', spaceId: attachment.spaceId, instanceId: attachment.instance.instanceId };
+    };
 
     switch (decision.kind) {
       case 'setup-token': return { type: 'setup-token', tokenId: pick(getPublicSetup(state).legalTokens).id };
       case 'first-spell':
       case 'second-spell': return (random() < .85 && cast()) || { type: 'pass-spell' };
-      case 'roll': return { type: 'roll' };
+      case 'roll': {
+        if (!usesPhase40(state)) return { type: 'roll' };
+        const dice = pick(movementDiceChoices(state, actor));
+        return dice && { type: 'roll', dieIds: dice.map(die => die.id) };
+      }
       case 'direction': return { type: 'direction', direction: pick(state.movement.directions) };
       case 'exchange': return { type: 'exchange', trade: (random() < .85 && pick(trades(state, actor))) || null };
       case 'landing': return (random() < .8 && pick(deployments(state, actor, cardsById, checkInvasion, 'invade'))) || { type: 'pay-toll' };
       case 'equipment': {
         const { battle, role } = state.equipmentDecision;
         const status = enteringCombatStatus(battle, role);
-        const items = participant.hand.filter(({ instanceId }) => checkEquipment(participant, battle[role].cardId, instanceId, cardsById, state, status).ok);
+        const fighter = battle[role];
+        const items = participant.hand.filter(({ instanceId }) =>
+          checkEquipment(participant, fighter.cardId, instanceId, cardsById, state, status, fighter.attachment).ok);
         return { type: 'equip', instanceId: (random() < .9 && pick(items)?.instanceId) || null };
       }
       case 'combat-choice': return { type: 'combat-choice', optionId: pick(state.combatChoice.options).id };
@@ -102,7 +117,10 @@ export function createPlayPolicy(seed, cardsById) {
         const hand = participant.hand.filter(({ instanceId }) => canDiscard(state, actor, instanceId, state.pendingDiscard.drawId));
         return { type: 'discard', instanceId: pick(hand)?.instanceId };
       }
-      case 'private-pile': return { type: 'private-pile', instanceId: pick(getPrivatePileDecision(state, actor).cards).instanceId };
+      case 'private-pile': {
+        const option = pick(getPrivatePileDecision(state, actor).cards);
+        return { type: 'private-pile', instanceId: option.optionId ?? option.instanceId };
+      }
       case 'liquidation': return liquidate(state, actor);
       case 'quick-action': return (random() < .9 && pick(commands(state, actor, cardsById, true))) || { type: 'decline-quick' };
       case 'post-movement': {

@@ -231,6 +231,7 @@ function run(reference) {
     assert(h.game.summon(rat.instanceId, 1), 'legal Rat summon');
     const occupant = s.territories[1].creature;
     deferRivalForceBolts(s);
+    s.participants.rival.position = 19;
     p.spent.push(...p.drawPile.splice(0, p.drawPile.length - 1));
     const last = p.drawPile[0];
     const hand = [...p.hand];
@@ -257,6 +258,7 @@ function run(reference) {
   check('Two claims yield exactly 240 at first qualified Base arrival with capped lap healing', () => {
     const s = fresh();
     const p = s.participants.player;
+    s.participants.rival.position = 19;
     const [rat, mercenary] = expandRecipe({ card_18: 1, card_16: 1 });
     p.hand.push(rat, mercenary);
     const nextPlayerLanding = steps => {
@@ -270,7 +272,7 @@ function run(reference) {
     nextPlayerLanding(1);
     assert(summon(s, mercenary).ok, 'second claim');
     const deployed = s.territories[1].creature;
-    deployed.health = 3; // Test-only preexisting damage; combat is not implemented.
+    deployed.health = 3;
     for (const steps of [4, 6, 6]) nextPlayerLanding(steps);
     equal([p.position, p.crystals, p.checkpoints.A, p.checkpoints.B, ownedTerritoryCount(s, 'player')],
       [18, 260, true, true, 2], 'two checkpoints paid 100 separately from Base');
@@ -283,6 +285,7 @@ function run(reference) {
   check('Structured summon requirements validate both ownership and discard costs before committing', () => {
     const s = fresh();
     const p = s.participants.player;
+    s.participants.rival.position = 19;
     const [first, next, payment] = expandRecipe({ card_19: 1, card_72: 1, card_286: 1 });
     p.hand.push(first, next);
     const fixtureDefinitions = { ...cardsById, card_72: { ...cardsById.card_72,
@@ -330,6 +333,7 @@ function run(reference) {
   check('Claimed land survives token movement and adds 20 crystals to a complete lap', () => {
     const s = fresh();
     const p = s.participants.player;
+    s.participants.rival.position = 19;
     const [creature] = expandRecipe({ card_16: 1 });
     p.hand.push(creature);
     move(s, 1); assert(summon(s, creature).ok, 'claim fire');

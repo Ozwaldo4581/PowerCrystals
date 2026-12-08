@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CONFIG } from '../../config.js';
+import { CONFIG, PHASE_40_RULES_VERSION, victoryTarget } from '../../config.js';
 import { PRIVATE_PILE_LIMIT } from '../../direct-hand-effects.js';
 import { deriveEconomy } from '../../economy.js';
 import { MATCH_REWARD_RULES_VERSION } from '../../match-rewards.js';
@@ -449,7 +449,11 @@ describe('Durable gameplay commands', () => {
     hidden([first.player.messages, first.rival.messages], [first.player.claim.token, first.rival.claim.token, ...hiddenCopies]);
     expect(resumed.selectedRecipe).toBeNull();
     hidden(resumed, ['randomness', 'identityKey', 'matchSequences', 'drawPile', 'cardDefinitions']);
-    expect(Object.values(resumed.match.state.participants).every(p => Array.isArray(p.hand))).toBe(true);
+    const own = authoritative.activeParticipant;
+    const opposite = own === 'player' ? 'rival' : 'player';
+    expect(resumed.match.state.participants[opposite].hand).toEqual([]);
+    expect(resumed.match.state.participants[opposite].handCount).toBe(authoritative.participants[opposite].hand.length);
+    expect(resumed.match.state.participants[own].hand).toHaveLength(authoritative.participants[own].hand.length);
   });
 
   it.each(['player', 'rival'])('retains the %s coin result and both token placements across reconnection', async first => {
@@ -474,7 +478,8 @@ describe('Durable gameplay commands', () => {
     expect(dealt.match.state.activeParticipant).toBe(first);
     expect(dealt.match.state.setup.choices.map(choice => choice.actor)).toEqual([second, first]);
     expect(dealt.match.state.participants[first].hand).toHaveLength(5);
-    expect(dealt.match.state.participants[second].hand).toHaveLength(4);
+    expect(dealt.match.state.participants[second].hand).toEqual([]);
+    expect(dealt.match.state.participants[second].handCount).toBe(4);
   });
 
   it('recovers the committed movement direction, Exchange visit and exact die', async () => {
@@ -486,7 +491,8 @@ describe('Durable gameplay commands', () => {
       applyStatus(state, makeStatus('direction-choice', 'card_10', 'rival', 'rival', state));
       applyStatus(state, makeStatus('roll-one', 'card_389', 'rival', 'rival', state));
     });
-    room = await commit(pair, room, { type: 'roll' });
+    const [{ id }] = room.match.state.participants.rival.diceBag.dice;
+    room = await commit(pair, room, { type: 'roll', dieIds: [id] });
     expect(room.match.decision.kind).toBe('direction');
     const rolled = room.match.state.lastRoll.value;
     room = await reconnect(pair, { actor: 'rival' });
@@ -515,20 +521,107 @@ describe('Durable gameplay commands', () => {
     hidden(room, [...inspected, fartherDown]);
     room = await commit(pair, room, { type: 'spell', instanceId: spellId, targetId: 'player' });
     expect(room.match.decision.kind).toBe('private-pile');
-    const allowed = room.match.decision.privatePile.cards.map(card => card.instanceId);
-    expect(allowed).toEqual([...inspected].reverse());
-    hidden(room, [fartherDown]);
+    const allowed = room.match.decision.privatePile.cards.map(card => card.optionId);
+    expect(allowed).toHaveLength(inspected.length);
+    expect(new Set(allowed).size).toBe(inspected.length);
+    hidden(room, [fartherDown, ...inspected]);
     const publicView = await snapshot(pair.player, current => current.revision === room.revision);
     expect(publicView.match.decision).not.toHaveProperty('privatePile');
     hidden(publicView, [...inspected, fartherDown]);
     const ownerView = await reconnect(pair, { both: true });
-    expect(ownerView.match.decision.privatePile.cards.map(card => card.instanceId)).toEqual(allowed);
+    expect(ownerView.match.decision.privatePile.cards.map(card => card.optionId)).toEqual(allowed);
     const stolen = payload(ownerView, { type: 'private-pile', instanceId: allowed[0] });
     pair.player.send('action', stolen);
     expect((await rejection(pair.player, stolen.actionId)).code).toBe('illegal_action');
     room = await commit(pair, ownerView, { type: 'private-pile', instanceId: allowed[0] });
-    expect((await authoritative(pair)).participants.player.spent.map(card => card.instanceId)).toEqual([allowed[0]]);
+    expect((await authoritative(pair)).participants.player.spent.map(card => card.instanceId)).toEqual([inspected.at(-1)]);
     hidden(room, [fartherDown, ...allowed]);
+  });
+
+  it('opens a paid Substitute choice only for the caster and restores its scoped handle', async () => {
+    const pair = await startRoom();
+    await completeSetup(pair);
+    const spaceId = 1;
+    let spell;
+    let eligible;
+    let ineligible;
+    let outgoing;
+    let room = await fixture(pair, state => {
+      setTurn(state, 'player', PHASES.SPELL);
+      outgoing = occupy(state, spaceId, 'rival', 'card_16');
+      spell = insertCard(state, 'player', 'card_438', 'substitute');
+      eligible = insertCard(state, 'rival', 'card_18', 'substitute-candidate');
+      ineligible = insertCard(state, 'rival', 'card_288', 'other-private-card');
+    });
+    const uncommitted = pair.player.room;
+    expect(uncommitted.revision).toBe(room.revision);
+    expect(uncommitted.match.state.participants.rival).toMatchObject({ hand: [], handCount: 2 });
+    hidden(uncommitted, [eligible, ineligible]);
+    room = await commit(pair, room, { type: 'spell', instanceId: spell, targetId: spaceId });
+    expect(room.match.state.participants.player.crystals).toBe(880);
+    expect(room.match.decision).toMatchObject({ kind: 'private-pile', actor: 'player' });
+    expect(room.match.decision.privatePile.cards).toEqual([{ cardId: 'card_18', optionId: expect.any(String) }]);
+    const { optionId } = room.match.decision.privatePile.cards[0];
+    hidden(room, [eligible, ineligible]);
+    const other = await snapshot(pair.rival, candidate => candidate.revision === room.revision);
+    expect(other.match.decision).not.toHaveProperty('privatePile');
+    hidden(other, [optionId]);
+    const illegal = payload(other, { type: 'private-pile', instanceId: optionId });
+    pair.rival.send('action', illegal);
+    expect((await rejection(pair.rival, illegal.actionId)).code).toBe('illegal_action');
+    const resumed = await reconnect(pair, { actor: 'player' });
+    expect(resumed.match.decision.privatePile.cards[0].optionId).toBe(optionId);
+    room = await commit(pair, resumed, { type: 'private-pile', instanceId: optionId });
+    expect(room.match.state.territories[spaceId].creature.instance.instanceId).toBe(eligible);
+    expect(room.match.state.participants.player.crystals).toBe(880);
+    expect(room.match.decision).not.toHaveProperty('privatePile');
+    hidden(room, [ineligible, outgoing, optionId]);
+  });
+
+  it('preserves a prepaid attachment through a movement invasion and consumes it once with a fresh scroll', async () => {
+    const pair = await startRoom();
+    await completeSetup(pair);
+    const origin = 1;
+    const destination = 2;
+    let armor;
+    let scroll;
+    let weapon;
+    let bearer;
+    let room = await fixture(pair, state => {
+      setTurn(state, 'player', PHASES.POST_MOVE);
+      Object.assign(state, { hasRolled: true, commandSpaces: [origin], turnAllowances: {} });
+      state.participants.player.position = origin;
+      bearer = occupy(state, origin, 'player', 'card_16');
+      occupy(state, destination, 'rival', 'card_18');
+      armor = insertCard(state, 'player', 'card_261', 'carried-chainmail');
+      scroll = insertCard(state, 'player', 'card_274', 'fresh-fire-scroll');
+      weapon = insertCard(state, 'player', 'card_289', 'extra-physical-item');
+    });
+    room = await commit(pair, room, { type: 'attach', spaceId: origin, instanceId: armor });
+    expect(room.match.state.participants.player.crystals).toBe(990);
+    let observer = await snapshot(pair.rival, current => current.revision === room.revision);
+    expect(observer.match.state.territories[origin].creature.attachment.instance.instanceId).toBe(armor);
+    hidden(observer, [scroll, weapon]);
+
+    room = await commit(pair, room, { type: 'command', command: { spaceId: origin, kind: 'move', target: destination } });
+    expect(room.match.decision).toMatchObject({ kind: 'equipment', actor: 'player' });
+    const illegal = payload(room, { type: 'equip', instanceId: weapon });
+    pair.player.send('action', illegal);
+    expect((await rejection(pair.player, illegal.actionId)).code).toBe('illegal_action');
+    room = await commit(pair, room, { type: 'equip', instanceId: scroll });
+    observer = await reconnect(pair, { actor: 'rival' });
+    expect(observer.match.state.participants.player).toMatchObject({ crystals: 990, hand: [], handCount: 2 });
+    hidden(observer, [scroll, weapon]);
+    room = await commit(pair, observer, { type: 'equip', instanceId: null });
+    room = await continueCombat(pair, room);
+    const state = await authoritative(pair);
+    expect(state.territories[destination].creature.instance.instanceId).toBe(bearer);
+    expect(state.territories[destination].creature).not.toHaveProperty('attachment');
+    expect(state.participants.player.crystals).toBe(930);
+    expect(state.participants.player.hand.map(card => card.instanceId)).toEqual([weapon]);
+    for (const spent of [armor, scroll]) {
+      expect(state.participants.player.spent.filter(copy => copy.instanceId === spent)).toHaveLength(1);
+    }
   });
 
   it('authenticates off-turn discard and seals equipment through reconnection and intermediate combat recovery', async () => {
@@ -559,8 +652,8 @@ describe('Durable gameplay commands', () => {
     room = await commit(pair, room, { type: 'equip', instanceId: equipment });
     const defenderView = await snapshot(pair.rival, current => current.revision === room.revision);
     expect(defenderView.match.state.participants.player.crystals).toBe(wallet);
-    expect(defenderView.match.state.participants.player.hand.map(copy => copy.instanceId)).toContain(equipment);
-    hidden(defenderView, ['equipmentCommitments', 'sealedEquipment', drawn]);
+    expect(defenderView.match.state.participants.player).toMatchObject({ hand: [], handCount: 1 });
+    hidden(defenderView, ['equipmentCommitments', 'sealedEquipment', drawn, equipment]);
     room = await reconnect(pair, { actor: 'rival' });
     expect(room.match.decision.actor).toBe('rival');
     hidden(room, ['equipmentCommitments', 'sealedEquipment', drawn]);
@@ -623,13 +716,14 @@ describe('Match results and room lifetime', () => {
     const before = await fixture(pair, state => {
       if (reason === 'base-victory') {
         setTurn(state, 'rival', PHASES.MOVE);
-        Object.assign(state.participants.rival, { position: 23, crystals: CONFIG.victoryTarget });
+        Object.assign(state.participants.rival, { position: 23, crystals: victoryTarget(state) });
       } else {
         setTurn(state, 'rival', PHASES.END);
         Object.assign(state, { round: CONFIG.roundLimit, turnOrder: ['player', 'rival'], turnIndex: 1 });
       }
     });
-    const ended = await commit(pair, before, action);
+    const roll = action.type === 'roll' ? { ...action, dieIds: [before.match.state.participants.rival.diceBag.dice[0].id] } : action;
+    const ended = await commit(pair, before, roll);
     expect(ended.lifecycle).toBe('complete');
     const other = await snapshot(pair.player, current => current.revision === ended.revision);
     expect(ended.match.state.matchResult).toMatchObject({ winner, reason });
@@ -727,6 +821,7 @@ describe('Phase 39 authoritative reward entitlements', () => {
       const own = views[actor].rewardEntitlements;
       expect(own).toEqual([{
         eligible: true, seat: seatIndex + 1, profileBinding: profileBindings[seatIndex], acknowledged: false,
+        matchRulesVersion: PHASE_40_RULES_VERSION,
         receiptId: expect.any(String), matchId: result.matchId, participantId: actor, rulesVersion: MATCH_REWARD_RULES_VERSION,
         reason: 'round-limit', outcome: winner === null ? 'draw' : winner === actor ? 'victory' : 'defeat',
         finalTotalPower: totals[actor], cr: Math.floor(totals[actor] / 100), packCount: Number(winner === actor),

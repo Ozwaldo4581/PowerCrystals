@@ -77,8 +77,10 @@ function run({ cardsById }) {
 
     check(`${actor} landing on enemy land delays the choice or toll`, () => {
       withMove(actor, { distance: 1, enemy: true }, ({ game, state, frames, next, count }) => {
+        const previouslyRendered = frames.at(-1);
         next(320); next(300);
-        equal([state.phase, count('toll'), frames.at(-1).phase], [PHASES.LANDING_DECISION, 0, PHASES.MOVE], 'no toll or public enemy landing decision yet');
+        equal([state.phase, count('toll')], [PHASES.LANDING_DECISION, 0], 'the landing is pending before toll settlement');
+        assert(frames.at(-1) === previouslyRendered, 'the landing decision remains unpublished during the pulse');
         assert(!game.payToll(state.lastLanding), 'cannot pay before the pulse');
         next(320);
         if (actor === 'player') {

@@ -6,6 +6,7 @@ import { checkEquipment } from './equipment.js';
 import { chooseRivalMovement } from './rival-fixture-tools.js';
 import { createTerritoryView } from './territory-view.js';
 import { renderCardDetail } from './card-detail.js';
+import { cardRulesText } from './phase-40-card-text.js';
 import { PHASES, chooseTurnOrder, commitRoll, stepMovement, checkSummon, checkInvasion, commitInvasion,
   executeTerritoryCommand, previewTerritoryCommand, commitEquipment, completeInvasion, acknowledgeCombat,
   previewLiquidation, liquidateTerritory, createSession } from './pre-spell-fixtures.js';
@@ -296,7 +297,7 @@ function run({ cardsById }) {
         const detail = document.createElement('div');
         renderCardDetail(detail, card);
         const availability = 'Playable during your Spell phase';
-        assert(detail.textContent.includes(card.printedText) && detail.textContent.includes(availability), `${card.name} can be inspected with current availability`);
+        assert(detail.textContent.includes(cardRulesText(card)) && detail.textContent.includes(availability), `${card.name} can be inspected with current availability`);
         land(s);
         assert(!checkSummon(s, 'player', instance.instanceId, cardsById).ok &&
           !checkEquipment(participant, SQUIRREL, instance.instanceId, cardsById).ok, `${card.name} neither deploys nor equips`);

@@ -2,6 +2,8 @@ import { canDeclineQuickAction, canEndTurn, canPassPostMovement, canRoll, canUse
   checkSummon, checkSummonSite, commandSpacesFor, getLandingDecision, PHASES } from './rules.js';
 import { legalTerritoryCommands } from './territory-view.js';
 import { matchViewActor, matchViewInputBlocked } from './match-view-state.js';
+import { usesPhase40 } from './config.js';
+import { turnAllowanceStatus } from './turn-allowances.js';
 
 export function playerTurnActions(state, cardsById, paused, actor = matchViewActor(state)) {
   const spells = new Map();
@@ -35,10 +37,18 @@ export function playerTurnActions(state, cardsById, paused, actor = matchViewAct
       if (quote.ok) invasions.set(instanceId, quote);
     }
   }
-  if (postMove || quick) for (const id of commandSpacesFor(state, actor)) {
+  if (postMove || quick || (usesPhase40(state) && state.phase === PHASES.MOVE)) for (const id of commandSpacesFor(state, actor)) {
     const commands = legalTerritoryCommands(state, id, cardsById, actor);
     if (commands.length) territory.set(id, commands);
   }
+  const allowances = usesPhase40(state) && postMove && {
+    summon: summons.size ? null : turnAllowanceStatus(state, 'summon') ??
+      (quick ? 'Resolve Quick action' : summonSite.ok ? 'No legal creature' : summonSite.reason),
+    spell: [...spells.values()].some(quote => quote.ok) ? null :
+      (!state.postMovementExtraCast && turnAllowanceStatus(state, 'spell')) || (quick ? 'Resolve Quick action' : 'No legal spell'),
+    territory: territory.size && !quick ? null : turnAllowanceStatus(state, 'territory') ??
+      (quick ? 'Resolve Quick action' : 'No legal command'),
+  };
   return { spells, summons, invasions, territory, postMove, passSpell, passPostMove, quick, discard,
-    landing: landing.ok ? landing : null, roll: canRoll(state, actor), end: canEndTurn(state, actor, cardsById) };
+    allowances, landing: landing.ok ? landing : null, roll: canRoll(state, actor), end: canEndTurn(state, actor, cardsById) };
 }

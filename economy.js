@@ -1,17 +1,13 @@
-import { MAP, SPACE_TYPES } from './config.js';
+import { PHASE_40_TERRITORY_LEVELS, usesPhase40 } from './config.js';
 import { SHARE_ELEMENTS, deriveShareMarket, shareValue } from './shares.js';
 import { territoryTollMultiplier } from './status-rule-gates.js';
 import { hasParticipantStatus } from './shared-status.js';
+import { deriveTerritoryValues, territoryOwner } from './territory-values.js';
 
 export const CHAIN_ELEMENTS = SHARE_ELEMENTS;
-const CHAIN_TENTHS = [10, 15, 18, 20, 22];
 const TOLL_PERCENT = [20, 30, 40, 60, 80];
 
-export function territoryOwner(state, spaceId) {
-  const space = MAP.spaces[spaceId];
-  const tile = state.territories[spaceId];
-  return space && !SPACE_TYPES[space.type].special && tile?.creature ? tile.owner : null;
-}
+export { territoryOwner };
 
 export function ownedTerritoryCount(state, participantId) {
   return Object.keys(state.territories).filter(id => territoryOwner(state, id) === participantId).length;
@@ -33,29 +29,23 @@ export function unmetOwnedTerrainThreshold(state, participantId, threshold) {
 
 /** Pure snapshot: no values are stored on a territory or carried forward between decisions. */
 export function deriveEconomy(state) {
-  const market = deriveShareMarket(state);
+  const { chains, territories } = deriveTerritoryValues(state);
+  const market = deriveShareMarket(state, territories);
+  const phase40 = usesPhase40(state);
   const participants = Object.fromEntries(Object.entries(state.participants).map(([id, p]) => {
     const shares = shareValue(p.shares, market);
     return [id, { wallet: p.crystals, ownedValue: 0, shareValue: shares, totalPower: p.crystals + shares,
-      chains: Object.fromEntries(CHAIN_ELEMENTS.map(element => [element, 0])) }];
+      chains: chains[id] }];
   }));
-  const territories = {};
-  const owned = Object.entries(state.territories).flatMap(([id, tile]) => {
-    const owner = territoryOwner(state, id);
-    if (!owner) return [];
-    const { chains } = participants[owner];
-    if (Object.hasOwn(chains, tile.element)) chains[tile.element]++;
-    return [[id, tile, owner]];
-  });
-  for (const [id, tile, owner] of owned) {
+  for (const [id, land] of Object.entries(territories)) {
+    const tile = state.territories[id];
+    const { owner, value } = land;
     const totals = participants[owner];
-    const chainSize = Object.hasOwn(totals.chains, tile.element) ? totals.chains[tile.element] : 0;
-    const multiplierTenths = CHAIN_TENTHS[Math.min(CHAIN_TENTHS.length, Math.max(1, chainSize)) - 1];
-    const unchainedValue = tile.baseValue * 2 ** (tile.level - 1);
-    const value = Math.floor(unchainedValue * multiplierTenths / 10);
-    const tollPercent = TOLL_PERCENT[tile.level - 1];
-    const toll = Math.floor(value * tollPercent * territoryTollMultiplier(state, tile, owner) / 100);
-    territories[id] = { owner, chainSize, multiplierTenths, unchainedValue, value, tollPercent, toll };
+    const curve = phase40 ? PHASE_40_TERRITORY_LEVELS[tile.level] : null;
+    const numerator = curve?.tollNumerator ?? TOLL_PERCENT[tile.level - 1];
+    const denominator = curve?.tollDenominator ?? 100;
+    land.tollPercent = numerator * 100 / denominator;
+    land.toll = Math.floor(value * numerator * territoryTollMultiplier(state, tile, owner) / denominator);
     totals.ownedValue += value;
     totals.totalPower += value;
   }

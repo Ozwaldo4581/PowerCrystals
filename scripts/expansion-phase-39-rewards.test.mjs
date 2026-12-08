@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { CONFIG } from '../config.js';
+import { CONFIG, PHASE_40_RULES_VERSION } from '../config.js';
 import { deriveEconomy } from '../economy.js';
 import { validateFixedDecks } from '../fixed-decks.js';
 import { calculateMatchReward, MATCH_REWARD_RULES_VERSION } from '../match-rewards.js';
@@ -153,6 +153,22 @@ test('Normal defeats and draws credit CR and preserve the whole pack inventory',
   }
   assert.equal(store.read().crystalShards, 278);
   assert.equal(Object.keys(store.read().matchRewards).length, 2);
+});
+
+test('A Phase 40 Base win at 3000 survives receipt validation and a repeated claim after reload', async () => {
+  const { create } = fixtureStore();
+  const store = create();
+  const { profile } = await store.initialize();
+  const result = { ...completedMatch('phase-40-base', { player: 3000 }), rulesVersion: PHASE_40_RULES_VERSION };
+  const reward = calculateReward(result);
+  const first = await store.claimMatchReward(profile.profileId, reward);
+  assert.deepEqual([first.status, first.cr, first.packCount, first.receipt.matchRulesVersion],
+    ['credited', 30, 1, PHASE_40_RULES_VERSION]);
+  const reload = create();
+  assert.deepEqual((await reload.initialize()).profile, first.profile);
+  const repeated = await reload.claimMatchReward(profile.profileId, reward);
+  assert.equal(repeated.status, 'already-credited');
+  assert.deepEqual(repeated.profile, first.profile);
 });
 
 test('A failed transaction can retry, while a replaced profile cannot claim the former profile’s match', async () => {

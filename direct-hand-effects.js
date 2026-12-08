@@ -1,6 +1,8 @@
 import { buildDrawPile, createMatchCard } from './opening-deal.js';
 import { grantCrystals } from './direct-economy-effects.js';
 import { unmetOwnedTerrainThreshold } from './economy.js';
+import { usesPhase40 } from './config.js';
+import { handSize } from './hand-visibility.js';
 
 export const DEFAULT_HAND_LIMIT = 6;
 const FULL_RECIPE_SIZE = 50;
@@ -55,8 +57,9 @@ export function discardHandCard(state, participantId, instanceId) {
 
 /** Give a card already removed from its source zone. A full hand sends it directly to spent. */
 export function returnToHand(participant, instance, handLimit = DEFAULT_HAND_LIMIT) {
-  const zone = participant.hand.length < handLimit ? 'hand' : 'spent';
+  const zone = handSize(participant) < handLimit ? 'hand' : 'spent';
   participant[zone].push(instance);
+  if (zone === 'hand' && participant.handCount !== undefined) participant.handCount++;
   return zone;
 }
 
@@ -110,7 +113,7 @@ function eligibleHandOptions(state, actor, spell, hands, cardsById) {
     const participant = state.participants[controller];
     return hands[controller].flatMap(instance => {
       const definition = cardsById[instance.cardId];
-      if (!definition || (spell.kind && definition.kind !== spell.kind)) return [];
+      if (!definition || (spell.kind && definition.kind !== spell.kind) || (spell.nonCreature && definition.kind === 'creature')) return [];
       const slot = participant.hand.findIndex(card => card.instanceId === instance.instanceId) + 1;
       const replacement = spell.replacementDraw ? ` ${participant.name} draws one replacement from the current pile if possible.` : '';
       const payment = spell.crystals ? ` ${participant.name} gains ${spell.crystals} C from the bank.` : '';
@@ -128,6 +131,24 @@ function eligibleHandOptions(state, actor, spell, hands, cardsById) {
   });
 }
 
+export function privateHandTargets(state, actor, spell, paidCount = 0) {
+  return participantIds(state).flatMap(controller => {
+    if (spell.scope === 'opposing-hand' && controller === actor) return [];
+    const owner = state.participants[controller];
+    if (handSize(owner) <= (controller === actor ? paidCount : 0)) return [];
+    return [{ id: controller, controller, label: owner.name, privateHand: true,
+      destination: { kind: 'participant', id: controller },
+      summary: 'Commit to inspect only eligible cards. This can resolve with zero eligible cards.' }];
+  });
+}
+
+export function handSelectionCandidates(state, actor, spell, controller, cardsById) {
+  const hands = Object.fromEntries(participantIds(state).map(id => [id, id === controller ? state.participants[id].hand : []]));
+  return eligibleHandOptions(state, actor, spell, hands, cardsById);
+}
+
+export const SHATTER_HAND_EFFECT = Object.freeze({ action: 'destroy', scope: 'opposing-hand', nonCreature: true });
+
 function drawPreview(spell, participant, count, cardsById) {
   const draw = count > 0 ? `Draw up to ${cardCountText(count)} from the current pile.` : '';
   const gain = spell.crystals ? `${participant.name} gains ${spell.crystals} C from the bank.` : '';
@@ -139,7 +160,11 @@ function drawPreview(spell, participant, count, cardsById) {
 export function handSpellTargets(state, actor, spell, cardsById, options = {}) {
   const { instance, discards, project = false, onTargetBlocked } = options;
   const caster = state.participants[actor];
-  const paid = new Set([instance?.instanceId, ...discardIds(discards)]);
+  const paid = new Set([...(instance ? [instance.instanceId] : []), ...discardIds(discards)]);
+  if (usesPhase40(state) && (spell.scope === 'opposing-hand' || spell.scope === 'player-hand')) {
+    const paidCount = caster.hand.filter(card => paid.has(card.instanceId)).length;
+    return privateHandTargets(state, actor, spell, paidCount);
+  }
   const hands = Object.fromEntries(participantIds(state).map(id => [
     id,
     state.participants[id].hand.filter(card => id !== actor || !paid.has(card.instanceId)),
@@ -171,6 +196,9 @@ export function handSpellTargets(state, actor, spell, cardsById, options = {}) {
     });
   }
   if (spell.scope === 'all-hands') {
+    if (usesPhase40(state)) return [{ id: 'all', label: 'Both hands',
+      summary: 'Destroy qualifying cards from both hands. The count is determined on resolution.',
+      destination: { kind: 'participant', id: actor } }];
     const matches = filteredHandSnapshot(state, hands, spell, cardsById);
     return [{ id: 'all', label: 'Both hands', summary: `Destroy ${cardCountText(matches.length)} in the two hands.`,
       commitKey: JSON.stringify(matches.map(({ id, card }) => [id, card.instanceId])),
@@ -323,7 +351,10 @@ export function applyHandSpell(state, actor, spell, target, ops) {
     case 'destroy':
     case 'erase': {
       const card = participant?.hand.find(copy => copy.instanceId === target.id);
-      if (!card || (spell.kind && cardsById[card.cardId]?.kind !== spell.kind)) return failure('The selected hand card is unavailable.');
+      const kind = cardsById[card?.cardId]?.kind;
+      if (!card || (spell.kind && kind !== spell.kind) || (spell.nonCreature && kind === 'creature')) {
+        return failure('The selected hand card is unavailable.');
+      }
       if (spell.action === 'steal') {
         takeHandCard(state, controller, card.instanceId);
         const zone = returnToHand(caster, card, handLimitOf(ops));
@@ -343,6 +374,7 @@ export function applyHandSpell(state, actor, spell, target, ops) {
     }
     case 'destroy-duplicates':
     case 'destroy-filtered': {
+      if (project && usesPhase40(state)) break;
       const hands = Object.fromEntries(participantIds(state).map(id => [id, state.participants[id].hand]));
       const matches = filteredHandSnapshot(state, hands, spell, cardsById);
       for (const { id, card } of matches) discardHandCard(state, id, card.instanceId);

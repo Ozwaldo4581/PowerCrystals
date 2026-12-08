@@ -1,4 +1,5 @@
 import { ABILITY, hasAbility } from './combat-abilities.js';
+import { discardAttachment } from './attachments.js';
 import { CARD_USE, quoteCardCost } from './card-costs.js';
 import { hasSummoningConditions, quoteCardUseRequirements } from './card-use-requirements.js';
 import { creatureTerrainReason } from './creature-placement.js';
@@ -7,6 +8,7 @@ import { creatureWithPrintedStats } from './creature-transformations.js';
 import { ownedTerrainCount } from './economy.js';
 import { clearStatus } from './shared-status.js';
 import { creatureCardUseReason, deploymentRequirements } from './status-rule-gates.js';
+import { markCreatureEntry } from './turn-allowances.js';
 
 const reject = reason => ({ ok: false, reason });
 
@@ -59,9 +61,10 @@ export function exchangeDeployedCreature(state, spaceId, deployment, returnFresh
   const { owner, creature } = tile;
   const outgoing = creature.instance;
   payDeployment(state, owner, deployment);
+  discardAttachment(state, creature);
   const returned = returnFresh ? returnFresh(owner, outgoing.cardId) : null;
   if (!returnFresh) state.participants[owner].hand.push(outgoing);
   clearStatus(state, 'territory', spaceId, 'when the creature left');
-  tile.creature = creatureWithPrintedStats(deployment.instance, deployment.definition);
+  tile.creature = markCreatureEntry(state, owner, creatureWithPrintedStats(deployment.instance, deployment.definition));
   return { outgoing, returned };
 }

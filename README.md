@@ -1,6 +1,6 @@
 # Power Crystals
 
-Power Crystals is a board and card strategy game with single-player matches against the Rival and private online matches between friends. On the 24-space Crystal Circuit, summon creatures, build elemental chains, and trade shares at the Exchange. Win by reaching 5,000 Total Power and then reaching or passing Base, or by finishing round 100 ahead. Between matches, open packs, manage your collection and build decks.
+Power Crystals is a board and card strategy game with single-player matches against the Rival and private online matches between friends. On the 24-space Crystal Circuit, summon creatures, build elemental chains, and trade shares at the Exchange. Win by reaching 3,000 Total Power and then reaching or passing Base, or by finishing round 100 ahead. Between matches, open packs, manage your collection and build decks.
 
 ## Local development
 
@@ -20,14 +20,17 @@ Open the URL printed by Vite, normally `http://localhost:5173/`. Choose **Play M
 **Play Match** and **Rematch** validate your selected deck and shuffle five territories of each element around Crystal Circuit. Base, both checkpoints and the Exchange keep their positions. The coin flip sets who takes the first turn. The other participant places their setup token first.
 
 - **+1 Fire, Water, Earth or Air** converts a random eligible territory to the chosen element. The first placer’s chosen element is protected from the second conversion across the circuit. Both participants can choose the same element.
+- **D4** adds a recurring four-sided die to your three recurring D6s.
 - **Skip** adds 50 C to your starting wallet. Each participant starts with 200 C, or 250 C if they Skip.
 - **Reroll Board** is available to the second placer. It shuffles territory elements again and preserves their current counts.
 
-Select a token to see its effect, then use **Confirm Token** to commit it. **Cancel Setup** returns to the title menu and leaves saved progress intact. After both tokens resolve, the market uses the resulting territory counts, both sides receive four opening cards, and the coin-flip winner takes the first normal turn. [Phase 36 rules and verification](docs/PHASE_36_COMPLETION.md)
+Select a token to see its effect, then use **Confirm Token** to commit it. **Cancel Setup** returns to the title menu and leaves saved progress intact. After both tokens resolve, both sides receive four opening cards, and the coin-flip winner takes the first normal turn. Dice faces are public. Elemental shares open at 10 C and reprice as territory comes under ownership. [Phase 40 rules](docs/PHASE_40_PROPOSAL.md)
+
+After the first spell window, select a die from your public bag and confirm. Sprint and Sky Llama can let you commit a second die. After settling the landing, use one Summon, Spell, Territory command and Equipment action in any legal order. New creatures can defend and receive equipment immediately. They become ready to move or activate on their controller's next turn. [Turn rules and examples](docs/PHASE_40_PROPOSAL.md#turn-and-information)
 
 ### Private multiplayer
 
-Choose **Multiplayer** to create a private room or join with a friend's invitation code. Select a legal saved deck and press **Ready**. Both players place one token after the shared board randomization and coin flip. Each player controls their own decisions, including defensive equipment and other choices that occur on the opponent's turn.
+Choose **Multiplayer** to create a private room or join with a friend's invitation code. Select a legal saved deck and press **Ready**. Both players place one token after the shared board randomization and coin flip. Each player controls their own decisions, including defensive equipment and other choices that occur on the opponent's turn. The opposing hand displays its public count. An authorized card effect opens a private choice for its chooser.
 
 Use **Reconnect** to reclaim a saved seat from the same browser profile. An unfinished room pauses when either player disconnects and expires after 24 hours without meaningful activity. Both players can agree to a rematch and use the same reward rules as single-player. Use the original browser profile and hosting origin to recover a pending reward. [Multiplayer reward recovery](multiplayer/README.md#match-rewards-and-recovery)
 
@@ -97,9 +100,9 @@ The Player and Rival panels show how many statuses are active. Open **Details** 
 
 Lift Curse clears all statuses from the selected participant. Storyteller clears both participants' statuses. Purge Curse targets one occupied territory, and Seven Wishes' Clean Slate targets the caster's occupied territories. Cleansing previews list the affected statuses. Land Ward blocks individual targeting and allows explicit cleansing. Spell Guard keeps a participant selectable and negates one eligible effect after its caster pays. A protected territory may still be affected by an area spell. Direct Health protection and combat damage follow separate rules.
 
-Truce, Safe Haven and Toll Lock affect landing choices and tolls. Far Command and Quick Command apply the same Remote command buff, which lets you use your normal territory command on any land you currently own. Costs, invasion restrictions and the turn’s board-action limit still apply. [Status rules](docs/RULES_OVERRIDES.md#phase-37b-participant-statuses)
+Truce, Safe Haven and Toll Lock affect landing choices and tolls. Far Command and Quick Command apply the same Remote command buff, which lets you use your normal Territory allowance on any land you currently own. Costs, invasion restrictions and readiness still apply. [Status rules](docs/RULES_OVERRIDES.md#phase-37b-participant-statuses)
 
-Some creatures apply a printed entry Status when summoned from hand, exchanged from hand or placed by a successful landing invasion. Quick action offers one immediate command at the new territory after those same events. Choose an available improvement, terrain change, move or activation, or decline to continue the turn. The original placement uses the normal board action. [Entry and command rules](docs/RULES_OVERRIDES.md#entry-actions-deployed-effects-and-prices)
+Some creatures apply a printed entry Status when summoned from hand, exchanged from hand or placed by a successful landing invasion. Quick offers one immediate local command such as a legal land improvement. Decline to continue the turn with any remaining ordinary allowances. [Entry and command rules](docs/PHASE_40_PROPOSAL.md#turn-and-information)
 
 The Inspector shows active global effects and their deployed sources. The hand and action previews show the effective crystal cost alongside the printed cost when a modifier applies. Tithe Stone changes prices by rarity, and Double Cost increases creature and item prices until Base. Free Summons waives the crystal price of a hand deployment when any deployed creature has a strictly higher printed cost. Terrain, ownership and discard conditions still apply unless a separate effect waives them. [Cost and global rules](docs/RULES_OVERRIDES.md#entry-actions-deployed-effects-and-prices)
 

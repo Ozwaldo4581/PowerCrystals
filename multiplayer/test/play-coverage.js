@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { activatedAbility } from '../../activated-abilities.js';
-import { CONFIG } from '../../config.js';
+import { CONFIG, victoryTarget } from '../../config.js';
 import { PHASES } from '../../rules.js';
 import { getParticipantStatuses } from '../../shared-status.js';
 import { spellEffect } from '../../spell-effects.js';
@@ -29,7 +29,7 @@ function auditAction(state, actor, action, stats) {
   increment(stats.actionTypes, `${actor}:${action.type}`);
   if (state.activeParticipant && actor !== state.activeParticipant) increment(stats.offTurnActions, action.type);
   const copy = state.participants[actor].hand.find(({ instanceId }) => instanceId === action.instanceId);
-  if (copy && ['spell', 'summon', 'invade', 'equip'].includes(action.type)) stats.usedCardIds.add(copy.cardId);
+  if (copy && ['spell', 'summon', 'invade', 'equip', 'attach'].includes(action.type)) stats.usedCardIds.add(copy.cardId);
   if (action.type === 'spell') {
     const spell = spellEffect(copy.cardId);
     increment(stats.spellFamilies, spell.family ?? spell.effect);
@@ -103,7 +103,7 @@ function playMatch({ index, cohort, recipes, stats }) {
     const { reason, winner, finalRound, participants } = state.matchResult;
     if (reason === 'base-victory') {
       assert.ok(sides.includes(winner));
-      assert.ok(participants[winner].totalPower >= CONFIG.victoryTarget);
+      assert.ok(participants[winner].totalPower >= victoryTarget(state));
       assert.equal(state.participants[winner].position, 0);
     } else {
       assert.equal(reason, 'round-limit');

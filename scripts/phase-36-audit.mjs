@@ -1,31 +1,40 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { CONFIG } from '../config.js';
+import { CONFIG, PHASE_40_RULES_VERSION } from '../config.js';
 import { validateFixedDecks } from '../fixed-decks.js';
 import { FIRST_SIMULATION_SEED, simulateMatch } from '../match-simulation.js';
 import { createPlayableCatalog, validateExpansionCards, validateGeneratedCards, validateRivalOnlyCards } from '../playable-catalog.js';
 import { canPassPostMovement, commitExchange, commitRoll, discardCard, endTurn, passPostMovement, passSpell, stepMovement } from '../rules.js';
 import { createSession } from '../session.js';
 import { createMatchAudit } from '../simulation-audit.js';
+import { applyStatus, makeStatus } from '../shared-status.js';
 
 export function createRandomizedSummary() {
   const summary = { completed: 0, failures: [], winners: { player: 0, rival: 0, draw: 0 }, endings: {},
     first: { player: 0, rival: 0 }, tokens: { player: {}, rival: {} }, placements: { first: {}, second: {} },
     doubleSkips: 0, coverage: {}, spells: {}, uniqueInitialLayouts: 0, uniqueFinalLayouts: 0 };
   const initial = new Set(), final = new Set();
+  const pacingBySeed = [];
   const digest = createHash('sha256');
   const add = (totals, label, amount = 1) => { totals[label] = (totals[label] ?? 0) + amount; };
-  return { summary, record(match) {
+  return { summary, pacingBySeed, record(match) {
     if (match.failure) {
       const { seed, failure, trace } = match;
       summary.failures.push({ seed, failure, trace });
       return;
     }
-    digest.update(`${JSON.stringify(match)}\n`);
+    const { pacing, ...digestMatch } = match;
+    digest.update(`${JSON.stringify(digestMatch)}\n`);
     summary.matchDigest = digest.copy().digest('hex');
     const { setup, winner, reason, stats } = match;
+    if (pacing) {
+      const { seed, finalRound, completedRounds } = match;
+      const sum = key => Object.values(stats).reduce((total, side) => total + side[key], 0);
+      pacingBySeed.push({ seed, finalRound, completedRounds, reason, winner, ...pacing,
+        liquidations: sum('liquidations'), bankruptcies: sum('bankruptcies') });
+    }
     summary.completed++;
     add(summary.winners, winner ?? 'draw');
     add(summary.endings, reason);
@@ -67,6 +76,20 @@ export function createRandomizedSummary() {
   } };
 }
 
+function summarizePacing(matches) {
+  if (!matches.length) return {};
+  const keys = Object.keys(matches[0]).filter(key => key !== 'seed' && Number.isFinite(matches[0][key]));
+  const median = values => (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2;
+  return Object.fromEntries(keys.map(key => {
+    const sorted = matches.map(match => match[key]).sort((left, right) => left - right);
+    const lowerHalf = sorted.length === 1 ? sorted : sorted.slice(0, Math.floor(sorted.length / 2));
+    const upperHalf = sorted.length === 1 ? sorted : sorted.slice(Math.ceil(sorted.length / 2));
+    return [key, { minimum: sorted[0], p25: median(lowerHalf), median: median(sorted),
+      p75: median(upperHalf), maximum: sorted.at(-1),
+      total: sorted.reduce((sum, value) => sum + value, 0) }];
+  }));
+}
+
 export function loadSimulationCatalog() {
   const assets = new URL('../assets/', import.meta.url);
   const read = path => JSON.parse(readFileSync(new URL(path, assets), 'utf8'));
@@ -77,13 +100,14 @@ export function loadSimulationCatalog() {
     rivalOnly: validateRivalOnlyCards(read('power-crystals-rival-only.json')) });
 }
 
-function auditRoundLimit({ cardsById, decksById }) {
+function auditRoundLimit({ cardsById, decksById }, rulesVersion) {
   let state;
   // This focused scenario controls both participants using normal pass and one-space movement rules.
   const shuffleRng = () => 0.25;
-  const game = createSession({ cardsById, decksById, shuffleRng, setupRng: () => 0.25,
-    schedule() {}, render(current) { state = current; } });
-  const { setup: initial } = game.startSetup({ postMovementActions: true });
+  const rng = () => 0;
+  const game = createSession({ cardsById, decksById, shuffleRng, rng, setupRng: () => 0.25, rulesVersion,
+    schedule() {}, observeAuthority(current) { state = current; }, render(current) { if (!rulesVersion) state = current; } });
+  const { setup: initial } = game.startSetup({ postMovementActions: true, rulesVersion });
   let { setup } = game.flipSetupCoin(initial.id);
   for (const side of setup.placementOrder) ({ setup } = game.commitSetupToken(setup.id, side, 'skip'));
   assert(game.finalizeSetup(setup.id).ok);
@@ -95,8 +119,10 @@ function auditRoundLimit({ cardsById, decksById }) {
     const actor = state.activeParticipant;
     const drawId = state.pendingDiscard?.drawId;
     if (drawId) assert(discardCard(state, actor, drawId, drawId).ok);
-    assert(passSpell(state, actor).ok);
-    assert.equal(commitRoll(state, actor, () => 0).value, 1);
+    if (rulesVersion) assert(applyStatus(state, makeStatus('roll-one', 'card_389', actor, actor, state)));
+    assert(passSpell(state, actor, { rng }).ok);
+    const dieIds = rulesVersion ? [state.participants[actor].diceBag.dice[0].id] : undefined;
+    assert.equal(commitRoll(state, actor, rng, dieIds).value, 1);
     while (state.movement) {
       if (state.exchangeVisit) assert(commitExchange(state, actor, state.exchangeVisit, null).ok);
       else assert(stepMovement(state).ok);
@@ -117,14 +143,20 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const matches = Number(process.argv[3] ?? 100);
   assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff);
   assert(Number.isSafeInteger(matches) && matches > 0);
+  const options = process.argv.slice(4);
+  const rulesVersion = options.includes('--legacy') ? undefined : PHASE_40_RULES_VERSION;
+  const pacingFile = options.find(option => option.startsWith('--pacing-out='))?.slice('--pacing-out='.length);
   const catalog = loadSimulationCatalog();
-  const { record, summary } = createRandomizedSummary();
+  const { record, summary, pacingBySeed } = createRandomizedSummary();
   for (let offset = 0; offset < matches; offset++) {
-    const run = simulateMatch((seed + offset) >>> 0, catalog, undefined, { initialization: 'randomized' });
+    const run = simulateMatch((seed + offset) >>> 0, catalog, undefined,
+      { initialization: 'randomized', rulesVersion, includeDiceSetupToken: false });
     let step = run.next();
     while (!step.done) step = run.next();
     record(step.value);
   }
-  console.log(JSON.stringify({ seed, matches, ...summary, roundLimitCheck: auditRoundLimit(catalog) }, null, 2));
+  if (pacingFile) writeFileSync(pacingFile, JSON.stringify(pacingBySeed, null, 2) + '\n');
+  console.log(JSON.stringify({ seed, matches, rulesVersion: rulesVersion ?? 'legacy', ...summary,
+    pacing: summarizePacing(pacingBySeed), roundLimitCheck: auditRoundLimit(catalog, rulesVersion) }, null, 2));
   if (summary.failures.length) process.exitCode = 1;
 }

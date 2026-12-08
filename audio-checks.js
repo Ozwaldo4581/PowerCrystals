@@ -49,7 +49,8 @@ const sfx = {
 
 async function run({ decksById }) {
   check('Registry uses stable namespaced IDs with valid fields', () => {
-    assert(Object.keys(BGM).every(id => id.startsWith('bgm.')) && Object.keys(SFX).every(id => id.startsWith('sfx.') || /^[a-z]+(_[a-z]+)+$/.test(id)), 'ID prefixes');
+    assert(Object.keys(BGM).every(id => id.startsWith('bgm.')) && Object.keys(SFX).every(id =>
+      id.startsWith('sfx.') || /^[a-z]+(_[a-z]+)+$/.test(id) || ['victory', 'defeat', 'draw'].includes(id)), 'ID prefixes');
     assert(Object.values(SFX).every(e => e.src === null || typeof e.src === 'string'), 'src is null or a path');
     assert(Object.values(SFX).every(e => (e.maxVoices ?? 1) >= 1 && (e.cooldownMs ?? 0) >= 0), 'voice and cooldown limits');
   });

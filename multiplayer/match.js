@@ -19,13 +19,13 @@ function makeOptions(recipes, randomness) {
   };
 }
 
-export function createMatch({ matchId = crypto.randomUUID(), decksById, randomness, identityKey }) {
+export function createMatch({ matchId = crypto.randomUUID(), decksById, randomness, identityKey, rulesVersion }) {
   const recipes = {
     player: Object.freeze({ ...decksById[PLAYER_DECK_KEY].recipe }),
     rival: Object.freeze({ ...decksById[RIVAL_DECK_KEY].recipe }),
   };
   const options = makeOptions(recipes, randomness);
-  const state = initializeMatch({ matchId, identityKey, ...options });
+  const state = initializeMatch({ matchId, identityKey, rulesVersion, ...options });
   state.logStart = 0;
   return {
     schemaVersion: MATCH_SCHEMA_VERSION,

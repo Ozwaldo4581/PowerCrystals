@@ -1,4 +1,5 @@
 import { MAP } from './config.js';
+import { quoteAttachment } from './attachments.js';
 import { canDiscard, checkInvasion, checkSummon, previewDebtShareSale as debtShareQuote,
   previewExchange as exchangeQuote, previewLiquidation, previewSpell as spellQuote,
   previewTerritoryCommand } from './rules.js';
@@ -6,6 +7,7 @@ import { canDiscard, checkInvasion, checkSummon, previewDebtShareSale as debtSha
 const unavailable = () => ({ ok: false, reason: 'This decision is no longer available.' });
 const spells = ['first-spell', 'second-spell', 'post-movement'];
 const board = ['post-movement', 'board-actions'];
+const commandDecisions = [...board, 'quick-action', 'roll'];
 
 /** The game views share their single-player quotes. Only the room commits intentions. */
 export function createMultiplayerSession({ transport, cardsById, render }) {
@@ -162,7 +164,7 @@ export function createMultiplayerSession({ transport, cardsById, render }) {
     },
     passSpell: () => submit({ type: 'pass-spell' }, ['first-spell', 'second-spell']),
     passPostMovement: () => submit({ type: 'pass-post-movement' }, ['post-movement']),
-    roll: () => submit({ type: 'roll' }, ['roll']),
+    roll: dieIds => submit({ type: 'roll', ...(dieIds && { dieIds }) }, ['roll']),
     chooseDirection: direction => submit({ type: 'direction', direction }, ['direction']),
     end: () => submit({ type: 'end-turn' }, [...board, 'end-turn']),
     finishBoardActions: () => submit({ type: 'finish-board-actions' }, ['board-actions']),
@@ -197,15 +199,19 @@ export function createMultiplayerSession({ transport, cardsById, render }) {
       return submit({ type: 'summon', instanceId, discardInstanceIds: discards(quote) }, board);
     },
     previewCommand(command) {
-      const kinds = [...board, 'quick-action'];
-      const quote = owns(kinds) && state.selectedSpaceId === command?.spaceId ?
+      const quote = owns(commandDecisions) && state.selectedSpaceId === command?.spaceId ?
         previewTerritoryCommand(state, actor(), command, cardsById) : unavailable();
       return remember('command', quote, quote.ok && !quote.awaitingDiscards && { type: 'command', command: {
         kind: command.kind, spaceId: command.spaceId, target: command.target, discardInstanceIds: discards(quote),
       } });
     },
     cancelCommand() { delete quotes.command; },
-    confirmCommand(quote) { return confirm('command', quote, [...board, 'quick-action']); },
+    confirmCommand(quote) { return confirm('command', quote, commandDecisions); },
+    previewAttachment(spaceId, instanceId) {
+      const quote = owns(['post-movement']) ? quoteAttachment(state, actor(), spaceId, instanceId, cardsById) : unavailable();
+      return remember('attachment', quote, quote.ok && { type: 'attach', spaceId, instanceId });
+    },
+    confirmAttachment(quote) { return confirm('attachment', quote, ['post-movement']); },
     declineQuickAction(quick = state?.quickAction) {
       return quick === state?.quickAction && submit({ type: 'decline-quick' }, ['quick-action']);
     },

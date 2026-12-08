@@ -1,8 +1,11 @@
-import { CONFIG, MAP } from './config.js';
+import { CONFIG, MAP, usesPhase40, victoryTarget } from './config.js';
+import { territoryUpgradeCost } from './territory-upgrades.js';
 import { deriveEconomy, landingToll, territoryOwner } from './economy.js';
 import { deriveShareMarket, qualifyingShareDividend, SHARE_ELEMENTS } from './shares.js';
 import { activatedAbility } from './activated-abilities.js';
 import { movementDirectionOptions, movementDirectionStatus, movementModifiers, movementRollRule } from './movement-status.js';
+import { movementDiceChoices } from './dice-bag.js';
+import { handSize } from './hand-visibility.js';
 import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
 import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatRelocationTerritories, combatFormOutcomes, combatSetupOutcomes,
   equipmentReturnDestination, landingCaptureEntryDefinition, prepareCombat, resolveCombat } from './combat.js';
@@ -72,8 +75,8 @@ function statusesAtRoll(state, participant, statuses = getParticipantStatuses(st
 }
 
 // Strategic signal only. Prompt 26 owns victory timing and match termination.
-function objective(power, position, direction) {
-  return W.objective * clamp01((power - CONFIG.victoryTarget + W.objectiveBand) / W.objectiveBand) /
+function objective(state, power, position, direction) {
+  return W.objective * clamp01((power - victoryTarget(state) + W.objectiveBand) / W.objectiveBand) /
     (1 + baseDistance(position, direction) / W.objectiveDistance);
 }
 function durationWeight(s, pid, status) {
@@ -106,7 +109,7 @@ function guard(t, id, cards, s, globals) {
   const fighter = { cardId: c.instance.cardId, combatStatus: t.status };
   const effectFree = Boolean(combatSuppressionSource({ invader: {}, defender: fighter }));
   const effectContext = { ...fighter, combatEffectsDisabled: effectFree };
-  const terrainHealth = defenderTerrainHealth(def, element, level, t.status, { effectFree });
+  const terrainHealth = defenderTerrainHealth(def, element, level, t.status, { effectFree, rulesVersion: s.rulesVersion });
   const participant = s.participants[owner];
   const beastForm = getParticipantStatus(participant, 'beast-form');
   const form = cards[playerCombatFormId(beastForm?.id)];
@@ -163,7 +166,7 @@ function playerStatusValue(s, pid, economy, cards) {
         break;
       case 'open-roads': tollExemption = Math.max(tollExemption, weight); break;
       case 'summon-ban': value -= weight * Math.min(80, 24 * availableCreatures + 4 * ownLandCount); break;
-      case 'hand-stipend': value += (p.position === 0 ? 24 : baseDistance(p.position, p.direction)) * p.hand.length * 1.9; break;
+      case 'hand-stipend': value += (p.position === 0 ? 24 : baseDistance(p.position, p.direction)) * handSize(p) * 1.9; break;
       case 'bonus-share': value += weight * (enemy.checkpoints.A && enemy.checkpoints.B ? 125 : 25) /
         (1 + baseDistance(enemy.position, enemy.direction) / 8); break;
       case 'lap-boost': value += (p.checkpoints.A && p.checkpoints.B ? 120 : 25) /
@@ -216,8 +219,8 @@ function boardValue(s, econ, cards) {
   const globals = new Map(activeGlobalEffects(s, cards).map(effect => [effect.id, effect]));
   const destinations = { [R]: new Set(forecastDestinations(s, R)), [P]: new Set(forecastDestinations(s, P)) };
   let total = r.totalPower - W.rivalDenial * p.totalPower + liquidity(r.wallet) + W.cashUse * r.wallet +
-    objective(r.totalPower, s.participants[R].position, s.participants[R].direction) -
-    objective(p.totalPower, s.participants[P].position, s.participants[P].direction) +
+    objective(s, r.totalPower, s.participants[R].position, s.participants[R].direction) -
+    objective(s, p.totalPower, s.participants[P].position, s.participants[P].direction) +
     playerStatusValue(s, R, econ, cards) - W.rivalDenial * playerStatusValue(s, P, econ, cards) +
     deployedGlobalValue(s, econ, cards, globals);
   for (const [key, land] of Object.entries(econ.territories)) {
@@ -233,7 +236,7 @@ function boardValue(s, econ, cards) {
     const growth = s.territories[id].level < 5 && territoryLevelChangeReason(s, id, 1) ? 17 * durationWeight(s, land.owner, lock) : 0;
     const status = s.territories[id].status;
     const statusCost = status && !effectFree ?
-      hostileStatusCost(s.territories[id], land, canInvade, exposed, s.participants[land.owner].hand.length) : 0;
+      hostileStatusCost(s.territories[id], land, canInvade, exposed, handSize(s.participants[land.owner])) : 0;
     const asset = W.futureLapLand + bonus + land.toll * W.tollReturn - land.value * risk - growth - statusCost;
     total += land.owner === R ? asset : -W.rivalDenial * asset;
     if (status?.id === 'death-bounty') {
@@ -326,9 +329,9 @@ function routeScore(s, pid, steps, cards, economy, { statuses, offset = 0, direc
   if (projectingRoll) p.statuses = p.statuses.filter(status => status.expiry?.kind !== 'next-roll');
   for (const id of arrivals) {
     processArrival(simulated, pid, id);
-    if (id === 0 && deriveEconomy(simulated).participants[pid].totalPower >= CONFIG.victoryTarget) {
+    if (id === 0 && deriveEconomy(simulated).participants[pid].totalPower >= victoryTarget(simulated)) {
       p.position = id;
-      return { score: CONFIG.victoryTarget, won: true, simulated, economy };
+      return { score: victoryTarget(simulated), won: true, simulated, economy };
     }
   }
   if (stopReason?.kind === 'snare') delete simulated.territories[stopSpaceId].status;
@@ -346,13 +349,14 @@ function routeScore(s, pid, steps, cards, economy, { statuses, offset = 0, direc
   const global = ['base', 'checkpointA', 'checkpointB'].includes(MAP.spaces[end].type);
   const access = (global ? Object.keys(economy.territories).map(Number) : commandSpacesFor(landing, pid)).filter(id => {
     const t = simulated.territories[id];
-    return t?.owner === pid && ((t.level < 5 && balance >= 100 * 2 ** (t.level - 1) && !territoryLevelChangeReason(simulated, id, 1)) ||
+    return t?.owner === pid && ((t.level < 5 && balance >= territoryUpgradeCost(simulated, t.level, t.level + 1) &&
+      !territoryLevelChangeReason(simulated, id, 1)) ||
       creatureMovementTargets(landing, pid, id, cards).some(target => target.ok && !simulated.territories[target.id].creature));
   }).length;
   const assets = economy.participants[pid].ownedValue + economy.participants[pid].shareValue;
   const score = balance - before - (toll + opponent.crystals - opponentBefore) * W.rivalDenial - W.debtShortfall * Math.max(-balance, 0) -
     (-balance > assets ? W.bankruptcy : 0) + (Number(p.checkpoints.A) + Number(p.checkpoints.B)) * W.checkpoint + path.length * W.progress +
-    Number(Boolean(claim)) * W.vacancy + W.commandAccess * Math.min(3, access) + objective(assets + balance, end, p.direction);
+    Number(Boolean(claim)) * W.vacancy + W.commandAccess * Math.min(3, access) + objective(s, assets + balance, end, p.direction);
   p.crystals = Math.max(0, balance);
   return { score, simulated, economy: routeEconomy };
 }
@@ -367,13 +371,51 @@ function bestRoute(s, pid, steps, cards, economy, statuses, offset = 0) {
 function routeExpectation(s, pid, statuses, cards, econ, duration) {
   const firstStatuses = statusesAtRoll(s, pid, statuses);
   const results = movementRollRule(s, pid, firstStatuses).results;
-  return mean(results.map(steps => {
+  const choices = usesPhase40(s) ? movementDiceChoices(s, pid) : [];
+  const routes = new Map(results.map(steps => {
     const { score, won, simulated, economy } = bestRoute(s, pid, steps, cards, econ, firstStatuses);
-    if (won || duration < 2) return score;
+    if (won || duration < 2) return [steps, score];
     const secondStatuses = statusesAtRoll(s, pid, getParticipantStatuses(simulated.participants[pid]), 1);
     const second = movementRollRule(simulated, pid, secondStatuses).results;
-    return score + W.secondRoll * mean(second.map(n => bestRoute(simulated, pid, n, cards, economy, secondStatuses, 1).score));
+    return [steps, score + W.secondRoll * mean(second.map(n => bestRoute(simulated, pid, n, cards, economy, secondStatuses, 1).score))];
   }));
+  return choices.length ? Math.max(...choices.map(dice => mean(movementRollRule(s, pid, firstStatuses, dice).results
+    .map(steps => routes.get(steps))))) : mean([...routes.values()]);
+}
+
+export function chooseMovementDice(state, actor, cards) {
+  const choices = movementDiceChoices(state, actor);
+  if (!choices.length) return undefined;
+  const economy = deriveEconomy(state);
+  const statuses = statusesAtRoll(state, actor);
+  const scores = new Map();
+  function routeValue(steps) {
+    if (!scores.has(steps)) scores.set(steps, bestRoute(state, actor, steps, cards, economy, statuses).score);
+    return scores.get(steps);
+  }
+  let best, bestScore = -Infinity;
+  for (const selection of choices) {
+    const possible = movementRollRule(state, actor, statuses, selection).results;
+    const score = mean(possible.map(routeValue));
+    if (score > bestScore) { best = selection; bestScore = score; }
+  }
+  return best?.map(die => die.id);
+}
+
+export function choosePreMoveLlama(state, actor, cards) {
+  if (!usesPhase40(state) || !commandSpacesFor(state, actor).length) return undefined;
+  const economy = deriveEconomy(state);
+  const estimate = board => routeExpectation(board, actor, getParticipantStatuses(board.participants[actor]), cards, economy, 1);
+  const baseline = estimate(state);
+  let best, bestScore = 0;
+  for (const candidate of commandCandidates(state, actor, cards)) {
+    if (!candidate.quote.target?.extra || candidate.quote.negated) continue;
+    const after = forkPublic(state);
+    if (!executeTerritoryCommand(after, actor, candidate.command, cards, { project: true }).ok) continue;
+    const score = estimate(after) - baseline - candidate.quote.cost - W.commandFriction;
+    if (score > bestScore) { best = candidate; bestScore = score; }
+  }
+  return best;
 }
 
 function cardValue(s, pid, copy, cards, econ) {
@@ -415,7 +457,13 @@ function cardValue(s, pid, copy, cards, econ) {
         value = H.bolt + (lethal ? H.lethal : 0);
         break;
       }
-      case 'shatter': value = H.shatter + (s.participants[other(pid)].hand.some(c => cards[c.cardId]?.kind !== 'creature') ? H.shatterTarget : 0); break;
+      case 'shatter': {
+        const opponent = s.participants[other(pid)];
+        const targetPossible = opponent.handCount !== undefined ? handSize(opponent) > 0 :
+          opponent.hand.some(c => cards[c.cardId]?.kind !== 'creature');
+        value = H.shatter + (targetPossible ? H.shatterTarget : 0);
+        break;
+      }
       case 'movement-status':
       case 'transport': value = H.movement + (p.checkpoints.A || p.checkpoints.B ? H.movementProgress : 0) - H.movementCost * cost; break;
       case 'status': value = 17 + (statusDefinition(spell.applyStatusId)?.classification === 'movement' ? 8 : 0); break;
@@ -439,6 +487,12 @@ function movementChangeScore(s, after, ctx) {
   const { economy, cards, routes } = ctx;
   let value = 0;
   for (const pid of [R, P]) {
+    if (usesPhase40(s) && (s.participants[pid].diceBag !== after.participants[pid].diceBag ||
+      (s.extraDieFor === pid) !== (after.extraDieFor === pid))) {
+      const estimate = board => routeExpectation(board, pid, getParticipantStatuses(board.participants[pid]), cards, economy, 1);
+      value += directionFor(pid) * (estimate(after) - estimate(s));
+      continue;
+    }
     const current = getParticipantStatuses(s.participants[pid]);
     const isMovement = status => statusDefinition(status.id)?.classification === 'movement';
     const oldMovement = current.filter(isMovement);
@@ -470,7 +524,7 @@ function changedStopScore(s, after, ctx) {
 }
 
 function transportationScore(s, after, resolution, ctx) {
-  if (resolution.spell.skipRoll && after.matchResult?.winner === R) return CONFIG.victoryTarget;
+  if (resolution.spell.skipRoll && after.matchResult?.winner === R) return victoryTarget(s);
   const { transport } = resolution.effectResult ?? {};
   const second = s.phase === PHASES.SECOND_SPELL || s.phase === PHASES.POST_MOVE;
   if (!transport || (!second && !resolution.movement)) return 0;
@@ -528,7 +582,10 @@ function spellScore(s, action, ctx) {
     { project: true, discardInstanceIds: action.discardInstanceIds });
   if (!resolution.ok) return -Infinity;
   let benefit = boardValue(after, deriveEconomy(after), cards) - baseline - W.cardUse;
-  if (!q.negated && q.effect === 'shatter') benefit += W.shatterDenial * cardValue(s, P, q.target.instance, cards, economy);
+  if (!q.negated && q.effect === 'shatter') {
+    const denialValue = q.target.privateHand ? UNKNOWN_DRAW_VALUE : cardValue(s, P, q.target.instance, cards, economy);
+    benefit += W.shatterDenial * denialValue;
+  }
   if (!q.negated && (q.effect === 'bolt' || q.effect === 'destroy') && q.target.after === 0) {
     benefit += W.lostCreature * (q.target.controller === R ? -1 : W.rivalDenial);
   }
@@ -583,7 +640,7 @@ function unknownDrawValue(handSize, quantity, kind) {
 }
 
 const unknownDrawScore = (after, owner, quantity, kind) =>
-  directionFor(owner) * unknownDrawValue(after.participants[owner].hand.length, quantity, kind);
+  directionFor(owner) * unknownDrawValue(handSize(after.participants[owner]), quantity, kind);
 
 function directSpellScore(state, action, ctx, projectSpaceId) {
   const { quote, discardInstanceIds, instanceId, targetId, choiceSelection } = action;
@@ -635,7 +692,7 @@ function directSpellScore(state, action, ctx, projectSpaceId) {
 function projectCombatHandEffects(state, committedEquipment, cards, economy) {
   const hands = new Map();
   let score = 0;
-  const size = controller => hands.get(controller)?.count ?? state.participants[controller].hand.length -
+  const size = controller => hands.get(controller)?.count ?? handSize(state.participants[controller]) -
     Number(Boolean(committedEquipment[controller]));
   function knownHand(controller) {
     const used = committedEquipment[controller]?.instance.instanceId;
@@ -832,7 +889,7 @@ export function equipmentPlan(s, battle, role, cards) {
       const loadout = { [role]: equipment, [enemyRole]: reply };
       const committedEquipment = { [R]: equipment, [P]: reply };
       function scoreFight({ hands, fight }) {
-        const tile = combatTerritory(originalTile, fight);
+        const tile = combatTerritory(originalTile, fight, s);
         const granted = applyCombatShareGrants(s.participants, fight.shareGrants);
         let gains = granted;
         let marketAdjustments = s.marketAdjustments;

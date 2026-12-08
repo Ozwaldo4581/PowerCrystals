@@ -89,7 +89,7 @@ export function equipmentBonuses(cardId) {
 
 // Shared by authoritative commitments, the private picker, and public-information AI.
 export function checkEquipment(participant, creatureId, instanceId, cardsById,
-  state = { participants: { [participant.id]: participant }, territories: {} }, creatureStatus) {
+  state = { participants: { [participant.id]: participant }, territories: {} }, creatureStatus, attachment) {
   if (instanceId === null) return { ok: true, equipment: null };
   const blocked = equipmentSelectionBlockReason(creatureStatus);
   if (blocked) return { ok: false, reason: blocked };
@@ -97,6 +97,9 @@ export function checkEquipment(participant, creatureId, instanceId, cardsById,
   if (!instance) return { ok: false, reason: 'Choose a card from your own hand.' };
   const card = cardsById[instance.cardId];
   const supportingCreature = card?.kind === 'creature';
+  if (attachment && card?.kind === 'item' && card.itemType !== 'Scroll') {
+    return { ok: false, reason: 'This creature is already carrying an item. Choose a legal scroll or creature assist.' };
+  }
   const creatureUseReason = supportingCreature && creatureCardUseReason(participant);
   if (creatureUseReason) return { ok: false, reason: creatureUseReason };
   const transfer = supportingCreature && getCreatureAbility(card.id, ABILITY.EQUIPMENT_CREATURE);

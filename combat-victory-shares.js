@@ -1,3 +1,4 @@
+import { combatEquipmentItems } from './combat-abilities.js';
 import { applySharePriceChange, applyShareReduction, deriveShareMarket, quoteSharePriceChange, SHARE_ELEMENTS } from './shares.js';
 
 const rewards = Object.freeze({
@@ -14,13 +15,13 @@ export function hasCombatVictoryShareEffect(cardId) {
   return [...Object.values(rewards), ...Object.values(choiceEffects)].some(effect => effect.cardId === cardId);
 }
 
-function victorySource(fighter, stage) {
-  return stage === 'creature' ? fighter : fighter.equipment?.instance;
+function victorySource(fighter, stage, cardId) {
+  return stage === 'creature' ? fighter : combatEquipmentItems(fighter).find(item => item.instance?.cardId === cardId)?.instance;
 }
 
 export function victoryShareChoiceSource(fighter, role, context, stage) {
   const { cardId, kind } = choiceEffects[stage];
-  const source = victorySource(fighter, stage);
+  const source = victorySource(fighter, stage, cardId);
   if (fighter.alive && source?.cardId === cardId && !context.effectSuppressed(role, 'victory_effect', stage)) {
     return { kind, sourceCardId: cardId, sourceInstanceId: source.instanceId };
   }
@@ -65,9 +66,11 @@ export function resolveVictoryShareRewards(fighters, role, context, stage) {
   if (!fighter.alive || !SHARE_ELEMENTS.includes(element)) return;
 
   const { cardId, amount } = rewards[stage];
-  const actual = stage === 'creature' ? fighter.cardId : victorySource(fighter, stage)?.cardId;
+  const source = victorySource(fighter, stage, cardId);
+  const actual = source?.cardId;
   if (actual !== cardId || context.effectSuppressed?.(role, 'victory_effect', stage)) return;
 
+  if (stage === 'equipment') context.useEquipment?.(source.instanceId);
   context.grantShares(role, element, amount);
   context.emit({ type: 'victory_effect', role, sourceCardId: cardId, effect: 'share-grant', element, amount });
 }

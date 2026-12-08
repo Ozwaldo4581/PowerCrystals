@@ -71,7 +71,8 @@ export function resolveTemporaryCombatForms(battle, beforeCombat, chooseRandomFo
       if (suppression) break;
       const fighter = fighters[role];
       if (fighter.alive === false) continue;
-      const change = resolve(battle, fighter, role, beforeCombat.equipment[role]);
+      const formItem = beforeCombat.items?.[role].find(item => item.temporaryFormId || item.randomCreatureForm);
+      const change = resolve(battle, fighter, role, formItem ?? beforeCombat.equipment[role]);
       if (!change) continue;
       const { cardId: namedCardId, definition: enteringDefinition, randomCreature, ...source } = change;
       const permanentCardId = fighter.instance?.cardId ?? beforeCombat.fighters[role].cardId;

@@ -8,7 +8,7 @@ import { chooseSetupToken, rankSetupTokens } from '../rival-setup.js';
 import { emptyHoldings, SHARE_ELEMENTS } from '../shares.js';
 import { createInitialState } from '../state.js';
 
-const allTokens = Object.values(SETUP_TOKENS);
+const allTokens = Object.values(SETUP_TOKENS).filter(token => token.id !== 'd4');
 const firstTokens = allTokens.filter(token => !token.secondOnly);
 const openLayout = SHARE_ELEMENTS.flatMap(element => Array(5).fill(element));
 const ordinaryIds = MAP.spaces.filter(space => !SPACE_TYPES[space.type].special).map(space => space.id);

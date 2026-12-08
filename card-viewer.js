@@ -4,6 +4,7 @@ import { movementRule } from './movement-status.js';
 import { spellEffect, spellTargetLabel } from './spell-effects.js';
 import { ABILITY, hasAbility } from './combat.js';
 import { affinityLabel } from './affinities.js';
+import { cardRulesText, equipmentUseLabel } from './phase-40-card-text.js';
 
 const SPELL_NOTES = {
   shatter: 'The chosen copy goes to the spent pile. This does not destroy a creature or use your board action.',
@@ -29,7 +30,7 @@ function facts(heading, fields) {
   return section;
 }
 
-function renderDetails(detail, card) {
+function renderDetails(detail, card, phase40) {
   const identity = [['Card type', KIND_LABEL[card.kind]], ['Rarity', card.rarity], ['Crystal cost', `${card.costCrystals} crystals`]];
   let secondary;
   const notes = [];
@@ -45,14 +46,19 @@ function renderDetails(detail, card) {
     for (const [ability, text] of ABILITY_NOTES) if (hasAbility(card.id, ability)) notes.push(text);
   } else if (card.kind === 'item') {
     identity.splice(1, 0, ['Equipment category', card.itemType]);
-    secondary = facts('Restrictions', [['Used by', 'A combatant allowed to equip this category'], ['Consumption', 'Spent after that battle']]);
-    notes.push(card.itemType === 'Scroll' ? 'Replaces the wearer’s physical strike and bypasses terrain Health and physical defenses. Any affinity condition for a Scroll Critical Hit uses the defender’s affinity.' : 'Equipment bonuses apply during combat only.');
+    secondary = facts('Equipment use', [['Used by', 'A creature allowed to equip this category'],
+      ['When', phase40 ? equipmentUseLabel(card) : 'During combat']]);
+    if (card.itemType === 'Scroll') {
+      notes.push('Sets the wearer’s attack mode and bypasses terrain Health and physical defenses.');
+    } else if (phase40) {
+      notes.push('Carried gear stays attached until used, replaced or removed. Used gear follows its discard or return rule after combat.');
+    } else notes.push('Equipment bonuses apply during combat only.');
   } else {
     identity.splice(1, 0, ['Spell classification', card.spellType]);
     const spell = spellEffect(card.id);
-    const use = [['Cast window', 'Your Spell phase, before movement']];
+    const use = [['Cast window', phase40 ? 'Before movement or during post-movement actions' : 'Your Spell phase, before movement']];
     if (spell) use.push(['Legal target', spellTargetLabel(spell)]);
-    if (spell?.statusId) {
+    if (!phase40 && spell?.statusId) {
       const rule = movementRule(spell.statusId);
       use.push(rule.rounds
         ? ['Expires', `Before the caster’s Spell phase ${rule.rounds} rounds later`]
@@ -67,7 +73,8 @@ function renderDetails(detail, card) {
   const grid = node('div', undefined, 'viewer-detail-grid');
   grid.append(facts('Card information', identity), secondary);
   const rules = node('section', undefined, 'viewer-rules');
-  rules.append(node('h3', 'Printed rules'), node('p', card.printedText || 'No printed abilities.', 'printed-text'));
+  rules.append(node('h3', phase40 ? 'Card rules' : 'Printed rules'),
+    node('p', cardRulesText(card, phase40) || 'No printed abilities.', 'printed-text'));
   if (notes.length) rules.append(node('p', notes.join(' '), 'viewer-rule-notes'));
   detail.replaceChildren(node('h2', card.name), grid, rules);
 }
@@ -94,13 +101,13 @@ export function createCardViewer(cardsById, { openModal, closeModal }) {
   const detail = dialog.querySelector('.viewer-detail');
   const close = dialog.querySelector('.viewer-close');
   const [prev, next] = dialog.querySelectorAll('.viewer-arrow');
-  let hand = [], index = 0;
+  let hand = [], index = 0, phase40 = true;
 
   function render() {
     const card = cardsById[hand[index].cardId];
     position.textContent = `Card ${index + 1} of ${hand.length}`;
-    slot.replaceChildren(renderCardFace(node('article', undefined, 'viewer-face'), card, { large: true }));
-    renderDetails(detail, card);
+    slot.replaceChildren(renderCardFace(node('article', undefined, 'viewer-face'), card, { large: true, phase40 }));
+    renderDetails(detail, card, phase40);
     const focused = document.activeElement;
     prev.disabled = index === 0;
     next.disabled = index === hand.length - 1;
@@ -129,6 +136,7 @@ export function createCardViewer(cardsById, { openModal, closeModal }) {
       index = owner.hand.findIndex(copy => copy.instanceId === instanceId);
       if (index < 0) return;
       hand = owner.hand.slice();
+      phase40 = owner.phase40 ?? true;
       title.textContent = owner.title ?? `${owner.name} Hand`;
       dialog.querySelector('.viewer-scope').textContent = owner.scope ?? 'this hand';
       render();
