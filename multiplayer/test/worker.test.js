@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CONFIG, PLAYTEST_RULES_VERSION, victoryTarget } from '../../config.js';
+import { CONFIG, PLAYTEST_RULES_VERSION, VICTORY_TARGETS, victoryTarget } from '../../config.js';
 import { PRIVATE_PILE_LIMIT } from '../../direct-hand-effects.js';
 import { deriveEconomy } from '../../economy.js';
 import { MATCH_REWARD_RULES_VERSION } from '../../match-rewards.js';
@@ -167,9 +167,13 @@ async function prepareDecks({ player, rival }) {
   expect(hostView.selectedRecipe).toEqual(recipes[0]);
 }
 
-async function startRoom() {
+async function startRoom(target) {
   const pair = await pairRoom();
   await prepareDecks(pair);
+  if (target !== undefined) {
+    pair.player.send('set-victory-target', { victoryTarget: target });
+    await snapshot(pair.rival, room => room.victoryTarget === target);
+  }
   pair.player.send('ready', { ready: true });
   await snapshot(pair.rival, room => room.seats[0].ready);
   pair.rival.send('ready', { ready: true });
@@ -709,11 +713,127 @@ describe('Durable gameplay commands', () => {
 });
 
 describe('Match results and room lifetime', () => {
+  it.each(VICTORY_TARGETS)('checks the selected %i C against total power when crossing Base after recovery', async target => {
+    const pair = await startRoom(target);
+    await completeSetup(pair);
+    const actor = 'rival';
+    const readyToCrossBase = totalPower => fixture(pair, state => {
+      setTurn(state, actor, PHASES.MOVE);
+      state.hasRolled = false;
+      const participant = state.participants[actor];
+      Object.assign(participant, { position: 23, checkpoints: { A: false, B: false } });
+      occupy(state, 8, actor, 'card_2', { level: 2 });
+      participant.shares.Fire = 12;
+      const { ownedValue, shareValue } = deriveEconomy(state).participants[actor];
+      participant.crystals = totalPower - ownedValue - shareValue;
+    });
+    const crossBase = room => commit(pair, room, {
+      type: 'roll', dieIds: [room.match.state.participants[actor].diceBag.dice[0].id],
+    });
+
+    const below = await readyToCrossBase(target - 1);
+    for (const view of [pair.player.room, below]) {
+      expect(view.victoryTarget).toBe(target);
+      expect(view.match.state.victoryTarget).toBe(target);
+    }
+    const continued = await crossBase(below);
+    expect(continued.lifecycle).toBe('active');
+    expect(continued.match.state.matchResult).toBeNull();
+
+    const qualifying = await readyToCrossBase(target);
+    const ended = await crossBase(qualifying);
+    expect(ended.lifecycle).toBe('complete');
+    const result = ended.match.state.matchResult;
+    expect(result).toMatchObject({ winner: actor, reason: 'base-victory', victoryTarget: target });
+    expect(result.participants[actor].totalPower).toBe(target);
+    expect(result.participants[actor].ownedValue).toBeGreaterThan(0);
+    expect(result.participants[actor].shareValue).toBeGreaterThan(0);
+    expect(result.participants[actor].wallet).toBeLessThan(target);
+    expect(ended.match.state.participants[actor].position).toBe(0);
+    const other = await snapshot(pair.player, current => current.revision === ended.revision);
+    expect(other.match.state.matchResult).toEqual(result);
+  });
+
+  it('validates the host selection, resets readiness on changes and locks each committed target', async () => {
+    const pair = await pairRoom();
+    expect(pair.lobby.victoryTarget).toBe(3000);
+    await prepareDecks(pair);
+    pair.rival.send('set-victory-target', { victoryTarget: 5000 });
+    expect((await rejection(pair.rival)).code).toBe('host_required');
+    for (const invalid of [4000, '5000', null]) {
+      pair.player.send('set-victory-target', { victoryTarget: invalid });
+      expect((await rejection(pair.player)).code).toBe('invalid_message');
+    }
+    expect((await storedRoom(pair.roomCode)).victoryTarget).toBe(3000);
+
+    pair.rival.send('ready', { ready: true });
+    await snapshot(pair.player, current => current.seats[1].ready);
+    pair.player.send('set-victory-target', { victoryTarget: 7000 });
+    const changed = await snapshot(pair.rival, current => current.victoryTarget === 7000);
+    expect(changed.seats.every(seat => !seat.ready)).toBe(true);
+    expect((await reconnect(pair, { both: true })).victoryTarget).toBe(7000);
+    const launch = async (type, target) => {
+      pair.player.send(type, { ready: true, victoryTarget: target });
+      await snapshot(pair.rival, current => !active(current) && current.seats[0].ready);
+      pair.rival.send(type, { ready: true, victoryTarget: target });
+      return snapshot(pair.player, active);
+    };
+    pair.rival.send('ready', { ready: true, victoryTarget: 3000 });
+    expect((await rejection(pair.rival)).code).toBe('stale_victory_target');
+    expect(await snapshot(pair.rival)).toMatchObject({ lifecycle: 'lobby', victoryTarget: 7000 });
+    expect((await storedRoom(pair.roomCode)).seats[1].ready).toBe(false);
+
+    let room = await launch('ready', 7000);
+    expect(room.match.state.victoryTarget).toBe(7000);
+    pair.player.send('set-victory-target', { victoryTarget: 5000 });
+    expect((await rejection(pair.player)).code).toBe('match_active');
+    pair.player.send('action', payload(room, { type: 'concede', victoryTarget: 3000 }));
+    expect((await rejection(pair.player)).code).toBe('invalid_message');
+    expect((await authoritative(pair)).victoryTarget).toBe(7000);
+    const ended = await commit(pair, room, { type: 'concede' }, 'player');
+    expect(ended.match.state.matchResult.victoryTarget).toBe(7000);
+
+    room = await launch('rematch', 7000);
+    expect(room.match.state.victoryTarget).toBe(7000);
+    expect(room.match.state.matchId).not.toBe(ended.match.state.matchId);
+    await commit(pair, room, { type: 'concede' }, 'player');
+    pair.player.send('set-victory-target', { victoryTarget: 5000 });
+    const rematchSetup = await snapshot(pair.rival, current => current.victoryTarget === 5000);
+    expect(rematchSetup.match.state.matchResult.victoryTarget).toBe(7000);
+    pair.rival.send('rematch', { ready: true, victoryTarget: 7000 });
+    expect((await rejection(pair.rival)).code).toBe('stale_victory_target');
+    expect(await snapshot(pair.rival)).toMatchObject({ lifecycle: 'complete', victoryTarget: 5000 });
+    expect((await storedRoom(pair.roomCode)).seats[1].ready).toBe(false);
+    const rematch = await launch('rematch', 5000);
+    expect(rematch.match.state.victoryTarget).toBe(5000);
+  });
+
+  it('preserves a historical 5,000 C room through recovery and an unchanged rematch', async () => {
+    const pair = await startRoom();
+    await runInDurableObject(roomStub(pair.roomCode), async (_, context) => {
+      const room = await context.storage.get('room');
+      delete room.victoryTarget;
+      room.match = createMatch({ matchId: room.match.matchId, rulesVersion: 39, decksById: createRoomDecks(...recipes) });
+      await context.storage.put('room', room);
+    });
+    const recovered = await reconnect(pair, { both: true });
+    expect(recovered.victoryTarget).toBe(5000);
+    expect(recovered.match.state.rulesVersion).toBe(39);
+    expect(recovered.match.state).not.toHaveProperty('victoryTarget');
+    const ended = await commit(pair, recovered, { type: 'concede' }, 'player');
+    expect(ended.victoryTarget).toBe(5000);
+    pair.player.send('rematch', { ready: true });
+    await snapshot(pair.rival, current => current.seats[0].ready);
+    pair.rival.send('rematch', { ready: true });
+    const rematch = await snapshot(pair.player, active);
+    expect(rematch.match.state.victoryTarget).toBe(5000);
+  });
+
   it.each([
     ['base-victory', 'rival', { type: 'roll' }],
     ['round-limit', null, { type: 'end-turn' }],
   ])('commits %s through shared rules and sends both seats the same result', async (reason, winner, action) => {
-    const pair = await startRoom();
+    const pair = await startRoom(reason === 'round-limit' ? 7000 : undefined);
     await completeSetup(pair);
     const before = await fixture(pair, state => {
       if (reason === 'base-victory') {
@@ -728,7 +848,7 @@ describe('Match results and room lifetime', () => {
     const ended = await commit(pair, before, roll);
     expect(ended.lifecycle).toBe('complete');
     const other = await snapshot(pair.player, current => current.revision === ended.revision);
-    expect(ended.match.state.matchResult).toMatchObject({ winner, reason });
+    expect(ended.match.state.matchResult).toMatchObject({ winner, reason, victoryTarget: reason === 'round-limit' ? 7000 : 3000 });
     expect(other.match.state.matchResult).toEqual(ended.match.state.matchResult);
     expect(ended.match.decision).toBeNull();
     if (reason === 'base-victory') {

@@ -14,12 +14,12 @@ const ok = () => ({ ok: true });
 const reject = reason => ({ ok: false, reason });
 
 export function initializeMatch({ matchId, identityKey, decksById, cardsById, rng, shuffleRng, setupRng,
-  rulesVersion = PLAYTEST_RULES_VERSION }) {
+  rulesVersion = PLAYTEST_RULES_VERSION, victoryTarget }) {
   if (typeof matchId !== 'string' || !matchId || !decksById?.starter_fire_earth?.recipe || !decksById?.rival_fixed?.recipe ||
       !cardsById || [rng, shuffleRng, setupRng].some(stream => typeof stream !== 'function')) {
     throw new TypeError('A match requires an identity, two recipes, a catalogue and three random streams.');
   }
-  const state = createInitialState({ matchId, identityKey, postMovementActions: true, rulesVersion });
+  const state = createInitialState({ matchId, identityKey, postMovementActions: true, rulesVersion, victoryTarget });
   state.participants.player.name = 'Player 1';
   state.participants.rival.name = 'Player 2';
   state.onlineActionSequence = 0;

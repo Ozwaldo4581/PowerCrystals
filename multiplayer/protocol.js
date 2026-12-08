@@ -1,3 +1,4 @@
+import { isVictoryTarget } from '../config.js';
 import { isMatchAction } from './runtime.js';
 
 export const PROTOCOL_VERSION = 2;
@@ -11,6 +12,7 @@ const encoder = new TextEncoder();
 const fields = Object.freeze({
   auth: ['token', 'catalogVersion'],
   deck: ['recipe'],
+  'set-victory-target': ['victoryTarget'],
   ready: ['ready', 'profileBinding'],
   action: ['actionId', 'matchId', 'expectedRevision', 'decisionId', 'action'],
   rematch: ['ready', 'profileBinding'],
@@ -39,13 +41,17 @@ const string = (value, maximum) => typeof value === 'string' && value.length > 0
 export function isClientMessage(message) {
   if (!object(message) || message.v !== PROTOCOL_VERSION || typeof message.type !== 'string' || !Object.hasOwn(fields, message.type)) return false;
   const required = fields[message.type];
-  if (Object.keys(message).length !== required.length + 2 || !Object.hasOwn(message, 'v') || !Object.hasOwn(message, 'type') ||
+  const providesVictoryTarget = (message.type === 'ready' || message.type === 'rematch') && Object.hasOwn(message, 'victoryTarget');
+  if (Object.keys(message).length !== required.length + 2 + Number(providesVictoryTarget) ||
+      !Object.hasOwn(message, 'v') || !Object.hasOwn(message, 'type') ||
       !required.every(key => Object.hasOwn(message, key))) return false;
   switch (message.type) {
     case 'auth': return typeof message.token === 'string' && TOKEN_PATTERN.test(message.token) && string(message.catalogVersion, 128);
     case 'deck': return object(message.recipe);
+    case 'set-victory-target': return isVictoryTarget(message.victoryTarget);
     case 'ready':
-    case 'rematch': return typeof message.ready === 'boolean' && (message.profileBinding === null ||
+    case 'rematch': return typeof message.ready === 'boolean' && (!providesVictoryTarget || isVictoryTarget(message.victoryTarget)) &&
+      (message.profileBinding === null ||
       (message.ready && typeof message.profileBinding === 'string' && PROFILE_BINDING_PATTERN.test(message.profileBinding)));
     case 'reward-ack': return string(message.receiptId, 132);
     case 'action': return typeof message.actionId === 'string' && ACTION_ID_PATTERN.test(message.actionId) &&

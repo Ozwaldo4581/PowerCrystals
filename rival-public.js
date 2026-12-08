@@ -75,6 +75,7 @@ export function rivalPublicState(state, viewer = 'rival') {
     round, phase, activeParticipant, turnIndex, turnOrder: [...turnOrder], hasRolled, boardActionUsed,
     ...(state.extraDieFor && { extraDieFor: state.extraDieFor }),
     ...(state.rulesVersion !== undefined && { rulesVersion: state.rulesVersion, turnAllowances: { ...state.turnAllowances } }),
+    ...(state.victoryTarget !== undefined && { victoryTarget: state.victoryTarget }),
     ...(legacySingleSpellPhase && { legacySingleSpellPhase }),
     ...(state.postMovementActions && {
       postMovementActions: true, postMovementSpellUsed: state.postMovementSpellUsed,

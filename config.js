@@ -3,6 +3,8 @@ export const PHASE_40_RULES_VERSION = 40;
 export const INITIAL_PLAYTEST_RULES_VERSION = 41;
 export const PLAYTEST_RULES_VERSION = 42;
 export const PHASE_40_VICTORY_TARGET = 3000;
+export const DEFAULT_VICTORY_TARGET = 3000;
+export const VICTORY_TARGETS = Object.freeze([DEFAULT_VICTORY_TARGET, 5000, 7000]);
 export const SHARE_ELEMENTS = Object.freeze(['Fire', 'Water', 'Earth', 'Air']);
 
 export function usesPhase40(state) {
@@ -17,7 +19,12 @@ export function usesPlaytestRevisions(state) {
   return state?.rulesVersion === PLAYTEST_RULES_VERSION;
 }
 
+export function isVictoryTarget(value) {
+  return VICTORY_TARGETS.includes(value);
+}
+
 export function victoryTarget(state) {
+  if (isVictoryTarget(state?.victoryTarget)) return state.victoryTarget;
   return usesPhase40(state) ? PHASE_40_VICTORY_TARGET : CONFIG.victoryTarget;
 }
 

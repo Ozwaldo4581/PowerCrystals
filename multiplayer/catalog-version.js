@@ -1,5 +1,5 @@
 // Increment this for rules or compatibility changes that apply to both seats.
-export const RULES_COMPATIBILITY_VERSION = 2;
+export const RULES_COMPATIBILITY_VERSION = 3;
 
 const versions = new WeakMap();
 

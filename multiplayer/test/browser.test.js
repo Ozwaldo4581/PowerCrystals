@@ -73,6 +73,99 @@ async function walletAmounts(page) {
   return rows.map(value => Number(value.replace(/[^\d]/g, ''))).sort((a, b) => a - b);
 }
 
+const victoryTargets = ['3000', '5000', '7000'];
+const victoryOptionLabels = ['3,000 C', '5,000 C', '7,000 C'];
+
+async function expectVictoryOptionLabels(picker) {
+  assert.deepEqual(await picker.locator('option').allTextContents(), victoryOptionLabels);
+  assert.deepEqual(await picker.locator('option').evaluateAll(options => options.map(option => option.value)), victoryTargets);
+}
+
+async function expectVictoryInformation(page, target) {
+  const formatted = `${Number(target).toLocaleString('en-US')} C`;
+  await page.locator('#match-menu-btn').click();
+  const menu = page.locator('#match-menu[open]');
+  await menu.locator('#menu-status .row').filter({ hasText: 'Victory target' }).filter({ hasText: formatted }).waitFor();
+  await button(menu, 'How to Play').click();
+  const rules = page.locator('#rules-dialog[open]');
+  assert.equal(await rules.locator('#rules-victory-target').textContent(), `${formatted} of Total Power`);
+  await button(rules, 'Close').click();
+  if (await menu.count()) await page.locator('#match-menu-close').click();
+}
+
+test('single-player token setup commits each selectable Total Power target', { timeout: 75_000 }, async t => {
+  for (const [index, target] of victoryTargets.entries()) {
+    const portrait = index === victoryTargets.length - 1;
+    const { page } = await harness.page(t, portrait ? { width: 393, height: 852 } : { width: 1366, height: 768 }, { mobile: portrait });
+    await page.goto(harness.frontendOrigin);
+    await button(page, 'Play Match').click();
+    const picker = page.locator(tokenSelection + ' #setup-victory-target');
+    await picker.waitFor();
+    await fitsViewport(page, tokenSelection);
+    await expectVictoryOptionLabels(picker);
+    assert.equal(await picker.inputValue(), '3000');
+    if (target !== '3000') await picker.selectOption(target);
+    await placeToken({ page }, 'skip');
+    await page.locator('#setup-token-dialog[open], #setup-coin-dialog[open], #dice-roll-dialog[open]').waitFor({ state: 'hidden' });
+    await expectVictoryInformation(page, target);
+  }
+});
+
+test('the private room host selects each shared target before the match locks it', { timeout: 75_000 }, async t => {
+  const picker = client => client.page.locator(lobby + ' #multiplayer-victory-target');
+  const connected = room => room.seats.every(seat => seat.connected);
+
+  for (const target of victoryTargets) {
+    const expected = Number(target);
+    const host = await harness.page(t, { width: 1366, height: 768 });
+    const guest = await harness.page(t, { width: 393, height: 852 }, { mobile: true });
+    const clients = [host, guest];
+    await Promise.all(clients.map(openLobby));
+    const roomCode = await createRoom(host);
+    await joinRoom(guest, roomCode);
+    await Promise.all(clients.map(client => waitForRoom(client, room => room.roomCode === roomCode && connected(room), 'both setup seats')));
+    await Promise.all(clients.map(client => fitsViewport(client.page, lobby)));
+    assert(await picker(host).isEnabled());
+    assert(await picker(guest).isDisabled());
+    await Promise.all(clients.map(async client => {
+      await expectVictoryOptionLabels(picker(client));
+      assert.equal(await picker(client).inputValue(), '3000');
+    }));
+
+    if (target !== '3000') {
+      await guest.page.locator('#multiplayer-ready').click();
+      await waitForRoom(host, room => room.roomCode === roomCode && room.seats[1].ready, 'the guest ready for the original target');
+      await picker(host).selectOption(target);
+    }
+    await Promise.all(clients.map(async client => {
+      await waitForRoom(client, room => room.roomCode === roomCode && room.victoryTarget === expected &&
+        room.seats.every(seat => !seat.ready), 'the shared lobby victory target and fresh readiness');
+      await client.page.waitForFunction(target => document.querySelector('#multiplayer-victory-target').value === target, target);
+    }));
+
+    await host.page.locator('#multiplayer-ready').click();
+    await waitForRoom(guest, room => room.roomCode === roomCode && room.seats[0].ready, 'the host ready to play');
+    await guest.page.locator('#multiplayer-ready').click();
+    const rooms = await Promise.all(clients.map(client => waitForRoom(client, room => room.roomCode === roomCode &&
+      room.lifecycle === 'active', 'the match to lock the selected target')));
+    assert.equal(rooms[0].match.state.matchId, rooms[1].match.state.matchId);
+    for (const room of rooms) {
+      assert.equal(room.victoryTarget, expected);
+      assert.equal(room.match.state.victoryTarget, expected);
+    }
+
+    const placer = rooms[0].match.state.setup.actor === 'player' ? host : guest;
+    await placeToken(placer, 'skip');
+    await placeToken(placer === host ? guest : host, 'skip');
+    await Promise.all(clients.map(async client => {
+      await client.page.locator(setupFinal).waitFor();
+      await client.page.locator(setupFinal).waitFor({ state: 'hidden' });
+      await client.page.locator('#dice-roll-dialog[open]').waitFor({ state: 'hidden' });
+      await expectVictoryInformation(client.page, target);
+    }));
+  }
+});
+
 test('independent desktop and portrait profiles launch the same private match through both setup placements',
   { timeout: 75_000 }, async t => {
     const first = await harness.page(t, { width: 1366, height: 768 });

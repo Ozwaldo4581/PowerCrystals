@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { DEFAULT_VICTORY_TARGET, victoryTarget } from "../config.js";
 import { calculateMatchReward, MATCH_REWARD_RULES_VERSION } from "../match-rewards.js";
 import { catalog, createRoomDecks, validateRoomRecipe } from "./catalog.js";
 import { getCatalogVersion } from "./catalog-version.js";
@@ -53,6 +54,10 @@ function makeSeat(seat) {
 function resetReadiness(seat) {
   seat.ready = false;
   seat.profileBinding = null;
+}
+
+function setupVictoryTarget(room, state) {
+  return room.victoryTarget ?? (room.match ? victoryTarget(state ?? restoreMatch(room.match)) : DEFAULT_VICTORY_TARGET);
 }
 
 function upgradeRoom(room) {
@@ -158,6 +163,7 @@ export class Room extends DurableObject {
         revision: 0,
         match: null,
         lifecycle: "lobby",
+        victoryTarget: DEFAULT_VICTORY_TARGET,
         seats: [makeSeat(1), makeSeat(2)],
         recentActions: [],
         rewardEntitlements: [],
@@ -277,6 +283,9 @@ export class Room extends DurableObject {
       case "deck":
         await this.selectDeck(room, seat, socket, message.recipe);
         break;
+      case "set-victory-target":
+        await this.selectVictoryTarget(room, seat, socket, message.victoryTarget);
+        break;
       case "ready":
       case "rematch":
         await this.setReady(room, seat, socket, message);
@@ -363,9 +372,14 @@ export class Room extends DurableObject {
     this.broadcast(room);
   }
 
-  async setReady(room, seat, socket, { type, ready, profileBinding }) {
+  async setReady(room, seat, socket, { type, ready, profileBinding, victoryTarget: target }) {
     if (room.lifecycle !== (type === "ready" ? "lobby" : "complete")) {
       sendError(socket, "invalid_room_state", "Readiness is unavailable at this point in the match.");
+      return;
+    }
+    if (ready && target !== undefined && target !== setupVictoryTarget(room)) {
+      sendError(socket, "stale_victory_target", "The victory target changed. Review the current target and confirm readiness again.");
+      this.sendSnapshot(socket, room);
       return;
     }
     if (ready && !validateRoomRecipe(seat.recipe).valid) {
@@ -387,12 +401,32 @@ export class Room extends DurableObject {
     this.broadcast(room, undefined, state);
   }
 
+  async selectVictoryTarget(room, seat, socket, target) {
+    if (seat.seat !== 1) {
+      sendError(socket, "host_required", "Only the room host can choose the victory target.");
+      return;
+    }
+    if (room.lifecycle === "active") {
+      sendError(socket, "match_active", "The victory target is locked until the match finishes.");
+      return;
+    }
+    if (setupVictoryTarget(room) === target) {
+      this.sendSnapshot(socket, room);
+      return;
+    }
+    room.victoryTarget = target;
+    room.seats.forEach(resetReadiness);
+    await this.commit(room);
+    this.broadcast(room);
+  }
+
   startIfReady(room) {
     if (!["lobby", "complete"].includes(room.lifecycle) ||
         !room.seats.every(seat => seat.ready) || this.currentSockets(room).size !== 2) return;
     const [player, rival] = room.seats;
     const decksById = createRoomDecks(player.recipe, rival.recipe);
-    room.match = createMatch({ decksById });
+    room.victoryTarget = setupVictoryTarget(room);
+    room.match = createMatch({ decksById, victoryTarget: room.victoryTarget });
     room.matchRewardRulesVersion = MATCH_REWARD_RULES_VERSION;
     room.matchRewardBindings = room.seats.map(seat => seat.profileBinding);
     // A new match may retire saved receipts, but any unsaved receipt still belongs to its original seat.
@@ -503,6 +537,7 @@ export class Room extends DurableObject {
       lastActivityAt: room.lastActivityAt,
       revision: room.revision,
       lifecycle: room.lifecycle,
+      victoryTarget: room.lifecycle === "active" ? victoryTarget(state) : setupVictoryTarget(room, state),
       seats: room.seats.map(participant => ({
         seat: participant.seat,
         claimed: Boolean(participant.tokenHash),

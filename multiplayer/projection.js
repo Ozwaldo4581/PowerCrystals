@@ -11,7 +11,7 @@ function pick(value, fields) {
 }
 
 const fields = names => names.trim().split(/\s+/);
-const coreFields = fields(`round phase activeParticipant turnIndex turnOrder hasRolled boardActionUsed postMovementActions rulesVersion turnAllowances
+const coreFields = fields(`round phase activeParticipant turnIndex turnOrder hasRolled boardActionUsed postMovementActions rulesVersion victoryTarget turnAllowances
   postMovementSpellUsed postMovementExtraCast postMovementPassed legacySingleSpellPhase destructionCount lastDestroyedCreature
   marketAdjustments areaStatuses commandSpaces pendingDiscard quickAction lastLanding territories participants extraDieFor`);
 const setupFields = fields(`id status initialElements finalElements firstParticipant turnOrder placementOrder actor entitlements
@@ -140,7 +140,7 @@ function projectResult(result) {
   if (!result) return result;
   const fieldsBySeat = fields('totalPower wallet ownedValue shareValue territoryCount lapsCompleted');
   return {
-    ...pick(result, fields('matchId winner reason finalRound rulesVersion')),
+    ...pick(result, fields('matchId winner reason finalRound rulesVersion victoryTarget')),
     participants: Object.fromEntries(Object.entries(result.participants).map(([id, participant]) => [id, pick(participant, fieldsBySeat)])),
   };
 }

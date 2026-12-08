@@ -5,7 +5,7 @@ import { loadPlayableCatalog } from './playable-catalog.js';
 import { currentCardDefinitions, matchCardDefinition } from './playtest-cards.js';
 import { createHandsView } from './hands-view.js';
 import { createCardViewer } from './card-viewer.js';
-import { PLAYTEST_RULES_VERSION, usesPhase40, usesPlaytestRules } from './config.js';
+import { DEFAULT_VICTORY_TARGET, PLAYTEST_RULES_VERSION, usesPhase40, usesPlaytestRules, victoryTarget } from './config.js';
 import { createTerritoryView } from './territory-view.js';
 import { onlyTurnCommand, playerTurnActions } from './turn-action-options.js';
 import { createTurnCountdown } from './turn-countdown.js';
@@ -246,8 +246,9 @@ const matchRewardRecovery = document.getElementById('match-reward-recovery');
 const matchRewardStatus = document.getElementById('match-reward-status');
 const matchRewardRetry = document.getElementById('match-reward-retry');
 const participantDialog = document.getElementById('participant-dialog');
+const menuStatus = document.getElementById('menu-status');
 const menuTurn = document.getElementById('menu-turn');
-renderStaticStatus(document.getElementById('menu-status'));
+renderStaticStatus(menuStatus);
 
 // Read-only match dialogs share the same session pause. Native modals make
 // the board and any underlying decision dialog inert without a gameplay render.
@@ -276,6 +277,7 @@ function closePausedModal(dialog) {
 for (const opener of document.querySelectorAll('[data-match-menu]')) {
   opener.addEventListener('click', () => {
     if (!openPausedModal(matchMenu)) return;
+    renderStaticStatus(menuStatus, currentState?.rulesVersion, victoryTarget(currentState));
     renderLog(logEl, currentState);
     matchMenu.querySelector('.match-menu-panel').scrollTop = 0;
     logEl.scrollTop = logEl.scrollHeight;
@@ -378,7 +380,13 @@ for (const opener of document.querySelectorAll('[data-audio-settings]')) {
 
 for (const opener of document.querySelectorAll('[data-reference-dialog]')) {
   opener.addEventListener('click', () => {
-    if (!matchLaunch) document.getElementById(opener.dataset.referenceDialog).showModal();
+    if (matchLaunch) return;
+    const { referenceDialog } = opener.dataset;
+    if (referenceDialog === 'rules-dialog') {
+      const target = opener.closest('#match-menu') ? victoryTarget(currentState) : DEFAULT_VICTORY_TARGET;
+      document.getElementById('rules-victory-target').textContent = `${target.toLocaleString('en-US')} C of Total Power`;
+    }
+    document.getElementById(referenceDialog).showModal();
   });
 }
 const fastRivalInput = document.getElementById('fast-rival');
@@ -499,7 +507,7 @@ function requireSetup(result) {
 }
 
 async function presentSetup(launch, catalog) {
-  const { setup: initial } = requireSetup(session.startSetup());
+  const { setup: initial } = requireSetup(session.startSetup({ victoryTarget: launch.victoryTarget }));
   const setupId = launch.setupId = initial.id;
   let { setup } = requireSetup(session.flipSetupCoin(setupId));
   const coinPresented = await setupView.showCoinFlip({ firstParticipant: setup.firstParticipant, reducedMotion: reducedMotion() });
@@ -507,12 +515,14 @@ async function presentSetup(launch, catalog) {
 
   while (setup.actor) {
     const { actor, counts, legalTokens, protectedElement } = setup;
+    let selectedTarget;
     const tokenId = actor === 'player'
-      ? await setupView.chooseToken({ options: legalTokens, placement: setup.placementOrder.indexOf(actor) + 1, protectedElement, counts })
+      ? await setupView.chooseToken({ options: legalTokens, placement: setup.placementOrder.indexOf(actor) + 1,
+        protectedElement, counts, victoryTarget: launch.victoryTarget, onVictoryTarget: target => { selectedTarget = target; } })
       : chooseSetupToken(setup, catalog.decksById[RIVAL_DECK_KEY].recipe, catalog.cardsById);
     if (matchLaunch !== launch || !tokenId) return;
     const token = legalTokens.find(option => option.id === tokenId);
-    const committed = requireSetup(session.commitSetupToken(setupId, actor, tokenId));
+    const committed = requireSetup(session.commitSetupToken(setupId, actor, tokenId, { victoryTarget: selectedTarget }));
     setup = committed.setup;
     const { conversion, bonus } = committed.outcome;
     const outcomePresented = await setupView.showTokenOutcome({ actor, token, conversion, bonus, counts: setup.counts,
@@ -544,7 +554,7 @@ async function presentSetup(launch, catalog) {
 
 async function launchMatch(button) {
   if (matchLaunch || button.disabled) return;
-  const launch = { button };
+  const launch = { button, victoryTarget: button === rematchBtn ? victoryTarget(currentState) : DEFAULT_VICTORY_TARGET };
   matchLaunch = launch;
   territoryUpgradeView?.reset();
   dialogGeneration++;

@@ -950,6 +950,7 @@ function commitMatchResult(state, reason, winner = null, economy = deriveEconomy
   };
   const result = Object.freeze({ matchId: state.matchId, winner, reason, finalRound: state.round,
     ...(state.rulesVersion !== undefined && { rulesVersion: state.rulesVersion }),
+    ...(state.victoryTarget !== undefined && { victoryTarget: state.victoryTarget }),
     participants: Object.freeze({ player: snapshot('player'), rival: snapshot('rival') }) });
   state.matchResult = result;
   state.phase = PHASES.FINISHED;

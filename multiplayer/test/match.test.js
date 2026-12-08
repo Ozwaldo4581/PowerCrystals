@@ -1,24 +1,69 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PHASE_40_RULES_VERSION } from '../../config.js';
+import { INITIAL_PLAYTEST_RULES_VERSION, PHASE_40_RULES_VERSION, PLAYTEST_RULES_VERSION, VICTORY_TARGETS, victoryTarget } from '../../config.js';
 import { projectMatch } from '../projection.js';
 import { catalog, createRoomDecks } from '../catalog.js';
+import { encodeMatchState } from '../engine-state.js';
 import { applyAction, createMatch, restoreMatch } from '../match.js';
 import { describeMatchDecision } from '../runtime.js';
 
 const clone = value => JSON.parse(JSON.stringify(value));
 
-function newMatch(rulesVersion = 39) {
+function newMatch(rulesVersion = 39, target) {
   const stream = seed => ({ key: Array.from({ length: 8 }, (_, i) => seed + i), offset: 0 });
   const { starter_fire_earth: starter, rival_fixed: rival } = catalog.decksById;
   return createMatch({
     matchId: 'test-match',
     rulesVersion,
+    victoryTarget: target,
     identityKey: [1, 2, 3, 4],
     decksById: createRoomDecks(starter.recipe, rival.recipe),
     randomness: { game: stream(0), shuffle: stream(1), setup: stream(2) },
   });
 }
+
+test('historical checkpoints keep the effective target of their own rules version', () => {
+  for (const [version, target] of [[39, 5000], [PHASE_40_RULES_VERSION, 3000],
+    [INITIAL_PLAYTEST_RULES_VERSION, 3000], [PLAYTEST_RULES_VERSION, 3000]]) {
+    const checkpoint = clone(newMatch(version));
+    const state = restoreMatch(checkpoint);
+    assert.equal(Object.hasOwn(state, 'victoryTarget'), false);
+    assert.equal(victoryTarget(state), target);
+    const ended = applyAction(checkpoint, 'player', { type: 'concede' });
+    assert(ended.ok, ended.reason);
+    const result = restoreMatch(clone(ended.checkpoint)).matchResult;
+    assert.equal(Object.hasOwn(result, 'victoryTarget'), false);
+    assert.equal(victoryTarget(result), target);
+  }
+});
+
+test('selected victory targets survive match checkpoint and public result restoration', () => {
+  for (const target of VICTORY_TARGETS) {
+    const checkpoint = clone(newMatch(PLAYTEST_RULES_VERSION, target));
+    const ended = applyAction(checkpoint, 'player', { type: 'concede' });
+    assert(ended.ok, ended.reason);
+    const restored = restoreMatch(clone(ended.checkpoint));
+    assert.equal(restored.victoryTarget, target);
+    assert.equal(restored.matchResult.victoryTarget, target);
+    for (const seat of ['player', 'rival']) {
+      const { state } = projectMatch(restored, seat);
+      assert.equal(state.victoryTarget, target);
+      assert.equal(state.matchResult.victoryTarget, target);
+    }
+  }
+});
+
+test('an incompatible victory target is rejected during match recovery', () => {
+  const checkpoint = newMatch(PLAYTEST_RULES_VERSION, 7000);
+  const state = restoreMatch(checkpoint);
+  state.victoryTarget = 4000;
+  assert.throws(() => restoreMatch({ ...checkpoint, engine: encodeMatchState(state, catalog) }), /victory target/i);
+
+  const ended = applyAction(checkpoint, 'player', { type: 'concede' });
+  assert(ended.ok, ended.reason);
+  ended.state.matchResult = { ...ended.state.matchResult, victoryTarget: 5000 };
+  assert.throws(() => restoreMatch({ ...ended.checkpoint, engine: encodeMatchState(ended.state, catalog) }), /victory target/i);
+});
 
 test('Phase 40 checkpoints preserve the public D4 setup and spend the same selected die after restoration', () => {
   let current = newMatch(PHASE_40_RULES_VERSION);

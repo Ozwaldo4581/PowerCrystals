@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PHASE_40_RULES_VERSION, PLAYTEST_RULES_VERSION } from '../config.js';
+import { CONFIG, INITIAL_PLAYTEST_RULES_VERSION, PHASE_40_RULES_VERSION, PLAYTEST_RULES_VERSION, VICTORY_TARGETS, victoryTarget } from '../config.js';
 import { defenderTerrainHealth } from '../combat-preparation.js';
 import { creatureWithPrintedStats } from '../creature-transformations.js';
 import { initializeDiceBags } from '../dice-bag.js';
 import { deriveEconomy, landingToll } from '../economy.js';
 import { calculateMatchReward, isMatchReward, MATCH_REWARD_RULES_VERSION } from '../match-rewards.js';
 import { enqueueObligations } from '../obligations.js';
-import { commitExchange, commitRoll, commitSpell, executeTerritoryCommand, liquidateShares, liquidateTerritory, PHASES, previewDebtShareSale,
+import { commitExchange, commitRoll, commitSpell, endTurn, executeTerritoryCommand, liquidateShares, liquidateTerritory, PHASES, previewDebtShareSale,
   previewExchange, previewLiquidation, previewSpell, previewTerritoryCommand, processArrival, settleObligations, stepMovement } from '../rules.js';
 import { applyStatus, makeStatus } from '../shared-status.js';
 import { catalog } from '../multiplayer/catalog.js';
@@ -146,6 +146,60 @@ test('Phase 40 Base passage and settled obligation use the 3000 threshold and pr
 });
 
 const playtestMatch = () => newMatch(PLAYTEST_RULES_VERSION);
+
+test('Selected targets govern Base victory using wallet, land and shares', () => {
+  for (const target of VICTORY_TARGETS) {
+    const state = createInitialState({ rulesVersion: PLAYTEST_RULES_VERSION, victoryTarget: target });
+    const { player } = state.participants;
+    setLand(state, 1, 'player');
+    player.shares.Fire = 10;
+    const passBase = total => {
+      Object.assign(state, { activeParticipant: 'player', phase: PHASES.MOVE, hasRolled: true });
+      Object.assign(player, { position: 23, crystals: total - 210 });
+      state.movement = { kind: 'route', participant: 'player', index: 0, path: [0, 1], direction: 'clockwise', value: 2 };
+      assert.ok(stepMovement(state).ok);
+    };
+    assert.equal(victoryTarget(state), target);
+    passBase(target - 1);
+    assert.equal(state.matchResult, null);
+    passBase(target);
+    const result = state.matchResult;
+    assert.equal(result.victoryTarget, target);
+    assert.equal(result.reason, 'base-victory');
+    assert.equal(result.winner, 'player');
+    assert.equal(player.position, 0);
+    const { wallet, ownedValue, shareValue, totalPower } = result.participants.player;
+    assert.deepEqual([wallet, ownedValue, shareValue, totalPower], [target - 210, 100, 110, target]);
+    const reward = calculateMatchReward(result, 'player', MATCH_REWARD_RULES_VERSION);
+    assert.deepEqual([reward.cr, reward.packCount], [target / 100, 1]);
+    const lowerPower = { ...result.participants.player, wallet: wallet - 1, totalPower: target - 1 };
+    assert.equal(calculateMatchReward({ ...result, participants: { ...result.participants, player: lowerPower } },
+      'player', MATCH_REWARD_RULES_VERSION), null);
+  }
+});
+
+test('The selected Base target has no bearing on round-100 wins or draws', () => {
+  for (const [rivalPower, winner] of [[100, 'player'], [200, null], [300, 'rival']]) {
+    const state = createInitialState({ rulesVersion: PLAYTEST_RULES_VERSION, victoryTarget: 7000 });
+    Object.assign(state, { round: CONFIG.roundLimit, phase: PHASES.END, activeParticipant: 'rival',
+      turnOrder: ['player', 'rival'], turnIndex: 1 });
+    state.participants.rival.crystals = rivalPower;
+    assert.ok(endTurn(state, 'rival').ok);
+    assert.deepEqual([state.matchResult.reason, state.matchResult.winner, state.matchResult.victoryTarget], ['round-limit', winner, 7000]);
+  }
+});
+
+test('Historical rules keep their implicit targets when the saved state has no selection', () => {
+  for (const [rulesVersion, target] of [[undefined, 5000], [39, 5000], [PHASE_40_RULES_VERSION, 3000],
+    [INITIAL_PLAYTEST_RULES_VERSION, 3000], [PLAYTEST_RULES_VERSION, 3000]]) {
+    const recovered = JSON.parse(JSON.stringify(createInitialState({ rulesVersion })));
+    assert.equal(Object.hasOwn(recovered, 'victoryTarget'), false);
+    assert.equal(victoryTarget(recovered), target);
+  }
+  for (const invalid of [4000, '5000', null]) {
+    assert.throws(() => createInitialState({ victoryTarget: invalid }), RangeError);
+  }
+});
 
 test('Private playtest land values use owner chains and preserve every Phase 40 toll', () => {
   const lands = [1, 5, 10, 15, 20, 22];

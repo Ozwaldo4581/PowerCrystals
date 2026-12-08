@@ -1,3 +1,4 @@
+import { isVictoryTarget } from '../config.js';
 import { PLAYER_DECK_KEY, RIVAL_DECK_KEY } from '../match-deck.js';
 import { catalog } from './catalog.js';
 import { decodeMatchState, encodeMatchState } from './engine-state.js';
@@ -19,13 +20,13 @@ function makeOptions(recipes, randomness) {
   };
 }
 
-export function createMatch({ matchId = crypto.randomUUID(), decksById, randomness, identityKey, rulesVersion }) {
+export function createMatch({ matchId = crypto.randomUUID(), decksById, randomness, identityKey, rulesVersion, victoryTarget }) {
   const recipes = {
     player: Object.freeze({ ...decksById[PLAYER_DECK_KEY].recipe }),
     rival: Object.freeze({ ...decksById[RIVAL_DECK_KEY].recipe }),
   };
   const options = makeOptions(recipes, randomness);
-  const state = initializeMatch({ matchId, identityKey, rulesVersion, ...options });
+  const state = initializeMatch({ matchId, identityKey, rulesVersion, victoryTarget, ...options });
   state.logStart = 0;
   return {
     schemaVersion: MATCH_SCHEMA_VERSION,
@@ -41,6 +42,10 @@ function openCheckpoint(checkpoint) {
   const options = makeOptions(checkpoint.recipes, checkpoint.randomness);
   const state = decodeMatchState(checkpoint.engine, options);
   if (state.matchId !== checkpoint.matchId) throw new Error('Match checkpoint identity mismatch.');
+  if ((state.victoryTarget !== undefined && !isVictoryTarget(state.victoryTarget)) ||
+      (state.matchResult && state.matchResult.victoryTarget !== state.victoryTarget)) {
+    throw new Error('Invalid match checkpoint victory target.');
+  }
   return { state, options };
 }
 

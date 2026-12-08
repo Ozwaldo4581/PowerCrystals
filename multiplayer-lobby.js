@@ -1,9 +1,11 @@
 import { summarizeDecks } from './deck-select-view.js';
+import { DEFAULT_VICTORY_TARGET, VICTORY_TARGETS, isVictoryTarget, victoryTarget } from './config.js';
 import './multiplayer-lobby.css';
 
 const sameRecipe = (first, second) => Boolean(first && second &&
   Object.keys(first).length === Object.keys(second).length &&
   Object.entries(first).every(([id, quantity]) => second[id] === quantity));
+const targetChangedMessage = 'The victory target changed. Review it before confirming readiness.';
 
 export function createMultiplayerLobby({ transport, getProfile, catalog, onReturn }) {
   const dialog = document.createElement('dialog');
@@ -37,6 +39,11 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
         <div><dt>You</dt><dd id="multiplayer-you"></dd></div>
         <div><dt>Opponent</dt><dd id="multiplayer-opponent"></dd></div>
       </dl>
+      <label for="multiplayer-victory-target">Victory target</label>
+      <select id="multiplayer-victory-target" class="deck-control" aria-describedby="multiplayer-target-detail">
+        ${VICTORY_TARGETS.map(target => `<option value="${target}">${target.toLocaleString('en-US')} C</option>`).join('')}
+      </select>
+      <p id="multiplayer-target-detail">Total Power required when you reach or pass Base.</p>
       <label for="multiplayer-saved-deck">Saved deck</label>
       <select id="multiplayer-saved-deck" class="deck-control" aria-describedby="multiplayer-deck-legality"></select>
       <p id="multiplayer-deck-legality"></p>
@@ -69,6 +76,7 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
   const leave = element('leave');
   const confirm = element('confirm');
   const stay = element('stay');
+  const targetPicker = element('victory-target');
   const deckPicker = element('saved-deck');
   const ready = element('ready');
   const rewardRecovery = element('reward-recovery');
@@ -153,6 +161,9 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
       element('you').textContent = `Player ${seat} · ${seating?.ready ? 'Ready' : 'Not ready'}`;
       element('opponent').textContent = !opponent?.claimed ? 'Waiting to join' : !opponent.connected ? 'Disconnected' :
         opponent.ready ? 'Connected · Ready' : 'Connected · Not ready';
+      const hasRoomTarget = isVictoryTarget(room.victoryTarget);
+      targetPicker.value = hasRoomTarget ? room.victoryTarget : rematch ? victoryTarget(room.match.state) : DEFAULT_VICTORY_TARGET;
+      targetPicker.disabled = seat !== 1 || !connected || readyInFlight || !hasRoomTarget;
       renderDeckOptions();
       const selection = decks.find(deck => deck.id === selectedId);
       const legal = Boolean(selection?.legal);
@@ -161,9 +172,12 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
       deckLegality.textContent = profilePending ? 'Checking your saved decks…' : legal ? 'Legal · 50 cards' :
         'Open Manage Decks from the main menu to prepare a legal 50-card deck.';
       ready.textContent = seating?.ready && same ? 'Set Not Ready' : rematch ? 'Ready for Rematch' : 'Ready';
-      if (resumeReady && next.error) resumeReady = null;
+      if (resumeReady && (error || resumeReady.target !== room.victoryTarget)) {
+        resumeReady = null;
+        if (!error) localMessage = targetChangedMessage;
+      }
       ready.disabled = !legal || !connected || profilePending || readyInFlight || Boolean(resumeReady);
-      if (resumeReady && connected && sameRecipe(room.selectedRecipe, resumeReady)) {
+      if (resumeReady && connected && sameRecipe(room.selectedRecipe, resumeReady.recipe)) {
         resumeReady = null;
         void setReady(true);
       }
@@ -209,10 +223,16 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
   async function submitDeck(makeReady) {
     const requested = selectedId;
     const roomCode = connection?.room?.roomCode;
+    const target = connection?.room?.victoryTarget;
     const request = generation;
     localMessage = '';
     const loaded = await refreshProfile(request);
     if (request !== generation || roomCode !== connection?.room?.roomCode || connection.status !== 'connected') return;
+    if (makeReady && target !== connection.room.victoryTarget) {
+      localMessage = targetChangedMessage;
+      render();
+      return;
+    }
     if (!loaded || requested !== selectedId || !decks.some(deck => deck.id === requested && deck.legal)) {
       localMessage = 'That deck is unavailable or no longer legal. Choose another saved deck.';
       render();
@@ -226,7 +246,7 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
       }
       return;
     }
-    resumeReady = makeReady ? recipe : null;
+    resumeReady = makeReady ? { recipe, target } : null;
     if (!transport.chooseDeck(recipe)) {
       resumeReady = null;
       localMessage = 'The room could not receive your deck. Try again when connected.';
@@ -264,6 +284,13 @@ export function createMultiplayerLobby({ transport, getProfile, catalog, onRetur
       localMessage = 'The code is selected. Copy it to share your invitation.';
     }
     render();
+  };
+  targetPicker.onchange = () => {
+    localMessage = '';
+    if (!transport.setVictoryTarget(Number(targetPicker.value))) {
+      localMessage = 'The room could not receive the victory target. Try again when connected.';
+      render();
+    }
   };
   deckPicker.onchange = () => { selectedId = deckPicker.value; void submitDeck(false); };
   ready.onclick = () => { void submitDeck(true); };
