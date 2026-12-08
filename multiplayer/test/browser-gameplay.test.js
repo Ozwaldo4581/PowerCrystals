@@ -53,6 +53,7 @@ async function startMatch(t, { beforePlayer, beforeRival, setupTokens = ['skip',
   await Promise.all(Object.values(clients).map(async client => {
     await waitForRoom(client, room => room.match?.state.setup.status === 'finalized', 'completed setup');
     await client.page.locator(setupDialog).waitFor({ state: 'hidden' });
+    await client.page.locator('#dice-roll-dialog[open][data-mode="bag"]').waitFor({ state: 'hidden' });
   }));
   return { ...clients, roomCode };
 }
@@ -269,31 +270,35 @@ test('both seats see dice identities and faces through cancel, reconnect, ordere
   assert.equal(before.match.decision.kind, 'roll');
   const bag = before.match.state.participants.rival.diceBag.dice;
   const faces = client => client.page.locator('#status [data-participant="rival"] .public-die');
-  const picker = rival.page.locator('#die-selection-dialog[open]');
+  const selection = '#dice-roll-dialog[open][data-mode="selection"][data-stage="result"]';
+  const picker = rival.page.locator(selection);
   const observedFaces = client => faces(client).evaluateAll(squares => squares.map(square =>
     [square.dataset.dieId, Number(square.textContent), square.hasAttribute('data-temporary')]));
   const expectedFaces = bag.map(die => [die.id, die.value, die.temporary]);
   assert.deepEqual(await observedFaces(player), expectedFaces);
   assert.deepEqual(await observedFaces(rival), expectedFaces);
-  assert.equal(await player.page.locator('#status [data-participant="rival"] button.public-die').count(), 0);
+  for (const client of [player, rival]) assert.equal(await client.page.locator('#status button.public-die').count(), 0);
   assert.equal(await player.page.locator('#roll-btn').isEnabled(), false);
 
   const priorCommandCount = rival.commands.length;
-  await faces(rival).nth(1).press('Enter');
+  await rival.page.locator('#roll-btn').press('Enter');
   await picker.waitFor();
+  await picker.locator('button.dice-face').nth(1).press('Enter');
   assert.equal(await picker.locator('[aria-pressed="true"]').getAttribute('data-die-id'), bag[1].id);
   await picker.locator('[data-cancel-dice]').click();
   assert.deepEqual(await observedFaces(rival), expectedFaces);
   assert.equal(roomNow(rival).revision, before.revision);
   assert.equal(rival.commands.length, priorCommandCount);
-  await faces(rival).nth(0).click();
+  await rival.page.locator('#roll-btn').click();
   await picker.waitFor();
+  await picker.locator('button.dice-face').nth(0).click();
 
   await resumeAfterReload(rival, before);
   assert.deepEqual(await observedFaces(rival), expectedFaces);
   assert.deepEqual(await observedFaces(player), expectedFaces);
   assert.equal(await picker.count(), 0);
-  await faces(rival).nth(2).click();
+  await rival.page.locator('#roll-btn').click();
+  await picker.locator('button.dice-face').nth(2).click();
   await picker.locator(`[data-die-id="${bag[0].id}"]`).press('Space');
   assert.deepEqual(await picker.locator('[aria-pressed="true"]').evaluateAll(squares => squares.map(square =>
     [square.dataset.dieId, Number(square.dataset.order)])), [[bag[0].id, 2], [bag[2].id, 1]]);
@@ -306,21 +311,33 @@ test('both seats see dice identities and faces through cancel, reconnect, ordere
     assert.equal(state.participants.rival.position, 11);
   }
 
-  await rival.page.emulateMedia({ reducedMotion: 'no-preference' });
+  await Promise.all([player, rival].map(client => client.page.emulateMedia({ reducedMotion: 'no-preference' })));
   await prepare('dice-bag-refill', match);
   const tray = rival.page.locator('#status [data-participant="rival"] .participant-dice');
   await tray.getByText('Dice bag empty').waitFor();
   await rival.page.locator('#pass-spells-btn').click();
-  await rival.page.locator('#status [data-participant="rival"] .participant-dice[data-stage="rolling"]').waitFor();
-  assert.equal(await tray.evaluate(row => row.getAnimations({ subtree: true }).length), 3);
+  const bagRoll = client => client.page.locator('#dice-roll-dialog[open][data-mode="bag"][data-participant="rival"]');
+  await Promise.all([player, rival].map(async client => {
+    const rolling = bagRoll(client).and(client.page.locator('[data-stage="rolling"]'));
+    await rolling.waitFor();
+    const dimensions = await rolling.locator('.dice-face').evaluateAll(dice => dice.map(die => [die.offsetWidth, die.offsetHeight]));
+    assert.deepEqual(dimensions, [[86, 86], [86, 86], [86, 86]]);
+    assert.deepEqual(await observedFaces(client), [], 'committed faces stay hidden from the panel until the dice settle');
+    assert.equal(await faces(client).evaluateAll(dice => dice.flatMap(die => die.getAnimations({ subtree: true })).length), 0);
+  }));
   const refilled = await waitForRoom(rival, room => room.match.decision?.kind === 'roll', 'the committed refill');
-  await rival.page.locator('#status [data-participant="rival"] .participant-dice[data-stage="result"]').waitFor();
+  await Promise.all([player, rival].map(client => bagRoll(client).and(client.page.locator('[data-stage="result"]')).waitFor()));
   const refillFaces = refilled.match.state.participants.rival.diceBag.dice.map(die => [die.id, die.value, die.temporary]);
   assert.deepEqual(await observedFaces(rival), refillFaces);
   assert.deepEqual(await observedFaces(player), refillFaces);
+  await rival.page.locator('#roll-btn').click();
+  assert.equal(await picker.locator('button.dice-face').count(), refillFaces.length);
+  assert.equal(await player.page.locator(selection).count(), 0);
+  assert.equal(await picker.evaluate(dialog => dialog.getAnimations({ subtree: true }).length), 0);
+  await picker.locator('[data-cancel-dice]').click();
 });
 
-test('production spell windows, Quick upgrade and private Fate Cut survive a browser refresh', { timeout: 75_000 }, async t => {
+test('production spell windows, same-turn Quick Action activation and private Fate Cut survive a browser refresh', { timeout: 75_000 }, async t => {
   const match = await startMatch(t);
   const { player, rival } = match;
   const first = await prepare('spell-quick-pile', match);
@@ -349,17 +366,22 @@ test('production spell windows, Quick upgrade and private Fate Cut survive a bro
 
   await player.page.locator('#turn-summon').click();
   await player.page.locator('#summon-cost-confirm').click();
-  const summoned = await waitForRoom(player, room => room.match?.decision?.kind === 'quick-action', 'Raider’s Quick action');
-  assert.equal(summoned.match.state.territories[1].creature.instance.cardId, 'card_62');
-  await player.page.locator('#quick-command-btn').click();
-  await player.page.locator('#command-kind').selectOption('improve');
-  const level = player.page.locator('#command-target');
-  if ((await level.inputValue()) === '') await selectMatching(level, /Level 2/);
+  const summoned = await waitForRoom(player, room => room.match?.state.territories[1].creature?.instance.cardId === 'card_10', 'Brass Owl summon');
+  assert.equal(summoned.match.decision.kind, 'post-movement');
+  assert.equal(summoned.match.state.territories[1].creature.readiness, undefined);
+  assert.equal(summoned.match.state.quickAction, undefined);
+  assert.equal(summoned.match.state.turnAllowances.territory, false);
+  for (const button of ['#quick-command-btn', '#decline-quick-btn']) assert(await player.page.locator(button).isHidden());
+  await player.page.locator('#turn-commands').click();
+  assert.match(await player.page.locator('#territory-title').textContent(), /Space 1/);
+  await player.page.locator('#command-kind').selectOption('activate');
+  await selectMatching(player.page.locator('#command-target'), /You|Player 1/);
+  assert.match(await player.page.locator('#command-preview .printed-text').textContent(), /^Quick Action \/ Activated ability \(30 C\):/);
   await player.page.locator('#command-confirm').click();
-  const upgraded = await waitForRoom(rival, room => room.match?.state.territories[1].level === 2, 'the opponent’s shared upgrade');
-  assert.equal(upgraded.match.state.territoryUpgrades.at(-1).spaceId, 1);
-  assert.equal(upgraded.match.state.territoryUpgrades.at(-1).level, 2);
-  await rival.page.locator('#territory-upgrade-notice').filter({ hasText: /Territory upgraded.*Level 1 → 2/ }).waitFor();
+  const activated = await waitForRoom(rival, room => room.match?.state.participants.player.statuses.some(status => status.id === 'direction-choice'),
+    'the shared direction-choice status');
+  assert.equal(activated.match.state.turnAllowances.territory, true);
+  assert.equal(activated.match.state.participants.player.crystals, summoned.match.state.participants.player.crystals - 30);
 
   await cast(player.page, /Fate Cut/, /Opponent|Player 2/);
   const choice = await waitForRoom(player, room => room.match?.decision?.kind === 'private-pile', 'the late spell’s private choice');
@@ -379,8 +401,41 @@ test('production spell windows, Quick upgrade and private Fate Cut survive a bro
   const resolved = await waitForRoom(player, room => room.revision > recovered.revision && room.match?.decision?.kind !== 'private-pile',
     'the restored choice to commit');
   assert.equal(resolved.match.state.participants.rival.drawCount, PRIVATE_PILE_LIMIT);
-  assert.equal(resolved.match.state.territories[1].level, 2);
+  assert.equal(resolved.match.state.territories[1].creature.instance.cardId, 'card_10');
   assert(!JSON.stringify(resolved).includes('outside-inspection'));
+});
+
+test('normal summon controls preserve spent Territory and ordinary summoning sickness', { timeout: 75_000 }, async t => {
+  await t.test('Quick Action leaves spent Territory spent', async t => {
+    const match = await startMatch(t);
+    const { page } = match.player;
+    await prepare('spent-territory-before-quick-summon', match);
+    await page.locator('#turn-commands').click();
+    await page.locator('#command-confirm').click();
+    await waitForRoom(match.player, room => room.match?.state.territories[2].level === 2, 'the spent Territory allowance');
+    await page.locator('#turn-summon').click();
+    await page.locator('#summon-cost-confirm').click();
+    const summoned = await waitForRoom(match.player, room => room.match?.state.territories[1].creature?.instance.cardId === 'card_10', 'Brass Owl summon');
+    assert.equal(summoned.match.state.territories[1].creature.readiness, undefined);
+    assert.equal(summoned.match.state.turnAllowances.territory, true);
+    assert(await page.locator('#turn-commands').isDisabled());
+    assert(await page.locator('#decline-quick-btn').isHidden());
+  });
+  await t.test('ordinary creature stays sick despite Remote command', async t => {
+    const match = await startMatch(t);
+    const { page } = match.player;
+    await prepare('ordinary-summoning-sickness', match);
+    await page.locator('#turn-summon').click();
+    await page.locator('#summon-cost-confirm').click();
+    const summoned = await waitForRoom(match.player, room => room.match?.state.territories[1].creature?.instance.cardId === 'card_202', 'Bolt Tower summon');
+    assert.equal(summoned.match.state.territories[1].creature.readiness.controller, 'player');
+    assert.equal(summoned.match.state.turnAllowances.territory, false);
+    await page.locator('#turn-commands').click();
+    assert(await page.locator('#command-kind option[value="activate"]').isDisabled());
+    assert(await page.locator('#command-kind option[value="move"]').isDisabled());
+    await page.locator('#command-cancel').click();
+    assert(await page.locator('#decline-quick-btn').isHidden());
+  });
 });
 
 test('two human combat choices, off-turn discard and both Continue clicks survive network interruption', { timeout: 75_000 }, async t => {
@@ -759,7 +814,7 @@ test('setup Fire Jump belongs to the chooser and survives a pending movement rel
   assert.equal(opponent.commands.length, opponentCommands);
   assert.deepEqual(snapshots[1].match.state.participants[actor].hand, []);
   assert(privateHand.every(instanceId => !JSON.stringify(snapshots[1].match).includes(instanceId)));
-  assert.equal(await owner.page.locator('#dice-roll-dialog[open], #die-selection-dialog[open]').count(), 0);
+  assert.equal(await owner.page.locator('#dice-roll-dialog[open]').count(), 0);
   assert.deepEqual(owner.messages, []);
   assert.deepEqual(opponent.messages, []);
 });

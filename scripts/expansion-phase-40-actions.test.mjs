@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { PHASE_40_RULES_VERSION, PLAYTEST_RULES_VERSION } from '../config.js';
 import { catalog } from '../multiplayer/catalog.js';
 import { decodeMatchState, encodeMatchState } from '../multiplayer/engine-state.js';
 import { projectMatch } from '../multiplayer/projection.js';
 import { applyMatchAction } from '../multiplayer/runtime.js';
-import { PHASES, acknowledgeCombat, canEndTurn, checkActivatedAbility, checkInvasion, chooseTurnOrder, commitAttachment,
+import { PHASES, acknowledgeCombat, canEndTurn, checkActivatedAbility, checkInvasion, checkSummon, chooseTurnOrder, commandSpacesFor, commitAttachment,
   commitEquipment, commitInvasion, commitPrivatePileChoice, commitSpell, completeInvasion, declineQuickAction, endTurn,
   executeTerritoryCommand, getPrivatePileDecision, liquidateTerritory, passPostMovement, previewLiquidation, previewSpell,
   previewTerritoryCommand, summonCreature } from '../rules.js';
@@ -13,6 +14,8 @@ import { createInitialState } from '../state.js';
 import { creatureReadinessReason } from '../turn-allowances.js';
 import { transformBoardCreature } from '../creature-transformations.js';
 import { quoteAttachment } from '../attachments.js';
+import { pickRival } from '../rival-evaluator.js';
+import { rivalPublicState } from '../rival-public.js';
 
 const { cardsById: cards } = catalog;
 const actor = 'player';
@@ -20,8 +23,8 @@ const opponent = 'rival';
 const noRandom = () => assert.fail('This operation must not use match randomness.');
 const upgrade = (spaceId, target = 2) => ({ kind: 'improve', spaceId, target });
 
-function fixture() {
-  const state = createInitialState({ rulesVersion: 40, postMovementActions: true });
+function fixture(rulesVersion = PHASE_40_RULES_VERSION) {
+  const state = createInitialState({ rulesVersion, postMovementActions: true });
   chooseTurnOrder(state, () => 0);
   Object.assign(state, { phase: PHASES.POST_MOVE, hasRolled: true, commandSpaces: [1, 2] });
   Object.assign(state.participants[actor], { position: 2, crystals: 1900 });
@@ -135,6 +138,90 @@ test('Quick still improves the land while its newly summoned creature cannot mov
   const prior = state.territories[2].creature.readiness;
   command(state, mover);
   assert.equal(state.territories[3].creature.readiness, prior);
+});
+
+test('Quick Action summons ready and can activate after taking another legal action', () => {
+  const state = fixture(PLAYTEST_RULES_VERSION);
+  state.commandSpaces = [1];
+  deploy(state, actor, 3, 'card_16');
+  const owl = give(state, actor, 'card_10');
+  const spell = give(state, actor, 'card_410');
+  const quote = checkSummon(state, actor, owl, cards);
+  assert.equal(quote.readyOnEntry, true);
+  assert.equal(quote.grantsQuickAction, undefined);
+  assert(summonCreature(state, actor, owl, cards).ok);
+  assert.equal(state.quickAction, null);
+  assert.equal(creatureReadinessReason(state, state.territories[2].creature), null);
+  assert.deepEqual(commandSpacesFor(state, actor), [1, 2]);
+  assert.match(checkActivatedAbility(state, actor, 3, cards).reason, /Not eligible/);
+  assert(checkActivatedAbility(state, actor, 2, cards).ok);
+  assert.equal(projectMatch(state, actor).decision.kind, 'post-movement');
+  assert.equal(projectMatch(state, opponent).state.territories[2].creature.readiness, undefined);
+  cast(state, spell);
+  const wallet = state.participants[actor].crystals;
+  command(state, { kind: 'activate', spaceId: 2, target: actor });
+  assert.equal(state.participants[actor].crystals, wallet - 30);
+  assert(state.participants[actor].statuses.some(status => status.id === 'direction-choice'));
+  assert.match(checkActivatedAbility(state, actor, 2, cards).reason, /already been used/);
+});
+
+test('a Quick Action summon keeps Territory spent and an ordinary summon keeps summoning sickness', () => {
+  const state = fixture(PLAYTEST_RULES_VERSION);
+  deploy(state, actor, 1, 'card_16');
+  command(state, upgrade(1));
+  const owl = give(state, actor, 'card_10');
+  assert(summonCreature(state, actor, owl, cards).ok);
+  assert.equal(state.quickAction, null);
+  assert.equal(creatureReadinessReason(state, state.territories[2].creature), null);
+  assert.match(checkActivatedAbility(state, actor, 2, cards).reason, /already been used/);
+
+  const ordinary = fixture(PLAYTEST_RULES_VERSION);
+  const tower = give(ordinary, actor, 'card_202');
+  assert(summonCreature(ordinary, actor, tower, cards).ok);
+  assert.equal(ordinary.quickAction, null);
+  assert.match(creatureReadinessReason(ordinary, ordinary.territories[2].creature), /Summoning sickness/);
+  assert.match(checkActivatedAbility(ordinary, actor, 2, cards).reason, /Summoning sickness/);
+});
+
+test('the Rival plans a ready Quick Action activation among its ordinary post-movement actions', () => {
+  const state = fixture(PLAYTEST_RULES_VERSION);
+  Object.assign(state, { activeParticipant: opponent, commandSpaces: [] });
+  Object.assign(state.participants[opponent], { position: 2, crystals: 120 });
+  const fairy = give(state, opponent, 'card_77');
+  assert(summonCreature(state, opponent, fairy, cards).ok);
+  const publicState = rivalPublicState(state);
+  assert.equal(publicState.quickAction, undefined);
+  const choice = pickRival(publicState, 'post-movement', cards, action => action.command?.kind === 'activate');
+  assert.deepEqual(choice?.command, { kind: 'activate', spaceId: 2, target: 2 });
+  assert(executeTerritoryCommand(state, opponent, choice.command, cards).ok);
+  assert.equal(state.territories[2].creature.attack, cards.card_77.attack + 20);
+  assert.equal(state.turnAllowances.territory, true);
+});
+
+test('Quick Action also readies a landing capture and a normal hand exchange', () => {
+  const state = fixture(PLAYTEST_RULES_VERSION);
+  deploy(state, opponent, 2, 'card_18', { attack: 0, health: 1 });
+  state.phase = PHASES.LANDING_DECISION;
+  state.commandSpaces = [];
+  const landing = state.lastLanding = Object.freeze({ id: 1, visitor: actor, spaceId: 2 });
+  const fairy = give(state, actor, 'card_77');
+  const quote = checkInvasion(state, actor, fairy, cards);
+  assert.equal(quote.readyOnEntry, true);
+  assert(commitInvasion(state, actor, landing, fairy, cards, undefined, quote).ok);
+  assert(commitEquipment(state, actor, state.equipmentDecision, null, cards).ok);
+  const { encounter } = commitEquipment(state, opponent, state.equipmentDecision, null, cards, () => 0);
+  assert(completeInvasion(state, encounter, { rng: () => 0 }).ok);
+  assert.equal(state.combatResult.outcome, 'captured');
+  assert(acknowledgeCombat(state, state.combatResult));
+  assert.equal(state.phase, PHASES.POST_MOVE);
+  assert.equal(state.quickAction, null);
+  assert(checkActivatedAbility(state, actor, 2, cards).ok);
+
+  const owl = give(state, actor, 'card_10');
+  command(state, { kind: 'exchange', spaceId: 2, target: owl });
+  assert.equal(state.quickAction, null);
+  assert.equal(creatureReadinessReason(state, state.territories[2].creature), null);
+  assert.match(checkActivatedAbility(state, actor, 2, cards).reason, /already been used/);
 });
 
 test('Generated creatures, ownership transfer, and hand exchange use the appropriate controller’s ready point', () => {

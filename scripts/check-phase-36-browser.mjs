@@ -15,6 +15,7 @@ const shiftedShuffle = Array(19).fill(0);
 const balanced = { FIRE: 5, WATER: 5, EARTH: 5, AIR: 5 };
 const openSelection = '#setup-token-dialog[open][data-stage="selection"]';
 const openFinal = '#setup-token-dialog[open][data-stage="final"]';
+const diceSelection = '#dice-roll-dialog[open][data-mode="selection"]';
 const outcomeSelector = actor => `#setup-token-dialog[open][data-stage="outcome"][data-actor="${actor}"]`;
 const tokenInput = id => `${openSelection} input[value="${id}"]`;
 const playerWallet = '#status [data-participant="player"] .wallet-row b';
@@ -110,11 +111,12 @@ function elementCounts(layout) {
 async function assertDialogFit(page, selector) {
   const dimensions = await page.locator(selector).evaluate(dialog => {
     const rect = dialog.getBoundingClientRect();
-    return { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left, width: innerWidth, height: innerHeight };
+    return { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left, width: innerWidth, height: innerHeight,
+      focused: dialog.contains(document.activeElement) };
   });
   assert(dimensions.top >= 0 && dimensions.left >= 0 && dimensions.bottom <= dimensions.height &&
     dimensions.right <= dimensions.width, `${selector} fits ${JSON.stringify(dimensions)}`);
-  assert(await page.locator(selector).evaluate(dialog => dialog.contains(document.activeElement)), 'focus stays in the native modal');
+  assert(dimensions.focused, 'focus stays in the native modal');
 }
 
 async function begin(page, { first = 'player', shuffle = identityShuffle, control = '#play-btn', remaining = [] } = {}) {
@@ -162,6 +164,11 @@ async function firstTurn(page, first = 'Player') {
   }
 }
 
+async function commitMovement(page) {
+  await page.locator(`${diceSelection} button[data-die-id]`).first().click();
+  await page.locator(`${diceSelection} #commit-dice-btn`).click();
+}
+
 async function finishWithSkip(page) {
   await page.locator(openSelection).waitFor();
   await selectToken(page, 'skip');
@@ -199,7 +206,19 @@ async function resetProfileInOtherTab(page) {
 async function winAtBase(page) {
   await page.locator('#pass-spells-btn').click();
   const debug = await page.context().newCDPSession(page);
-  let timeout;
+  function waitForPause(label) {
+    let timeout;
+    return Promise.race([
+      once(debug, 'Debugger.paused'),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error(`${label} did not pause`)), 5000); }),
+    ]).finally(() => clearTimeout(timeout));
+  }
+  async function objectBindings(scopes) {
+    const groups = await Promise.all(scopes.map(scope =>
+      debug.send('Runtime.getProperties', { objectId: scope.object.objectId, ownProperties: true })));
+    return [...new Set(groups.flatMap(({ result }) => result.filter(({ name, value }) =>
+      /^[\w$]+$/.test(name) && value?.className === 'Object').map(binding => binding.name)))];
+  }
   try {
     await debug.send('Debugger.enable');
     const { result: rollButton } = await debug.send('Runtime.evaluate', { expression: 'document.getElementById("roll-btn")' });
@@ -208,31 +227,39 @@ async function winAtBase(page) {
     assert(listener, 'the production Roll button has a click handler');
     const { scriptId, lineNumber, columnNumber } = listener;
     await debug.send('Debugger.setBreakpoint', { location: { scriptId, lineNumber, columnNumber } });
+    const rollPause = waitForPause('The movement button');
     const action = page.locator('#roll-btn').click();
-    const [{ callFrames }] = await Promise.race([
-      once(debug, 'Debugger.paused'),
-      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('The Roll handler did not pause')), 5000); }),
-    ]);
+    const [{ callFrames: [opener] }] = await rollPause;
     try {
-      const frame = callFrames[0];
-      const moduleScope = frame.scopeChain.find(scope => scope.type === 'module');
+      const moduleScope = opener.scopeChain.find(scope => scope.type === 'module');
       assert(moduleScope, 'the Roll handler retains its module scope');
-      const { result: bindings } = await debug.send('Runtime.getProperties', { objectId: moduleScope.object.objectId, ownProperties: true });
-      const names = bindings.filter(({ name, value }) => /^[\w$]+$/.test(name) && value?.className === 'Object').map(binding => binding.name);
-      const { result, exceptionDetails } = await debug.send('Debugger.evaluateOnCallFrame', { callFrameId: frame.callFrameId,
+      const names = await objectBindings([moduleScope]);
+      const { result } = await debug.send('Debugger.evaluateOnCallFrame', { callFrameId: opener.callFrameId,
+        expression: `[${names.join(',')}].find(value => typeof value?.startSetup === 'function' && typeof value?.roll === 'function')?.roll` });
+      assert(result.objectId, 'the production session exposes its roll method');
+      await debug.send('Debugger.setBreakpointOnFunctionCall', { objectId: result.objectId });
+    } finally { await debug.send('Debugger.resume'); }
+    await action;
+    const commitPause = waitForPause('The dice commitment');
+    const commit = commitMovement(page);
+    const [{ callFrames: [roller] }] = await commitPause;
+    try {
+      // The movement preview sees a public projection. Seed the session when the real roll is committed.
+      const names = await objectBindings(roller.scopeChain.filter(scope => ['block', 'closure'].includes(scope.type)));
+      const { result, exceptionDetails } = await debug.send('Debugger.evaluateOnCallFrame', { callFrameId: roller.callFrameId,
         expression: `(() => {
-          const live = [${names.join(',')}].find(value => value?.setup?.status === 'finalized' && value.activeParticipant === 'player');
+          const live = [${names.join(',')}].find(value => value?.setup?.status === 'finalized' &&
+            value.activeParticipant === 'player' && Array.isArray(value.participants.player.drawPile));
           if (!live) return false;
           live.participants.player.position = 23;
           live.participants.player.crystals = 6000;
           return true;
         })()` });
-      assert(!exceptionDetails && result.value === true, 'the fixture reaches the finalized live state');
+      assert(!exceptionDetails && result.value === true, 'the fixture reaches the authoritative live state');
     } finally { await debug.send('Debugger.resume'); }
-    await action;
+    await commit;
     await page.locator('#reward-dialog[open]').waitFor();
   } finally {
-    clearTimeout(timeout);
     await debug.detach();
   }
 }
@@ -376,7 +403,7 @@ try {
       assert.deepEqual(elementCounts(rerolled), { FIRE: 6, WATER: 4, EARTH: 5, AIR: 5 });
       assert.equal(await page.evaluate(() => window.setupWordCount), randomWords + 19);
       await page.locator(openFinal).waitFor();
-      assert.deepEqual(await page.locator('#setup-share-prices b').allTextContents(), ['16 C', '14 C', '15 C', '15 C']);
+      assert.deepEqual(await page.locator('#setup-share-prices b').allTextContents(), ['10 C', '10 C', '10 C', '10 C']);
       assert.deepEqual(await page.locator('#setup-starting-wallets .setup-wallet > span').allTextContents(), ['200 C', '200 C']);
       await firstTurn(page);
       assert.deepEqual(await board(page), rerolled);
@@ -421,6 +448,7 @@ try {
       assert.deepEqual(await board(page), initial);
       await page.locator('#pass-spells-btn').click();
       await page.locator('#roll-btn').click();
+      await commitMovement(page);
       await page.waitForFunction(() => document.querySelector('#board .token[data-participant="player"]').closest('.space').dataset.spaceId !== '0');
       await page.waitForFunction(() => {
         const summon = document.querySelector('#turn-summon');
@@ -446,8 +474,9 @@ try {
   await scenario('852×393 cancellation during coin, rapid relaunch, focus and accessible token controls',
     { viewport: landscape, hasTouch: true, isMobile: true }, async page => {
       const profile = await readProfile(page);
-      await begin(page);
-      await page.locator('#setup-coin-dialog').getByRole('button', { name: 'Cancel Setup' }).click();
+      await queueWords(page, [...identityShuffle, 0]);
+      await page.locator('#play-btn').click();
+      await page.locator('#setup-coin-dialog[open]').getByRole('button', { name: 'Cancel Setup' }).click();
       await assertTitle(page);
       assert.equal(await page.locator('#play-btn').evaluate(button => button === document.activeElement), true);
       await begin(page, { first: 'rival', shuffle: shiftedShuffle });
@@ -560,21 +589,25 @@ try {
     assert.equal(earned.source, 'victory');
     assert.equal(earned.opening, null);
     await page.locator('#reward-dialog .reward-continue').click();
-    await page.locator('#match-result-dialog[open]').waitFor();
-    await page.locator('#result-title-btn').click();
-    await assertTitle(page);
+    const pick = page.locator('#match-result-dialog[open] #result-open-packs');
+    await pick.click();
+    await waitText(page, '#open-packs-dialog [data-pack-count]', '3');
+    const back = page.getByRole('button', { name: 'Back to Results', exact: true });
+    await back.click();
     assert.deepEqual(await readProfile(page), rewarded);
-    await page.locator('#open-packs-btn').click();
-    // The opener draws the first available pack, so open the two starter packs first.
-    for (let index = 0; index < 3; index++) {
-      await page.locator('#open-pack-btn').click();
-      await page.locator('#reveal-all-btn').click();
-      await waitText(page, '#open-packs-dialog .pack-status', 'All 9 cards revealed');
-    }
+    await pick.click();
+    await page.getByLabel('Unopened pack').selectOption(earned.id);
+    await page.locator('#open-pack-btn').click();
+    await page.locator('#reveal-all-btn').click();
+    await waitText(page, '#open-packs-dialog .pack-status', 'All 9 cards revealed');
     const opened = await readProfile(page);
     assert.equal(opened.packs.find(pack => pack.id === earned.id).opening.cards.length, 9);
+    assert.deepEqual(opened.packs.filter(pack => pack.id !== earned.id), original.packs);
     assert.deepEqual(opened.matchRewards, rewarded.matchRewards);
     assert.equal(opened.crystalShards, rewarded.crystalShards);
+    await back.click();
+    await page.locator('#result-title-btn').click();
+    await assertTitle(page);
   });
 
   await scenario('a live match cannot award an old profile’s victory to its replacement', { reducedMotion: 'reduce' }, async page => {

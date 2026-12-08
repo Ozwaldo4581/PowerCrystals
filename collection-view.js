@@ -5,28 +5,11 @@ import { createDeckEditor } from './deck-editor.js';
 import { summarizeDecks } from './deck-select-view.js';
 import { catalogAffinities, hasAffinity } from './affinities.js';
 import { createProfileOperationId } from './profile-store.js';
-
-const names = new Intl.Collator('en', { sensitivity: 'base' });
-const ids = new Intl.Collator('en', { numeric: true });
-function compareIds(a, b) {
-  if (a.id === b.id) return 0;
-  return ids.compare(a.id, b.id) || (a.id < b.id ? -1 : 1);
-}
+import { createCollectionCardComparator } from './collection-sort.js';
 
 export function sortCollectionEntries(entries, order = 'id-asc') {
-  const [field, direction] = order.split('-');
-  const sign = direction === 'desc' ? -1 : 1;
-  return [...entries].sort(({ card: a }, { card: b }) => {
-    if (field === 'name') return sign * names.compare(a.name, b.name) || compareIds(a, b);
-    if (field === 'cost') {
-      const aHasCost = Number.isFinite(a.costCrystals);
-      const bHasCost = Number.isFinite(b.costCrystals);
-      if (aHasCost !== bHasCost) return aHasCost ? -1 : 1;
-      if (aHasCost) return sign * (a.costCrystals - b.costCrystals) || compareIds(a, b);
-      return compareIds(a, b);
-    }
-    return sign * compareIds(a, b);
-  });
+  const compare = createCollectionCardComparator(order);
+  return [...entries].sort(({ card: a }, { card: b }) => compare(a, b));
 }
 
 /** Pure summary of the persistent profile. Owned quantities come only from profile.collection. */

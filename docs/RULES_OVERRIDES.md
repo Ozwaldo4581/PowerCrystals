@@ -218,7 +218,7 @@ Terrain Health at levels 1 through 5 is 10, 15, 20, 25 and 30. The level-5 toll 
 
 ## Crystal Circuit private playtest
 
-Rules version 41 applies to new single-player and private-room matches. Saved Phase 39 and Phase 40 matches retain their original rules. Match rewards and existing receipts use the same calculations and transaction boundaries.
+Rules version 41 introduced these changes in single-player and private-room matches. Saved matches retain their original rules. Match rewards and existing receipts use the same calculations and transaction boundaries.
 
 - The recurring setup option reads **Add D4 to your bag;**. Fire Jump, Air Jump, Earth Jump and Water Jump belong to the chooser. At their first ordinary movement opportunity, look ahead in their current facing for the next live terrain of that element, up to one circuit. Teleport there and resolve the destination once. A skipped movement or an unavailable destination keeps the token pending. A Jump uses zero dice and leaves intervening spaces unresolved.
 - Sprint adds two independently rolled temporary dice to the target’s public bag. Each shows 6, 7 or 8 with equal probability and stays until spent. The recurring recipe supplies empty-bag refills. Sky Llama keeps its ordered second selection within one committed movement route.
@@ -226,3 +226,10 @@ Rules version 41 applies to new single-player and private-room matches. Saved Ph
 - A fresh damaging battle scroll adds its scroll damage to each existing strike’s ordinary Attack and applicable carried equipment contribution. Component protections apply at the strike’s normal hit timing. Status-only scrolls keep their payload, and intrinsic creature scroll abilities keep their category. Each committed fresh card settles once.
 - Claiming land normally establishes level 1 at the summon cost. Levels 1–5 are worth 100, 300, 600, 1,000 and 1,500 C before chain adjustment. The four paid improvements cost 200, 300, 400 and 500 C by destination. Total Power, share prices and liquidation use chain-adjusted land value. The Phase 40 toll basis, chain rounding, toll ratios and modifiers still determine tolls. A chain-five level-5 territory charges 1,500 C ordinarily and 3,000 C when doubled.
 - Base checks for 3,000 settled Total Power after income and obligations on the arriving player’s own turn, including a committed zero at Base. Both checkpoints qualify ordinary lap income. Round 100 compares settled Total Power and draws on an exact tie.
+
+## Crystal Circuit playtest revisions
+
+New single-player and private-room matches use rules version 42.
+
+- Quick Action overrides summoning sickness after a normal hand summon, successful landing invasion or hand exchange. The creature can use a legal move or activated ability through the ordinary Territory allowance as soon as play resumes. Entering and claiming the land gives access to its normal commands. Costs, targets, reach and the spent state of the Territory allowance still apply. Older checkpoints preserve pending Quick decisions and their original continuation. [Entry rules](../entry-actions.js) · [Command rules](../rules.js)
+- A qualifying defender gains 10 terrain Health per level, for bonuses of 10, 20, 30, 40 and 50 at levels 1–5. Qualification uses the entering defender and applicable terrain effects. Physical damage depletes terrain Health before temporary or persistent Health, and settlement retains the survivor’s remaining persistent Health. [Combat preparation](../combat-preparation.js) · [Combat regression checks](../scripts/expansion-phase-40-equipment.test.mjs)

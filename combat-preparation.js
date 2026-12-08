@@ -5,7 +5,7 @@ import { resolveBeforeCombat as resolveOriginalSources } from './combat-equipmen
 import { resolveTemporaryCombatForms } from './combat-forms.js';
 import { combatStatusModifiers, creatureStatModifiers, deployedCombatModifier, equipmentStatModifiers } from './combat-stat-abilities.js';
 import { withCreatureIdentity } from './creature-transformations.js';
-import { MAP, PHASE_40_TERRITORY_LEVELS, SPACE_TYPES, usesPhase40 } from './config.js';
+import { MAP, PHASE_40_TERRITORY_LEVELS, SPACE_TYPES, usesPhase40, usesPlaytestRevisions } from './config.js';
 import { activeGlobalSources, combatModifierSources, deployedCreatureSources } from './deployed-effects.js';
 import { deriveEconomy } from './economy.js';
 import { getParticipantStatuses, statusDefinition } from './shared-status.js';
@@ -302,7 +302,8 @@ function flatStatEntries(attack, health, layer, source, role, attribution) {
 /** Terrain Health is determined from the entering defender, before any temporary form. */
 export function defenderTerrainHealth(definition, terrain, level, territoryStatus, { effectFree = false, rulesVersion } = {}) {
   if (!effectFree && territoryStatus?.id === 'terrain-break') return 0;
-  const health = usesPhase40({ rulesVersion }) ? PHASE_40_TERRITORY_LEVELS[level].terrainHealth : level * 10;
+  const rules = { rulesVersion };
+  const health = usesPhase40(rules) && !usesPlaytestRevisions(rules) ? PHASE_40_TERRITORY_LEVELS[level].terrainHealth : level * 10;
   if (!effectFree && territoryStatus?.id === 'terrain-bond') return health;
   const adapts = !effectFree && !isParalyzed(territoryStatus) && isOrdinaryElement(terrain) &&
     hasAbility(definition?.id ?? definition?.cardId, ABILITY.TERRAIN_COMPATIBILITY);

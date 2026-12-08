@@ -12,12 +12,26 @@ function openingSpellAndQuickAction(state) {
   state.phase = PHASES.SPELL;
   state.territories[1].element = 'Fire';
   insertCard(state, 'player', 'card_389', 'roll-one');
-  insertCard(state, 'player', 'card_62', 'raider');
+  insertCard(state, 'player', 'card_10', 'brass-owl');
   insertCard(state, 'player', 'card_424', 'fate-cut');
   insertCard(state, 'rival', 'card_18', 'outside-inspection', 'drawPile');
   for (let index = 0; index < PRIVATE_PILE_LIMIT; index++) {
     insertCard(state, 'rival', 'card_16', `inspected-${index}`, 'drawPile');
   }
+}
+
+function spentTerritoryBeforeQuickSummon(state) {
+  Object.assign(state, { phase: PHASES.POST_MOVE, hasRolled: true, commandSpaces: [2] });
+  state.participants.player.position = 1;
+  occupy(state, 2, 'player', 'card_16');
+  insertCard(state, 'player', 'card_10', 'brass-owl');
+}
+
+function ordinarySummoningSickness(state) {
+  Object.assign(state, { phase: PHASES.POST_MOVE, hasRolled: true });
+  state.participants.player.position = 1;
+  applyStatus(state, makeStatus('quick-command', 'card_165', 'player', 'player', state));
+  insertCard(state, 'player', 'card_202', 'bolt-tower');
 }
 
 function substituteFromPrivateHand(state) {
@@ -96,6 +110,8 @@ function emptyMovementBag(state) {
 
 const fixtures = Object.freeze({
   'spell-quick-pile': openingSpellAndQuickAction,
+  'spent-territory-before-quick-summon': spentTerritoryBeforeQuickSummon,
+  'ordinary-summoning-sickness': ordinarySummoningSickness,
   'substitute-private-hand': substituteFromPrivateHand,
   'prepaid-equipped-scroll': battleWithPrepaidGear,
   'creature-exchange': creatureExchange,

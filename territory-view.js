@@ -130,6 +130,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     const entryStatus = statusDefinition(quote.entryStatusId);
     if (entryStatus) details.append(node('p', `Entry Status · ${entryStatus.name}.`, 'command-reason'));
     if (quote.grantsQuickAction) details.append(node('p', 'Quick action will offer one immediate command here.', 'command-reason'));
+    if (quote.readyOnEntry) details.append(node('p', 'Quick Action · ready immediately.', 'command-reason'));
     if (movement || kind.value === 'exchange') {
       const status = statusDefinition(state.territories[movement?.originId ?? id].status?.id);
       if (status) {

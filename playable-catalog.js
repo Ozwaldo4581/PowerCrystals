@@ -2,6 +2,7 @@ import { loadFixedDecks } from './fixed-decks.js';
 import { assertCompleteGeneralCreaturePool, GENERAL_TRANSFORMATION_SOURCE_IDS } from './general-creature-pool.js';
 
 const ordinaryRarities = ['Common', 'Uncommon', 'Rare'];
+export const CARD_RARITY_ORDER = Object.freeze([...ordinaryRarities, 'Special']);
 const ordinaryElements = ['Fire', 'Water', 'Earth', 'Air'];
 const creatureElements = ['Neutral', ...ordinaryElements];
 const equipmentTypes = ['Weapon', 'Armor', 'Tool', 'Scroll'];

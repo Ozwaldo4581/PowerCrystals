@@ -52,10 +52,11 @@ export function createSession({ render: renderView, observeAuthority, rng = Math
   let concession = null;
   let menuPaused = false;
   let rollPending = false;
+  let diceBagPresentationPending = false;
   let cardPresentationPending = false;
   let tokenPulse = null;
   const isTokenPulsing = () => tokenPulse !== null;
-  const isActionPresentationPending = () => isTokenPulsing() || rollPending || cardPresentationPending;
+  const isActionPresentationPending = () => isTokenPulsing() || rollPending || diceBagPresentationPending || cardPresentationPending;
   const deferred = [];
 
   function render(current, pulse) {
@@ -77,12 +78,12 @@ export function createSession({ render: renderView, observeAuthority, rng = Math
 
   function whenResumed(fn) {
     if (!state || state.matchResult) return;
-    if (concession || menuPaused) deferred.push(fn);
+    if (concession || menuPaused || diceBagPresentationPending) deferred.push(fn);
     else fn();
   }
 
   function resumeDeferred() {
-    if (concession || menuPaused) return;
+    if (concession || menuPaused || diceBagPresentationPending) return;
     for (const fn of deferred.splice(0)) later(fn, 0);
   }
 
@@ -469,8 +470,11 @@ export function createSession({ render: renderView, observeAuthority, rng = Math
     else if (canUseSpellPhase(state, 'rival')) {
       render(state);
       later(rivalSpellPhase, RIVAL_THINK_MS);
-    } else if (state.phase === PHASES.MOVE) rivalRoll();
-    else if (state.phase === PHASES.END) finishRivalTurn();
+    } else if (state.phase === PHASES.MOVE) {
+      // A Rival pass can refill the bag immediately before movement is chosen.
+      if (rollView?.playBag && usesPhase40(state)) render(state);
+      whenResumed(rivalRoll);
+    } else if (state.phase === PHASES.END) finishRivalTurn();
   }
 
   function beginRoute(actor, path, onDone) {
@@ -481,7 +485,7 @@ export function createSession({ render: renderView, observeAuthority, rng = Math
   }
 
   function rollAndMove(actor, onDone, dieIds) {
-    if (!state || rollPending || cardPresentationPending || menuPaused || concession) return false;
+    if (!state || rollPending || diceBagPresentationPending || cardPresentationPending || menuPaused || concession) return false;
     const { name } = state.participants[actor];
     const committed = commitRoll(state, actor, rng, dieIds);
     if (!committed.ok) return false;
@@ -544,6 +548,7 @@ export function createSession({ render: renderView, observeAuthority, rng = Math
   function invalidateWork() {
     generation++;
     rollPending = false;
+    diceBagPresentationPending = false;
     rollView?.reset();
     cardPresentationPending = false;
     summonView?.reset();
@@ -667,6 +672,10 @@ export function createSession({ render: renderView, observeAuthority, rng = Math
     whenResumed,
     isTokenPulsing,
     isActionPresentationPending,
+    setDicePresentationBlocked(blocked) {
+      diceBagPresentationPending = blocked;
+      if (!blocked) resumeDeferred();
+    },
     pauseForMenu,
     resumeFromMenu,
     requestConcession() {

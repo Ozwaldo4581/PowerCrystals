@@ -1,4 +1,5 @@
 import { applyStatus, makeStatus } from './shared-status.js';
+import { usesPlaytestRevisions } from './config.js';
 
 const entryStatuses = new Map([
   ['card_54', 'terrain-bond'],
@@ -23,10 +24,13 @@ export function makeEntryStatus(state, actor, spaceId, cardId, phase = state.pha
   return status ? makeStatus(status, cardId, spaceId, actor, { ...state, phase }) : null;
 }
 
-export function entryEffects(cardId) {
+export function entryEffects(state, cardId) {
   const status = entryStatusFor(cardId);
   const quick = hasQuickAction(cardId);
-  return { ...(status && { entryStatusId: status }), ...(quick && { grantsQuickAction: true }) };
+  return {
+    ...(status && { entryStatusId: status }),
+    ...(quick && (usesPlaytestRevisions(state) ? { readyOnEntry: true } : { grantsQuickAction: true })),
+  };
 }
 
 export function resolveNormalEntry(state, actor, spaceId, definition, phase) {
@@ -35,7 +39,15 @@ export function resolveNormalEntry(state, actor, spaceId, definition, phase) {
   // gates and Spell Guard only govern the documented spell and activation channels.
   if (status) applyStatus(state, status);
   if (!hasQuickAction(definition.id)) return;
-  const { instanceId } = state.territories[spaceId].creature.instance;
+  const { creature } = state.territories[spaceId];
+  if (usesPlaytestRevisions(state)) {
+    delete creature.readiness;
+    if (state.participants[actor].position === spaceId && !state.commandSpaces.includes(spaceId)) {
+      state.commandSpaces = [...state.commandSpaces, spaceId];
+    }
+    return;
+  }
+  const { instanceId } = creature.instance;
   const decision = Object.freeze({ actor, spaceId, instanceId });
   state.quickAction = decision;
   if (actor === 'player') {
