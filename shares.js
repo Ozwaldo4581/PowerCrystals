@@ -1,6 +1,7 @@
-import { MAP, SPACE_TYPES } from './config.js';
+import { MAP, SHARE_ELEMENTS, SPACE_TYPES, usesPhase40 } from './config.js';
+import { deriveTerritoryValues } from './territory-values.js';
 
-export const SHARE_ELEMENTS = Object.freeze(['Fire', 'Water', 'Earth', 'Air']);
+export { SHARE_ELEMENTS };
 export const MAX_SHARE_PURCHASE = 50;
 // Default for old snapshots and matches before their first price effect.
 export const MARKET_ADJUSTMENTS = Object.freeze(emptyHoldings());
@@ -9,12 +10,20 @@ export function emptyHoldings() {
   return Object.fromEntries(SHARE_ELEMENTS.map(element => [element, 0]));
 }
 
-export function deriveShareMarket(state) {
+export function deriveShareMarket(state, ownedValues) {
   const values = emptyHoldings();
-  for (const space of MAP.spaces) {
-    if (SPACE_TYPES[space.type].special) continue;
-    const tile = state.territories[space.id];
-    if (tile && SHARE_ELEMENTS.includes(tile.element)) values[tile.element] += 100 * 2 ** (tile.level - 1);
+  if (usesPhase40(state)) {
+    const owned = ownedValues ?? deriveTerritoryValues(state).territories;
+    for (const [id, { value }] of Object.entries(owned)) {
+      const { element } = state.territories[id];
+      if (SHARE_ELEMENTS.includes(element)) values[element] += value;
+    }
+  } else {
+    for (const space of MAP.spaces) {
+      if (SPACE_TYPES[space.type].special) continue;
+      const tile = state.territories[space.id];
+      if (tile && SHARE_ELEMENTS.includes(tile.element)) values[tile.element] += 100 * 2 ** (tile.level - 1);
+    }
   }
   return Object.fromEntries(SHARE_ELEMENTS.map(element => {
     const structuralPrice = 10 + Math.floor(values[element] / 100);
@@ -53,6 +62,9 @@ export function shareValue(holdings, market) {
 
 export function qualifyingShareDividend(state, actor, market = deriveShareMarket(state)) {
   const { shares } = state.participants[actor];
+  if (usesPhase40(state)) {
+    return SHARE_ELEMENTS.reduce((sum, element) => sum + Math.floor(shares[element] * market[element].price * 15 / 100), 0);
+  }
   const opponent = Object.values(state.participants).find(p => p.id !== actor).shares;
   return SHARE_ELEMENTS.reduce((sum, element) => sum + (shares[element] > opponent[element] ?
     Math.floor(shares[element] * market[element].price * 10 / 100) : 0), 0);

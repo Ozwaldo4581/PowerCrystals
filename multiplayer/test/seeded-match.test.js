@@ -26,7 +26,7 @@ for (const { name, seed, recipes, winner, round } of cases) {
   test(`seeded match recovery through normal Base victory for ${name}`, t => {
     const matchId = `seeded-recovery-${seed}`;
     const randomness = deterministicRandomness(seed);
-    const state = initializeMatch({ matchId, identityKey: [0, 1, 2, 3], cardsById, decksById: recipes, ...randomness });
+    const state = initializeMatch({ matchId, identityKey: [0, 1, 2, 3], cardsById, decksById: recipes, rulesVersion: 39, ...randomness });
     // The historical auditor identifies sides by their names in emitted log entries.
     state.participants.player.name = 'Player';
     state.participants.rival.name = 'Rival';

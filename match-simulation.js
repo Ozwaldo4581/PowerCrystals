@@ -1,10 +1,13 @@
 // Development-only driver. The real session owns setup, Rival, timers, and all commitments.
 import { createSession } from './session.js';
+import { usesPhase40 } from './config.js';
 import { PHASES, isSpellPhase, canDiscard, canEndTurn, canFinishBoardActions, canPassPostMovement, checkSpell, previewSpell, checkSummon, checkInvasion, previewTerritoryCommand,
   previewLiquidation, previewDebtShareSale, previewExchange, commandSpacesFor, creatureNeighbors,
   activatedAbilityOptions, creatureMovementTargets } from './rules.js';
 import { checkEquipment } from './equipment.js';
+import { attachmentOptions } from './attachments.js';
 import { enteringCombatStatus } from './status-rule-gates.js';
+import { chooseMovementDice } from './rival-evaluator.js';
 import { chooseSetupToken } from './rival-setup.js';
 import { SHARE_ELEMENTS, deriveShareMarket } from './shares.js';
 import { createMatchAudit, createRandomizedAudit, requireState } from './simulation-audit.js';
@@ -37,7 +40,7 @@ function choosePlayerSpell(s, game, cards, rng, pick, run) {
     const quote = discards ? checkSpell(s, PLAYER, copy.instanceId, cards, discards) : initial;
     return quote.ok ? quote.targets.flatMap(target => {
       const cast = [copy.instanceId, target.id, discards];
-      if (!target.choiceKind) return [cast];
+      if (usesPhase40(s) || !target.choiceKind) return [cast];
       const { decision } = previewSpell(s, PLAYER, copy.instanceId, target.id, cards, discards);
       return decision ? decision.options.map(option => [...cast, { decisionId: decision.id, optionId: option.id }]) : [cast];
     }) : [];
@@ -48,7 +51,7 @@ function choosePlayerSpell(s, game, cards, rng, pick, run) {
 }
 
 function choosePlayerBoardAction(s, game, cards, rng, pick, run) {
-  if (s.boardActionUsed) return;
+  if (!usesPhase40(s) && s.boardActionUsed) return;
   const { hand, position } = s.participants.player;
   const summon = pick(hand.map(copy => ({ copy, quote: checkSummon(s, PLAYER, copy.instanceId, cards) }))
     .filter(({ quote }) => quote.ok));
@@ -80,8 +83,9 @@ function playerAction(s, game, cards, rng, exchangePolicy, seed) {
   const decision = s.equipmentDecision;
   if (decision?.actor === PLAYER) {
     const { battle, role } = decision;
+    const fighter = battle[role];
     const status = enteringCombatStatus(battle, role);
-    const items = hand.filter(c => checkEquipment(s.participants.player, battle[role].cardId, c.instanceId, cards, s, status).ok);
+    const items = hand.filter(c => checkEquipment(s.participants.player, fighter.cardId, c.instanceId, cards, s, status, fighter.attachment).ok);
     const choice = items.length && rng() < .75 ? pick(items).instanceId : null;
     return run('choose Player equipment or pass', () => game.chooseEquipment(decision, choice));
   }
@@ -100,8 +104,9 @@ function playerAction(s, game, cards, rng, exchangePolicy, seed) {
   }
   const privatePile = game.getPrivatePileDecision(PLAYER);
   if (privatePile) {
-    return run('resolve Player private pile choice', () =>
-      game.submitPrivatePileChoice(PLAYER, privatePile.id, pick(privatePile.cards).instanceId));
+    const card = pick(privatePile.cards);
+    return run('resolve Player private card choice', () =>
+      game.submitPrivatePileChoice(PLAYER, privatePile.id, card.optionId ?? card.instanceId));
   }
   if (s.phase === PHASES.PENDING_DEBT && s.tollObligation?.debtor === PLAYER) {
     const market = deriveShareMarket(s);
@@ -129,7 +134,11 @@ function playerAction(s, game, cards, rng, exchangePolicy, seed) {
   if (s.movement?.kind === 'choosing-direction' && s.movement.participant === PLAYER) {
     return run('choose Player movement direction', () => game.chooseDirection(pick(s.movement.directions)));
   }
-  if (s.phase === PHASES.MOVE && !s.movement && !s.hasRolled) return run('roll Player die', game.roll);
+  if (s.phase === PHASES.MOVE && !s.movement && !s.hasRolled) {
+    if (!usesPhase40(s)) return run('roll Player die', game.roll);
+    const dieIds = chooseMovementDice(s, PLAYER, cards);
+    return run('commit Player movement dice', () => game.roll(dieIds));
+  }
   if (s.phase === PHASES.LANDING_DECISION) {
     const invaders = hand.map(copy => ({ copy, quote: checkInvasion(s, PLAYER, copy.instanceId, cards) }))
       .filter(({ quote }) => quote.ok);
@@ -164,6 +173,12 @@ function playerAction(s, game, cards, rng, exchangePolicy, seed) {
     // Alternate the preference without advancing either RNG stream. Each choice is rechecked after settlement.
     const optional = (seed + s.round) % 2 ? chooseSpell() ?? chooseBoard() : chooseBoard() ?? chooseSpell();
     if (optional) return optional;
+    if (usesPhase40(s) && !s.turnAllowances?.equipment) {
+      const choices = attachmentOptions(s, PLAYER, cards).filter(option => !option.displaced);
+      const option = choices.length && rng() < .75 ? pick(choices) : null;
+      if (option) return run('attach Player equipment', () =>
+        game.confirmAttachment(game.previewAttachment(option.spaceId, option.instance.instanceId)));
+    }
     if (canPassPostMovement(s, PLAYER, cards)) return run('pass Player post-movement actions', game.passPostMovement);
     return;
   }
@@ -177,6 +192,7 @@ function playerAction(s, game, cards, rng, exchangePolicy, seed) {
 export function* simulateMatch(seed, { cardsById, decksById }, observe, {
   exchangePolicy, observeMatchRandom, initialization = 'legacy', setupSeed = (seed ^ 0xb7e15162) >>> 0,
   setupPolicySeed = (seed ^ 0x85a308d3) >>> 0, legacySingleSpellPhase = false,
+  rulesVersion, includeDiceSetupToken = true,
   postMovementActions = initialization === 'randomized' && !legacySingleSpellPhase,
 } = {}) {
   const audit = createMatchAudit(cardsById, { twoSpellPhases: !legacySingleSpellPhase, postMovementActions,
@@ -186,7 +202,7 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
   const policyRng = randomStream(seed ^ 0x3c6ef372);
   const matchRng = randomStream(seed);
   const shuffleRng = randomStream(seed ^ 0x9e3779b9);
-  let state, operations = 0, action = 'start match';
+  let state, playerView, operations = 0, action = 'start match';
   let matchSamples = 0, shuffleSamples = 0;
   const rng = observeMatchRandom || setupAudit ? () => {
     const value = matchRng();
@@ -194,21 +210,26 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
     observeMatchRandom?.(value, state?.log.length ?? 0);
     return value;
   } : matchRng;
-  const game = createSession({ cardsById, decksById, rng, legacySingleSpellPhase,
+  function observeState(s) {
+    state = s;
+    if (setupAudit && s.setup?.status !== 'finalized') return;
+    setupAudit?.observe(s);
+    audit.observe(s);
+    observe?.(s);
+  }
+  const game = createSession({ cardsById, decksById, rng, legacySingleSpellPhase, rulesVersion,
     setupRng: setupAudit ? randomStream(setupSeed) : undefined,
     shuffleRng: setupAudit ? () => { shuffleSamples++; return shuffleRng(); } : shuffleRng,
+    observeAuthority(s) { if (usesPhase40(s)) observeState(s); },
     schedule: fn => queue.push(fn), render(s) {
-      state = s;
-      if (setupAudit && s.setup?.status !== 'finalized') return;
-      setupAudit?.observe(s);
-      audit.observe(s);
-      observe?.(s);
+      playerView = s;
+      if (!usesPhase40(s)) observeState(s);
     } });
   try {
     if (setupAudit) {
       const policy = randomStream(setupPolicySeed);
       const checkSetup = () => setupAudit.observePending(state, { matchSamples, shuffleSamples, queued: queue.length });
-      const started = game.startSetup({ postMovementActions });
+      const started = game.startSetup({ postMovementActions, rulesVersion });
       requireState(started.ok, started.reason);
       setupAudit.recordStart(started.setup, state);
       checkSetup();
@@ -221,8 +242,10 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
       const rivalRecipe = Object.freeze({ ...decksById.rival_fixed.recipe });
       for (const actor of setup.placementOrder) {
         action = `commit ${actor} setup token`;
-        const tokenId = actor === PLAYER ? setup.legalTokens[Math.floor(policy() * setup.legalTokens.length)].id :
-          chooseSetupToken(setup, rivalRecipe, cardsById);
+        // Paired runs retain the original token selection pool on both rules versions.
+        const legalTokens = includeDiceSetupToken ? setup.legalTokens : setup.legalTokens.filter(({ id }) => id !== 'd4');
+        const tokenId = actor === PLAYER ? legalTokens[Math.floor(policy() * legalTokens.length)].id :
+          chooseSetupToken({ ...setup, legalTokens }, rivalRecipe, cardsById);
         const committed = game.commitSetupToken(setup.id, actor, tokenId);
         requireState(committed.ok, committed.reason);
         setupAudit.recordToken(setup, committed);
@@ -247,7 +270,7 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
         action = 'queued engine callback';
         queue.shift()();
       } else {
-        const next = playerAction(state, game, cardsById, policyRng, exchangePolicy, seed);
+        const next = playerAction(playerView, game, cardsById, policyRng, exchangePolicy, seed);
         requireState(next, 'Stall: no queued engine work and no eligible Player decision');
         action = next.label;
         requireState(next.fn(), `Stall: engine rejected ${action}`);
@@ -269,7 +292,7 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
       'Completed match accepted another action or changed after the result');
     return { seed, winner: final.winner, reason: final.reason, finalRound: final.finalRound,
       completedRounds: audit.completedRounds, power: [final.participants.player.totalPower, final.participants.rival.totalPower],
-      stats: audit.stats, operations, failure: null, ...(audit.spells && { spells: audit.spells }),
+      stats: audit.stats, operations, failure: null, pacing: audit.pacing, ...(audit.spells && { spells: audit.spells }),
       ...(audit.postMovement && { postMovement: audit.postMovement }),
       participantStatuses: audit.participantStatuses,
       ...(setupAudit && { setup: { seed: setupSeed, policySeed: setupPolicySeed, ...setupAudit.summary } }) };
@@ -278,6 +301,6 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
       ...(audit.postMovement && { postMovement: audit.postMovement }),
       participantStatuses: audit.participantStatuses,
       failure: `${error.message}\nStep: ${action} · Round ${state?.round ?? '—'} · ${state?.activeParticipant ?? 'no actor'} · ${state?.phase ?? 'no phase'} · queued ${queue.length}`,
-      trace: [...recent, ...state?.log.slice(-10).map(e => `R${e.round} ${e.text}`) ?? []] };
+      trace: [...recent, ...playerView?.log.slice(-10).map(e => `R${e.round} ${e.text}`) ?? []] };
   } finally { game.stop(); }
 }

@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js';
+import { CONFIG, PHASE_40_RULES_VERSION, usesPhase40, victoryTarget } from './config.js';
 
 export const MATCH_REWARD_RULES_VERSION = 1;
 
@@ -24,7 +24,7 @@ export function calculateMatchReward(result, participantId, rulesVersion) {
       (winner !== null && !isParticipant(winner)) ||
       ((reason === 'base-victory' || reason === 'concession' || reason === 'dev-victory') && winner === null) ||
       !validPower(participants?.player) || !validPower(participants?.rival)) return null;
-  if (reason === 'base-victory' && participants[winner].totalPower < CONFIG.victoryTarget) return null;
+  if (reason === 'base-victory' && participants[winner].totalPower < victoryTarget(result)) return null;
   if (reason === 'round-limit') {
     if (finalRound !== CONFIG.roundLimit) return null;
     const playerPower = participants.player.totalPower;
@@ -35,6 +35,7 @@ export function calculateMatchReward(result, participantId, rulesVersion) {
   const finalTotalPower = participants[participantId].totalPower;
   const outcome = winner === null ? 'draw' : winner === participantId ? 'victory' : 'defeat';
   return Object.freeze({ eligible, matchId, participantId, rulesVersion, reason, outcome, finalTotalPower,
+    ...(usesPhase40(result) && { matchRulesVersion: result.rulesVersion }),
     cr: eligible ? Math.floor(finalTotalPower / 100) : 0, packCount: Number(eligible && outcome === 'victory') });
 }
 
@@ -44,7 +45,9 @@ export function isMatchReward(reward) {
     isIdentity(reward.matchId) && isParticipant(reward.participantId) && normalReasons.has(reward.reason) &&
     (reward.outcome === 'victory' || reward.outcome === 'defeat' ||
       (reward.outcome === 'draw' && reward.reason === 'round-limit')) &&
-    (reward.reason !== 'base-victory' || reward.outcome !== 'victory' || reward.finalTotalPower >= CONFIG.victoryTarget) &&
+    (reward.matchRulesVersion === undefined || reward.matchRulesVersion === PHASE_40_RULES_VERSION) &&
+    (reward.reason !== 'base-victory' || reward.outcome !== 'victory' ||
+      reward.finalTotalPower >= victoryTarget({ rulesVersion: reward.matchRulesVersion })) &&
     isAmount(reward.finalTotalPower) && reward.cr === Math.floor(reward.finalTotalPower / 100) &&
     reward.packCount === Number(reward.outcome === 'victory');
 }

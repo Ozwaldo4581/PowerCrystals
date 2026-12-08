@@ -2,6 +2,7 @@
 
 | Reference | Role |
 | --- | --- |
+| [Phase 40 proposal](PHASE_40_PROPOSAL.md) · [Card impact register](PHASE_40_CARD_REGISTER.md) | Current Crystal Circuit playtest rules and full catalog reconciliation. |
 | [Power Crystals GDD v1.2 (Markdown)](Power_Crystals_GDD_v1_2.md) · [Original Word document](Power_Crystals_GDD_v1_2.docx) | Expansion blueprint for rules, rulings, the full 487-card list, acceptance criteria, and the starting recipes. |
 | [Rules overrides](RULES_OVERRIDES.md) | Differences between established implementation and GDD v1.2, including decisions for review before adopting the corresponding expansion behavior. |
 | [Master and playable catalogs](catalog/README.md) | Normalized card data, stable reference IDs, and the path from definition to activation. |

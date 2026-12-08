@@ -1,13 +1,17 @@
 import { HAND_LIMIT, canDiscard, checkSummon } from './rules.js';
+import { attachmentOptions } from './attachments.js';
+import { turnAllowanceReason, turnAllowanceStatus } from './turn-allowances.js';
 import { createSession } from './session.js';
 import { loadPlayableCatalog } from './playable-catalog.js';
 import { createHandsView } from './hands-view.js';
 import { createCardViewer } from './card-viewer.js';
+import { PHASE_40_RULES_VERSION, usesPhase40 } from './config.js';
 import { createTerritoryView } from './territory-view.js';
 import { playerTurnActions } from './turn-action-options.js';
 import { createLiquidationView } from './liquidation-view.js';
 import { createCombatView } from './combat-view.js';
 import { createDiceRollView } from './dice-roll-view.js';
+import { createDiceSelectionView } from './dice-selection-view.js';
 import { createSetupView } from './setup-view.js';
 import { createMovementDirectionView } from './movement-direction-view.js';
 import { createSummonView, pulseTerritory } from './summon-view.js';
@@ -180,6 +184,7 @@ const quickBtn = document.getElementById('quick-command-btn');
 const declineQuickBtn = document.getElementById('decline-quick-btn');
 const turnDiscardBtn = document.getElementById('turn-discard');
 const turnSummonBtn = document.getElementById('turn-summon');
+const turnEquipBtn = document.getElementById('turn-equip');
 const turnInvadeBtn = document.getElementById('turn-invade');
 const turnTollBtn = document.getElementById('turn-toll');
 const territoryBtn = document.getElementById('turn-commands');
@@ -223,7 +228,7 @@ let multiplayerSetup;
 let renderMatchView;
 let renderOnlineMatch;
 let stopOnlinePresentation;
-let closeOnlineMatchViews;
+let closeMatchViews;
 let updateOnlineReward;
 let multiplayerScreen = false;
 let setupView;
@@ -435,11 +440,11 @@ function returnToTitle() {
   territoryUpgradeView?.reset();
   if (territoryPicker.open) territoryPicker.close();
   summonCostView.reset();
+  closeMatchViews?.();
   if (online()) {
     multiplayerScreen = false;
     multiplayerSetup?.reset();
     stopOnlinePresentation?.();
-    closeOnlineMatchViews?.();
     onlineSession?.stop();
     multiplayer.disconnect();
     session = offlineSession;
@@ -668,6 +673,12 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   let updateHand = () => {};
   const cardViewer = createCardViewer(cardsById, { openModal: openPausedModal, closeModal: closePausedModal });
   const rewardView = createRewardView();
+  const attachmentDialog = document.getElementById('attachment-dialog');
+  const attachmentTarget = document.getElementById('attachment-target');
+  const attachmentConfirm = document.getElementById('attachment-confirm');
+  const attachmentPrice = document.getElementById('attachment-price');
+  const attachmentFeedback = document.getElementById('attachment-feedback');
+  document.getElementById('attachment-cancel').onclick = () => attachmentDialog.close();
   let offlineReward;
 
   function warnUnsavedReward(event) {
@@ -710,9 +721,10 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   updateOnlineReward = id => {
     if (id && id === presentedResultFor && rewardView.isOpen()) rewardView.update(multiplayer.getMatchReward(id));
   };
-  closeOnlineMatchViews = () => {
+  closeMatchViews = () => {
     cardViewer.reset();
     rewardView.reset();
+    spellView?.reset();
     for (const dialog of [matchMenu, participantDialog, concedeDialog, ...gameplayDialogs]) {
       if (dialog.open) dialog.close();
     }
@@ -825,11 +837,47 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
         'Discard this copy, then choose another.' : 'Discard this copy to return to six cards in hand.';
     }
   }
+  function chooseAttachment(options) {
+    attachmentFeedback.textContent = '';
+    attachmentTarget.replaceChildren(...options.map(({ spaceId, instance, bearer, cost }, index) =>
+      new Option(`${cardsById[bearer.cardId].name} · Space ${spaceId} · ${cardsById[instance.cardId].name} · ${cost} C`, index)));
+    function review() {
+      const option = options[Number(attachmentTarget.value)];
+      const quote = session.previewAttachment(option.spaceId, option.instance.instanceId);
+      attachmentConfirm.disabled = !quote.ok;
+      attachmentFeedback.textContent = quote.ok ? '' : quote.reason;
+      if (!quote.ok) {
+        attachmentPrice.textContent = '';
+        attachmentConfirm.onclick = null;
+        return;
+      }
+      const modifiers = cardPriceExplanation(quote.price);
+      const replacement = quote.displaced ? ` Discard ${cardsById[quote.displaced.instance.cardId].name} from this creature.` : '';
+      attachmentPrice.textContent = `Pay ${quote.cost} C to attach ${cardsById[quote.instance.cardId].name}.${replacement}` +
+        (modifiers ? ` ${modifiers}.` : '');
+      attachmentConfirm.onclick = () => {
+        if (session.confirmAttachment(quote)) attachmentDialog.close();
+        else attachmentFeedback.textContent = 'This attachment changed. Choose another option or reopen the dialog.';
+      };
+    }
+    attachmentTarget.onchange = review;
+    review();
+    attachmentDialog.showModal();
+    attachmentTarget.focus();
+  }
   function renderTurnActions(legalSpells) {
-    const { roll, end, postMove, passSpell, passPostMove, discard, landing, quick } = actions;
+    const { roll, end, postMove, passSpell, passPostMove, discard, landing, quick, allowances } = actions;
     const canCast = legalSpells.size > 0;
     const canSummon = actions.summons.size > 0;
-    showAction(rollBtn, roll, () => session.roll());
+    const label = (name, reason) => reason ? `${name} · ${reason.replace(/\.$/, '')}` : name;
+    turnSummonBtn.textContent = label('Summon', allowances?.summon);
+    castBtn.textContent = label('Cast Spell', allowances?.spell);
+    territoryBtn.textContent = label('Territory', allowances?.territory);
+    const useBag = usesPhase40(currentState);
+    rollBtn.textContent = useBag ? 'Choose Dice' : 'Roll';
+    rollBtn.setAttribute('aria-controls', useBag ? 'die-selection-dialog' : 'dice-roll-dialog');
+    showAction(rollBtn, roll, () => useBag ? diceSelection.open(currentState, localActor()) : session.roll());
+    diceSelection.render(currentState, localActor(), useBag && roll);
     showAction(endBtn, end, () => session.end());
     showAction(castBtn, canCast, () => spellView.open(), postMove || canCast);
     showAction(turnSummonBtn, canSummon, () => openSummon(), postMove || canSummon);
@@ -846,14 +894,25 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     });
     showAction(quickBtn, quick && actions.territory.has(quick.spaceId), () => openTerritory(currentState, quick.spaceId, 'commands'));
     showAction(declineQuickBtn, quick, () => { if (session.declineQuickAction(quick)) focusTurn(); });
-    showAction(territoryBtn, !quick && actions.territory.size > 0, chooseTerritory, postMove && !quick);
+    const canCommand = !quick && actions.territory.size > 0;
+    showAction(territoryBtn, canCommand, chooseTerritory, canCommand || (postMove && (!quick || Boolean(allowances))));
+    const showEquipment = postMove && usesPhase40(currentState);
+    const canEquip = showEquipment && !quick && !inputBlocked() && (!online() || onlineSession.canPlay());
+    const equipment = canEquip ? attachmentOptions(currentState, localActor(), cardsById) : [];
+    const equipStatus = turnAllowanceStatus(currentState, 'equipment') ??
+      (quick ? 'Resolve Quick action' : !canEquip ? 'Resolve current decision' : !equipment.length ? 'No legal item and bearer' : null);
+    turnEquipBtn.textContent = equipStatus ? `Equipment · ${equipStatus}` : 'Equipment';
+    turnEquipBtn.title = turnAllowanceReason(currentState, 'equipment') ??
+      (!equipment.length ? 'You need an owned creature and an affordable, compatible non-scroll item.' : '');
+    showAction(turnEquipBtn, equipment.length > 0, () => chooseAttachment(equipment), showEquipment);
+    if (!equipment.length && attachmentDialog.open) attachmentDialog.close();
     turnControls.hidden = !turnControls.querySelector('button:not([hidden])');
   }
   const viewButtons = [...document.querySelectorAll('[data-inspect-hand]')];
   for (const button of viewButtons) {
     button.onclick = () => {
       const { id, name, hand } = currentState.participants[button.dataset.inspectHand];
-      cardViewer.open({ id, name, hand });
+      cardViewer.open({ id, name, hand, phase40: usesPhase40(currentState) });
     };
   }
   const panels = [...statusEl.querySelectorAll('[data-participant]')];
@@ -883,6 +942,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   setupView = createSetupView({ boardElement: boardEl, playCue: id => audio.playSfx(id),
     onCancel: () => { if (matchLaunch) returnToTitle(); } });
   const rollView = createDiceRollView(cardsById, { fastRival, reducedMotion, sfx: id => audio.playSfx(id) });
+  const diceSelection = createDiceSelectionView(dieIds => session.roll(dieIds));
   const summonView = createSummonView({ fastRival, reducedMotion,
     sfx: id => {
       // Payoff cues stand in for the territory/status cue of the commit rendered next.
@@ -992,7 +1052,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
       rollView.play({ ...event.roll, participant: actor, name, colorActor: accentActor(actor) }, animateHops);
     } else if (event.card && cardsById[event.card.cardId]) {
       const card = { actor, name, instanceId: event.card.instanceId, definition: cardsById[event.card.cardId],
-        colorActor: accentActor(actor) };
+        colorActor: accentActor(actor), phase40: usesPhase40(state) };
       if (event.type === 'summon') summonView.play({ ...card, spaceId: event.destination.id }, animateHops);
       else summonView.playSpell({ ...card, target: event.destination }, animateHops, () => drawPosition());
     } else animateHops();
@@ -1061,7 +1121,9 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     actions = playerTurnActions(state, cardsById, presenting || (online() && !onlineSession.canPlay()), localActor());
     const legalSpells = new Set([...actions.spells].flatMap(([id, quote]) => quote.ok ? [id] : []));
     const summonable = new Set(actions.summons.keys());
-    const publicHands = Object.values(state.participants).map(({ id, name, hand, drawPile, drawCount }) => ({ id, name, hand, remaining: drawCount ?? drawPile.length }));
+    const publicHands = Object.values(state.participants).map(({ id, name, hand, handCount, drawPile, drawCount }) => ({
+      id, name, hand, handCount, remaining: drawCount ?? drawPile.length, phase40: usesPhase40(state),
+    }));
     renderInspection(state, publicHands);
     updateHand = () => {
       const owner = publicHands.find(p => p.id === selectedHand);
@@ -1089,7 +1151,8 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     liquidationView.render(state);
     if (matchMenu.open) renderLog(logEl, state);
     const deferDecisionDialogs = onlineModalOpen();
-    if (!deferDecisionDialogs) spellView.render(state, legalSpells);
+    if (deferDecisionDialogs) spellView.clearResolvedChoice();
+    else spellView.render(state, legalSpells);
     renderTurnActions(legalSpells);
     if (!deferDecisionDialogs) {
       directionView.render(state);
@@ -1126,10 +1189,10 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     }
     if (!state.matchResult) presentedResultFor = null;
   };
-  offlineSession = createSession({ decksById, cardsById, deckCardsById, shuffleRng, fastRival, reducedMotion, rollView, summonView,
+  offlineSession = createSession({ decksById, cardsById, deckCardsById, shuffleRng, fastRival, reducedMotion, rollView, summonView, rulesVersion: PHASE_40_RULES_VERSION,
     animateTokens: true, chunkRival: true, render: renderMatchView });
   session = offlineSession;
-  const gameplayDialogs = ['territory-dialog', 'movement-direction-dialog', 'exchange-dialog', 'combat-dialog', 'spell-dialog']
+  const gameplayDialogs = ['territory-dialog', 'movement-direction-dialog', 'exchange-dialog', 'combat-dialog', 'spell-dialog', 'die-selection-dialog', 'attachment-dialog']
     .map(id => document.getElementById(id));
   const viewSession = new Proxy(offlineSession, {
     get: (target, key) => typeof session[key] === 'function' || typeof target[key] === 'function' ?

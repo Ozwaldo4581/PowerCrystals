@@ -2,7 +2,7 @@ import { MAP } from './config.js';
 import { returnSpentToDrawPile } from './direct-hand-effects.js';
 import { trainPermanentStats } from './permanent-stats.js';
 import { applyStatus, clearStatus, getParticipantStatus, getRemovableParticipantStatuses, makeStatus,
-  removeParticipantStatuses, sameStatusInstances, statusDeadline, statusDefinition } from './shared-status.js';
+  removeParticipantStatuses, sameStatusInstances, statusDeadline, statusDefinition, statusEffectText } from './shared-status.js';
 import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
 
 function apply(applyStatusId, scope, parameters = {}) {
@@ -105,7 +105,7 @@ function changeSummary(changes, state, spell, batch) {
   const deadline = statusDeadline(status, state.participants, state);
   const replacement = batch ? (replaces ? ` Replaces ${replaces} existing ${replaces === 1 ? 'status' : 'statuses'}.` : '') :
     previousStatus ? ` Replaces ${statusName(previousStatus)}.` : '';
-  return `${batch ? `Apply ${definition.name} to ${changes.length} targets. ` : ''}${definition.effect} ${deadline}.${replacement}${returns}`;
+  return `${batch ? `Apply ${definition.name} to ${changes.length} targets. ` : ''}${statusEffectText(state, status.id)} ${deadline}.${replacement}${returns}`;
 }
 
 function statusTarget(state, spell, id, label, destination, changes, details = {}) {

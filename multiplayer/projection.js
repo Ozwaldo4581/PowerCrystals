@@ -11,20 +11,20 @@ function pick(value, fields) {
 }
 
 const fields = names => names.trim().split(/\s+/);
-const coreFields = fields(`round phase activeParticipant turnIndex turnOrder hasRolled boardActionUsed postMovementActions
+const coreFields = fields(`round phase activeParticipant turnIndex turnOrder hasRolled boardActionUsed postMovementActions rulesVersion turnAllowances
   postMovementSpellUsed postMovementExtraCast postMovementPassed legacySingleSpellPhase destructionCount lastDestroyedCreature
-  marketAdjustments areaStatuses commandSpaces pendingDiscard quickAction lastLanding territories participants`);
+  marketAdjustments areaStatuses commandSpaces pendingDiscard quickAction lastLanding territories participants extraDieFor`);
 const setupFields = fields(`id status initialElements finalElements firstParticipant turnOrder placementOrder actor entitlements
   choices protectedElement bonuses territories counts legalTokens startingWallets shareMarket`);
 const movementFields = fields('kind participant path index value direction directions destination stopSpaceId stopReason arrived');
-const rollFields = fields('participant value source dieSource directionStatusId');
+const rollFields = fields('participant value source dieSource directionStatusId selectedDice possibleDistances');
 const choiceFields = fields('id kind battleId eventIndex controller targetController role sourceCardId sourceInstanceId spaceId level');
 const choiceOptionFields = fields('id element quantity amount price priceAfter');
 const recordFields = fields('kind landingId originId spaceId deploymentCost activationCost spellCombat movement setupRandomness setupRolls setupResolved attackTotals');
 const fighterFields = fields(`controller cardId cardName instanceId instance affinity affinities permanentAttack permanentCurrentHealth
   permanentMaxHealth adjacencyAttack terrainBonusHealth combatStatus playerStatuses combatEffectsDisabled intrinsicAttack
   intrinsicFirstStrike equipmentAttack equipmentHealth combatAttack exposedBaseHealth suppressedBaseHealth temporaryBonusHealth
-  alive attackContributions healthContributions initiative initiativeSource initiativeSourceCardId attackCount equipment
+  alive attackContributions healthContributions initiative initiativeSource initiativeSourceCardId attackCount equipment attachment combatItems
   currentBaseAttack currentMaxHealth foughtAs revived escaped relocatedTo beforeCombatMaxHealthIncrease`);
 const encounterFields = fields('effectFree lateFormSuppression unresolvedForms setupRandomness setupRolls setupResolved movement');
 const obligationFields = fields('id kind debtor creditor amount paid remaining status sourceName spaceId landingId');
@@ -33,7 +33,7 @@ const eventFields = fields(`type role target targets attackerRole sourceRole kin
   targetKind source cardId instanceId statusId effect status statuses reason phase attempt attackCount from to before after amount
   attempted count handRemoved pileRemoved chance succeeded reflected recoil scrollPayload sourceSpaceId fromSpaceId destinationId
   terrain spaceId owner level occupant returned returnedCopy equipment equipmentReturns equipmentConsumptions equipmentCommitments
-  equipmentCardId equipmentSlots displaced protection sourceFate permanentStats combatDefinitionChanged clearedStatusId defeated
+  equipmentCardId equipmentSource equipmentSlots equipmentItems displaced displacedItems equipmentDispositions protection sourceFate permanentStats combatDefinitionChanged clearedStatusId defeated
   replacement returnedCard blockers affinities cardName creature health attackOrder stats combatIdentities priority damage
   outgoing damageType attackType dealt overkill pools absorbed protected base bonus reflection prevention immune attackValue
   applied provisionalDefeat attack formula modifiers stage element quantity price priceAfter controller pairedController
@@ -57,7 +57,9 @@ function projectEvent(event) {
     ...(event.source && { source: pick(event.source, sourceFields) }),
     ...(event.obligation && { obligation: projectObligation(event.obligation) }),
     ...(event.fighters && { fighters: bothFighters(event.fighters, fighter) }),
-    ...(event.effect === 'redraw-hand' && { discardedCount: event.discarded?.length ?? 0, drawnCount: event.drawn?.length ?? 0 }),
+    ...(event.effect === 'redraw-hand' && { discardedCount: event.discardedCount ?? event.discarded?.length ?? 0,
+      drawnCount: event.drawnCount ?? event.drawn?.length ?? 0 }),
+    ...(event.effect === 'remove-matching-copies' && event.handRemovedCount !== undefined && { handRemovedCount: event.handRemovedCount }),
   };
 }
 
@@ -80,6 +82,7 @@ function projectBattle(battle, revealed) {
     invader: fighter(battle.invader), defender: fighter(battle.defender),
     enteringFighters: bothFighters(battle.enteringFighters, fighter),
     originalEquipment: bothFighters(battle.originalEquipment, equipment => equipment),
+    ...(battle.originalItems && { originalItems: bothFighters(battle.originalItems, equipment => equipment) }),
   };
 }
 
@@ -104,8 +107,8 @@ function privatePileFor(state, actor) {
   const pile = getPrivatePileDecision(state, actor);
   if (!pile) return null;
   return {
-    ...pick(pile, fields('id sourceName sourceCardId effect participantId pileOwnerId')),
-    cards: pile.cards.map(card => pick(card, ['instanceId', 'cardId'])),
+    ...pick(pile, fields('id sourceName sourceCardId effect participantId pileOwnerId handOwnerId')),
+    cards: pile.cards.map(card => pick(card, ['instanceId', 'optionId', 'cardId'])),
   };
 }
 
@@ -121,7 +124,7 @@ function projectPresentation(event) {
   return {
     ...pick(event, ['id', 'type', 'actor']),
     hops: event.hops.map(movement),
-    ...(event.roll && { roll: pick(event.roll, fields('value source sourceCardId dieSource directionStatusId directionSourceCardId')) }),
+    ...(event.roll && { roll: pick(event.roll, fields('value source sourceCardId dieSource directionStatusId directionSourceCardId selectedDice possibleDistances')) }),
     ...(event.card && { card: pick(event.card, ['cardId', 'instanceId']) }),
     ...(event.destination && { destination: pick(event.destination, ['kind', 'id']) }),
     ...(event.transport && { transport: movement(event.transport) }),
@@ -132,7 +135,7 @@ function projectResult(result) {
   if (!result) return result;
   const fieldsBySeat = fields('totalPower wallet ownedValue shareValue territoryCount lapsCompleted');
   return {
-    ...pick(result, fields('matchId winner reason finalRound')),
+    ...pick(result, fields('matchId winner reason finalRound rulesVersion')),
     participants: Object.fromEntries(Object.entries(result.participants).map(([id, participant]) => [id, pick(participant, fieldsBySeat)])),
   };
 }
@@ -142,7 +145,7 @@ export function projectMatch(state, actor, cardsById = catalog.cardsById) {
   if (actor !== 'player' && actor !== 'rival') throw new TypeError('A valid match seat is required for a projection.');
   const decision = describeMatchDecision(state);
   if (decision?.kind === 'private-pile' && decision.actor === actor) decision.privatePile = privatePileFor(state, actor);
-  const core = pick(rivalPublicState(state), coreFields);
+  const core = pick(rivalPublicState(state, actor), coreFields);
   if (canUseSpellPhase(state, actor)) {
     const seek = state.participants[actor].hand.find(card => card.cardId === 'card_427');
     if (seek && checkSpell(state, actor, seek.instanceId, cardsById).ok) {

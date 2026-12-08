@@ -2,6 +2,7 @@ import { cardNode as node, KIND_LABEL, renderHandCardDetail } from './card-detai
 import { renderCardFace } from './card-face.js';
 import { handCardUse, quoteCardCost } from './card-costs.js';
 import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
+import { usesPhase40 } from './config.js';
 
 export function createHandsView(container, inspector, costLabel) {
   const title = container.querySelector('#hands-title');
@@ -22,25 +23,25 @@ export function createHandsView(container, inspector, costLabel) {
       return card.width && card.height && card.right > view.left && card.left < view.right &&
         card.bottom > view.top && card.top < view.bottom ? button : null;
     },
-    show({ id, name, hand, remaining }, cardsById, inspectedId, onInspect, summonable) {
+    show({ id, name, hand, handCount, remaining, phase40 = false }, cardsById, inspectedId, onInspect, summonable) {
       const label = `${name} Hand`;
       if (title.textContent !== label) title.textContent = label;
-      count.textContent = `${hand.length} in hand · ${remaining} in draw pile`;
+      count.textContent = `${handCount ?? hand.length} in hand · ${remaining} in draw pile`;
       container.dataset.owner = id;
-      const next = `${id}:${hand.map(copy => copy.instanceId).join(',')}`;
+      const next = `${id}:${phase40}:${handCount ?? ''}:${hand.map(copy => copy.instanceId).join(',')}`;
       if (next !== signature) {
         signature = next;
         grid.classList.toggle('overflow-hand', hand.length > 6);
         buttons = hand.map((copy, index) => {
           const card = cardsById[copy.cardId];
           const slot = node('div', undefined, 'hand-slot');
-          const button = renderCardFace(node('button'), card);
+          const button = renderCardFace(node('button'), card, { phase40 });
           button.type = 'button';
           button.setAttribute('aria-label', `${name} hand slot ${index + 1}: ${card.name}, ${KIND_LABEL[card.kind]}, ${card.costCrystals} crystals`);
           slot.append(button);
           return { slot, button, instanceId: copy.instanceId };
         });
-        const empty = Array.from({ length: Math.max(0, 6 - hand.length) }, () => {
+        const empty = Array.from({ length: handCount === undefined ? Math.max(0, 6 - hand.length) : 0 }, () => {
           const slot = node('span', '◇', 'hand-empty');
           slot.setAttribute('aria-hidden', 'true');
           return slot;
@@ -66,10 +67,11 @@ export function createHandsView(container, inspector, costLabel) {
         return false;
       }
       const index = owner.hand.findIndex(copy => copy.instanceId === selectedId);
-      const key = `${owner.id}:${selectedId}:${index}`;
+      const phase40 = usesPhase40(state);
+      const key = `${owner.id}:${selectedId}:${index}:${phase40}`;
       const card = cardsById[owner.hand[index].cardId];
       if (inspected !== key) {
-        renderHandCardDetail(inspector, card, owner.name, index + 1);
+        renderHandCardDetail(inspector, card, owner.name, index + 1, phase40);
         inspected = key;
       }
       if (costLabel) {

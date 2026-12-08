@@ -1,8 +1,8 @@
-import { MAP } from '../config.js';
+import { MAP, PHASE_40_RULES_VERSION } from '../config.js';
 import { createInitialState } from '../state.js';
 import { startMatchSetup, flipMatchSetupCoin, commitMatchSetupToken, finalizeMatchSetup } from '../prematch.js';
 import {
-  PHASES, acknowledgeCombat, checkInvasion, chooseMovementDirection, commitCombatChoice, commitEquipment,
+  PHASES, acknowledgeCombat, checkInvasion, chooseMovementDirection, commitAttachment, commitCombatChoice, commitEquipment,
   commitExchange, commitInvasion, commitPrivatePileChoice, commitRoll, commitSpell, completeInvasion,
   concedeMatch, declineQuickAction, discardCard, endTurn, executeTerritoryCommand, finishBoardActions,
   getPrivatePileDecision, liquidateShares, liquidateTerritory, passPostMovement, passSpell, payLandingToll,
@@ -13,12 +13,13 @@ const SEATS = Object.freeze(['player', 'rival']);
 const ok = () => ({ ok: true });
 const reject = reason => ({ ok: false, reason });
 
-export function initializeMatch({ matchId, identityKey, decksById, cardsById, rng, shuffleRng, setupRng }) {
+export function initializeMatch({ matchId, identityKey, decksById, cardsById, rng, shuffleRng, setupRng,
+  rulesVersion = PHASE_40_RULES_VERSION }) {
   if (typeof matchId !== 'string' || !matchId || !decksById?.starter_fire_earth?.recipe || !decksById?.rival_fixed?.recipe ||
       !cardsById || [rng, shuffleRng, setupRng].some(stream => typeof stream !== 'function')) {
     throw new TypeError('A match requires an identity, two recipes, a catalogue and three random streams.');
   }
-  const state = createInitialState({ matchId, identityKey, postMovementActions: true });
+  const state = createInitialState({ matchId, identityKey, postMovementActions: true, rulesVersion });
   state.participants.player.name = 'Player 1';
   state.participants.rival.name = 'Player 2';
   state.onlineActionSequence = 0;
@@ -79,7 +80,7 @@ const actionTypes = Object.freeze({
   'setup-token': ['setup-token'],
   'first-spell': ['spell', 'pass-spell'],
   'second-spell': ['spell', 'pass-spell'],
-  roll: ['roll'],
+  roll: ['roll', 'command'],
   direction: ['direction'],
   exchange: ['exchange'],
   landing: ['pay-toll', 'invade'],
@@ -90,7 +91,7 @@ const actionTypes = Object.freeze({
   'private-pile': ['private-pile'],
   liquidation: ['sell-shares', 'liquidate'],
   'quick-action': ['command', 'decline-quick'],
-  'post-movement': ['summon', 'spell', 'command', 'pass-post-movement', 'end-turn'],
+  'post-movement': ['summon', 'spell', 'command', 'attach', 'pass-post-movement', 'end-turn'],
   'board-actions': ['summon', 'command', 'finish-board-actions', 'end-turn'],
   'end-turn': ['end-turn'],
 });
@@ -122,13 +123,15 @@ export function isMatchAction(action) {
       space(action.command.spaceId) && string(action.command.kind) &&
       (action.command.target === undefined || target(action.command.target)) && optionalDiscards(action.command.discardInstanceIds);
     case 'equip': return fields('instanceId') && (action.instanceId === null || string(action.instanceId));
+    case 'attach': return fields('spaceId', 'instanceId') && space(action.spaceId) && string(action.instanceId);
     case 'combat-choice': return fields('optionId') && target(action.optionId);
     case 'discard':
     case 'private-pile': return fields('instanceId') && string(action.instanceId);
     case 'sell-shares': return fields('element', 'quantity') && string(action.element) && Number.isSafeInteger(action.quantity);
     case 'liquidate': return fields('spaceId') && space(action.spaceId);
+    case 'roll': return fields('dieIds') && (action.dieIds === undefined ||
+      (Array.isArray(action.dieIds) && action.dieIds.length >= 1 && action.dieIds.length <= 2 && action.dieIds.every(string)));
     case 'pass-spell':
-    case 'roll':
     case 'pay-toll':
     case 'continue-combat':
     case 'decline-quick':
@@ -153,7 +156,7 @@ function acknowledgeForSeat(state, actor) {
 
 function commitAction(state, actor, action, options) {
   const { decksById, cardsById, rng, shuffleRng, setupRng } = options;
-  const draw = { decksById, cardsById, rng, shuffleRng };
+  const draw = { decksById, cardsById, rng, shuffleRng, setupRng };
   const { instanceId, discardInstanceIds } = action;
   switch (action.type) {
     case 'setup-token': {
@@ -165,8 +168,8 @@ function commitAction(state, actor, action, options) {
     }
     case 'spell': return commitSpell(state, actor, instanceId, action.targetId, cardsById, undefined,
       { ...draw, discardInstanceIds, choiceSelection: action.choiceSelection });
-    case 'pass-spell': return passSpell(state, actor);
-    case 'roll': return commitRoll(state, actor, rng);
+    case 'pass-spell': return passSpell(state, actor, draw);
+    case 'roll': return commitRoll(state, actor, rng, action.dieIds);
     case 'direction': return chooseMovementDirection(state, actor, action.direction);
     case 'exchange': return commitExchange(state, actor, state.exchangeVisit, action.trade);
     case 'pay-toll': return payLandingToll(state, actor, state.lastLanding, draw);
@@ -175,10 +178,11 @@ function commitAction(state, actor, action, options) {
       return quote.ok ? commitInvasion(state, actor, state.lastLanding, instanceId, cardsById, discardInstanceIds, quote) : quote;
     }
     case 'equip': return commitEquipment(state, actor, state.equipmentDecision, instanceId, cardsById, rng);
+    case 'attach': return commitAttachment(state, actor, action.spaceId, instanceId, cardsById);
     case 'combat-choice': return commitCombatChoice(state, actor, state.combatChoice.id, action.optionId);
     case 'continue-combat': return acknowledgeForSeat(state, actor);
-    case 'discard': return discardCard(state, actor, instanceId, state.pendingDiscard.drawId);
-    case 'private-pile': return commitPrivatePileChoice(state, actor, getPrivatePileDecision(state, actor)?.id, instanceId, cardsById);
+    case 'discard': return discardCard(state, actor, instanceId, state.pendingDiscard.drawId, draw);
+    case 'private-pile': return commitPrivatePileChoice(state, actor, getPrivatePileDecision(state, actor)?.id, instanceId, cardsById, draw);
     case 'sell-shares': {
       const quote = previewDebtShareSale(state, actor, action.element, action.quantity);
       return quote.ok ? liquidateShares(state, actor, quote, draw) : quote;
@@ -229,8 +233,9 @@ function recordPresentation(state, actor, action, result, hops) {
   const { type, instanceId } = action;
   const event = { id: `${state.matchId}:action:${state.onlineActionSequence}`, type, actor, hops };
   if (type === 'roll') {
-    const { value, source, sourceCardId, dieSource, directionStatusId, directionSourceCardId } = result;
+    const { value, source, sourceCardId, dieSource, directionStatusId, directionSourceCardId, selectedDice, possibleDistances } = result;
     event.roll = { value, source, ...(sourceCardId && { sourceCardId }),
+      ...(selectedDice && { selectedDice, possibleDistances }),
       ...(directionStatusId && { dieSource, directionStatusId, directionSourceCardId }) };
   } else if (type === 'summon') {
     const id = state.participants[actor].position;

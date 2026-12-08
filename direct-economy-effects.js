@@ -4,6 +4,7 @@ import { deployedCreatureSources } from './deployed-effects.js';
 import { deriveEconomy, ownedTerritoryCount, unmetOwnedTerrainThreshold } from './economy.js';
 import { applySharePriceChange, applyShareReduction, deriveShareMarket, quoteSharePriceChange, SHARE_ELEMENTS, shareQuantity } from './shares.js';
 import { getParticipantStatuses } from './shared-status.js';
+import { usesPhase40 } from './config.js';
 
 const economy = (scope, operation, parameters) => Object.freeze({ effect: 'economy', scope, operation, ...parameters });
 
@@ -55,7 +56,7 @@ const loss = (debtor, amount) => ({ debtor, amount, creditor: null });
 const plan = (summary, changes) => ({ ok: true, summary, ...changes, commitKey: JSON.stringify(changes) });
 
 /** Pure preview and plan. A preview can include the caster's still-unpaid card cost. */
-export function previewEconomySpell(state, actor, spell, target, { cost = 0, cardsById } = {}) {
+export function previewEconomySpell(state, actor, spell, target, { cost = 0, cardsById, committed = false } = {}) {
   const selected = economySpellTargets(state, actor, spell).find(option => option.id === target?.id);
   if (!selected) return reject('Choose a current legal target.');
   const noEffect = unmetOwnedTerrainThreshold(state, actor, spell.ownedTerrainThreshold);
@@ -86,6 +87,9 @@ export function previewEconomySpell(state, actor, spell, target, { cost = 0, car
     }
     case 'crystal-theft': {
       const target = state.participants[selected.playerId];
+      if (usesPhase40(state) && !committed) {
+        return plan(`Steal ${spell.amount} C per spell and item card from ${target.name}, limited by their wallet. Count cards on resolution.`, {});
+      }
       const count = target.hand.filter(copy => ['item', 'spell'].includes(cardsById[copy.cardId]?.kind)).length;
       const amount = Math.min(target.crystals, count * spell.amount);
       return plan(`Steal ${amount} C from ${target.name} (${count} spell and item cards at ${spell.amount} C each, limited by their wallet).`,
@@ -152,8 +156,8 @@ function compulsoryPlan(state, losses) {
 }
 
 /** Called after the spell card and its price are committed by the shared spell resolver. */
-export function applyEconomySpell(state, actor, spell, target, { mandatoryLosses, cardsById } = {}) {
-  const effect = previewEconomySpell(state, actor, spell, target, { cardsById });
+export function applyEconomySpell(state, actor, spell, target, { mandatoryLosses, cardsById, project } = {}) {
+  const effect = previewEconomySpell(state, actor, spell, target, { cardsById, committed: !project });
   if (!effect.ok) return effect;
   if (effect.losses?.length) {
     if (!mandatoryLosses) return reject('Compulsory payments are unavailable.');

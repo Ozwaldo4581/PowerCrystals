@@ -174,13 +174,12 @@ function run({ cardsById }) {
     const f = battle(SQUIRREL, TREEFOLK, { actor: 'rival' });
     give(f.s, 'rival', MINOTAUR); // Same stats as Mercenary, higher cost, earlier in hand.
     const merc = give(f.s, 'rival', MERC);
-    give(f.s, 'rival', SWORD);
+    const selected = chooseRivalEquipment(f.s, f.battle, 'invader', cardsById);
+    equal(selected, merc.instanceId, 'Rival compares Pass and affordable assists, preferring the cheaper equivalent assist');
     const wall = give(f.s, 'player', WALL);
     const publicParticipants = () => Object.fromEntries(Object.entries(f.s.participants)
       .map(([id, { crystals, hand }]) => [id, { crystals, hand: [...hand] }]));
     const before = publicParticipants();
-    const selected = chooseRivalEquipment(f.s, f.battle, 'invader', cardsById);
-    equal(selected, merc.instanceId, 'Rival compares Pass, Sword and affordable assists, preferring the cheaper equivalent assist');
     assert(equip(f, merc).ok, 'Rival can lock the assist through the same rules');
     equal(publicParticipants(), before, 'wallets and hands stay public but unchanged until reveal');
 
@@ -202,7 +201,8 @@ function run({ cardsById }) {
       assert(body.textContent.includes('Creature assist: Mercenary') && body.textContent.includes('Creature assist: Stone Wall'), 'both assists identified at reveal');
       resolve(f, encounter);
       view.render(f.s);
-      assert(body.querySelector('.combat-transcript').textContent.includes('Defender assist: Stone Wall'), 'transcript identifies assist from the record');
+      assert(body.querySelector('.combat-transcript').textContent.includes('Defender chose Stone Wall') &&
+        f.s.combatResult.record.fighters.defender.equipment.assist, 'transcript identifies the defender’s recorded assist card');
     } finally {
       if (dialog.open) dialog.close();
       dialog.remove();

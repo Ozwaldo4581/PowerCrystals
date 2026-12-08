@@ -1,5 +1,7 @@
 import { getParticipantStatuses, makeStatus, statusDefinition } from './shared-status.js';
 import { hasGlobalEffect } from './deployed-effects.js';
+import { usesPhase40 } from './config.js';
+import { movementDiceChoices } from './dice-bag.js';
 
 export { statusDeadline } from './shared-status.js';
 
@@ -12,9 +14,14 @@ export const MOVEMENT_SPELLS = Object.freeze({
 
 const normalRoll = Object.freeze({ id: 'normal', name: 'Normal die', results: Object.freeze([1, 2, 3, 4, 5, 6]) });
 const strideRoll = Object.freeze({ id: 'stride', name: 'Stride Stone', results: Object.freeze([4, 5, 6]) });
+const bagRoll = Object.freeze({ id: 'bag', name: 'Selected dice', results: normalRoll.results });
+const strideFaces = Object.freeze([6, 7, 8]);
+const bagStrideRoll = Object.freeze({ id: 'bag-stride', name: 'Stride Stone', results: strideFaces, firstDieFaces: strideFaces });
 
 export function movementRule(id) {
   if (id === strideRoll.id) return strideRoll;
+  if (id === bagRoll.id) return bagRoll;
+  if (id === bagStrideRoll.id) return bagStrideRoll;
   const status = statusDefinition(id);
   if (status?.results) return status;
   return status?.routeDirection ? { ...status, results: normalRoll.results } : normalRoll;
@@ -30,10 +37,17 @@ export function movementModifiers(state, actor, statuses = getParticipantStatuse
   return { die, direction };
 }
 
-export function movementRollRule(state, actor, statuses) {
+export function movementRollRule(state, actor, statuses, selectedDice) {
   const status = movementModifiers(state, actor, statuses).die.at(-1);
   if (status) return { ...movementRule(status.id), status };
-  return hasGlobalEffect(state, 'stride') ? strideRoll : normalRoll;
+  const stride = hasGlobalEffect(state, 'stride');
+  if (!usesPhase40(state)) return stride ? strideRoll : normalRoll;
+  const source = stride ? bagStrideRoll : bagRoll;
+  const choices = selectedDice ? [selectedDice] : movementDiceChoices(state, actor);
+  if (!choices.length) return source;
+  const results = choices.flatMap(([first, second]) => (stride ? bagStrideRoll.results : [first.value])
+    .map(value => value + (second?.value ?? 0)));
+  return { ...source, results: [...new Set(results)].sort((a, b) => a - b) };
 }
 
 export function movementDirectionStatus(state, actor, statuses) {

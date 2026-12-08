@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { discardAttachment } from './attachments.js';
 import { addFreshHandCard, returnToHand } from './direct-hand-effects.js';
 import { ownedTerrainCount } from './economy.js';
 import { clearStatus, consumeStatus } from './shared-status.js';
@@ -49,6 +50,7 @@ export function destroyBoardCreature(state, spaceId, { kind = 'spell', actor, ca
     }
   }
   clearStatus(state, 'territory', spaceId, 'on destruction');
+  discardAttachment(state, tile.creature);
   tile.creature.health = 0;
   Object.assign(tile, { owner: null, creature: null, level: CONFIG.territoryStartLevel });
   state.commandSpaces = state.commandSpaces.filter(id => id !== spaceId);

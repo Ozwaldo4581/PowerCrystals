@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { PRIVATE_PILE_LIMIT } from '../../direct-hand-effects.js';
-import { expectEconomyCredit, expectReward, expectTitleEconomy, failNextRewardWrite, profileEconomy,
+import { commitMovementDice, expectEconomyCredit, expectReward, expectTitleEconomy, failNextRewardWrite, profileEconomy,
   roomNow, useBrowserHarness, useSavedDecks, waitForCondition, waitForRoom } from './browser-harness.js';
 
 const fixtureToken = randomUUID();
@@ -106,7 +106,8 @@ test('production spell windows, Quick upgrade and private Fate Cut survive a bro
     assert(await localPanel.locator('.power-row').isVisible());
   }
   await rival.page.locator('#status [data-perspective="opponent"] .participant-select').click();
-  await rival.page.locator('#public-hands').getByRole('button', { name: /hand slot 2: Raider/ }).waitFor();
+  await rival.page.locator('#public-hands[data-owner="player"] .hand-count').filter({ hasText: /3 in hand/ }).waitFor();
+  assert.equal(await rival.page.locator('#public-hands .hand-card').count(), 0);
 
   await cast(player.page, /\bRoll 1\b/, /You|Player 1/);
   const beforeRoll = await waitForRoom(player, room => room.match?.decision?.kind === 'roll', 'the first spell commit');
@@ -114,9 +115,11 @@ test('production spell windows, Quick upgrade and private Fate Cut survive a bro
   await player.page.locator('#status [data-perspective="local"] .participant-details').click();
   await player.page.locator('#participant-dialog[open] #participant-info').filter({ hasText: /Roll 1/ }).waitFor();
   await player.page.locator('#participant-close').click();
-  await player.page.locator('#roll-btn').click();
+  const die = beforeRoll.match.state.participants.player.diceBag.dice[0];
+  await commitMovementDice(player.page, [die.id]);
   const afterRoll = await waitForRoom(player, room => room.match?.decision?.kind === 'post-movement', 'the post-movement actions');
   assert.equal(afterRoll.match.state.lastRoll.value, 1);
+  assert.deepEqual(afterRoll.match.state.lastRoll.selectedDice, [die]);
   assert.equal(afterRoll.match.state.participants.player.position, 1);
 
   await player.page.locator('#turn-summon').click();
@@ -169,7 +172,9 @@ test('two human combat choices, off-turn discard and both Continue clicks surviv
   await player.page.locator(combatDialog).getByRole('button', { name: 'Equip Tithe Pike', exact: true }).click();
   const defense = await waitForRoom(rival, room => room.match?.decision?.kind === 'equipment' && room.match.decision.actor === 'rival',
     'the mobile defender’s equipment choice');
-  assert(defense.match.state.participants.player.hand.some(copy => copy.cardId === 'card_281'));
+  assert.deepEqual(defense.match.state.participants.player.hand, []);
+  assert.equal(defense.match.state.participants.player.handCount, first.match.state.participants.player.hand.length - 1);
+  assert(!JSON.stringify(defense).includes('tithe-pike'));
   assert(!JSON.stringify(defense).includes('equipmentCommitments'));
   assert.equal(await rival.page.locator(combatDialog).count(), 0, 'the new decision must wait for the read-only menu to close');
   await rival.page.locator('#match-menu-close').click();
@@ -219,7 +224,129 @@ test('two human combat choices, off-turn discard and both Continue clicks surviv
   }
   const end = await waitForRoom(player, room => room.match?.decision?.kind === 'post-movement', 'the restored normal turn');
   assert.equal(end.match.state.territories[9].owner, 'player');
-  assert.equal(end.match.state.participants.rival.hand.length, 6);
+  assert.equal(end.match.state.participants.rival.handCount, 6);
+});
+
+test('a scoped Substitute choice exposes only eligible cards and survives reconnect', { timeout: 75_000 }, async t => {
+  const match = await startMatch(t);
+  const { player, rival } = match;
+  const before = await prepare('substitute-private-hand', match);
+  const privateIds = ['card_18', 'card_16', 'card_261', 'card_409'];
+  const privateInstances = /private-substitute-(rat|mercenary|chainmail|force-bolt)/;
+  const original = before.match.state.territories[3].creature.instance;
+  assert.equal(before.match.state.participants.rival.handCount, 4);
+  assert.deepEqual(before.match.state.participants.rival.hand, []);
+  assert(!JSON.stringify(before.match).match(privateInstances));
+  for (const id of privateIds) assert(!JSON.stringify(before.match).includes(`"${id}"`));
+  await player.page.locator('#status [data-perspective="opponent"] .participant-select').click();
+  const hand = player.page.locator('#public-hands[data-owner="rival"]');
+  await hand.locator('.hand-count').filter({ hasText: /4 in hand/ }).waitFor();
+  assert.equal(await hand.locator('.hand-card').count(), 0);
+
+  await cast(player.page, /Substitute/, /Air Ogre/);
+  const choice = await waitForRoom(player, room => room.match?.decision?.kind === 'private-pile', 'Substitute’s committed hand reveal');
+  const reveal = choice.match.decision.privatePile;
+  assert.equal(reveal.handOwnerId, 'rival');
+  assert.deepEqual(reveal.cards.map(card => card.cardId).sort(), privateIds.slice(0, 2).sort());
+  assert(reveal.cards.every(card => typeof card.optionId === 'string' && !card.instanceId));
+  assert(!JSON.stringify(choice.match).match(privateInstances));
+  const observer = await waitForRoom(rival, room => room.revision === choice.revision, 'the non-choosing owner’s matching revision');
+  assert.equal(observer.match.decision.privatePile, undefined);
+  assert.equal(await rival.page.locator(`${spellDialog} #spell-pile-options button`).count(), 0);
+
+  const recovered = await resumeAfterReload(player, choice);
+  assert.deepEqual(recovered.match.decision.privatePile.cards, reveal.cards);
+  const options = player.page.locator(`${spellDialog} #spell-pile-options`);
+  const rat = options.getByRole('button', { name: /\bRat\b/ });
+  await rat.waitFor();
+  assert.equal(await options.getByRole('button').count(), 2);
+  await rat.click();
+  await player.page.locator('#spell-pile-confirm').click();
+
+  const resolved = await waitForRoom(rival, room => room.revision > recovered.revision &&
+    room.match?.decision?.kind !== 'private-pile', 'Substitute to settle once');
+  const replacement = resolved.match.state.territories[3].creature;
+  assert.equal(replacement.instance.cardId, 'card_18');
+  assert.equal(resolved.match.state.territories[3].owner, 'rival');
+  assert.notEqual(replacement.instance.instanceId, original.instanceId);
+  const after = resolved.match.state.participants.rival.hand;
+  assert.deepEqual(after.map(card => card.cardId).sort(), [...privateIds.slice(1), original.cardId].sort());
+  const caster = await waitForRoom(player, room => room.revision === resolved.revision, 'both viewers to receive the substitution');
+  assert.equal(caster.match.state.participants.rival.handCount, 4);
+  assert.deepEqual(caster.match.state.participants.rival.hand, []);
+  assert.equal(caster.match.decision.privatePile, undefined);
+  await player.page.locator(spellDialog).waitFor({ state: 'hidden' });
+});
+
+test('prepaid gear and a fresh Scroll appear and settle together across two browsers', { timeout: 75_000 }, async t => {
+  const match = await startMatch(t);
+  const { player, rival } = match;
+  const before = await prepare('prepaid-equipped-scroll', match);
+  const wallet = before.match.state.participants.player.crystals;
+  await player.page.locator('#turn-equip').click();
+  const attachmentDialog = player.page.locator('#attachment-dialog[open]');
+  const targets = attachmentDialog.locator('#attachment-target');
+  await selectMatching(targets, /Returning Disc/);
+  await attachmentDialog.locator('#attachment-cancel').click();
+  assert.equal(roomNow(player).revision, before.revision);
+  await player.page.locator('#turn-equip').click();
+  await selectMatching(targets, /Returning Disc/);
+  assert.equal(await targets.locator('option').filter({ hasText: /Fire Scroll/ }).count(), 0);
+  await attachmentDialog.locator('#attachment-confirm').click();
+  const publicGear = await waitForRoom(rival, room => room.match?.state.territories[3].creature?.attachment, 'the public prepayment');
+  const attachment = publicGear.match.state.territories[3].creature.attachment;
+  assert.equal(attachment.instance.cardId, 'card_258');
+  assert.equal(publicGear.match.state.participants.player.crystals, wallet - attachment.pricePaid);
+  await rival.page.locator('button[data-space-id="3"]').click();
+  await rival.page.locator('#inspector').getByText(/Returning Disc.*40 C paid/).waitFor();
+  await player.page.locator('#turn-equip').filter({ hasText: /Spent/ }).waitFor();
+  assert.equal(await player.page.locator('#turn-equip').isDisabled(), true);
+
+  await player.page.locator('#turn-commands').click();
+  await player.page.locator('#territory-dialog[open] #command-kind').selectOption('move');
+  await selectMatching(player.page.locator('#command-target'), /· 4 · Air · Invade/);
+  await player.page.locator('#command-confirm').click();
+  const attacker = player.page.locator(combatDialog);
+  await attacker.locator('.combat-fighter.invader .combat-loadout').filter({ hasText: /Carried: Returning Disc/ }).waitFor();
+  assert.equal(await attacker.getByRole('button', { name: 'Equip Sword', exact: true }).count(), 0);
+  await attacker.getByRole('button', { name: 'Equip Fire Scroll', exact: true }).click();
+
+  const defense = await waitForRoom(rival, room => room.match?.decision?.kind === 'equipment' && room.match.decision.actor === 'rival',
+    'the sealed fresh Scroll while the defender chooses');
+  assert.equal(defense.match.state.participants.player.crystals, wallet - attachment.pricePaid);
+  assert.equal(defense.match.state.participants.player.handCount, 2);
+  assert(!JSON.stringify(defense.match).includes('fixture-fire-scroll'));
+  const recovered = await resumeAfterReload(rival, defense);
+  assert.equal(recovered.match.state.participants.player.handCount, 2);
+  const defender = rival.page.locator(combatDialog);
+  const invaderLoadout = defender.locator('.combat-fighter.invader .combat-loadout');
+  await invaderLoadout.filter({ hasText: /Carried: Returning Disc/ }).waitFor();
+  assert.equal(await invaderLoadout.filter({ hasText: /Fire Scroll/ }).count(), 0);
+  await defender.getByRole('button', { name: 'Pass · 0 C', exact: true }).click();
+
+  const complete = await waitForRoom(player, room => room.match?.decision?.kind === 'combat-continue', 'both item copies to settle');
+  const { combatResult, participants, territories } = complete.match.state;
+  const { events } = combatResult.record;
+  const reveal = events.find(event => event.type === 'equipment_reveal');
+  const strike = events.find(event => event.type === 'strike');
+  const settlement = events.find(event => event.type === 'settlement');
+  const dispositions = settlement.equipmentDispositions;
+  assert.equal(territories[4].owner, 'player');
+  assert.equal(strike.attackType ?? strike.damageType, 'scroll');
+  assert.equal(dispositions.length, 2);
+  assert.equal(dispositions.find(item => item.cardId === 'card_274').to, 'spent');
+  const returned = dispositions.find(item => item.cardId === 'card_258');
+  assert.equal(returned.instanceId, attachment.instance.instanceId);
+  assert.equal(returned.to, 'hand');
+  assert.equal(returned.used, true);
+  assert.equal(participants.player.hand.filter(item => item.instanceId === returned.instanceId).length, 1);
+  assert.equal(participants.player.crystals, wallet - attachment.pricePaid - reveal.equipmentCommitments[0].cost);
+  for (const client of [player, rival]) {
+    const dialog = client.page.locator(combatDialog);
+    const loadout = dialog.locator('.combat-fighter.invader .combat-loadout');
+    await loadout.filter({ hasText: /Returning Disc.*prepaid/ }).waitFor();
+    await loadout.filter({ hasText: /Fire Scroll/ }).waitFor();
+  }
 });
 
 async function roundLimitResult(workflow, match) {

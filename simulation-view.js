@@ -1,5 +1,6 @@
 import { loadPlayableCatalog } from './playable-catalog.js';
 import { simulateMatch, POLICY_LABEL, FIRST_SIMULATION_SEED } from './match-simulation.js';
+import { PHASE_40_RULES_VERSION } from './config.js';
 
 const form = document.querySelector('#simulation-form');
 const seedField = document.querySelector('#simulation-seed');
@@ -34,6 +35,11 @@ function addMatch(match) {
   const heading = el('summary', `Seed ${match.seed} — ${description}`);
   heading.className = failure ? 'fail' : 'pass';
   details.append(heading, el('p', `${match.operations} processing operations.`));
+  if (match.pacing) {
+    const { turns, laps, tollC, dividendsC, extraDieSelections, summonActions, spellActions, territoryActions, equipmentActions } = match.pacing;
+    details.append(el('p', `${turns} turns · ${laps} qualifying laps · ${tollC} C paid in tolls · ${dividendsC} C in dividends · ${extraDieSelections} two-die moves`),
+      el('p', `Actions spent · ${summonActions} Summon · ${spellActions} Spell · ${territoryActions} Territory · ${equipmentActions} Equipment`));
+  }
   if (failure) {
     const diagnostic = el('pre', match.failure);
     diagnostic.className = 'failure fail';
@@ -93,7 +99,8 @@ form.addEventListener('submit', async event => {
       const matchSeed = (seed + i) >>> 0;
       status.textContent = `Match ${i + 1}/${count} · seed ${matchSeed}`;
       await pause();
-      const runner = simulateMatch(matchSeed, reference, undefined, { initialization: 'randomized' });
+      const runner = simulateMatch(matchSeed, reference, undefined,
+        { initialization: 'randomized', rulesVersion: PHASE_40_RULES_VERSION });
       let step = runner.next();
       while (!step.done) {
         status.textContent = `Match ${i + 1}/${count} · seed ${matchSeed} · round ${step.value.round} · ${step.value.operations} operations`;

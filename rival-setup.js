@@ -7,7 +7,7 @@ import { eligibleConversionTerritories } from './prematch.js';
 import { deriveShareMarket, SHARE_ELEMENTS } from './shares.js';
 
 // Setup-only preferences in crystal equivalents. Put the guaranteed bonus first on ties.
-const TOKEN_ORDER = ['skip', 'fire', 'water', 'earth', 'air', 'reroll'];
+const TOKEN_ORDER = ['skip', 'fire', 'water', 'earth', 'air', 'd4', 'reroll'];
 const WEIGHTS = {
   deployable: 75, affinity: 85, requirement: 120,
   openingDeployable: 120, openingAffinity: 55, openingSecond: 0.75,
@@ -76,6 +76,17 @@ function expectedShuffledOpeningScore(territories, counts, preferences) {
   return expected * ordinaryRolls / FIRST_ROLL_ENDS.length;
 }
 
+function extraD4OpeningValue(territories, preferences) {
+  const values = FIRST_ROLL_ENDS.map(id => preferences[territories[id]?.element]?.openingScore ?? 0);
+  const d4 = values.slice(0, 4);
+  let improvement = 0;
+  for (const first of values) for (const second of values) for (const third of values) {
+    const existing = Math.max(first, second, third);
+    improvement += d4.reduce((sum, rolled) => sum + Math.max(0, rolled - existing), 0);
+  }
+  return improvement / (values.length ** 3 * d4.length);
+}
+
 /** Uses only the public setup projection and the acting participant's own immutable recipe. */
 export function rankSetupTokens(setup, recipe, cardsById) {
   const { actor, firstParticipant, counts, territories, protectedElement, legalTokens } = setup;
@@ -86,6 +97,7 @@ export function rankSetupTokens(setup, recipe, cardsById) {
   return legalTokens.flatMap(token => {
     const { id, element, bonus } = token;
     if (id === 'skip') return [{ id, score: bonus }];
+    if (id === 'd4') return [{ id, score: openingWeight * extraD4OpeningValue(territories, preferences) }];
     if (id === 'reroll') return [{ id, score: openingWeight *
       (expectedShuffledOpeningScore(territories, counts, preferences) - currentOpening) }];
     const targets = eligibleConversionTerritories(territories, element, protectedElement);

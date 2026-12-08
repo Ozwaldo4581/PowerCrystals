@@ -1,6 +1,6 @@
 import { createCheckReport } from './check-report.js';
 import { createInitialState, totalPower } from './state.js';
-import { CONFIG } from './config.js';
+import { CONFIG, PHASE_40_VICTORY_TARGET } from './config.js';
 import { createSession } from './session.js';
 import { loadFixedDecks } from './fixed-decks.js';
 import { expandRecipe } from './opening-deal.js';
@@ -342,7 +342,8 @@ function run({ cardsById: cards, decksById }) {
     const fields = document.createElement('div');
     const s = fresh();
     renderStaticStatus(fields);
-    equal([...fields.querySelectorAll('.row b')].map(el => el.textContent), [String(LAST), `${GOAL} power`, 'foundation_v0_1'], 'configuration values');
+    equal([...fields.querySelectorAll('.row b')].map(el => el.textContent),
+      [String(LAST), `${PHASE_40_VICTORY_TARGET} power`, 'foundation_v0_1'], 'configuration values');
     s.participants[P].statuses = [makeMovementStatus('roll-six', 'card_392', P, P, s.round, PHASES.SPELL)];
     renderMenuTurn(fields, s);
     assert(fields.textContent.includes('Active statuses1') && fields.textContent.includes('Last committed die—'), 'active modifier without a fabricated roll');

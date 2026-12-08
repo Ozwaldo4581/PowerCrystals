@@ -1,20 +1,30 @@
-import { MAP, SPACE_TYPES, CONFIG, RULES_PROFILE } from './config.js';
+import { MAP, SPACE_TYPES, CONFIG, RULES_PROFILE, PHASE_40_RULES_VERSION, usesPhase40, victoryTarget } from './config.js';
+import { cardRulesText } from './phase-40-card-text.js';
 import { CHAIN_ELEMENTS, deriveEconomy, ownedTerritoryCount, territoryOwner } from './economy.js';
 import { checkCommandSite, checkSummon, checkSummonSite, getLandingDecision, HAND_LIMIT, PHASES } from './rules.js';
 import { legalTerritoryCommands, TERRITORY_ACTIONS } from './territory-view.js';
 import { cardNode as node } from './card-detail.js';
 import { movementRule } from './movement-status.js';
-import { getParticipantStatuses, statusDeadline, statusDefinition } from './shared-status.js';
+import { dieDescription } from './dice-bag.js';
+import { getParticipantStatuses, statusDeadline, statusDefinition, statusEffectText } from './shared-status.js';
 import { enteringCombatStatus, equipmentSelectionBlockReason } from './status-rule-gates.js';
 import { affinityLabel } from './affinities.js';
 import { activeGlobalEffects } from './deployed-effects.js';
 import { matchViewActor, matchViewInputBlocked } from './match-view-state.js';
+import { creatureReadinessReason } from './turn-allowances.js';
 
 const TOKEN_COLORS = { player: '#5fd3f3', rival: '#e86a6a' };
 const opposingSide = id => id === 'player' ? 'rival' : 'player';
 const participantName = (state, id) => state.localParticipant && state.participants[id] ?
   (id === state.localParticipant ? 'You' : 'Opponent') : state.participants[id]?.name;
 const participantColor = (state, id) => TOKEN_COLORS[id === matchViewActor(state) ? 'player' : 'rival'];
+
+function diceBagMarkup(bag) {
+  if (!bag) return '';
+  const faces = bag.dice.map(die => `<span class="public-die" title="${dieDescription(die)}" aria-label="${dieDescription(die)} showing ${die.value}">
+    <strong>${die.value}</strong><small>${die.faceMin === 1 ? `D${die.sides}` : `${die.faceMin}–${die.faceMin + die.sides - 1}`}${die.temporary ? ' temp' : ''}</small></span>`);
+  return `<div class="participant-dice" role="group" aria-label="Available dice">${faces.length ? faces.join('') : '<span>Dice bag empty</span>'}</div>`;
+}
 
 function localizeText(state, text) {
   if (!state.localParticipant) return text;
@@ -27,7 +37,7 @@ function statusDetails(status, state, cardsById) {
   if (!rule) return null;
   const source = cardsById?.[status.sourceCardId]?.name ?? rule.name;
   const controller = participantName(state, status.appliedBy);
-  return { ...rule, deadline: status.expiry && localizeText(state, statusDeadline(status, state.participants, state)),
+  return { ...rule, effect: statusEffectText(state, status.id), deadline: status.expiry && localizeText(state, statusDeadline(status, state.participants, state)),
     source: controller ? `${source} (${controller})` : source };
 }
 
@@ -76,14 +86,21 @@ export function renderBoard(boardEl, state, onSelect, cardsById, tokenPulse) {
       const creatureName = cardsById?.[creature.instance.cardId]?.name ?? creature.instance.cardId;
       const ownerName = participantName(state, owner);
       const status = statusDetails(territory.status, state, cardsById);
+      const readiness = creatureReadinessReason(state, creature);
       cell.classList.add('owned');
       cell.style.setProperty('--owner', participantColor(state, owner));
-      cell.setAttribute('aria-label', `Space ${space.id}, ${type.label}, ${ownerName}, level ${level}, ${creatureName}, Attack ${creature.attack}, Health ${creature.health} of ${creature.maxHealth}${status ? `, ${status.name} status` : ''}${eligible ? ', command eligible' : releasable ? ', available for liquidation' : ''}`);
+      cell.setAttribute('aria-label', `Space ${space.id}, ${type.label}, ${ownerName}, level ${level}, ${creatureName}, Attack ${creature.attack}, Health ${creature.health} of ${creature.maxHealth}${status ? `, ${status.name} status` : ''}${readiness ? ', summoning sickness' : ''}${eligible ? ', command eligible' : releasable ? ', available for liquidation' : ''}`);
       const marker = node('span', space.id, 'space-id-mark');
       marker.append(node('span', ownerName[0], 'owner-mark'));
       if (status) {
         const indicator = node('span', '◆', 'status-indicator');
         indicator.title = status.name;
+        indicator.setAttribute('aria-hidden', 'true');
+        marker.append(indicator);
+      }
+      if (readiness) {
+        const indicator = node('span', '◷', 'status-indicator');
+        indicator.title = readiness;
         indicator.setAttribute('aria-hidden', 'true');
         marker.append(indicator);
       }
@@ -137,14 +154,15 @@ function participantHtml(state, p, { wallet, ownedValue, shareValue, totalPower,
   const color = participantColor(state, p.id);
   const label = participantName(state, p.id);
   const progressLabel = label === 'You' ? 'Your' : label;
+  const target = victoryTarget(state);
   return `<div class="pcard" style="border-color:${color}">
     <div class="pname" style="color:${color}">${crystalSvg(color, 14)} ${label.toUpperCase()}</div>
     <div class="row wallet-row"><span>Wallet</span><b>${wallet} crystals</b></div>
     <div class="row"><span>Owned land value</span><b>${ownedValue}</b></div>
     <div class="row"><span>Share value</span><b>${shareValue}</b></div>
-    <div class="row power-row"><span>Total Power</span><b>${totalPower.toLocaleString('en-US')} / ${CONFIG.victoryTarget.toLocaleString('en-US')}</b></div>
-    <progress class="goal-progress" aria-label="${progressLabel} Total Power toward ${CONFIG.victoryTarget}" max="${CONFIG.victoryTarget}" value="${totalPower}"></progress>
-    ${!state.matchResult && totalPower >= CONFIG.victoryTarget ? '<div class="goal-ready">Return to Base</div>' : ''}
+    <div class="row power-row"><span>Total Power</span><b>${totalPower.toLocaleString('en-US')} / ${target.toLocaleString('en-US')}</b></div>
+    <progress class="goal-progress" aria-label="${progressLabel} Total Power toward ${target}" max="${target}" value="${totalPower}"></progress>
+    ${!state.matchResult && totalPower >= target ? '<div class="goal-ready">Return to Base</div>' : ''}
     <div class="share-counts" aria-label="Shares held"><span>Shares:</span>${CHAIN_ELEMENTS.map(element => `<span>${element} <b>${p.shares[element]}</b></span>`).join('')}</div>
     <div class="row territory-count"><span>Territories owned</span><b>${ownedTerritoryCount(state, p.id)}</b></div>
     <div class="chain-counts" aria-label="Elemental chains">${CHAIN_ELEMENTS.map(element => `<span>${element} <b>${chains[element]}</b></span>`).join('')}</div>
@@ -258,7 +276,7 @@ export function renderTurn(el, state, actions) {
   else if (state.quickAction) needs = state.quickAction.actor === local ?
     `Quick action · Command space ${state.quickAction.spaceId} or decline` : `${opponent} has a Quick action at space ${state.quickAction.spaceId}`;
   else if (state.activeParticipant === remote) needs = state.localParticipant ? 'Opponent’s turn' : 'Rival is acting automatically';
-  else if (state.phase === PHASES.MOVE) needs = 'Select Roll to move';
+  else if (state.phase === PHASES.MOVE) needs = usesPhase40(state) ? 'Choose dice to move' : 'Select Roll to move';
   else if (state.phase === PHASES.END) needs = 'Ready to end your turn';
   else if (state.phase === PHASES.POST_MOVE) needs = `${paidToll}${actions?.end ? 'Ready to end your turn' : 'Choose an action or pass'}`;
   else if (state.phase === PHASES.LANDING) needs = `${paidToll}${state.boardActionUsed ? 'Board action used' : 'Board action optional'}`;
@@ -298,19 +316,19 @@ export function renderLog(el, state) {
   if (atEnd) el.scrollTop = el.scrollHeight;
 }
 
-export function renderStaticStatus(el) {
-  el.innerHTML = staticStatusRows;
+export function renderStaticStatus(el, rulesVersion = PHASE_40_RULES_VERSION) {
+  el.innerHTML = staticStatusRows({ rulesVersion });
 }
 
-const staticStatusRows = `<div class="row"><span>Round limit</span><b>${CONFIG.roundLimit}</b></div>
-  <div class="row"><span>Victory target</span><b>${CONFIG.victoryTarget} power</b></div>
+const staticStatusRows = state => `<div class="row"><span>Round limit</span><b>${CONFIG.roundLimit}</b></div>
+  <div class="row"><span>Victory target</span><b>${victoryTarget(state)} power</b></div>
   <div class="row"><span>Rules</span><b>${RULES_PROFILE}</b></div>`;
 
 export function renderStatus(el, state, cardsById) {
   const { participants } = deriveEconomy(state);
   const local = matchViewActor(state);
   const order = [local, opposingSide(local)];
-  el.innerHTML = `<h3>STATUS</h3>${staticStatusRows}${order.map(id => participantHtml(state, state.participants[id], participants[id])).join('')}`;
+  el.innerHTML = `<h3>STATUS</h3>${staticStatusRows(state)}${order.map(id => participantHtml(state, state.participants[id], participants[id])).join('')}`;
   el.querySelectorAll('.pcard').forEach((panel, index) => {
     renderParticipantStatuses(panel, state, state.participants[order[index]], cardsById);
   });
@@ -345,7 +363,7 @@ export function renderParticipantPanels(el, state) {
       details.setAttribute('aria-label', `${possessive} details${count ? `, ${count} active ${count === 1 ? 'status' : 'statuses'}` : ''}`);
     }
     const html = `<div class="row wallet-row"><span>Wallet</span><b>${formatNumber(wallet)} C</b></div>
-      <div class="row power-row"><span>Total Power</span><b>${formatNumber(totalPower)}</b></div>`;
+      <div class="row power-row"><span>Total Power</span><b>${formatNumber(totalPower)}</b></div>${diceBagMarkup(player.diceBag)}`;
     if (renderedParticipantStats.get(stats) !== html) {
       stats.innerHTML = html;
       renderedParticipantStats.set(stats, html);
@@ -390,7 +408,7 @@ export function renderMatchResult(dialog, result, localParticipant) {
   const outcome = result.winner === local ? 'Victory' : result.winner === opponent ? 'Defeat' : 'Draw';
   const winner = result.winner === local ? (localParticipant ? 'You' : 'Player') : remoteName;
   const reasons = {
-    'base-victory': `${winner} reached Base with at least ${CONFIG.victoryTarget.toLocaleString('en-US')} Total Power.`,
+    'base-victory': `${winner} reached Base with at least ${victoryTarget(result).toLocaleString('en-US')} Total Power.`,
     'round-limit': result.winner ? `${winner} finished the round limit with higher Total Power.` : 'Both sides finished the round limit with equal Total Power.',
     concession: localParticipant ? (result.winner === local ? 'Opponent conceded the match.' : 'You conceded the match.') : 'Player conceded the match.',
     'dev-victory': 'Development shortcut: victory granted to the Player.',
@@ -455,19 +473,27 @@ export function renderInspector(el, state, cardsById, onCommands, commandsBySpac
   } else {
     const valuation = deriveEconomy(state).territories[id];
     group('Territory', [...spaceFields, ['Owner', valuation ? participantName(state, valuation.owner) : 'None (vacant)'], ['Level', territory.level]]);
-    const values = [['Base value', `${territory.baseValue} crystals`]];
+    const values = usesPhase40(state) ? [] : [['Base value', `${territory.baseValue} crystals`]];
     if (valuation) values.push(['Unchained value', `${valuation.unchainedValue} crystals`], ['Current value', `${valuation.value} crystals`],
       ['Chain count', valuation.chainSize], ['Chain multiplier', `×${(valuation.multiplierTenths / 10).toFixed(1)}`],
-      ['Toll rate', `${valuation.tollPercent}%`], ['Current toll', `${valuation.toll} crystals`]);
+      ['Toll rate', `${valuation.tollPercent.toLocaleString('en-US', { maximumFractionDigits: 2 })}%`],
+      ['Current toll', `${valuation.toll} crystals`]);
     const economy = group('Value & toll', values);
     if (!valuation) economy.append(node('p', 'No collectible toll or owned value.', 'hint'));
     const { creature } = territory;
     const definition = creature && cardsById?.[creature.instance.cardId];
     const occupant = [['Creature', definition?.name ?? creature?.instance.cardId ?? 'None']];
+    const readiness = creatureReadinessReason(state, creature);
     if (definition) occupant.push(['Affinity', affinityLabel(definition)]);
     if (creature) occupant.push(['Attack', creature.attack], ['Health', `${creature.health} / ${creature.maxHealth}`]);
+    const attachment = creature?.attachment;
+    const gear = attachment && cardsById?.[attachment.instance.cardId];
+    if (creature && usesPhase40(state)) occupant.push(['Equipment', gear ? `${gear.name} · ${attachment.pricePaid} C paid` : 'Empty']);
     const unit = group('Occupant', occupant);
-    if (definition?.printedText) unit.append(node('p', definition.printedText, 'printed-text'));
+    if (gear?.printedText) unit.append(node('p', gear.printedText, 'printed-text'));
+    if (readiness) unit.append(node('p', readiness, 'hint'));
+    const rules = cardRulesText(definition, usesPhase40(state));
+    if (rules) unit.append(node('p', rules, 'printed-text'));
     const status = creature && statusDetails(territory.status, state, cardsById);
     if (status) {
       const effect = group('Territory status', [['Status', status.name]]);

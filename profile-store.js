@@ -322,7 +322,7 @@ export function createProfileStore(options) {
     },
     async claimMatchReward(profileId, reward) {
       if (!isMatchReward(reward)) return { status: 'ineligible' };
-      const { matchId, participantId, rulesVersion, reason, outcome, finalTotalPower, cr, packCount } = reward;
+      const { matchId, participantId, rulesVersion, matchRulesVersion, reason, outcome, finalTotalPower, cr, packCount } = reward;
       return transact(profileId, current => {
         if (Object.hasOwn(current.matchRewards, matchId)) {
           const receipt = current.matchRewards[matchId].reward;
@@ -331,6 +331,7 @@ export function createProfileStore(options) {
         const timestamp = now();
         const { pack, next } = packCount ? addPack(current, 'victory', timestamp, matchId) : { next: { ...current } };
         const receipt = { type: 'match', receiptId: matchId, eligible: true, matchId, participantId, rulesVersion, reason,
+          ...(matchRulesVersion !== undefined && { matchRulesVersion }),
           outcome, finalTotalPower, cr, packCount, packId: pack?.id ?? null };
         next.matchRewards = { ...current.matchRewards,
           [matchId]: { matchId, completedAt: new Date(timestamp).toISOString(), reward: receipt } };

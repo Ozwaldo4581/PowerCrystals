@@ -1,6 +1,7 @@
 import { matchesAnyAffinity } from './affinities.js';
 import { deployedCombatModifier } from './combat-stat-abilities.js';
 import { territoryOwner } from './economy.js';
+import { usesPhase40 } from './config.js';
 
 const effects = Object.freeze({
   hush: { cards: { card_5: 'Hush Stone' }, label: 'Combat followups blocked',
@@ -78,6 +79,10 @@ export function activeGlobalEffects(state, cardsById) {
     cardName: cardsById?.[source.cardId]?.name ?? source.cardId })) };
   return Object.entries(effects).flatMap(([id, { label, description }]) => {
     const sources = activeGlobalSources(snapshot, id);
+    if (id === 'stride' && usesPhase40(state)) {
+      label = 'First selected die becomes 6–8';
+      description = 'The first committed die yields 6, 7 or 8. The second die keeps its value. A fixed movement distance takes precedence.';
+    }
     return sources.length ? [{ id, label, description, sources }] : [];
   });
 }

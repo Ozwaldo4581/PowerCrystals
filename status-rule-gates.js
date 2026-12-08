@@ -1,5 +1,6 @@
 import { hasGlobalEffect } from './deployed-effects.js';
 import { hasParticipantStatus } from './shared-status.js';
+import { handSize } from './hand-visibility.js';
 
 /** Status and innate board rules shared by live actions and public forecasts. */
 const CREATURE_RULES = Object.freeze({
@@ -105,7 +106,7 @@ export function applyBankCredit(state, recipient, amount, source) {
 export function applyTurnStatusPayment(state, participantId) {
   const participant = state.participants[participantId];
   if (hasParticipantStatus(participant, 'hand-stipend')) {
-    applyBankCredit(state, participantId, 10 * participant.hand.length, 'Hand Stipend');
+    applyBankCredit(state, participantId, 10 * handSize(participant), 'Hand Stipend');
   }
 }
 

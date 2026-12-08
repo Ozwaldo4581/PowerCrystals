@@ -30,6 +30,7 @@ function elementValues(container, values, suffix = '') {
 function describeToken(token) {
   if (token.element) return `Convert one random territory of a different eligible element to ${token.element}.`;
   if (token.id === 'skip') return 'Gain 50 starting crystals and keep the current board.';
+  if (token.id === 'd4') return 'Add one D4 to your recurring dice, alongside the three D6s.';
   return 'Shuffle the elements among ordinary territories and keep the current count of each element.';
 }
 
@@ -223,7 +224,7 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
   function showPreview(token) {
     preview.dataset.token = token?.id ?? '';
     preview.style.setProperty('--element-color', token?.element ? SPACE_TYPES[token.element.toLowerCase()].color : '');
-    previewFace.textContent = token?.element ? '+1' : token?.id === 'skip' ? '+50 C' : token?.id === 'reroll' ? '↻' : '◇';
+    previewFace.textContent = ({ skip: '+50 C', reroll: '↻', d4: 'D4' })[token?.id] ?? (token?.element ? '+1' : '◇');
     previewName.textContent = token?.label ?? '';
     previewDescription.textContent = token ? describeToken(token) : 'Select a token to preview.';
   }
@@ -255,6 +256,7 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
   function outcomeText({ actor, conversion, bonus, tokenId }) {
     if (conversion) return `Space ${conversion.spaceId} changed from ${conversion.from} to ${conversion.to}.`;
     if (tokenId === 'reroll') return 'Territories reshuffled. Element counts stayed the same.';
+    if (tokenId === 'd4') return 'Added a D4 to the recurring dice bag.';
     if (actor === onlineActor) return `You gained ${bonus} starting crystals.`;
     return `+${bonus} starting crystals for ${participantName(actor)}.`;
   }

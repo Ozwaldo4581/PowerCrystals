@@ -4,6 +4,7 @@ import { canChoosePostMovement, canDiscard, canEndTurn, canFinishBoardActions, c
   canTradeAtExchange, previewExchange, previewDebtShareSale } from './rules.js';
 import { checkEquipment } from './equipment.js';
 import { SHARE_ELEMENTS, MAX_SHARE_PURCHASE } from './shares.js';
+import { usesPhase40 } from './config.js';
 
 export const R = 'rival', P = 'player';
 
@@ -11,7 +12,7 @@ export function loadouts(participant, fighter, cards, unique = false, state, sta
   const options = [null], seen = new Set();
   for (const { instanceId, cardId } of participant.hand) {
     if (unique && seen.has(cardId)) continue;
-    const check = checkEquipment(participant, fighter.cardId, instanceId, cards, state, status);
+    const check = checkEquipment(participant, fighter.cardId, instanceId, cards, state, status, fighter.attachment);
     if (check.ok) { options.push(check.equipment); seen.add(cardId); }
   }
   return options;
@@ -69,7 +70,7 @@ function* spellCandidates(s, cards, chooseDiscards) {
 }
 
 function* boardCandidates(s, cards, chooseDiscards, quick = false) {
-  if (!quick && s.boardActionUsed) return;
+  if (!quick && !usesPhase40(s) && s.boardActionUsed) return;
   if (!quick) for (const { instanceId } of s.participants[R].hand) {
     const check = checkSummon(s, R, instanceId, cards);
     if (!check.ok) continue;

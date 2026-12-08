@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { CONFIG } from '../../config.js';
-import { expectEconomyCredit, expectReward, expectTitleEconomy, failNextRewardWrite, profileEconomy, useBrowserHarness } from './browser-harness.js';
+import { commitMovementDice, expectEconomyCredit, expectReward, expectTitleEconomy, failNextRewardWrite, profileEconomy, useBrowserHarness } from './browser-harness.js';
 
-const harness = useBrowserHarness();
+const harness = useBrowserHarness({
+  buildConfig: fileURLToPath(new URL('./browser-reward-vite.config.js', import.meta.url)), reuseOrigin: false,
+});
 const reward = '#reward-dialog[open]';
 const result = '#match-result-dialog[open]';
 const pass = '#pass-spells-btn:not([hidden]):not(:disabled)';
@@ -33,60 +35,34 @@ async function launch(page, { failure = false, practice = false } = {}) {
 
 async function finishFinalTurn(page, { player, rival, territory }) {
   await page.locator(pass).click();
-  await page.locator('#roll-btn').click();
+  await commitMovementDice(page);
   await page.locator(`:is(${pass}, ${end})`).first().waitFor();
   if (await page.locator(pass).isVisible()) await page.locator(pass).click();
   await page.locator(end).waitFor();
 
-  // Seed the position at the built app's End Turn handler. The real click
-  // completes the round and runs the normal match and profile transactions.
-  const debug = await page.context().newCDPSession(page);
-  try {
-    await debug.send('Debugger.enable');
-    const { result: control } = await debug.send('Runtime.evaluate', { expression: 'document.getElementById("end-btn")' });
-    const { listeners } = await debug.send('DOMDebugger.getEventListeners', { objectId: control.objectId });
-    const { scriptId, lineNumber, columnNumber } = listeners.find(listener => listener.type === 'click');
-    await debug.send('Debugger.setBreakpoint', { location: { scriptId, lineNumber, columnNumber } });
-    const paused = once(debug, 'Debugger.paused', { signal: AbortSignal.timeout(5_000) });
-    const action = page.locator(end).click();
-    const [{ callFrames: [frame] }] = await paused;
-    let matchId;
-    try {
-      const module = frame.scopeChain.find(scope => scope.type === 'module');
-      assert(module, 'End Turn has access to the live match');
-      const { result: bindings } = await debug.send('Runtime.getProperties', { objectId: module.object.objectId, ownProperties: true });
-      const names = bindings.filter(({ name, value }) => /^[\w$]+$/.test(name) && value?.className === 'Object')
-        .map(({ name }) => name);
-      const { result: seeded, exceptionDetails } = await debug.send('Debugger.evaluateOnCallFrame', {
-        callFrameId: frame.callFrameId,
-        expression: `(() => {
-          const state = [${names.join(',')}].find(value => value?.setup?.status === 'finalized' && value.activeParticipant === 'player');
-          if (!state) return null;
-          state.round = ${CONFIG.roundLimit};
-          state.turnOrder = ['rival', 'player'];
-          state.turnIndex = 1;
-          state.participants.player.crystals = ${player};
-          state.participants.rival.crystals = ${rival};
-          if (${Boolean(territory)}) {
-            Object.assign(state.territories[2], { owner: 'player',
-              creature: { instance: { instanceId: 'reward-fixture-rat', cardId: 'card_18' }, attack: 10, health: 10, maxHealth: 10 } });
-            const fireTerritories = Object.values(state.territories).filter(tile => tile.element === 'Fire').length;
-            state.marketAdjustments = { ...state.marketAdjustments, Fire: 15 - (10 + fireTerritories) };
-            state.participants.player.shares.Fire = 10;
-          }
-          return state.matchId;
-        })()`,
-      });
-      assert(!exceptionDetails && seeded.value, 'the position fixture found the live state');
-      matchId = seeded.value;
-    } finally {
-      await debug.send('Debugger.resume');
-      await action;
-    }
-    return matchId;
-  } finally {
-    await debug.detach();
-  }
+  // Seed the position in the isolated build immediately before its real End Turn handler.
+  await page.evaluate(({ roundLimit, player, rival, territory }) => {
+    globalThis.powerCrystalsRewardFixture = state => {
+      if (state?.setup?.status !== 'finalized' || state.activeParticipant !== 'player') return;
+      delete globalThis.powerCrystalsRewardFixture;
+      state.round = roundLimit;
+      state.turnOrder = ['rival', 'player'];
+      state.turnIndex = 1;
+      state.participants.player.crystals = player;
+      state.participants.rival.crystals = rival;
+      if (territory) {
+        Object.assign(state.territories[2], { owner: 'player', element: 'Fire',
+          creature: { instance: { instanceId: 'reward-fixture-rat', cardId: 'card_18' }, attack: 10, health: 10, maxHealth: 10 } });
+        state.marketAdjustments = { ...state.marketAdjustments, Fire: 15 - 11 };
+        state.participants.player.shares.Fire = 10;
+      }
+      globalThis.powerCrystalsRewardFixtureMatch = state.matchId;
+    };
+  }, { roundLimit: CONFIG.roundLimit, player, rival, territory });
+  await page.locator(end).click();
+  const matchId = await page.evaluate(() => globalThis.powerCrystalsRewardFixtureMatch);
+  assert(matchId, 'End Turn seeded the authoritative fixture state');
+  return matchId;
 }
 
 const desktop = { width: 1366, height: 768 };

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { victoryTarget } from '../../config.js';
 import { STARTER_DECK_ID } from '../../profile.js';
 import { checkSpell } from '../../rules.js';
 import { catalog } from '../catalog.js';
-import { expectEconomyCredit, expectReward, expectTitleEconomy, profileEconomy,
+import { commitMovementDice, expectEconomyCredit, expectReward, expectTitleEconomy, profileEconomy,
   roomNow, useBrowserHarness, useSavedDecks, waitForRoom } from './browser-harness.js';
 
 const harness = useBrowserHarness();
@@ -152,10 +153,10 @@ test('independent desktop and portrait profiles launch the same private match th
     for (const element of ['FIRE', 'WATER', 'AIR', 'EARTH']) {
       assert.equal(Object.values(openingBoard).filter(text => text === element).length, 5);
     }
-    await placeToken(placesFirst, 'skip');
+    await placeToken(placesFirst, 'd4');
     await waitForRoom(turnsFirst, room => room.match.state.setup.choices.length === 1, 'the first committed token');
     assert.equal(setup(turnsFirst).choices[0].actor, otherActor(firstTurn));
-    assert.equal(setup(turnsFirst).choices[0].tokenId, 'skip');
+    assert.equal(setup(turnsFirst).choices[0].tokenId, 'd4');
     await placesFirst.page.locator('#setup-token-dialog[open][data-stage="waiting"]').waitFor();
     await placeToken(turnsFirst, 'air');
 
@@ -168,23 +169,30 @@ test('independent desktop and portrait profiles launch the same private match th
     assert.deepEqual(setup(first).finalElements, setup(second).finalElements);
     assert.equal(Object.entries(setup(first).finalElements).filter(([id, element]) =>
       element !== setup(first).initialElements[id]).length, 1);
-    const expectedWallets = { [firstTurn]: 200, [otherActor(firstTurn)]: 250 };
+    const expectedWallets = { player: 200, rival: 200 };
     assert.deepEqual(setup(first).startingWallets, expectedWallets);
     assert.deepEqual(setup(second).startingWallets, expectedWallets);
-    for (const room of finalRooms) {
+    for (const [index, room] of finalRooms.entries()) {
       const { state } = room.match;
+      const actor = localActor[index + 1];
+      const rival = otherActor(actor);
       assert.equal(state.activeParticipant, firstTurn);
-      assert.equal(state.participants[firstTurn].hand.length, 5);
-      assert.equal(state.participants[otherActor(firstTurn)].hand.length, 4);
+      assert.equal(state.participants[actor].hand.length, actor === firstTurn ? 5 : 4);
+      assert.equal(state.participants[rival].handCount, rival === firstTurn ? 5 : 4);
+      assert.deepEqual(state.participants[rival].hand, []);
+      for (const side of Object.values(localActor)) {
+        assert.deepEqual(state.participants[side].diceBag, finalRooms[0].match.state.participants[side].diceBag);
+        assert.deepEqual(state.participants[side].diceBag.dice.map(die => die.sides), side === firstTurn ? [6, 6, 6] : [6, 6, 6, 4]);
+      }
     }
     await Promise.all([first, second].map(async client => {
       await client.page.locator(setupFinal).waitFor();
       await fitsViewport(client.page, setupFinal);
       const summaryWallets = (await client.page.locator(setupFinal + ' .setup-wallet span').allTextContents()).sort();
-      assert.deepEqual(summaryWallets, ['200 C', '250 C']);
+      assert.deepEqual(summaryWallets, ['200 C', '200 C']);
       await client.page.locator('#setup-token-dialog[open]').waitFor({ state: 'hidden' });
       await client.page.locator(gameScreen).waitFor();
-      assert.deepEqual(await walletAmounts(client.page), [200, 250]);
+      assert.deepEqual(await walletAmounts(client.page), [200, 200]);
     }));
     assert.deepEqual(await board(first.page), await board(second.page));
     assert.equal(await turnsFirst.page.locator('#pass-spells-btn').isEnabled(), true);
@@ -268,7 +276,7 @@ async function runBrowserTurn(client, actor, match, observed) {
       await page.locator('#pass-spells-btn').click();
       return 'first pass';
     case 'roll':
-      await page.locator('#roll-btn').click();
+      await commitMovementDice(page);
       return 'roll';
     case 'exchange':
       await page.locator('#exchange-pass').click();
@@ -278,14 +286,14 @@ async function runBrowserTurn(client, actor, match, observed) {
         await castEconomicSpell(page, spell);
         return 'late spell';
       }
-      if (!state.boardActionUsed && !state.postMovementPassed && territory) {
-        if (territory.owner === null && creature && participant.crystals >= catalog.cardsById[creature.cardId].costCrystals) {
+      if (!state.postMovementPassed && territory) {
+        if (!state.turnAllowances?.summon && territory.owner === null && creature && participant.crystals >= catalog.cardsById[creature.cardId].costCrystals) {
           await page.locator('#turn-summon').click();
           if (await page.locator('#summon-card').isVisible()) await page.locator('#summon-card').selectOption(creature.instanceId);
           await page.locator('#summon-cost-confirm').click();
           return 'summon';
         }
-        if (!observed.has('upgrade') && territory.owner === actor && territory.level === 1 &&
+        if (!state.turnAllowances?.territory && !observed.has('upgrade') && territory.owner === actor && territory.level === 1 &&
             state.commandSpaces.includes(participant.position) && participant.crystals >= 250) {
           await improveTerritory(page, participant.position);
           return 'upgrade';
@@ -463,7 +471,7 @@ test('two production browsers play a complete Base victory, reconnect, rematch, 
     const result = state.matchResult;
     assert.equal(result.reason, 'base-victory');
     assert.equal(state.participants[result.winner].position, 0);
-    assert(result.participants[result.winner].totalPower >= 5000);
+    assert(result.participants[result.winner].totalPower >= victoryTarget(state));
     assert.deepEqual(currentGame(second).state.matchResult, result);
     t.diagnostic(actions + ' UI actions, normal Base victory in round ' + result.finalRound + '; ' + [...observed].join(', '));
     assert(reconnected);

@@ -154,6 +154,7 @@ function run(reference) {
   check('First qualified lap with two claims pays 240 separately from checkpoints', () => {
     const s = createInitialState({ legacySingleSpellPhase: true }); chooseTurnOrder(s, () => 0);
     claim(s, 1); claim(s, 5);
+    s.participants.rival.position = 19;
     const p = s.participants.player;
     p.position = 5; roll(s, 1); eq([p.crystals, p.checkpoints.A], [250, true], 'checkpoint A paid');
     endTurn(s, 'player'); roll(s, 1); endTurn(s, 'rival');

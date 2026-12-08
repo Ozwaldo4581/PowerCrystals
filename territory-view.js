@@ -1,4 +1,5 @@
-import { MAP } from './config.js';
+import { MAP, usesPhase40 } from './config.js';
+import { cardRulesText } from './phase-40-card-text.js';
 import { CHAIN_ELEMENTS } from './economy.js';
 import { checkActivatedAbility, checkCommandSite, creatureMovementTargets, activatedAbilityOptions, previewTerritoryCommand } from './rules.js';
 import { activatedAbility } from './activated-abilities.js';
@@ -111,7 +112,8 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     confirm.textContent = quote?.battle ? 'Confirm movement invasion' : activated && quote?.ok ? `Activate · ${quote.cost} C` : 'Confirm command';
     details.replaceChildren();
     if (activated) {
-      const printed = cardsById[state.territories[id].creature.instance.cardId]?.printedText;
+      const definition = cardsById[state.territories[id].creature.instance.cardId];
+      const printed = cardRulesText(definition, usesPhase40(state));
       if (printed) details.append(node('p', printed, 'printed-text'));
       if (selection.blocked) details.append(node('p', selection.blocked, 'command-reason'));
     }
@@ -160,7 +162,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
         if (blocked) return blocked;
         const owner = { ...state.participants[fighter.controller], crystals: after.participants[fighter.controller].wallet };
         const legal = owner.hand.flatMap(copy => {
-          const choice = checkEquipment(owner, fighter.cardId, copy.instanceId, cardsById, equipmentState, status);
+          const choice = checkEquipment(owner, fighter.cardId, copy.instanceId, cardsById, equipmentState, status, fighter.attachment);
           return choice.ok ? [`${cardsById[copy.cardId].name} (${choice.equipment.assist ? 'Assist · ' : ''}${choice.equipment.cost} C)`] : [];
         });
         return ['Pass', ...new Set(legal)].join(', ');
@@ -173,7 +175,7 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
         ['Destination', `Space ${battle.spaceId} · ${battle.terrain} · Level ${battle.level}`],
         ['Defender', `${name(defender)} · HP ${defender.permanentCurrentHealth}/${defender.permanentMaxHealth}`],
         ['Your equipment options', options('invader')],
-        [state.localParticipant ? 'Opponent equipment options' : 'Rival equipment options', options('defender')],
+        ...(usesPhase40(state) ? [] : [[state.localParticipant ? 'Opponent equipment options' : 'Rival equipment options', options('defender')]]),
       ]) facts.append(node('dt', label), node('dd', value));
       const originResult = retainsOrigin ? 'The original Pollen Swarm stays at the origin. Only its new copy enters combat.' :
         'The origin becomes vacant and resets to Level 1 even if the invasion fails. The creature never returns there automatically.';
@@ -291,12 +293,12 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
       const { level, element, creature } = state.territories[id];
       const quick = state.quickAction?.actor === actor;
       if (quickLimit) quickLimit.hidden = !quick;
-      const exchange = kind.querySelector('option[value="exchange"]');
-      if (exchange) exchange.disabled = Boolean(quick);
+      for (const option of kind.options) option.disabled = !checkCommandSite(state, actor, id, option.value).ok;
       const activation = kind.querySelector('option[value="activate"]');
       if (activation) {
         const ability = activatedAbility(creature.instance.cardId);
-        activation.hidden = activation.disabled = !ability;
+        activation.hidden = !ability;
+        activation.disabled ||= !ability;
         activation.textContent = ability ? `Activated Ability · ${ability.cost} C` : 'Activated Ability';
       }
       heading.textContent = `${quick ? 'Quick action · ' : ''}Space ${id} · ${element} · Level ${level}`;

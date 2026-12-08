@@ -74,8 +74,9 @@ export function authoritativeTwin(initial, originalRandomness, restoreRandomness
       assert(recovered.participants[owner].hand.includes(sealedEquipment.invader.instance));
     }
     if (privatePileChoice) {
-      const { controller, options, observation, source } = privatePileChoice;
-      assert(recovered.participants[controller].spent.includes(source));
+      const { controller, options, observation, source, activationSpaceId } = privatePileChoice;
+      if (activationSpaceId === undefined) assert(recovered.participants[controller].spent.includes(source));
+      else assert.equal(recovered.territories[activationSpaceId].creature.instance, source);
       for (const [index, option] of options.entries()) assert.equal(option.card, observation.cards[index]);
     }
     if (recovered.combatChoice) {

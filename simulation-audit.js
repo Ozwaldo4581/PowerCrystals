@@ -1,5 +1,5 @@
 // Development-only observer. Match state remains owned by the production session.
-import { MAP, SPACE_TYPES, CONFIG } from './config.js';
+import { MAP, SPACE_TYPES, CONFIG, usesPhase40, victoryTarget } from './config.js';
 import { PHASES, HAND_LIMIT, creatureNeighbors } from './rules.js';
 import { deriveEconomy } from './economy.js';
 import { hasGlobalEffect } from './deployed-effects.js';
@@ -115,12 +115,16 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
   const statusAudit = auditParticipantStatuses ? createParticipantStatusAudit() : null;
   const debts = new Map(), tolls = new Set(), encounters = new Set(), exchanges = new WeakSet();
   const pendingBattles = [];
+  const pacing = { turns: 0, completedTurns: 0, laps: 0, tolls: 0, tollC: 0, dividendsC: 0, extraDieSelections: 0,
+    summonActions: 0, spellActions: 0, territoryActions: 0, equipmentActions: 0 };
+  const allowanceKeys = { summon: 'summonActions', spell: 'spellActions', territory: 'territoryActions', equipment: 'equipmentActions' };
+  const spentAllowances = new Set();
   // Raise Land and Forge Giant can improve an already-vacant territory.
   const maxVacantLevel = Object.hasOwn(cards, 'card_243') ? 3 :
     CONFIG.territoryStartLevel + Number(Object.hasOwn(cards, 'card_361'));
   let occupiedTerritories = new Set();
   let logIndex = 0, battleIndex = 0, landingSerial = 0, turnActions = 0, turnLandings = 0, turnRolls = 0;
-  let turnsEnded = 0, endings = 0, result, previousExchange, quickGrant, turnQuickActions = 0;
+  let endings = 0, result, previousExchange, quickGrant, turnQuickActions = 0;
   let turnActor, turnDraws, turnBankrupt, firstSpellClosed, secondSpellClosed, firstExtra, secondExtra, lateLanding;
   let postBoardUsed, postSpellUsed, postPassed, firstOptionalAction;
 
@@ -132,6 +136,7 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
 
   function observe(s) {
     const check = requireState;
+    const phase40 = usesPhase40(s);
     check(Number.isInteger(s.round) && s.round >= 1 && s.round <= CONFIG.roundLimit, `Invalid round ${s.round}`);
     const zones = new Map();
     const add = (copy, zone) => {
@@ -182,6 +187,12 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
       check(natural(health) && natural(maxHealth) && health > 0 && health <= maxHealth, `Invalid persistent Health at ${space.id}: ${health}/${maxHealth}`);
       occupied.add(space.id);
       add(instance, `territory ${space.id}`);
+      const attachment = t.creature.attachment;
+      if (attachment) {
+        check(attachment.bearerId === instance.instanceId && sides.includes(attachment.owner) && natural(attachment.pricePaid),
+          `Invalid equipment attachment at space ${space.id}`);
+        add(attachment.instance, `attachment at ${space.id}`);
+      }
     }
     occupiedTerritories = occupied;
     check(Object.keys(s.territories).length === 20, 'Expected exactly 20 ordinary territories');
@@ -220,7 +231,10 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
     if (battle) {
       if (!invaderConfirmed) add(battle.invader.instance, 'invading');
       check(zones.get(battle.defender.instance.instanceId) === `territory ${battle.spaceId}`, 'Reserved defender is not on its land');
-      for (const f of [battle.invader, battle.defender]) if (f.equipment) add(f.equipment.instance, 'revealed equipment');
+      for (const fighter of [battle.invader, battle.defender]) {
+        const items = fighter.combatItems ?? (fighter.equipment ? [fighter.equipment] : []);
+        for (const item of items) add(item.instance, 'revealed equipment');
+      }
       for (const { controller, instance } of battle.equipmentConsumedBeforeCombat ?? []) {
         check(zones.get(instance.instanceId) === `${controller}.spent`, 'Consumed equipment copy was not placed in its recorded spent zone');
       }
@@ -267,6 +281,8 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
       const side = /^(Player|Rival)\b/.exec(text)?.[1].toLowerCase();
       const profile = stats[side];
       if (kind === 'turn') {
+        pacing.turns++;
+        spentAllowances.clear();
         check(!quickGrant, 'Turn changed with an unresolved Quick action');
         turnActions = turnLandings = turnRolls = turnQuickActions = 0;
         turnActor = /: (Player|Rival)'s turn begins\./.exec(text)?.[1].toLowerCase();
@@ -281,7 +297,7 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
           'Turn-start draw was repeated after the normal draw step');
       }
       if (kind === 'end') {
-        turnsEnded++;
+        pacing.completedTurns++;
         if (spells) {
           const settled = postMovement ? turnLandings === 1 && !quickGrant : secondSpellClosed;
           check(side === turnActor && (turnBankrupt || (firstSpellClosed && settled)),
@@ -293,8 +309,20 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
           if (!postPassed && !turnBankrupt) postMovement[side].naturalEnds++;
         }
       }
-      if (kind === 'roll') check(++turnRolls === 1 && !lateLanding && (!spells || (firstSpellClosed && !secondSpellClosed)),
-        'Normal roll was repeated or committed outside the primary movement phase');
+      if (kind === 'roll') {
+        check(++turnRolls === 1 && !lateLanding && (!spells || (firstSpellClosed && !secondSpellClosed)),
+          'Normal roll was repeated or committed outside the primary movement phase');
+        if (phase40) {
+          const { selectedDice } = entry;
+          check([1, 2].includes(selectedDice?.length) && new Set(selectedDice.map(die => die.id)).size === selectedDice.length,
+            'Movement committed an invalid set of dice');
+          if (selectedDice.length === 2) pacing.extraDieSelections++;
+        }
+      }
+      if (kind === 'income' && / completed lap \d+ at Base:/.test(text)) {
+        pacing.laps++;
+        pacing.dividendsC += Number(/Includes (\d+) C in share dividends/.exec(text)?.[1] ?? 0);
+      }
       if (kind === 'land') {
         lateLanding = entry.spellPhase === PHASES.SECOND_SPELL;
         if (lateLanding) check(turnLandings === 1, 'Spell landing occurred before ordinary movement ended');
@@ -336,15 +364,28 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
         postMovement[entry.actor].passes++;
       }
       if (postMovement && entry.postMovementEvent === 'board') {
-        check(entry.actor === turnActor && turnLandings === 1 && !postPassed && !postBoardUsed && !entry.quickAction,
-          'Post-movement board action was repeated or committed outside the available allowance');
-        postBoardUsed = true;
-        firstOptionalAction ??= 'board';
+        const preMovementTerritory = phase40 && entry.turnAllowance === 'territory' && !turnLandings;
+        check(entry.actor === turnActor && (turnLandings === 1 || preMovementTerritory) && !postPassed &&
+          (phase40 || !postBoardUsed) && !entry.quickAction, 'Board action was committed outside the available allowance');
+        if (!preMovementTerritory) {
+          postBoardUsed = true;
+          firstOptionalAction ??= 'board';
+        }
+      }
+      const allowance = entry.turnAllowance ?? (entry.action === 'equipment-attached' ? 'equipment' : undefined);
+      if (phase40 && allowance) {
+        check(Object.hasOwn(allowanceKeys, allowance) && !spentAllowances.has(allowance) && (entry.actor ?? side) === turnActor && !postPassed,
+          `Repeated or invalid ${allowance} allowance for ${turnActor}`);
+        spentAllowances.add(allowance);
+        pacing[allowanceKeys[allowance]]++;
       }
       const bankruptcy = kind === 'bankruptcy' && /went bankrupt/.test(text);
       if (kind === 'toll' || (bankruptcy && /went bankrupt at space \d+/.test(text))) {
         check(landingSerial > 0 && !tolls.has(landingSerial), `Landing ${landingSerial} charged more than once`);
         tolls.add(landingSerial);
+        pacing.tolls++;
+        const amount = bankruptcy ? /keeps (\d+) crystals/.exec(text) : /(\d+) crystals (?:in toll|paid in total)/.exec(text);
+        pacing.tollC += Number(amount?.[1] ?? 0);
       }
       if (bankruptcy) {
         profile.bankruptcies++;
@@ -366,7 +407,8 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
         pendingBattles.push({ side: controller, invasion: 'spellInvasions', spellInstanceId: instanceId });
       }
       if (entry.quickActionEvent === 'granted') {
-        check(!quickGrant && ++turnQuickActions === 1 && turnActions === 1 && sides.includes(entry.actor),
+        turnQuickActions++;
+        check(!quickGrant && (phase40 || (turnQuickActions === 1 && turnActions === 1)) && sides.includes(entry.actor),
           'Quick action was granted without a normal board action or granted more than once');
         quickGrant = entry;
       }
@@ -377,7 +419,8 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
         quickGrant = undefined;
       }
       if (!entry.quickAction && (kind === 'command' || kind === 'summon' || invasion)) {
-        check(++turnActions === 1, 'More than one board action committed in a turn');
+        turnActions++;
+        check(phase40 || turnActions === 1, 'More than one board action committed in a turn');
       }
       if (kind === 'spell' && /^(?:Player|Rival) cast /.test(text)) profile.spells++;
       if (kind === 'liquidation') profile.liquidations++;
@@ -385,8 +428,12 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
       if (kind === 'system' && / · (?:base-victory|round-limit|concession)\.$/.test(text)) endings++;
     }
     statusAudit?.verify(s.participants);
-    if (s.activeParticipant) check(Boolean(turnActions) === s.boardActionUsed,
+    if (s.activeParticipant && !phase40) check(Boolean(turnActions) === s.boardActionUsed,
       'Board action flag disagrees with committed action ledger');
+    if (s.activeParticipant && phase40) {
+      check(Object.keys(allowanceKeys).every(key => Boolean(s.turnAllowances?.[key]) === spentAllowances.has(key)),
+        'Phase 40 action allowances disagree with the committed action ledger');
+    }
     if (postMovement && s.activeParticipant) {
       check(s.postMovementSpellUsed === postSpellUsed && s.postMovementExtraCast === secondExtra && s.postMovementPassed === postPassed,
         'Post-movement entitlement flags disagree with committed action ledger');
@@ -437,16 +484,16 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
       const { player, rival } = result.participants;
       if (result.reason === 'round-limit') {
         const expected = player.totalPower === rival.totalPower ? null : player.totalPower > rival.totalPower ? 'player' : 'rival';
-        check(result.finalRound === CONFIG.roundLimit && turnsEnded === CONFIG.roundLimit * 2 && result.winner === expected, 'Incorrect round-limit outcome');
+        check(result.finalRound === CONFIG.roundLimit && pacing.completedTurns === CONFIG.roundLimit * 2 && result.winner === expected, 'Incorrect round-limit outcome');
       } else {
         const winner = result.winner;
-        check(result.reason === 'base-victory' && sides.includes(winner) && result.participants[winner].totalPower >= CONFIG.victoryTarget &&
+        check(result.reason === 'base-victory' && sides.includes(winner) && result.participants[winner].totalPower >= victoryTarget(s) &&
           s.participants[winner].position === 0, 'Incorrect Base outcome (simulation never concedes)');
       }
     } else check(!endings && !result, 'Result ledger disagrees with live match');
   }
-  return { observe, stats, spells, postMovement, participantStatuses: statusAudit?.totals,
-    get completedRounds() { return Math.floor(turnsEnded / 2); } };
+  return { observe, stats, spells, postMovement, pacing, participantStatuses: statusAudit?.totals,
+    get completedRounds() { return Math.floor(pacing.completedTurns / 2); } };
 }
 
 const layoutOf = territories => Object.fromEntries(Object.entries(territories).map(([id, tile]) => [id, tile.element]));
@@ -461,10 +508,11 @@ export function createRandomizedAudit() {
   const fixed = Object.fromEntries(MAP.spaces.filter(({ type }) => !SPACE_TYPES[type].special)
     .map(({ id, type }) => [id, SPACE_TYPES[type].label]));
   const count = (label, amount = 1) => { coverage[label] = (coverage[label] ?? 0) + amount; };
-  let initialLayout, finalLayout, first, previousBoard, logIndex = 0, battleIndex = 0, launched = false;
+  let initialLayout, finalLayout, first, previousBoard, phase40, logIndex = 0, battleIndex = 0, launched = false;
   const obligations = new Set();
 
   function recordStart(initial, state) {
+    phase40 = usesPhase40(state);
     initialLayout = layoutOf(state.territories);
     finalLayout = initialLayout;
     check(initial.status === 'awaiting-coin' && same(Object.keys(initialLayout), Object.keys(fixed)) &&
@@ -494,6 +542,8 @@ export function createRandomizedAudit() {
         layout[spaceId] === to && to === token.element && from !== before.protectedElement, 'Invalid committed conversion or protected source');
     } else if (token.id === 'reroll') {
       check(choices.length === 1 && same(countElements(layout), countElements(finalLayout)), 'Reroll changed the element distribution');
+    } else if (token.id === 'd4') {
+      check(phase40 && !outcome.bonus && same(layout, finalLayout), 'The recurring D4 token changed the board or wallet');
     } else {
       check(token.id === 'skip' && outcome.bonus === 50 && same(layout, finalLayout), 'Skip changed the circuit or granted an incorrect bonus');
     }
@@ -518,12 +568,20 @@ export function createRandomizedAudit() {
       check(choices.length === 2 && state.round === 1 && state.activeParticipant === first && state.turnOrder[0] === first &&
         same(layoutOf(state.territories), finalLayout), 'Finalization changed the board or the committed first turn');
       for (const side of sides) {
-        const { crystals, hand, drawPile } = state.participants[side];
-        const bonus = choices.find(({ actor }) => actor === side)?.bonus ?? 0;
+        const { crystals, hand, drawPile, diceBag } = state.participants[side];
+        const choice = choices.find(({ actor }) => actor === side);
+        const bonus = choice?.bonus ?? 0;
         check(crystals === CONFIG.startingCrystals + bonus && hand.length === 4 + Number(side === first) &&
           hand.length + drawPile.length === 50, 'Incorrect opening hand, normal turn draw, or starting wallet');
+        if (phase40) {
+          const recipe = choice?.tokenId === 'd4' ? [6, 6, 6, 4] : [6, 6, 6];
+          check(same(diceBag?.recipe, recipe) && same(diceBag?.dice.map(die => die.sides), recipe) &&
+            diceBag.dice.every(die => !die.temporary && die.faceMin === 1 && die.value >= 1 && die.value <= die.sides),
+            'Incorrect recurring dice after setup');
+        }
       }
-      check(SHARE_ELEMENTS.every(element => market[element].price === 10 + counts[element]), 'Incorrect prices on the final circuit');
+      check(SHARE_ELEMENTS.every(element => market[element].price === 10 + (phase40 ? 0 : counts[element])),
+        'Incorrect prices on the final circuit');
     }
     for (const obligation of [...state.pendingObligations, state.tollObligation].filter(Boolean)) {
       if (obligations.has(obligation.id)) continue;

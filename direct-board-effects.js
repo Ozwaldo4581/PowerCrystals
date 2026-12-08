@@ -14,6 +14,8 @@ import { clearStatus, statusDefinition } from './shared-status.js';
 import { checkStatusTarget, territoryProtectionReason } from './status-protections.js';
 import { boardEffectDamage, territoryLevelChangeReason, territoryTransformationReason } from './status-rule-gates.js';
 import { recordTerritoryUpgrade } from './territory-upgrades.js';
+import { markCreatureEntry } from './turn-allowances.js';
+import { handSize } from './hand-visibility.js';
 
 export const BOARD_PROTECTION = Object.freeze({
   SELECTION: 'selection', ATTACK: 'attack', HEALTH: 'health', MAX_HEALTH: 'max-health',
@@ -219,7 +221,8 @@ function quoteExplicitDestruction(_context, land) {
 function quoteReturn(context, land) {
   const { state, playerId, ops } = context;
   const paid = new Set(land.owner === playerId ? [ops?.instance, ...(ops?.discards ?? [])].filter(Boolean).map(card => card.instanceId) : []);
-  const handCount = state.participants[land.owner].hand.filter(card => !paid.has(card.instanceId)).length;
+  const participant = state.participants[land.owner];
+  const handCount = handSize(participant) - participant.hand.filter(card => paid.has(card.instanceId)).length;
   const zone = handCount < (ops?.handLimit ?? 6) ? 'hand' : 'spent';
   return { ...planChange(land, 'return', { owner: land.owner }, { owner: null }), zone };
 }
@@ -547,7 +550,9 @@ function placeFromSpell(state, playerId, spell, target, ops) {
     const instance = ops.project ? Object.freeze({ cardId: definition.id, instanceId: `projected:${playerId}:${location}:${definition.id}` }) :
       createMatchCard(definition.id, state);
     clearStatus(state, 'territory', location, 'before placement');
-    Object.assign(tile, { owner: playerId, creature: { instance, attack: definition.attack, health: definition.health, maxHealth: definition.maxHealth } });
+    const creature = markCreatureEntry(state, playerId,
+      { instance, attack: definition.attack, health: definition.health, maxHealth: definition.maxHealth });
+    Object.assign(tile, { owner: playerId, creature });
   }
   const handResult = spell.createInHand ? ops.addCreatedCardToHand(playerId, spell.createInHand) : null;
   const placement = canPlace ? `Placed ${definition.name} on Space ${location}.` : 'No creature placed.';
@@ -645,7 +650,9 @@ export function applyBoardSpell(state, playerId, spell, target, ops) {
       case 'stats': Object.assign(tile.creature, change.after); break;
       case 'land': {
         const previousLevel = tile.level;
+        const previousOwner = tile.owner;
         Object.assign(tile, change.after);
+        if (tile.creature && tile.owner !== previousOwner) markCreatureEntry(state, tile.owner, tile.creature);
         if (!ops.project) recordTerritoryUpgrade(state, playerId, change.id, previousLevel);
         break;
       }

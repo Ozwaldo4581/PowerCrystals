@@ -1,4 +1,5 @@
-import { CONFIG, MAP, SPACE_TYPES } from './config.js';
+import { CONFIG, MAP, SPACE_TYPES, usesPhase40 } from './config.js';
+import { initializeDiceBags } from './dice-bag.js';
 import { dealOpeningHands } from './opening-deal.js';
 import { beginFirstTurn, commitTurnOrder, PHASES } from './rules.js';
 import { deriveShareMarket, emptyHoldings, SHARE_ELEMENTS } from './shares.js';
@@ -15,6 +16,7 @@ export const SETUP_TOKENS = Object.freeze({
     return [id, Object.freeze({ id, label: `+1 ${element}`, element })];
   })),
   skip: Object.freeze({ id: 'skip', label: 'Skip (+50 C)', bonus: 50 }),
+  d4: Object.freeze({ id: 'd4', label: 'Recurring D4' }),
   reroll: Object.freeze({ id: 'reroll', label: 'Reroll Board', secondOnly: true }),
 });
 
@@ -115,6 +117,7 @@ function legalSetupTokens(state) {
   const { setup, territories } = state;
   if (setup.status !== 'placing-tokens' || setup.entitlements[setup.actor] !== 1) return [];
   return Object.values(SETUP_TOKENS).filter(token =>
+    (token.id !== 'd4' || usesPhase40(state)) &&
     (!token.secondOnly || setup.choices.length === 1) &&
     (!token.element || eligibleConversionTerritories(territories, token.element, setup.protectedElement).length > 0));
 }
@@ -137,7 +140,7 @@ export function commitMatchSetupToken(state, setupId, actor, tokenId, rng = secu
     territory.element = token.element;
   } else if (token.id === 'reroll') {
     setElements(territories, shuffle(ORDINARY_IDS.map(id => territories[id].element), rng));
-  } else {
+  } else if (token.bonus !== undefined) {
     outcome.bonus = token.bonus;
   }
 
@@ -166,6 +169,7 @@ export function finalizeMatchSetup(state, setupId, drawOptions) {
   for (const [actor, bonus] of Object.entries(setup.bonuses)) {
     state.participants[actor].crystals = CONFIG.startingCrystals + bonus;
   }
+  initializeDiceBags(state, setup.choices, drawOptions?.setupRng ?? secureRandomFraction);
   updateSetup(state, { status: 'finalized' });
   return beginFirstTurn(state, drawOptions);
 }

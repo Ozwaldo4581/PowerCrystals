@@ -1,4 +1,4 @@
-import { ABILITY, blocksScrollPayload, combatEffectSuppressed, combatMatchText, effectiveCreatureAbility,
+import { ABILITY, activeCombatEquipment, combatEffectSuppressed, combatMatchText, effectiveCreatureAbility,
   matchingCombatPredicate } from './combat-abilities.js';
 import { statusDefinition } from './shared-status.js';
 
@@ -10,8 +10,7 @@ function creatureSource(fighter) {
   return { kind: 'creature', cardId, name: cardName ?? cardId, instanceId, controller };
 }
 
-function equipmentSource(fighter) {
-  const item = fighter.equipment;
+function equipmentSource(fighter, item) {
   const { cardId, instanceId } = item.instance ?? {};
   return { kind: 'equipment', cardId, name: item.name ?? cardId ?? 'Equipment', instanceId, controller: fighter.controller };
 }
@@ -26,36 +25,43 @@ function statusSource(fighter, fallbackCardId) {
 const response = (kind, source, match, extra) => Object.freeze({ kind, source: Object.freeze(source), match, ...extra });
 
 function scrollResponse(target) {
-  if (blocksScrollPayload(target)) {
-    const source = effectiveCreatureAbility(target, ABILITY.SCROLL_IMMUNITY) ? creatureSource(target) : equipmentSource(target);
-    return response('immunity', source, scrollMatch);
-  }
+  if (effectiveCreatureAbility(target, ABILITY.SCROLL_IMMUNITY)) return response('immunity', creatureSource(target), scrollMatch);
+  const items = activeCombatEquipment(target);
+  const immunity = items.find(item => item.scrollImmunity);
+  if (immunity) return response('immunity', equipmentSource(target, immunity), scrollMatch);
   if (effectiveCreatureAbility(target, ABILITY.SCROLL_REFLECTION)) {
     return response('reflection', creatureSource(target), scrollMatch);
   }
-  if (target.equipment?.scrollReflection) return response('reflection', equipmentSource(target), scrollMatch);
+  const reflection = items.find(item => item.scrollReflection);
+  if (reflection) return response('reflection', equipmentSource(target, reflection), scrollMatch);
   return null;
 }
 
 function physicalImmunity(attacker, target, terrainBypass) {
+  const items = activeCombatEquipment(target);
   if (terrainBypass) {
     if (effectiveCreatureAbility(target, ABILITY.BYPASS_IMMUNITY)) {
       return response('immunity', creatureSource(target), 'vs terrain bypass');
     }
-    if (target.equipment?.bypassImmunity) return response('immunity', equipmentSource(target), 'vs terrain bypass');
+    const bypass = items.find(item => item.bypassImmunity);
+    if (bypass) return response('immunity', equipmentSource(target, bypass), 'vs terrain bypass');
   }
   const intrinsic = matchingCombatPredicate([effectiveCreatureAbility(target, ABILITY.PHYSICAL_IMMUNITY)], target, attacker);
   if (intrinsic) return response('immunity', creatureSource(target), combatMatchText(intrinsic, target, attacker));
-  const equipment = matchingCombatPredicate(target.equipment?.physicalImmunity ?? [], target, attacker);
-  if (equipment) return response('immunity', equipmentSource(target), combatMatchText(equipment, target, attacker));
-  if (target.equipment?.physicalImmunityAll) return response('immunity', equipmentSource(target), physicalMatch);
+  for (const item of items) {
+    const match = matchingCombatPredicate(item.physicalImmunity ?? [], target, attacker);
+    if (match) return response('immunity', equipmentSource(target, item), combatMatchText(match, target, attacker));
+  }
+  const immune = items.find(item => item.physicalImmunityAll);
+  if (immune) return response('immunity', equipmentSource(target, immune), physicalMatch);
   return null;
 }
 
 function physicalReflection(attacker, target) {
   const intrinsic = matchingCombatPredicate([effectiveCreatureAbility(target, ABILITY.PHYSICAL_REFLECTION)], target, attacker);
   if (intrinsic) return response('reflection', creatureSource(target), combatMatchText(intrinsic, target, attacker));
-  if (target.equipment?.physicalReflection) return response('reflection', equipmentSource(target), physicalMatch);
+  const item = activeCombatEquipment(target).find(copy => copy.physicalReflection);
+  if (item) return response('reflection', equipmentSource(target, item), physicalMatch);
   if (target.combatStatus?.id === 'mirror-ward') return response('reflection', statusSource(target, 'card_432'), physicalMatch);
   return null;
 }
@@ -72,8 +78,8 @@ function paidPhysicalImmunity(target, outgoing) {
   if (!combatEffectSuppressed(target, 'creature') && prepared?.costPerPoint > 0) {
     return response('paid-immunity', { ...creatureSource(target), ...prepared.source }, physicalMatch, { costPerPoint: prepared.costPerPoint });
   }
-  const costPerPoint = target.equipment?.paidImmunity?.costPerPoint;
-  return costPerPoint > 0 ? response('paid-immunity', equipmentSource(target), physicalMatch, { costPerPoint }) : null;
+  const item = activeCombatEquipment(target).find(copy => copy.paidImmunity?.costPerPoint > 0);
+  return item ? response('paid-immunity', equipmentSource(target, item), physicalMatch, { costPerPoint: item.paidImmunity.costPerPoint }) : null;
 }
 
 function absorption(attacker, target) {
@@ -82,12 +88,15 @@ function absorption(attacker, target) {
 }
 
 function partialPhysicalResponse(target) {
+  const items = activeCombatEquipment(target);
   if (effectiveCreatureAbility(target, ABILITY.PHYSICAL_HALF_REFLECTION)) {
     return response('half-reflection', creatureSource(target), physicalMatch);
   }
-  if (target.equipment?.physicalHalfReflection) return response('half-reflection', equipmentSource(target), physicalMatch);
+  const reflection = items.find(item => item.physicalHalfReflection);
+  if (reflection) return response('half-reflection', equipmentSource(target, reflection), physicalMatch);
   if (effectiveCreatureAbility(target, ABILITY.PHYSICAL_REDUCTION)) return response('reduction', creatureSource(target), physicalMatch);
-  if (target.equipment?.physicalReduction) return response('reduction', equipmentSource(target), physicalMatch);
+  const shield = items.find(item => item.physicalReduction);
+  if (shield) return response('reduction', equipmentSource(target, shield), physicalMatch);
   return null;
 }
 

@@ -68,14 +68,15 @@ async function ready(service, url, expectedStatus) {
   assert.fail('Local server did not respond at ' + url + '\n' + service.output());
 }
 
-async function startBuiltGame(services, temporary, { workerEntry, workerVars = {} } = {}) {
+async function startBuiltGame(services, temporary, { workerEntry, workerVars = {}, buildConfig } = {}) {
   const appPort = await availablePort();
   const workerPort = await availablePort();
   const app = 'http://127.0.0.1:' + appPort;
   const worker = 'http://127.0.0.1:' + workerPort;
   const buildDir = join(temporary, 'dist');
 
-  const build = start([vite, 'build', '--outDir', buildDir], repo, { VITE_MULTIPLAYER_ORIGIN: worker });
+  const build = start([vite, 'build', '--outDir', buildDir, ...(buildConfig ? ['--config', buildConfig] : [])],
+    repo, { VITE_MULTIPLAYER_ORIGIN: worker });
   services.push(build);
   const { code } = await build.exit;
   assert.equal(code, 0, 'Production frontend build failed\n' + build.output());
@@ -92,7 +93,7 @@ async function startBuiltGame(services, temporary, { workerEntry, workerVars = {
   return { frontendOrigin: app, workerOrigin: worker };
 }
 
-export function useBrowserHarness({ workerEntry, workerVars, reuseOrigin = true } = {}) {
+export function useBrowserHarness({ workerEntry, workerVars, buildConfig, reuseOrigin = true } = {}) {
   let browser;
   let frontendOrigin;
   let workerOrigin;
@@ -105,7 +106,7 @@ export function useBrowserHarness({ workerEntry, workerVars, reuseOrigin = true 
       workerOrigin = process.env.POWER_CRYSTALS_BROWSER_WORKER_ORIGIN;
     } else {
       temporary = await mkdtemp(join(tmpdir(), 'power-crystals-pvp-browser-'));
-      ({ frontendOrigin, workerOrigin } = await startBuiltGame(services, temporary, { workerEntry, workerVars }));
+      ({ frontendOrigin, workerOrigin } = await startBuiltGame(services, temporary, { workerEntry, workerVars, buildConfig }));
     }
     const systemChromium = '/usr/bin/chromium';
     browser = await chromium.launch({
@@ -144,6 +145,16 @@ async function browserPage(browser, t, viewport, { mobile = false } = {}) {
   });
   t.after(() => assert.deepEqual(errors, [], 'No uncaught browser errors'));
   return { context, page, snapshots, messages };
+}
+
+export async function commitMovementDice(page, dieIds) {
+  await page.locator('#roll-btn').click();
+  const dialog = page.locator('#die-selection-dialog[open]');
+  const first = dialog.locator('[data-die-id]').first();
+  const chosen = dieIds ?? [await first.getAttribute('data-die-id')];
+  for (const id of chosen) await dialog.locator(`[data-die-id="${id}"]`).click();
+  await dialog.locator('#commit-dice-btn').click();
+  return chosen;
 }
 
 function profileFixture(label, recipe) {

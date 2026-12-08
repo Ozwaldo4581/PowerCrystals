@@ -1,5 +1,6 @@
 import { describeMovementCombat, describeSpellInvasion } from './combat.js';
-import { nextSpaceId } from './config.js';
+import { nextSpaceId, usesPhase40 } from './config.js';
+import { handSize } from './hand-visibility.js';
 import { checkDeployment, creatureDefinitionDeploymentReason, exchangeDeployedCreature, payDeployment } from './creature-deployment.js';
 import { applyCreatureRelocation, planCreatureRelocation } from './creature-movement.js';
 import { creatureTerrainReason } from './creature-placement.js';
@@ -64,7 +65,7 @@ function invasionOptions(state, actor, target, cardsById, { cost, discards }) {
   });
 }
 
-function substituteOptions(state, target, cardsById, onTargetBlocked) {
+export function substituteOptions(state, target, cardsById, onTargetBlocked) {
   const { id, controller, instance: outgoing, definition: outgoingDefinition, destination } = target;
   const territory = state.territories[id];
   const reasons = new Set();
@@ -99,6 +100,11 @@ export function structuralSpellTargets(state, actor, spell, cardsById, { onTarge
       return [];
     }
     if (exchanges) {
+      if (usesPhase40(state) && target.controller !== actor) {
+        if (!handSize(state.participants[target.controller])) return [];
+        return [{ ...target, privateHand: true,
+          summary: 'Commit to inspect the owner’s legal substitutes. This can resolve with zero eligible cards.' }];
+      }
       const options = substituteOptions(state, target, cardsById, onTargetBlocked);
       if (!options.length) return [];
       return [{ ...target, choiceKind: 'substitute-creature', options,

@@ -1,4 +1,4 @@
-import { MAP } from './config.js';
+import { MAP, usesPhase40 } from './config.js';
 
 function fixedRoll(number, rounds) {
   return { name: `Roll ${number}`, classification: 'movement', polarity: 'neutral', scope: 'player',
@@ -83,6 +83,15 @@ Object.freeze(definitions);
 
 export function statusDefinition(id) {
   return Object.hasOwn(definitions, id) ? definitions[id] : null;
+}
+
+export function statusEffectText(state, id) {
+  const status = statusDefinition(id);
+  if (usesPhase40(state) && status?.results?.length === 1) {
+    const scope = status.rounds ? 'Each committed movement' : 'The next committed movement';
+    return `${scope} travels exactly ${status.results[0]} ${status.results[0] === 1 ? 'step' : 'steps'}.`;
+  }
+  return status?.effect;
 }
 
 const noStatuses = Object.freeze([]);

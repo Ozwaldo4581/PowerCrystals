@@ -50,7 +50,7 @@ export function createSummonView({ handCard, participantPanel, territoryCell, pa
     source = card = undefined;
   }
 
-  function play({ actor, name, instanceId, spaceId, definition, target, colorActor = actor }, onDone, onImpact) {
+  function play({ actor, name, instanceId, spaceId, definition, target, colorActor = actor, phase40 = false }, onDone, onImpact) {
     reset();
     const current = generation;
     const cast = definition.kind === 'spell';
@@ -63,7 +63,7 @@ export function createSummonView({ handCard, participantPanel, territoryCell, pa
     dialog.dataset.action = cast ? 'spell' : 'summon';
     const caption = `${name} ${cast ? 'casts' : 'summons'}`;
     dialog.setAttribute('aria-label', `${caption} ${definition.name}`);
-    card = renderCardFace(node('article', undefined, 'viewer-face summon-card'), definition, { large: true });
+    card = renderCardFace(node('article', undefined, 'viewer-face summon-card'), definition, { large: true, phase40 });
     card.prepend(node('span', caption, 'summon-caption'));
     card.tabIndex = -1;
     card.setAttribute('autofocus', '');

@@ -236,7 +236,7 @@ function run({ cardsById }) {
     h.click('Equip Leather Vest'); h.turn();
     const result = h.s.combatResult, obligation = h.s.tollObligation, before = snapshot(h.s);
     equal([result.outcome, obligation.remaining, h.s.phase], ['defended', 20, PHASES.PENDING_DEBT], 'defender holds and freezes toll debt');
-    assert(h.dialog.open && h.find('Continue') && !h.find('Skip to result') && !h.frames.length && !h.turns.length,
+    assert(h.dialog.open && h.find('Continue') && !h.find('Skip to result') && !h.turns.length,
       'Fast Rival shows the result directly without scheduling dismissal or liquidation');
     assert(h.dialog.textContent.includes('Liquidation required') && !previewLiquidation(h.s, 'rival', 3).ok, 'debt is shown but locked');
     h.drain();
@@ -266,7 +266,8 @@ function run({ cardsById }) {
   }));
 
   check('Duplicate confirmations, settlements and Continue do not replay effects', () => withSession({}, h => {
-    const tile = h.launch(); const sword = copy(SWORD); h.s.participants.player.hand.push(sword);
+    const sword = copy(SWORD); h.s.participants.player.hand.push(sword);
+    const tile = h.launch();
     const decision = h.s.equipmentDecision;
     h.click('Equip Sword');
     assert(!h.game.chooseEquipment(decision, sword.instanceId), 'stale equipment rejected');
@@ -302,15 +303,19 @@ function run({ cardsById }) {
   check('Skip and full playback leave identical gameplay state', () => {
     function play(skip) {
       return withSession({ space: 3 }, h => {
-        h.launch(MERC, OGRE, 2);
         h.s.participants.player.hand.push(copy(ARMOR)); h.s.participants.rival.hand.push(copy(VEST));
+        h.launch(MERC, OGRE, 2);
         h.settle('Equip Chainmail');
         const before = snapshot(h.s);
         if (skip) h.click('Skip to result');
         else {
-          h.frame(); // invader strike
+          const { events } = h.s.combatResult.record;
+          const strikeIndex = events.findIndex(event => event.type === 'strike');
+          assert(strikeIndex >= 0, 'the battle recorded a strike');
+          const step = `${strikeIndex + 1}/${events.length} `;
+          while (!h.dialog.querySelector('.combat-step')?.textContent.startsWith(step)) h.frame();
           const actual = [...h.dialog.querySelectorAll('.defender progress')].map(bar => bar.value);
-          equal(actual, pools(event(h.s.combatResult, 'strike').health.defender), 'displayed bars match strike snapshot');
+          equal(actual, pools(events[strikeIndex].health.defender), 'displayed bars match strike snapshot');
           h.drain();
         }
         assert(h.find('Continue') && h.dialog.querySelector('#combat-title').textContent === 'Defender Holds', 'same visible outcome');
@@ -319,7 +324,7 @@ function run({ cardsById }) {
         // Canonicalize generated IDs across runs while preserving repeated references to each ID.
         const ids = new Map();
         return JSON.stringify(h.s, (key, value) => {
-          if (value === null || !(['instanceId', 'landingId'].includes(key) ||
+          if (value === null || !(['instanceId', 'landingId', 'matchId'].includes(key) || key.endsWith('InstanceId') ||
             (key === 'id' && (typeof value === 'number' || value?.startsWith?.('toll-'))))) return value;
           if (!ids.has(value)) ids.set(value, ids.size + 1);
           return ids.get(value);

@@ -4,6 +4,8 @@ import { CARD_USE, quoteCardCost } from './card-costs.js';
 import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
 import { cardNode as node } from './card-detail.js';
 import { renderCardFace } from './card-face.js';
+import { cardRulesText } from './phase-40-card-text.js';
+import { usesPhase40 } from './config.js';
 import { createMatchConnectionNotice, matchViewActor, matchViewInputBlocked, sameOnlineDecision } from './match-view-state.js';
 
 export function createSpellView(dialog, opener, pass, roll, end, session, cardsById, onOpen = () => {}, showTargets = () => {}, {
@@ -159,7 +161,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     const card = spell && cardsById[spell.cardId];
     const price = card && quoteCardCost(state, actor(), card, cardsById, CARD_USE.SPELL);
     const modifiers = cardPriceExplanation(price);
-    printed.textContent = card ? card.printedText + (modifiers ? ` · ${modifiers}` : '') : '';
+    printed.textContent = card ? cardRulesText(card, usesPhase40(state)) + (modifiers ? ` · ${modifiers}` : '') : '';
     if (spell) {
       const choice = checkSpell(state, actor(), spell.instanceId, cardsById);
       if (choice.ok && choice.awaitingDiscards) {
@@ -190,15 +192,23 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
       dialog.setAttribute('aria-labelledby', pileTitle.id);
       const take = pending.effect === 'take';
       pileTitle.textContent = pending.sourceName;
-      pileNote.textContent = take ? 'Choose one card from the top of your draw pile to take into your hand.' :
+      const instructions = {
+        steal: 'Choose one eligible card to take into your hand.',
+        destroy: 'Choose one eligible card to destroy.',
+        erase: 'Choose one eligible spell. All copies in hands and remaining draw piles will be removed.',
+        exchange: 'Choose the creature to deploy in place of the current occupant.',
+      };
+      pileNote.textContent = pending.handOwnerId ? instructions[pending.effect] : take ?
+        'Choose one card from the top of your draw pile to take into your hand.' :
         `Choose one card from the top of ${state.localParticipant ? 'your opponent’s' : 'Rival’s'} draw pile to destroy.`;
       pileText.textContent = '';
       pileError.textContent = '';
-      pileConfirm.textContent = take ? 'Take selected card' : 'Destroy selected card';
+      pileConfirm.textContent = take || pending.effect === 'steal' ? 'Take selected card' :
+        pending.effect === 'exchange' ? 'Deploy selected creature' : pending.effect === 'erase' ? 'Erase selected spell' : 'Destroy selected card';
       pileConfirm.disabled = true;
-      const options = pending.cards.map(({ instanceId, cardId }, index) => {
+      const options = pending.cards.map(({ instanceId, optionId, cardId }, index) => {
         const card = cardsById[cardId];
-        const button = renderCardFace(node('button'), card);
+        const button = renderCardFace(node('button'), card, { phase40: usesPhase40(state) });
         button.type = 'button';
         button.setAttribute('aria-label', `Position ${index + 1}, ${card.name}`);
         button.setAttribute('aria-pressed', 'false');
@@ -206,9 +216,9 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
         position.setAttribute('aria-hidden', 'true');
         button.prepend(position);
         button.onclick = () => {
-          selectedPileCard = instanceId;
+          selectedPileCard = optionId ?? instanceId;
           for (const current of options) current.setAttribute('aria-pressed', String(current === button));
-          pileText.textContent = card.printedText;
+          pileText.textContent = cardRulesText(card, usesPhase40(state));
           pileError.textContent = '';
           pileConfirm.disabled = matchViewInputBlocked(state);
         };
@@ -292,6 +302,20 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
 
   return {
     open,
+    clearResolvedChoice() {
+      if (shownPileChoice && !session.getPrivatePileDecision(actor())) clearPileChoice();
+    },
+    reset() {
+      if (shownPileChoice) clearPileChoice();
+      else if (dialog.open) cancel();
+      state = quote = viewPreview = undefined;
+      spells = targets = [];
+      cardInput.replaceChildren();
+      targetInput.replaceChildren();
+      discardPicker.replaceChildren();
+      resetChoice();
+      printed.textContent = note.textContent = '';
+    },
     render(next, legalInstanceIds) {
       const keepOpen = sameOnlineDecision(state, next);
       state = next;

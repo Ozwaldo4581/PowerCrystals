@@ -1,5 +1,5 @@
 import { hasAffinity } from './affinities.js';
-import { ABILITY, hasAbility } from './combat-abilities.js';
+import { ABILITY, combatEquipmentItems, hasAbility } from './combat-abilities.js';
 import { healCombatHealth, survivingHealth } from './combat-preparation.js';
 import { applyCombatBaseAttackDelta } from './creature-transformations.js';
 import { changePermanentStat, trainPermanentStats } from './permanent-stats.js';
@@ -7,16 +7,17 @@ import { statusDefinition } from './shared-status.js';
 import { hasStatusTargetingImmunity } from './status-protections.js';
 
 const opponent = role => role === 'invader' ? 'defender' : 'invader';
-const equipmentId = fighter => fighter.equipment?.instance?.cardId;
-const equipmentUsed = fighter => fighter.equipmentAtReveal !== undefined ? fighter.equipmentAtReveal : fighter.equipment;
+const equipmentUsed = fighter => fighter.itemsAtReveal ? fighter.itemsAtReveal.length > 0 :
+  fighter.equipmentAtReveal !== undefined ? fighter.equipmentAtReveal : fighter.equipment;
 const isItem = equipment => Boolean(equipment && !equipment.assist && !equipment.equipmentCreature);
+const isEquipped = fighter => combatEquipmentItems(fighter).some(isItem);
 const effectsSuppressed = (context, role, type, kind) => context.effectSuppressed?.(role, type, kind);
 
 function combatSource(fighters, role, cardId, kind) {
   const fighter = fighters[role];
+  const equipment = kind === 'equipment' && combatEquipmentItems(fighter).find(item => item.instance?.cardId === cardId);
   return { kind: 'combat-follow-up', actor: fighter.controller, cardId, instanceId: fighter.instanceId,
-    ...(kind === 'equipment' && fighter.equipment?.instance?.instanceId &&
-      { equipmentInstanceId: fighter.equipment.instance.instanceId }) };
+    ...(equipment && { equipmentInstanceId: equipment.instance.instanceId }) };
 }
 
 const permanentStats = fighter => Object.freeze({ attack: fighter.permanentAttack, health: survivingHealth(fighter),
@@ -111,7 +112,7 @@ const creatureHitEffects = Object.freeze({
   card_31: paralysisHit,
   card_54: paralysisHit,
   card_63: statusHit('sleep'),
-  card_105: (fighters, role, target, _source, context) => !isItem(fighters[role].equipment) &&
+  card_105: (fighters, role, target, _source, context) => !isEquipped(fighters[role]) &&
     stealCrystals(role, target, context.lap(role) * 20, context),
   card_116: (_fighters, _role, target, source, context) => destroyHandCard(target, source, context),
   card_132: transformHit('creature'),
@@ -173,28 +174,34 @@ export function reserveSuccessfulHit(fighters, strike, context, noteProvisionalD
   const { role, target, attempt } = strike;
   const fighter = fighters[role];
   const targetAtReserve = fighters[target];
-  const creature = fighter.cardId, equipment = equipmentId(fighter);
-  const equipmentStatus = fighter.equipment?.hitStatus;
+  const creature = fighter.cardId;
   const sources = [
     { kind: 'creature', id: creature, effect: creatureHitEffects[creature], instantDeath: creatureInstantDeath[creature] },
-    { kind: 'equipment', id: equipment, effect: equipmentStatus ? statusHit(equipmentStatus, true) : equipmentHitEffects[equipment],
-      instantDeath: equipmentInstantDeath[equipment] },
+    ...combatEquipmentItems(fighter).map(({ instance = {}, hitStatus }) => {
+      const { cardId: id, instanceId } = instance;
+      return { kind: 'equipment', id, instanceId, effect: hitStatus ? statusHit(hitStatus, true) : equipmentHitEffects[id],
+        instantDeath: equipmentInstantDeath[id] };
+    }),
   ].filter(({ kind, effect, instantDeath }) => (effect || instantDeath) && !effectsSuppressed(context, role, 'hit', kind));
   if (noteProvisionalDefeat && sources.some(({ id }) => hitTransformationTargetId(id) || (id === 'card_197' && returnHitEligible(targetAtReserve)))) {
     noteProvisionalDefeat();
   }
 
   return () => {
-    for (const { id: sourceCardId, effect } of sources) {
+    for (const { id: sourceCardId, instanceId, effect } of sources) {
       const result = effect?.(fighters, role, target, sourceCardId, context, strike);
-      if (result) context.emit({ type: 'hit_effect', role, sourceCardId, attempt, ...result });
+      if (result) {
+        if (instanceId) context.useEquipment?.(instanceId);
+        context.emit({ type: 'hit_effect', role, sourceCardId, attempt, ...result });
+      }
     }
     const checked = new Set();
-    for (const { kind, id: sourceCardId, instantDeath } of sources) {
+    for (const { kind, id: sourceCardId, instanceId, instantDeath } of sources) {
       if (!instantDeath || fighters[target].escaped || checked.has(sourceCardId) || context.explicitlyDestroyed?.(target)) continue;
       const [chance, condition] = instantDeath;
       if (condition && !condition(fighters[target])) continue;
       checked.add(sourceCardId);
+      if (instanceId) context.useEquipment?.(instanceId);
       const succeeded = context.checkChance(chance);
       if (succeeded) {
         const previousStats = fighters[target] === targetAtReserve ? strike.previousStats : permanentStats(fighters[target]);
@@ -308,7 +315,7 @@ const creatureAfterCombat = Object.freeze({
   card_210: (_fighters, role, source, context) => context.encounter.terrain === 'Air' ? null : levelEffect(role, source, context, -1),
   card_222: (fighters, role, _source, _context, before) => equipmentUsed(fighters[opponent(role)]) &&
     { effect: 'permanent-stats', stats: trainPermanentStats(before, growAttackAndMaxHealth) },
-  card_235: (fighters, role, source, context) => !isItem(fighters[role].equipment) &&
+  card_235: (fighters, role, source, context) => !isEquipped(fighters[role]) &&
     applyCombatStatus(fighters, role, 'defender', 'half-toll', source, context),
   card_240: (fighters, role, source, context) => context.attackTotals[role].dealt === 0 &&
     destroyCombatant(fighters, role, opponent(role), source, 'creature', context),
@@ -343,9 +350,9 @@ export const hasCombatFollowup = id => [creatureHitEffects, equipmentHitEffects,
   creatureDefeatEffects, equipmentDefeatEffects, creatureVictoryEffects, creatureAfterCombat, equipmentAfterCombat,
   antiRegenerationEffects, armedCreatureEffects].some(registry => Object.hasOwn(registry, id));
 
-function resolveEffect(fighters, role, context, { type, kind, registry }, defeated) {
+function resolveEffect(fighters, role, context, { type, kind, registry }, defeated, item) {
   const fighter = fighters[role];
-  const sourceCardId = kind === 'equipment' ? equipmentId(fighter) : fighter.cardId;
+  const sourceCardId = kind === 'equipment' ? item?.instance?.cardId : fighter.cardId;
   const effect = registry[sourceCardId];
   if (!effect || (type !== 'defeat_effect' && !fighter.alive) || effectsSuppressed(context, role, type, kind)) return;
   const afterCombat = type === 'after_combat' || type === 'anti_regeneration' || type === 'creature_self_destruction';
@@ -353,6 +360,7 @@ function resolveEffect(fighters, role, context, { type, kind, registry }, defeat
     context.afterCombatBlocked?.(role, afterCombat ? 'after_combat' : type, kind, sourceCardId)) return;
 
   const result = effect(fighters, role, sourceCardId, context, permanentStats(fighter), defeated);
+  if (item && (result || fighters[role] !== fighter)) context.useEquipment?.(item.instance.instanceId);
   if (!result) return;
   const { stats, ...details } = result;
   const event = { type, role, sourceCardId, ...details };
@@ -376,12 +384,16 @@ export function resolveCreatureAfterCombat(fighters, role, context) {
 }
 
 export function resolveEquipmentAfterCombat(fighters, role, context) {
-  resolveEffect(fighters, role, context, { type: 'after_combat', kind: 'equipment', registry: equipmentAfterCombat });
+  for (const item of combatEquipmentItems(fighters[role])) {
+    resolveEffect(fighters, role, context, { type: 'after_combat', kind: 'equipment', registry: equipmentAfterCombat }, undefined, item);
+  }
 }
 
 export function resolveDefeatEffects(fighters, role, context) {
   resolveEffect(fighters, role, context, { type: 'defeat_effect', kind: 'creature', registry: creatureDefeatEffects });
-  resolveEffect(fighters, role, context, { type: 'defeat_effect', kind: 'equipment', registry: equipmentDefeatEffects });
+  for (const item of combatEquipmentItems(fighters[role])) {
+    resolveEffect(fighters, role, context, { type: 'defeat_effect', kind: 'equipment', registry: equipmentDefeatEffects }, undefined, item);
+  }
 }
 
 export function resolveVictoryEffects(fighters, role, context, defeated) {
@@ -390,7 +402,9 @@ export function resolveVictoryEffects(fighters, role, context, defeated) {
 
 export function resolveAntiRegeneration(fighters, role, context) {
   if (!context.regenerated(opponent(role))) return;
-  resolveEffect(fighters, role, context, { type: 'anti_regeneration', kind: 'equipment', registry: antiRegenerationEffects });
+  for (const item of combatEquipmentItems(fighters[role])) {
+    resolveEffect(fighters, role, context, { type: 'anti_regeneration', kind: 'equipment', registry: antiRegenerationEffects }, undefined, item);
+  }
 }
 
 export function resolveArmedCreatureDestruction(fighters, role, context) {
@@ -419,7 +433,7 @@ export function combatFollowupText(event, fighters, cardNameById) {
       `${role === target ? 'its controller’s' : 'the opposing'} hand.`;
     case 'remove-matching-copies': {
       const name = cardNameById?.(cardId) ?? cardId;
-      const handCount = event.handRemoved.length, pileCount = event.pileRemoved;
+      const handCount = event.handRemovedCount ?? event.handRemoved.length, pileCount = event.pileRemoved;
       if (handCount + pileCount === 0) return `${source} found no matching ${name} copies in the opposing hand or draw pile.`;
       return `${source} removed ${handCount} ${name} ${handCount === 1 ? 'copy' : 'copies'} from the opposing hand ` +
         `and ${pileCount} from the remaining draw pile.`;
