@@ -1,6 +1,6 @@
 # Power Crystals
 
-Power Crystals is a board and card strategy game with single-player matches against the Rival and private online matches between friends. On the 24-space Crystal Circuit, summon creatures, build elemental chains, and trade shares at the Exchange. Win by reaching 3,000 Total Power and then reaching or passing Base, or by finishing round 100 ahead. Between matches, open packs, manage your collection and build decks.
+Power Crystals is a board and card strategy game with single-player matches against the Rival and private online matches between friends. On the 24-space Crystal Circuit, summon creatures, build elemental chains, and trade shares at the Exchange. In setup, choose a Total Power target of 3,000 C, 5,000 C, or 7,000 C. Win by meeting that target and reaching or passing Base, or by finishing round 100 ahead. Between matches, open packs, manage your collection and build decks.
 
 ## Local development
 

@@ -1,4 +1,4 @@
-import { SPACE_TYPES } from './config.js';
+import { SPACE_TYPES, VICTORY_TARGETS } from './config.js';
 import { cardNode as node } from './card-detail.js';
 import { FLIP_DELAYS } from './dice-roll-view.js';
 import { SHARE_ELEMENTS } from './shares.js';
@@ -50,6 +50,12 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
     <h2 id="setup-token-dialog-title" tabindex="-1" autofocus></h2>
     <p id="setup-placing" role="status"></p>
     <p id="setup-token-error" role="alert" hidden></p>
+    <label class="setup-victory-target" hidden>
+      Victory target (Total Power)
+      <select id="setup-victory-target">
+        ${VICTORY_TARGETS.map(target => `<option value="${target}">${target.toLocaleString('en-US')} C</option>`).join('')}
+      </select>
+    </label>
     <div class="setup-count-line">
       <span>Territories</span>
       <div id="setup-element-counts" class="setup-element-values"></div>
@@ -85,6 +91,8 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
   const title = tokens.querySelector('h2');
   const placing = tokens.querySelector('#setup-placing');
   const tokenError = tokens.querySelector('#setup-token-error');
+  const targetSelect = tokens.querySelector('#setup-victory-target');
+  const targetLabel = targetSelect.closest('label');
   const options = tokens.querySelector('#setup-token-options');
   const counts = tokens.querySelector('#setup-element-counts');
   const protection = tokens.querySelector('#setup-protected-element');
@@ -245,6 +253,7 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
     elementValues(counts, elementCounts);
     placing.hidden = name !== 'selection' && name !== 'waiting';
     tokenError.hidden = true;
+    targetLabel.hidden = true;
     reconnect.hidden = true;
     options.hidden = name !== 'selection';
     confirm.hidden = name !== 'selection';
@@ -272,7 +281,8 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
       `${who} placed ${choice.token.label}. ${outcomeText(choice)}`;
   }
 
-  function chooseToken({ options: available, placement, protectedElement, counts: elementCounts, lastChoice, firstParticipant, error }) {
+  function chooseToken({ options: available, placement, protectedElement, counts: elementCounts, lastChoice,
+    firstParticipant, error, victoryTarget, onVictoryTarget }) {
     return stage((_wait, done) => {
       setTokenStage('selection', 'Place Your Token', onlineActor ?? 'player', elementCounts);
       tokens.dataset.placement = String(placement);
@@ -280,6 +290,10 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
       if (firstParticipant) placing.textContent += firstParticipant === onlineActor ? '. You take the first turn.' : '. Opponent takes the first turn.';
       tokenError.hidden = !error;
       tokenError.textContent = error ?? '';
+      if (onVictoryTarget) {
+        targetSelect.value = String(victoryTarget);
+        targetLabel.hidden = false;
+      }
       showPreviousChoice(lastChoice);
       if (protectedElement) {
         protection.hidden = false;
@@ -308,6 +322,7 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
       confirm.onclick = () => {
         if (!selected || confirm.disabled) return;
         confirm.disabled = true;
+        onVictoryTarget?.(Number(targetSelect.value));
         playCue('ui_confirm');
         done(selected.id);
       };

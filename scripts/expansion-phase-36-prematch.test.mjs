@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { CONFIG, MAP, SPACE_TYPES, nextSpaceId } from '../config.js';
+import { CONFIG, DEFAULT_VICTORY_TARGET, MAP, SPACE_TYPES, nextSpaceId } from '../config.js';
 import { validateFixedDecks } from '../fixed-decks.js';
 import { resolveSelectedDeck, resolveSetupDeck } from '../match-deck.js';
 import { startingDecks } from '../opening-deal.js';
@@ -364,16 +364,21 @@ test('finalization installs the revalidated immutable recipe and keeps setup, sh
   const work = [];
   const session = createSession({ render: value => { state = value; }, decksById, cardsById, schedule: fn => work.push(fn),
     setupRng: rngFor('setup'), shuffleRng: rngFor('shuffle'), rng: rngFor('gameplay') });
-  const { setup } = session.startSetup();
+  const { setup } = session.startSetup({ victoryTarget: DEFAULT_VICTORY_TARGET });
   assert.ok(session.flipSetupCoin(setup.id).ok);
   assert.ok(session.commitSetupToken(setup.id, 'rival', 'fire').ok);
-  assert.ok(session.commitSetupToken(setup.id, 'player', 'reroll').ok);
+  assert.equal(session.commitSetupToken(setup.id, 'player', 'reroll', { victoryTarget: 4000 }).ok, false);
+  assert.equal(state.victoryTarget, DEFAULT_VICTORY_TARGET);
+  assert.ok(session.commitSetupToken(setup.id, 'player', 'reroll', { victoryTarget: 7000 }).ok);
+  assert.equal(state.victoryTarget, 7000);
   assert.deepEqual(calls, { setup: 40, shuffle: 0, gameplay: 0 });
   assert.equal(work.length, 0);
 
   const deck = { id: 'revalidated', name: 'Revalidated', recipe: { ...decksById.rival_fixed.recipe } };
   const final = session.finalizeSetup(setup.id, { playerDeck: deck });
   assert.ok(final.ok, final.reason);
+  assert.equal(session.commitSetupToken(setup.id, 'player', 'reroll', { victoryTarget: 5000 }).ok, false);
+  assert.equal(state.victoryTarget, 7000);
   deck.recipe.card_16 = 0;
   assert.deepEqual(startingDecks(state).starter_fire_earth.recipe, decksById.rival_fixed.recipe);
   assert.deepEqual(calls, { setup: 40, shuffle: 98, gameplay: 0 });

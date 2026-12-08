@@ -1,6 +1,7 @@
 import { getCatalogVersion } from './multiplayer/catalog-version.js';
 import { isClientMessage, parseClientMessage, PROTOCOL_VERSION, ROOM_CODE_PATTERN, TOKEN_PATTERN } from './multiplayer/protocol.js';
 import { createMultiplayerRewards } from './multiplayer-rewards.js';
+import { isVictoryTarget } from './config.js';
 
 export const MULTIPLAYER_ORIGIN = 'https://power-crystals-pvp.powercrystals.workers.dev';
 const SEATS = [1, 2];
@@ -351,17 +352,22 @@ export function createMultiplayerClient({ cardsById, getProfile, claimMatchRewar
     const originalSession = session;
     const originalConnection = socket;
     const originalMatch = room.match?.state.matchId;
+    const victoryTarget = room.victoryTarget;
     try {
       const { profile, persisted } = await getProfile();
       if (socket !== originalConnection || session !== originalSession || room?.lifecycle !== lifecycle ||
           room.match?.state.matchId !== originalMatch || status !== 'connected') return false;
+      if (room.victoryTarget !== victoryTarget) {
+        error = 'The victory target changed. Review it before confirming readiness.';
+        return false;
+      }
       if (!profile || profile.profileId !== expectedProfileId) {
         error = 'Your profile changed. Review your saved deck before confirming readiness.';
         return false;
       }
       const profileBinding = persisted ? rewards.bind(session, profile.profileId) : null;
       rewardPractice = profileBinding === null;
-      return sendLobby({ type, ready, profileBinding });
+      return sendLobby({ type, ready, profileBinding, victoryTarget });
     } catch {
       error = 'Your profile could not be checked. Try confirming readiness again.';
       return false;
@@ -394,6 +400,8 @@ export function createMultiplayerClient({ cardsById, getProfile, claimMatchRewar
     reconnect,
     disconnect,
     chooseDeck: recipe => sendLobby({ type: 'deck', recipe }),
+    setVictoryTarget: victoryTarget => authenticatedSeat === 1 && ['lobby', 'complete'].includes(room?.lifecycle) &&
+      isVictoryTarget(victoryTarget) && sendLobby({ type: 'set-victory-target', victoryTarget }),
     ready: (ready, profileId) => setReady('ready', ready, profileId),
     rematch: (ready, profileId) => setReady('rematch', ready, profileId),
     leave: () => ['lobby', 'complete'].includes(room?.lifecycle) && sendLobby({ type: 'leave' }),

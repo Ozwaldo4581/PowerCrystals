@@ -1,6 +1,6 @@
 import { createInitialState } from './state.js';
 import { attachmentOptions, quoteAttachment } from './attachments.js';
-import { usesPhase40 } from './config.js';
+import { isVictoryTarget, usesPhase40 } from './config.js';
 import { dealOpeningHands } from './opening-deal.js';
 import { matchDecks } from './match-deck.js';
 import { cancelMatchSetup, commitMatchSetupToken, finalizeMatchSetup, flipMatchSetupCoin, getPublicSetup,
@@ -619,15 +619,17 @@ export function createSession({ render: renderView, observeAuthority, rng = Math
     start: startLegacy,
     startLegacy,
     startSetup({ playerDeck = null, rulesVersion: version = rulesVersion, legacySingleSpellPhase: legacyFlow = legacySingleSpellPhase ?? false,
-      postMovementActions: flexible = postMovementActions ?? !legacyFlow } = {}) {
+      postMovementActions: flexible = postMovementActions ?? !legacyFlow, victoryTarget } = {}) {
       if (setupIsPending(state)) return { ok: false, reason: 'A setup is already pending.' };
+      if (victoryTarget !== undefined && !isVictoryTarget(victoryTarget)) return { ok: false, reason: 'Invalid victory target.' };
       let recipes;
       try {
         recipes = decksById ? matchDecks(decksById, playerDeck, deckCardsById) : decksById;
       } catch (error) {
         return { ok: false, reason: error.message };
       }
-      const nextState = createInitialState({ legacySingleSpellPhase: legacyFlow, postMovementActions: flexible, rulesVersion: version });
+      const nextState = createInitialState({ legacySingleSpellPhase: legacyFlow, postMovementActions: flexible,
+        rulesVersion: version, victoryTarget });
       const started = startMatchSetup(nextState, setupRng);
       if (!started.ok) return started;
       stop();
@@ -639,8 +641,11 @@ export function createSession({ render: renderView, observeAuthority, rng = Math
     flipSetupCoin(setupId) {
       return renderSetup(flipMatchSetupCoin(state, setupId, setupRng));
     },
-    commitSetupToken(setupId, actor, tokenId) {
-      return renderSetup(commitMatchSetupToken(state, setupId, actor, tokenId, setupRng));
+    commitSetupToken(setupId, actor, tokenId, { victoryTarget } = {}) {
+      if (victoryTarget !== undefined && !isVictoryTarget(victoryTarget)) return { ok: false, reason: 'Invalid victory target.' };
+      const result = commitMatchSetupToken(state, setupId, actor, tokenId, setupRng);
+      if (result.ok && victoryTarget !== undefined) state.victoryTarget = victoryTarget;
+      return renderSetup(result);
     },
     finalizeSetup(setupId, { playerDeck } = {}) {
       if (state?.setup?.id !== setupId || state?.setup?.status !== 'ready') {

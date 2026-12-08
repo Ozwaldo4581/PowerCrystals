@@ -343,7 +343,7 @@ function run({ cardsById: cards, decksById }) {
     const s = fresh();
     renderStaticStatus(fields);
     equal([...fields.querySelectorAll('.row b')].map(el => el.textContent),
-      [String(LAST), `${PHASE_40_VICTORY_TARGET} power`, 'foundation_v0_1'], 'configuration values');
+      [String(LAST), `${PHASE_40_VICTORY_TARGET.toLocaleString('en-US')} C`, 'foundation_v0_1'], 'configuration values');
     s.participants[P].statuses = [makeMovementStatus('roll-six', 'card_392', P, P, s.round, PHASES.SPELL)];
     renderMenuTurn(fields, s);
     assert(fields.textContent.includes('Active statuses1') && fields.textContent.includes('Last committed die—'), 'active modifier without a fabricated roll');

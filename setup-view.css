@@ -47,6 +47,12 @@
 
 #setup-placing { margin-top: -7px; font-weight: 700; }
 #setup-token-error { color: #f7a3a3; }
+.setup-victory-target { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.setup-victory-target select {
+  min-height: 36px; padding: 4px 6px; border: 1px solid #536480; border-radius: 6px;
+  background: #172132; color: #e2eaf5; font: inherit;
+}
+.setup-victory-target select:focus-visible { outline: 2px solid #a9edff; outline-offset: 2px; }
 .setup-count-line { display: grid; gap: 5px; color: var(--setup-muted); }
 .setup-element-values { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .setup-element-value {

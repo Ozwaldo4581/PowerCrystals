@@ -309,12 +309,12 @@ export function renderLog(el, state) {
   if (atEnd) el.scrollTop = el.scrollHeight;
 }
 
-export function renderStaticStatus(el, rulesVersion = PHASE_40_RULES_VERSION) {
-  el.innerHTML = staticStatusRows({ rulesVersion });
+export function renderStaticStatus(el, rulesVersion = PHASE_40_RULES_VERSION, selectedVictoryTarget) {
+  el.innerHTML = staticStatusRows({ rulesVersion, victoryTarget: selectedVictoryTarget });
 }
 
 const staticStatusRows = state => `<div class="row"><span>Round limit</span><b>${CONFIG.roundLimit}</b></div>
-  <div class="row"><span>Victory target</span><b>${victoryTarget(state)} power</b></div>
+  <div class="row"><span>Victory target</span><b>${victoryTarget(state).toLocaleString('en-US')} C</b></div>
   <div class="row"><span>Rules</span><b>${RULES_PROFILE}</b></div>`;
 
 export function renderStatus(el, state, cardsById) {
