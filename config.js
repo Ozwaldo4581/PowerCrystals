@@ -1,6 +1,7 @@
 export const RULES_PROFILE = 'foundation_v0_1';
 export const PHASE_40_RULES_VERSION = 40;
-export const PLAYTEST_RULES_VERSION = 41;
+export const INITIAL_PLAYTEST_RULES_VERSION = 41;
+export const PLAYTEST_RULES_VERSION = 42;
 export const PHASE_40_VICTORY_TARGET = 3000;
 export const SHARE_ELEMENTS = Object.freeze(['Fire', 'Water', 'Earth', 'Air']);
 
@@ -9,6 +10,10 @@ export function usesPhase40(state) {
 }
 
 export function usesPlaytestRules(state) {
+  return state?.rulesVersion === INITIAL_PLAYTEST_RULES_VERSION || usesPlaytestRevisions(state);
+}
+
+export function usesPlaytestRevisions(state) {
   return state?.rulesVersion === PLAYTEST_RULES_VERSION;
 }
 

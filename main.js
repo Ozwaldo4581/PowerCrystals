@@ -11,7 +11,7 @@ import { onlyTurnCommand, playerTurnActions } from './turn-action-options.js';
 import { createTurnCountdown } from './turn-countdown.js';
 import { createLiquidationView } from './liquidation-view.js';
 import { createCombatView } from './combat-view.js';
-import { createDiceRollView, settleDiceRow, tumbleDiceRow } from './dice-roll-view.js';
+import { createDiceRollView } from './dice-roll-view.js';
 import { createDiceSelectionView } from './dice-selection-view.js';
 import { createSetupView } from './setup-view.js';
 import { createMovementDirectionView } from './movement-direction-view.js';
@@ -231,7 +231,7 @@ let renderMatchView;
 let renderOnlineMatch;
 let stopOnlinePresentation;
 let closeMatchViews;
-let presentDiceBags;
+let startDiceBagPresentation;
 let syncTurnCountdown;
 let updateOnlineReward;
 let multiplayerScreen = false;
@@ -240,6 +240,7 @@ let territoryUpgradeView;
 let concessionToken = null;
 const concedeDialog = document.getElementById('concede-dialog');
 const resultDialog = document.getElementById('match-result-dialog');
+const resultPacksStatus = document.getElementById('result-packs-status');
 const matchMenu = document.getElementById('match-menu');
 const matchRewardRecovery = document.getElementById('match-reward-recovery');
 const matchRewardStatus = document.getElementById('match-reward-status');
@@ -314,6 +315,22 @@ document.getElementById('concede-cancel').onclick = () => resolveConcession(fals
 document.getElementById('concede-confirm').onclick = () => resolveConcession(true);
 concedeDialog.addEventListener('cancel', event => { event.preventDefault(); resolveConcession(false); });
 resultDialog.addEventListener('cancel', event => event.preventDefault());
+document.getElementById('result-open-packs').onclick = async () => {
+  if (!resultDialog.open || matchLaunch) return;
+  const request = dialogGeneration;
+  const matchId = currentState?.matchResult?.matchId;
+  const isCurrentResult = () => request === dialogGeneration && resultDialog.open &&
+    matchId === currentState?.matchResult?.matchId;
+  resultPacksStatus.hidden = true;
+  try {
+    const views = await getPackViews();
+    if (isCurrentResult()) await views.openPacks({ fromResults: true });
+  } catch (error) {
+    if (!isCurrentResult()) return;
+    resultPacksStatus.textContent = error.message;
+    resultPacksStatus.hidden = false;
+  }
+};
 const rematchBtn = document.getElementById('result-restart');
 matchRewardRetry.onclick = () => multiplayer?.retryRewards();
 rematchBtn.onclick = () => {
@@ -430,7 +447,7 @@ function showDeckProblem(result) {
 function setSetupActive(active) {
   gameScreen.inert = active;
   gameScreen.toggleAttribute('data-setup-active', active);
-  if (!active && currentState) presentDiceBags?.(currentState);
+  if (!active) startDiceBagPresentation?.();
   syncTurnCountdown?.();
 }
 
@@ -734,6 +751,9 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   closeMatchViews = () => {
     turnCountdown.pause();
     turnCountdown.reset();
+    diceSelection.close();
+    clearDiceBagPresentation();
+    previousBags = undefined;
     cardViewer.reset();
     rewardView.reset();
     spellView?.reset();
@@ -866,14 +886,15 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     summonNote.textContent = spell?.reason ?? '';
     summonNote.hidden = !summonNote.textContent;
     if (summon) {
-      const { cost, discardCount, definition, spaceId, territory, price, entryStatusId, grantsQuickAction } = summon;
+      const { cost, discardCount, definition, spaceId, territory, price, entryStatusId, grantsQuickAction, readyOnEntry } = summon;
       const modifiers = cardPriceExplanation(price);
       const entryStatus = statusDefinition(entryStatusId);
       summonBtn.textContent = `Summon Creature · ${cost} C` + (discardCount ? ` + ${discardCount} discard${discardCount === 1 ? '' : 's'}` : '');
       summonNote.textContent = `${definition.name} claims space ${spaceId} (${territory.element}).` +
         (modifiers ? ` Printed ${price.printedCost} C · ${modifiers}.` : '') +
         (entryStatus ? ` Entry Status · ${entryStatus.name}.` : '') +
-        (grantsQuickAction ? ' Quick action offers one immediate command here.' : '');
+        (readyOnEntry ? ' Quick Action · ready immediately.' :
+          grantsQuickAction ? ' Quick action offers one immediate command here.' : '');
       summonNote.hidden = false;
     }
     if (invade) inspectorInvadeBtn.textContent = `Invade · ${invade.cost} C`;
@@ -932,10 +953,9 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     rollBtn.textContent = jump ? `${jump.element} Jump` : useBag ? 'Choose Movement' : 'Roll';
     rollBtn.title = jump ? `Teleport to space ${jump.destination}` : '';
     if (jump) rollBtn.removeAttribute('aria-controls');
-    else rollBtn.setAttribute('aria-controls', useBag ? 'die-selection-dialog' : 'dice-roll-dialog');
+    else rollBtn.setAttribute('aria-controls', 'dice-roll-dialog');
     showAction(rollBtn, roll, () => useBag ? diceSelection.open(currentState, localActor()) : session.roll());
     diceSelection.render(currentState, localActor(), useBag && roll);
-    for (const square of statusEl.querySelectorAll('button.public-die')) square.disabled = !(useBag && roll);
     showAction(endBtn, end, () => turnCountdown.choose(key, 'end-turn'), postMove || end);
     showAction(castBtn, canCast, () => spellView.open(), postMove || passSpell || canCast);
     showAction(turnSummonBtn, canSummon, () => openSummon(), postMove || canSummon);
@@ -978,11 +998,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   for (const panel of panels) {
     const id = panel.dataset.participant;
     panel.addEventListener('click', event => {
-      const die = event.target.closest('button.public-die');
-      if (!die) { selectHand(id); return; }
-      if (!die.disabled && id === localActor() && actions?.roll && !inputBlocked()) {
-        diceSelection.open(currentState, id, die.dataset.dieId);
-      }
+      if (!event.target.closest('.public-die')) selectHand(id);
     });
     panel.querySelector('.participant-details').addEventListener('click', event => {
       event.stopPropagation();
@@ -1000,36 +1016,71 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   setupView = createSetupView({ boardElement: boardEl, playCue: id => audio.playSfx(id),
     onCancel: () => { if (matchLaunch) returnToTitle(); } });
   const rollView = createDiceRollView(cardsById, { fastRival, reducedMotion, sfx: id => audio.playSfx(id) });
-  const diceSelection = createDiceSelectionView(dieIds => session.roll(dieIds));
+  const diceSelection = createDiceSelectionView(rollView, dieIds => session.roll(dieIds));
   let previousBags;
-  let pendingSetupDice;
-  presentDiceBags = state => {
+  let activeBagRoll;
+  const pendingBagRolls = [];
+  const setDiceBagBlocked = blocked => online() ? onlineSession.setPresentationBlocked(blocked) :
+    offlineSession.setDicePresentationBlocked(blocked);
+
+  function clearDiceBagPresentation() {
+    pendingBagRolls.length = 0;
+    if (!activeBagRoll) return;
+    activeBagRoll = undefined;
+    rollView.reset();
+    setDiceBagBlocked(false);
+  }
+
+  function renderDicePanels(state) {
+    renderParticipantPanels(statusEl, state, participant => {
+      const concealed = (activeBagRoll?.participant === participant && !activeBagRoll.settled) ||
+        pendingBagRolls.some(roll => roll.participant === participant);
+      return concealed ? [] : state.participants[participant].diceBag?.dice;
+    });
+  }
+
+  startDiceBagPresentation = () => {
+    if (!pendingBagRolls.length || activeBagRoll || gameScreen.inert || gameScreen.hidden ||
+      onlineModalOpen() || session.isActionPresentationPending()) return;
+    const roll = pendingBagRolls.shift();
+    activeBagRoll = roll;
+    setDiceBagBlocked(true);
+    rollView.playBag(roll, () => {
+      roll.settled = true;
+      renderDicePanels(currentState);
+    }, () => {
+      activeBagRoll = undefined;
+      setDiceBagBlocked(false);
+      if (pendingBagRolls.length) startDiceBagPresentation();
+      else if (online()) renderOnlineMatch(latestOnlineState);
+      else renderMatchView(currentState);
+    });
+    syncTurnCountdown?.();
+  };
+
+  function observeDiceBags(state) {
     const finalized = state.setup?.status === 'finalized';
     const counts = Object.fromEntries(panels.map(({ dataset: { participant } }) =>
       [participant, state.participants[participant].diceBag?.dice.length ?? 0]));
     const previous = previousBags?.matchId === state.matchId ? previousBags : null;
     previousBags = { matchId: state.matchId, finalized, counts };
-    if (!previous || state.pvpCatchUp || state.pvpConnected === false || gameScreen.hidden) {
-      pendingSetupDice = undefined;
-      for (const panel of panels) settleDiceRow(panel.querySelector('.participant-dice'));
+    if (!previous || state.pvpCatchUp || state.pvpConnected === false || state.matchResult || gameScreen.hidden) {
+      clearDiceBagPresentation();
       return;
     }
-    if (finalized && !previous.finalized) pendingSetupDice = state.matchId;
-    if (gameScreen.inert) return;
-    const setupRoll = pendingSetupDice === state.matchId;
-    pendingSetupDice = undefined;
+    const setupRoll = finalized && !previous.finalized;
     for (const panel of panels) {
       const { participant } = panel.dataset;
       const dice = state.participants[participant].diceBag?.dice;
       // Recurring dice only enter an empty bag via setup or the authoritative refill.
       const refill = finalized && previous.finalized && previous.counts[participant] === 0 && dice?.every(die => !die.temporary);
       if (counts[participant] && (setupRoll || refill)) {
-        tumbleDiceRow(panel.querySelector('.participant-dice'), {
-          reduce: reducedMotion(), fast: !setupRoll && participant === 'rival' && fastRival(),
-        });
+        pendingBagRolls.push({ matchId: state.matchId, participant, name: state.participants[participant].name,
+          colorActor: accentActor(participant), dice });
       }
     }
-  };
+    startDiceBagPresentation();
+  }
   const summonView = createSummonView({ fastRival, reducedMotion,
     sfx: id => {
       // Payoff cues stand in for the territory/status cue of the commit rendered next.
@@ -1148,6 +1199,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   }
   renderOnlineMatch = state => {
     latestOnlineState = state;
+    if (activeBagRoll && !state.pvpCatchUp && state.pvpConnected && !state.matchResult && activeBagRoll.matchId === state.matchId) return;
     const event = state.presentation;
     const fresh = presentedOnlineMatch !== state.matchId;
     presentedOnlineMatch = state.matchId;
@@ -1204,8 +1256,8 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     if (state.pvpCatchUp) territoryUpgradeView.reset();
     territoryUpgradeView.observe(state);
     presentBoardCreatureMovement(state, fresh);
-    renderParticipantPanels(statusEl, state);
-    presentDiceBags(state);
+    observeDiceBags(state);
+    renderDicePanels(state);
     renderMenuTurn(menuTurn, state);
     const presenting = session.isActionPresentationPending();
     inspectorScroll.inert = handsEl.inert = presenting;
@@ -1258,6 +1310,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
       closeProfileDialogs();
       const showResult = () => {
         if (presentedResultFor !== result.matchId || resultDialog.open || gameScreen.hidden) return;
+        resultPacksStatus.hidden = true;
         renderMatchResult(resultDialog, result, state.localParticipant);
         resultDialog.showModal();
         document.getElementById('match-result-title').focus();
@@ -1283,7 +1336,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   offlineSession = createSession({ decksById, cardsById, deckCardsById, shuffleRng, fastRival, reducedMotion, rollView, summonView, rulesVersion: PLAYTEST_RULES_VERSION,
     animateTokens: true, chunkRival: true, render: renderMatchView });
   session = offlineSession;
-  const gameplayDialogs = ['territory-dialog', 'movement-direction-dialog', 'exchange-dialog', 'combat-dialog', 'spell-dialog', 'die-selection-dialog', 'attachment-dialog']
+  const gameplayDialogs = ['territory-dialog', 'movement-direction-dialog', 'exchange-dialog', 'combat-dialog', 'spell-dialog', 'attachment-dialog']
     .map(id => document.getElementById(id));
   const viewSession = new Proxy(offlineSession, {
     get: (target, key) => typeof session[key] === 'function' || typeof target[key] === 'function' ?

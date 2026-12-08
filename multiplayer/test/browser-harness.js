@@ -149,7 +149,7 @@ async function browserPage(browser, t, viewport, { mobile = false } = {}) {
 
 export async function commitMovementDice(page, dieIds) {
   await page.locator('#roll-btn').click();
-  const dialog = page.locator('#die-selection-dialog[open]');
+  const dialog = page.locator('#dice-roll-dialog[open][data-mode="selection"]');
   const first = dialog.locator('[data-die-id]').first();
   const chosen = dieIds ?? [await first.getAttribute('data-die-id')];
   for (const id of chosen) await dialog.locator(`[data-die-id="${id}"]`).click();
@@ -167,16 +167,27 @@ function profileFixture(label, recipe) {
   return { profile, id };
 }
 
-export async function useSavedDecks(page, label, recipe = catalog.decksById.rival_fixed.recipe) {
-  const { profile, id } = profileFixture(label, recipe);
-  await page.addInitScript(({ key, profile }) => {
+function seedProfile(page, profile) {
+  return page.addInitScript(({ key, profile }) => {
     const seeded = 'power-crystals.pvp-browser-fixture-initialized';
     if (!sessionStorage.getItem(seeded)) {
       localStorage.setItem(key, JSON.stringify(profile));
       sessionStorage.setItem(seeded, 'true');
     }
   }, { key: PROFILE_KEY, profile });
+}
+
+export async function useSavedDecks(page, label, recipe = catalog.decksById.rival_fixed.recipe, { emptyPacks = false } = {}) {
+  const { profile, id } = profileFixture(label, recipe);
+  if (emptyPacks) profile.packs = [];
+  await seedProfile(page, profile);
   return id;
+}
+
+export function useEmptyPackInventory(page) {
+  const profile = createProfile(catalog.decksById);
+  profile.packs = [];
+  return seedProfile(page, profile);
 }
 
 export function failNextRewardWrite(page) {
@@ -283,4 +294,21 @@ export async function expectTitleEconomy(page, economy) {
     document.querySelector('#title-screen [data-crystal-shards]').textContent === cr &&
     document.querySelector('#title-screen [data-unopened-packs]').textContent === packs, expected);
   assert.match(await page.locator('.title-resources').textContent(), /Crystal Shards \(CR\)/);
+}
+
+export async function openResultPacks(page, economy) {
+  const result = page.locator('#match-result-dialog[open]');
+  const packs = page.locator('#open-packs-dialog[open]');
+  const unopened = economy.packs.filter(pack => pack.opening === null);
+  const opener = result.getByRole('button', { name: 'Open Packs' });
+  await opener.click();
+  await packs.locator('[data-pack-count]').filter({ hasText: new RegExp(`^${unopened.length}$`) }).waitFor();
+  const choices = packs.locator('#unopened-pack option');
+  assert.deepEqual(await choices.evaluateAll(options => options.map(option => option.value)), unopened.map(pack => pack.id));
+  if (!unopened.length) {
+    assert.equal(await packs.locator('#pack-guide').textContent(), 'You have no unopened packs.');
+    assert(await packs.locator('#open-pack-btn').isDisabled());
+  }
+  assert.deepEqual(await profileEconomy(page), economy, 'viewing packs leaves the inventory and match receipt intact');
+  return packs;
 }

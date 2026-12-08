@@ -22,6 +22,20 @@
 }
 .dice-roll-combined { height: 310px; }
 .dice-roll-combined[open] { grid-template-rows: 30px minmax(0, 1fr) 86px 30px; }
+.dice-roll:is([data-mode="bag"], [data-mode="selection"]) {
+  width: min(max(380px, var(--dice-row-width)), calc(100vw - 28px));
+  height: fit-content;
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+}
+.dice-roll[data-mode="bag"][open] {
+  min-height: min(274px, calc(100dvh - 28px));
+  grid-template-rows: 30px 66px minmax(86px, auto) minmax(43px, 1fr);
+}
+.dice-roll[data-mode="selection"][open] {
+  grid-template-rows: auto;
+  gap: 12px;
+}
 .dice-roll[data-participant="rival"] { --roll-accent: #f57878; }
 .dice-roll::backdrop { background: #080c15c9; }
 .dice-roll h2 {
@@ -35,12 +49,21 @@
 .dice-modifier .dice-card { margin-bottom: 4px; color: #efc665; font-size: 19px; font-weight: 700; }
 .dice-modifier #dice-roll-direction { margin-top: 6px; color: #ddd2f5; }
 .dice-modifier[data-modified="false"] .dice-card { display: none; }
+.dice-faces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  gap: 12px;
+}
 .dice-face {
   display: grid;
   place-items: center;
+  flex: none;
   box-sizing: border-box;
   width: 86px;
   height: 86px;
+  padding: 0;
   overflow: hidden;
   border: 1px solid #8a7550;
   border-radius: 16px;
@@ -53,9 +76,26 @@
 .dice-caption { align-self: end; margin: 0 0 4px; font-size: 13px; }
 .dice-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.dice-selection-instructions, .dice-selection-preview { font-size: .9em; }
-.dice-selection-options, .dice-selection-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.dice-selection-actions { justify-content: flex-end; }
+.dice-selection-instructions { margin: 0; font-size: .9em; }
+.dice-selection-actions:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.dice-roll[data-mode="selection"] .dice-caption { min-height: 2.5em; }
+.dice-face[data-temporary] { position: relative; border-style: dashed; }
+.dice-face[data-order] { position: relative; }
+.dice-face[data-order]::after {
+  content: attr(data-order);
+  position: absolute;
+  inset: auto 4px 4px auto;
+  border-radius: 3px;
+  padding: 2px 4px;
+  background: #efd48d;
+  color: #292114;
+  font: 700 12px/1 system-ui, sans-serif;
+}
+button.dice-face:not(:disabled) { cursor: pointer; }
+button.dice-face:not(:disabled):hover, .dice-face:focus-visible { outline: 2px solid #a3def0; outline-offset: -5px; }
+button.dice-face:disabled { opacity: .5; }
+.dice-face[aria-pressed="true"] { background: #534638; color: #fff0b4; }
+.dice-roll[data-stage="result"] .dice-face[data-temporary] { border-style: dashed; }
 .die-square {
   --die-size: 44px;
   position: relative; display: inline-grid; place-items: center; flex: none;
@@ -65,21 +105,11 @@
   font: 700 calc(var(--die-size) * .55)/1 'Oxanium', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
-button.die-square:not(:disabled) { cursor: pointer; }
-button.die-square:not(:disabled):hover { border-color: #a3def0; }
-.die-square:focus-visible { outline: 2px solid #a3def0; outline-offset: -3px; }
 .die-square[data-temporary] { border-style: dashed; border-color: #e3b474; }
 .die-square[data-temporary]::before {
   content: ''; position: absolute; inset: 3px 3px auto auto;
   inline-size: 4px; block-size: 4px; border-radius: 50%; background: #e3b474;
 }
-.die-square[aria-pressed="true"] { border-color: #efd48d; background: #534638; color: #fff0b4; }
-.die-square[data-order]::after {
-  content: attr(data-order); position: absolute; inset: auto 3px 2px auto;
-  border-radius: 3px; padding: 1px 3px; background: #efd48d; color: #292114;
-  font: 700 10px/1 system-ui, sans-serif;
-}
-.dice-selection-options .die-square:disabled { opacity: .5; }
 .participant-dice {
   display: flex; align-items: center; gap: 4px; min-inline-size: 0; padding-block: 3px 1px;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
@@ -87,5 +117,3 @@ button.die-square:not(:disabled):hover { border-color: #a3def0; }
 }
 .participant-dice[hidden] { display: none; }
 .participant-dice .die-square { --die-size: clamp(19px, 15cqi, 25px); }
-.participant-dice[data-stage="rolling"] { overflow: visible; }
-.participant-dice[data-stage="result"] .die-square { border-color: #e3b474; }

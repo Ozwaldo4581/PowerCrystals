@@ -63,10 +63,13 @@ export function createMultiplayerSession({ transport, cardsById, render }) {
         ...participant, name: nameFor(id),
       }]));
       const newQuick = next.quickAction?.actor === localParticipant && next.quickAction.instanceId !== state?.quickAction?.instanceId;
-      const selectedCard = sameMatch && !newQuick && state.selectedInstanceId;
+      const summon = next.presentation;
+      const newSummon = summon?.type === 'summon' && summon.actor === localParticipant && summon.id !== state?.presentation?.id;
+      const entrySpace = newQuick ? next.quickAction.spaceId : newSummon ? summon.destination.id : null;
+      const selectedCard = sameMatch && entrySpace === null && state.selectedInstanceId;
       const retainedCard = selectedCard && Object.values(participants).some(person => person.hand.some(copy => copy.instanceId === selectedCard));
       state = { ...next, participants, localParticipant,
-        selectedSpaceId: newQuick ? next.quickAction.spaceId : sameMatch ? state.selectedSpaceId : null,
+        selectedSpaceId: entrySpace ?? (sameMatch ? state.selectedSpaceId : null),
         selectedInstanceId: retainedCard ? selectedCard : null,
       };
       quotes = {};

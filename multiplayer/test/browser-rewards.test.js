@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { CONFIG } from '../../config.js';
-import { commitMovementDice, expectEconomyCredit, expectReward, expectTitleEconomy, failNextRewardWrite, profileEconomy, useBrowserHarness } from './browser-harness.js';
+import { commitMovementDice, expectEconomyCredit, expectReward, expectTitleEconomy, failNextRewardWrite,
+  openResultPacks, profileEconomy, useBrowserHarness, useEmptyPackInventory } from './browser-harness.js';
 
 const harness = useBrowserHarness({
   buildConfig: fileURLToPath(new URL('./browser-reward-vite.config.js', import.meta.url)), reuseOrigin: false,
@@ -77,6 +78,7 @@ for (const fixture of cases) {
   test(`production single-player ${fixture.outcome} credits final power and updates the title menu`, { timeout: 40_000 }, async t => {
     const mobile = fixture.outcome !== 'victory';
     const { page } = await harness.page(t, mobile ? phone : desktop, { mobile });
+    if (fixture.outcome === 'defeat') await useEmptyPackInventory(page);
     await launch(page, fixture);
     const before = await profileEconomy(page);
     const matchId = await finishFinalTurn(page, fixture);
@@ -93,15 +95,36 @@ for (const fixture of cases) {
     await expectReward(page, fixture);
     const after = await profileEconomy(page);
     expectEconomyCredit(before, after, { ...fixture, matchId, participantId: 'player', reason: 'round-limit' });
+    const packs = await openResultPacks(page, after);
+    await packs.getByRole('button', { name: 'Back to Results' }).click();
+    await openResultPacks(page, after);
+    if (fixture.packCount) {
+      const earnedId = after.matchRewards[matchId].reward.packId;
+      const chooser = packs.getByLabel('Unopened pack');
+      assert.match(await chooser.locator(`option[value="${earnedId}"]`).textContent(), /Victory reward/);
+      await chooser.selectOption(earnedId);
+      await packs.locator('#open-pack-btn').click();
+      await packs.locator('.pack-status').filter({ hasText: /Pack saved/ }).waitFor();
+    }
+    await packs.getByRole('button', { name: 'Back to Results' }).click();
+    const finalEconomy = await profileEconomy(page);
+    if (fixture.packCount) {
+      const earnedId = after.matchRewards[matchId].reward.packId;
+      assert.equal(finalEconomy.packs.find(pack => pack.id === earnedId).opening.cards.length, 9);
+      assert.deepEqual(finalEconomy.packs.filter(pack => pack.id !== earnedId), before.packs);
+      assert.deepEqual(finalEconomy.matchRewards, after.matchRewards);
+      await openResultPacks(page, finalEconomy);
+      await packs.getByRole('button', { name: 'Back to Results' }).click();
+    }
     await page.locator(result + ' #result-title-btn').click();
-    await expectTitleEconomy(page, after);
+    await expectTitleEconomy(page, finalEconomy);
     await page.reload();
-    await expectTitleEconomy(page, after);
-    assert.deepEqual(await profileEconomy(page), after);
+    await expectTitleEconomy(page, finalEconomy);
+    assert.deepEqual(await profileEconomy(page), finalEconomy);
   });
 }
 
-test('conceding a production single-player match leaves the profile intact', { timeout: 40_000 }, async t => {
+test('conceding and rematching in production single-player leaves the profile intact', { timeout: 40_000 }, async t => {
   const { page } = await harness.page(t, desktop);
   await launch(page);
   const before = await profileEconomy(page);
@@ -111,7 +134,8 @@ test('conceding a production single-player match leaves the profile intact', { t
   await page.locator(result).waitFor();
   assert.equal(await page.locator(reward).count(), 0);
   assert.equal(await page.locator('#match-result-title').textContent(), 'Defeat');
-  await page.locator(result + ' #result-title-btn').click();
+  await page.locator(result + ' #result-restart').click();
+  await page.locator(':is(#setup-coin-dialog, #setup-token-dialog)[open] .setup-cancel').click();
   await expectTitleEconomy(page, before);
   assert.deepEqual(await profileEconomy(page), before);
 });

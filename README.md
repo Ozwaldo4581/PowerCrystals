@@ -26,7 +26,7 @@ Open the URL printed by Vite, normally `http://localhost:5173/`. Choose **Play M
 
 Select a token to see its effect, then use **Confirm Token** to commit it. **Cancel Setup** returns to the title menu and leaves saved progress intact. After both tokens resolve, both sides receive four opening cards, and the coin-flip winner takes the first normal turn. Dice faces are public. Elemental shares open at 10 C and reprice as territory comes under ownership. [Private playtest rules](docs/RULES_OVERRIDES.md#crystal-circuit-private-playtest)
 
-After the first spell window, choose movement. Click a public die and confirm, or use your pending setup Jump. Sprint adds two temporary dice, and Sky Llama can let you commit a second die. After settling the landing, use one Summon, Spell, Territory command and Equipment action in any legal order. New creatures can defend and receive equipment immediately. They become ready to move or activate on their controller's next turn. [Turn rules and examples](docs/PHASE_40_PROPOSAL.md#turn-and-information)
+After the first spell window, choose movement. Select a die in the roll window and confirm, or use your pending setup Jump. Sprint adds two temporary dice, and Sky Llama can let you commit a second die. After settling the landing, use one Summon, Spell, Territory command and Equipment action in any legal order. New creatures can defend and receive equipment immediately. Quick Action creatures are also ready to move and activate immediately through legal Territory commands. Other creatures become ready on their controller's next turn. [Current playtest rules](docs/RULES_OVERRIDES.md#crystal-circuit-playtest-revisions)
 
 ### Private multiplayer
 
@@ -142,11 +142,11 @@ Oxanium and Rajdhani are bundled locally with their SIL Open Font License notice
 
 The title shows your Crystal Shards (CR) and unopened packs. Match crystals (C) are spent on the board during a match. A fresh profile starts with 200 CR and two standard packs alongside the original starter collection and deck.
 
-In **Pack Store**, confirm a purchase to spend 200 CR for one standard pack. In **Open Packs**, open an owned pack and reveal cards individually or use **Reveal All**. Each pack grants five Common, three Uncommon and one Rare card, sampled uniformly per rarity with replacement from the ordinary collectible catalog. Results are saved when you open a pack and can be revisited after leaving the reveal or reloading the game.
+In **Pack Store**, confirm a purchase to spend 200 CR for one standard pack. From the title menu or match results, choose **Open Packs**, select an unopened pack, and reveal cards individually or use **Reveal All**. Each pack grants five Common, three Uncommon and one Rare card, sampled uniformly per rarity with replacement from the ordinary collectible catalog. Results are saved when you open a pack and can be revisited after leaving the reveal or reloading the game.
 
 In **Card Collection**, filter owned cards, search by name or ID, and sort by name, numerical ID or printed crystal cost in either direction. You can destroy surplus copies for 5 CR per Common, 10 CR per Uncommon and 15 CR per Rare. The quantity protected for each ID is the larger of its original starter quantity and the greatest quantity in any one saved deck. Saved decks share the same collection, and illegal recipes still protect their copies.
 
-In **Deck Management**, create, edit or copy saved decks. The minimum and maximum deck sizes apply at match selection. A playable deck has exactly 50 cards and uses available definitions within your owned quantities. **Select Deck** lists legal recipes. An illegal or deleted selection must be replaced with a legal deck before play.
+In **Deck Management**, create, edit or copy saved decks. In **Edit Deck**, sort the collection by name, base crystal cost, element, rarity or card type. The deck statistics update as you edit and show card totals, type and element breakdowns, and the base cost curve. A playable deck has exactly 50 cards and uses available definitions within your owned quantities. **Select Deck** lists legal recipes. An illegal or deleted selection must be replaced with a legal deck before play.
 
 ## Persistent storage
 

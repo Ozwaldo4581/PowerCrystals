@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { PLAYTEST_RULES_VERSION } from '../../config.js';
 import { createMultiplayerRewards } from '../../multiplayer-rewards.js';
 import { createMultiplayerSession } from '../../multiplayer-session.js';
 import { calculateMatchReward, MATCH_REWARD_RULES_VERSION } from '../../match-rewards.js';
@@ -9,8 +10,8 @@ import { projectMatch } from '../projection.js';
 import { applyMatchAction } from '../runtime.js';
 import { cardsById, constantRandomness, decksById, insertCard } from './engine-fixtures.js';
 
-function game(matchId, first) {
-  const state = createInitialState({ matchId, postMovementActions: true });
+function game(matchId, first, rulesVersion) {
+  const state = createInitialState({ matchId, postMovementActions: true, rulesVersion });
   for (const [index, participant] of Object.values(state.participants).entries()) {
     Object.assign(participant, { name: `Player ${index + 1}`, crystals: 1_000, lapsCompleted: 1 });
   }
@@ -62,25 +63,32 @@ test('the second seat retains an exact spell quote during presence changes and s
   assert.equal(second.sent.length, 1);
 });
 
-test('a player-two summon and subsequent Quick action commit only through the authoritative seat', () => {
-  const { state, play, seat } = game('session-quick', 'rival');
-  const raider = insertCard(state, 'rival', 'card_62', 'raider');
-  play('rival', { type: 'pass-spell' });
-  play('rival', { type: 'roll' });
+test('a player-two Quick Action summon and activation commit through the authoritative seat', () => {
+  const { state, seat } = game('session-quick', 'rival', PLAYTEST_RULES_VERSION);
+  const owl = insertCard(state, 'rival', 'card_10', 'brass-owl');
+  Object.assign(state, { phase: PHASES.POST_MOVE, hasRolled: true });
+  state.participants.rival.position = 1;
   const second = seat('rival');
   const start = second.receive();
-  const quote = checkSummon(start, 'rival', raider, cardsById);
-  second.session.inspectCard(raider);
+  const quote = checkSummon(start, 'rival', owl, cardsById);
+  second.session.inspectCard(owl);
   assert.equal(second.transport.room.match.state.selectedInstanceId, null);
-  assert.equal(second.session.summon(raider, 1, [], quote), true);
+  assert.equal(second.session.summon(owl, 1, [], quote), true);
   second.applyLast();
-  const quick = second.receive();
-  assert.equal(quick.selectedSpaceId, 1);
-  const command = second.session.previewCommand({ kind: 'improve', spaceId: 1, target: 2 });
+  const summoned = second.receive();
+  assert.equal(summoned.selectedSpaceId, 1);
+  assert.equal(summoned.pvpDecision.kind, 'post-movement');
+  const action = { kind: 'activate', spaceId: 1, target: 'rival' };
+  const first = seat('player');
+  first.receive();
+  first.session.inspect(1);
+  assert.equal(first.session.previewCommand(action).ok, false);
+  const command = second.session.previewCommand(action);
   assert.equal(command.ok, true, command.reason);
   assert.equal(second.session.confirmCommand(command), true);
   second.applyLast();
-  assert.equal(state.territories[1].level, 2);
+  assert(state.participants.rival.statuses.some(status => status.id === 'direction-choice'));
+  assert.equal(state.turnAllowances.territory, true);
   assert.equal(state.quickAction, null);
 });
 

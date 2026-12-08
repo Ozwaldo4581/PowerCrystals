@@ -1,28 +1,14 @@
 import { canSelectExtraDie } from './dice-bag.js';
-import { createDieSquare } from './dice-roll-view.js';
+import { createDiceFace } from './dice-roll-view.js';
 import { previewDiceMovement } from './rules.js';
 
 const decisionKey = state => JSON.stringify([state.matchId, state.round, state.turnIndex, state.pvpDecisionId]);
 
-export function createDiceSelectionView(onCommit) {
-  const dialog = document.createElement('dialog');
-  dialog.id = 'die-selection-dialog';
-  dialog.className = 'match-dialog dice-selection';
-  dialog.setAttribute('aria-labelledby', 'die-selection-title');
-  dialog.innerHTML = `
-    <h2 id="die-selection-title">Choose Movement</h2>
-    <p class="dice-selection-instructions"></p>
-    <div class="dice-selection-options" role="group" aria-label="Available dice"></div>
-    <p class="dice-selection-preview" role="status" aria-atomic="true"></p>
-    <div class="dice-selection-actions">
-      <button type="button" class="deck-control" data-cancel-dice>Cancel</button>
-      <button type="button" class="btn small" id="commit-dice-btn" disabled>Commit Dice</button>
-    </div>`;
-  document.body.append(dialog);
-
+export function createDiceSelectionView(view, onCommit) {
+  const { dialog } = view;
   const instructions = dialog.querySelector('.dice-selection-instructions');
-  const options = dialog.querySelector('.dice-selection-options');
-  const preview = dialog.querySelector('.dice-selection-preview');
+  const options = dialog.querySelector('.dice-faces');
+  const preview = dialog.querySelector('.dice-caption span');
   const commit = dialog.querySelector('#commit-dice-btn');
   let current;
   let selected = [];
@@ -32,7 +18,7 @@ export function createDiceSelectionView(onCommit) {
     current = undefined;
     selected = [];
     renderedDice = undefined;
-    if (dialog.open) dialog.close();
+    if (dialog.open && dialog.dataset.mode === 'selection') view.reset();
   }
 
   function update(focused) {
@@ -45,7 +31,7 @@ export function createDiceSelectionView(onCommit) {
       const focusedDie = focused ?? document.activeElement?.dataset.dieId;
       options.replaceChildren(...dice.map((die, index) => {
         const order = selected.indexOf(die.id);
-        const button = createDieSquare(die, index, { selectable: true, order: extra && order >= 0 ? order + 1 : undefined });
+        const button = createDiceFace(die, index, { order: extra && order >= 0 ? order + 1 : undefined });
         button.setAttribute('aria-pressed', String(order >= 0));
         button.disabled = extra && order < 0 && selected.length >= 2;
         button.onclick = () => {
@@ -70,7 +56,7 @@ export function createDiceSelectionView(onCommit) {
   }
 
   dialog.querySelector('[data-cancel-dice]').onclick = close;
-  dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+  dialog.addEventListener('cancel', () => { if (dialog.dataset.mode === 'selection') close(); });
   dialog.addEventListener('close', () => { if (!dialog.open) close(); });
   commit.onclick = () => {
     if (commit.disabled) return;
@@ -80,13 +66,12 @@ export function createDiceSelectionView(onCommit) {
   };
 
   return {
-    open(state, actor, dieId) {
+    open(state, actor) {
       if (dialog.open) return;
       current = { state, actor, key: decisionKey(state) };
-      selected = state.participants[actor].diceBag.dice.some(die => die.id === dieId) ? [dieId] : [];
+      view.openSelection({ participant: actor, colorActor: 'player', count: state.participants[actor].diceBag.dice.length });
       update();
-      dialog.showModal();
-      (options.querySelector('[aria-pressed="true"]') ?? options.firstElementChild)?.focus();
+      options.firstElementChild?.focus();
     },
     render(state, actor, available) {
       if (!current) return;

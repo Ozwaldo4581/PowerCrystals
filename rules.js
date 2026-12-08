@@ -508,7 +508,7 @@ export function checkInvasion(state, actor, instanceId, cardsById, discardInstan
   if (!quote.ok) return quote;
   const { battle, instance, cost, price, discardCount, discardOptions, discards, awaitingDiscards } = quote;
   return { ok: true, encounter: prepareCombat(battle), spaceId: battle.spaceId, instance, cost, price,
-    discardCount, discardOptions, discards, awaitingDiscards, ...entryEffects(quote.definition.id) };
+    discardCount, discardOptions, discards, awaitingDiscards, ...entryEffects(state, quote.definition.id) };
 }
 
 export function commitInvasion(state, actor, landing, instanceId, cardsById, discardInstanceIds, expected) {
@@ -1737,7 +1737,7 @@ export function checkSummon(state, actor, instanceId, cardsById, discardInstance
   const site = checkSummonSite(state, actor);
   if (!site.ok) return site;
   const deployment = checkDeployment(state, actor, site, instanceId, cardsById, discardInstanceIds);
-  return deployment.ok ? { ...deployment, ...entryEffects(deployment.definition.id) } : deployment;
+  return deployment.ok ? { ...deployment, ...entryEffects(state, deployment.definition.id) } : deployment;
 }
 
 function sameCardQuote(expected, current) {
@@ -2069,7 +2069,7 @@ export function previewTerritoryCommand(state, actor, command, cardsById) {
   if (plan.target) Object.assign(quote, { target: plan.target, summary: plan.target.summary });
   if (plan.exchange) {
     const { discardCount, discardOptions, discards, awaitingDiscards, price } = plan.exchange;
-    Object.assign(quote, { discardCount, discardOptions, discards, awaitingDiscards, price, ...entryEffects(plan.exchange.definition.id) });
+    Object.assign(quote, { discardCount, discardOptions, discards, awaitingDiscards, price, ...entryEffects(state, plan.exchange.definition.id) });
   }
   if (plan.invasion) {
     const { originId, spaceId, creature } = plan.invasion;

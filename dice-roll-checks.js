@@ -1,5 +1,5 @@
 import { createCheckReport } from './check-report.js';
-import { createDiceRollView } from './dice-roll-view.js';
+import { createDiceRollView, FLIP_DELAYS } from './dice-roll-view.js';
 import { loadPlayableCatalog } from './playable-catalog.js';
 import { makeMovementStatus } from './movement-status.js';
 import { PHASES } from './rules.js';
@@ -130,6 +130,50 @@ function run({ cardsById }) {
       [false, 0, false, null, 0, 0], 'old work cannot reopen the dialog or move a new match');
     equal(t.turns.length, 1, 'only the new Rival turn is queued');
   }));
+
+  check('A shared bag roll cycles each die and reveals the committed faces together', () => {
+    const frames = [];
+    const view = createDiceRollView(cardsById, {
+      reducedMotion: () => false,
+      schedule(fn, ms) { frames.push({ fn, ms }); },
+    });
+    const { dialog } = view;
+    let settled = 0, completed = 0;
+    const dice = [{ sides: 6, faceMin: 1, value: 4 }, { sides: 6, faceMin: 1, value: 4 }, { sides: 4, faceMin: 1, value: 3 }];
+    const numbers = () => [...dialog.querySelectorAll('.dice-face span')].map(face => Number(face.textContent));
+    try {
+      view.playBag({ participant: 'player', name: 'Player', dice }, () => settled++, () => completed++);
+      equal([dialog.open, dialog.dataset.mode, dialog.dataset.stage, numbers()], [true, 'bag', 'rolling', [1, 2, 3]], 'all dice roll in one modal');
+      const delays = [];
+      while (dialog.dataset.stage === 'rolling') {
+        equal([settled, completed], [0, 0], 'no committed face update during the flips');
+        const { fn, ms } = frames.shift();
+        delays.push(ms);
+        fn();
+      }
+      equal(delays, FLIP_DELAYS, 'the original deceleration is shared by every face');
+      equal([numbers(), settled, completed], [[4, 4, 3], 1, 0], 'duplicate committed faces settle with the third die');
+      frames.shift().fn();
+      equal([dialog.open, settled, completed], [false, 1, 1], 'the result holds before releasing the bag presentation');
+    } finally {
+      view.reset();
+      dialog.remove();
+    }
+  });
+
+  check('Committing a settled die reveals movement without replaying a roll animation', () => {
+    const view = createDiceRollView(cardsById, { reducedMotion: () => false });
+    const { dialog } = view;
+    try {
+      view.play({ participant: 'player', name: 'Player', source: 'bag', value: 6,
+        selectedDice: [{ value: 4 }], possibleDistances: [4, 5, 6] });
+      equal([dialog.open, dialog.dataset.stage, dialog.querySelector('.dice-face').textContent,
+        dialog.getAnimations({ subtree: true }).length], [true, 'result', '6', 0], 'a changed movement value is presented as a settled result');
+    } finally {
+      view.reset();
+      dialog.remove();
+    }
+  });
   finish('Live timing, focus and layout are separate manual checks.');
 }
 

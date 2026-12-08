@@ -3,6 +3,7 @@ import { loadFixedDecks } from './fixed-decks.js';
 import { createProfile, saveProfile, loadProfile, saveDeck, selectDeck, validateDeck, STARTER_DECK_ID } from './profile.js';
 import { createDeckEditor } from './deck-editor.js';
 import { createCollectionView } from './collection-view.js';
+import { loadPlayableCatalog } from './playable-catalog.js';
 
 const { check, assert, equal, finish, fail } = createCheckReport();
 const KEY = 'deck-editor-checks.profile';
@@ -17,7 +18,94 @@ function memory() {
 }
 const sum = cards => Object.values(cards).reduce((a, b) => a + b, 0);
 
-async function run({ cardsById, decksById }, markup) {
+async function checkSortingAndStats({ deckCardsById, decksById }) {
+  const scroll = 'card_274', tie = 'card_9999', flame = 'card_72', lava = 'card_245', templar = 'card_40', spell = 'card_333';
+  const cardsById = { ...deckCardsById, [tie]: { ...deckCardsById[scroll], id: tie } };
+  const profile = createProfile(decksById);
+  profile.collection = { [tie]: 1, [spell]: 1, [templar]: 1, [flame]: 2, [scroll]: 2, [lava]: 2 };
+  profile.decks.fixture = { id: 'fixture', name: 'The Crystal Mix', cards: { [lava]: 2, [templar]: 1, [scroll]: 2, [spell]: 1, [flame]: 1 } };
+  profile.decks.older = { id: 'older', name: 'Older Deck', cards: { card_9998: 2, [flame]: 1 } };
+  const editor = createDeckEditor(cardsById, { getProfile: async () => profile, persistProfile: () => {} });
+  const $ = selector => editor.dialog.querySelector(selector);
+  const text = selector => $(selector).textContent;
+  const ids = selector => [...editor.dialog.querySelectorAll(selector)].map(row => row.dataset.cardId);
+  const poolIds = () => ids('.deck-editor-entry');
+  const readBreakdown = selector => Object.fromEntries([...$(selector).querySelectorAll('dt')]
+    .map(label => [label.textContent, label.nextElementSibling.textContent]));
+  const costCurve = () => [...$('.deck-editor-curve').children]
+    .map(bucket => [bucket.lastElementChild.textContent, Number(bucket.firstElementChild.textContent)]);
+  const select = (selector, value) => {
+    const input = $(selector);
+    input.value = value;
+    input.dispatchEvent(new Event('change'));
+  };
+
+  await editor.open('fixture');
+  const startingDeckOrder = ids('.deck-editor-row');
+  for (const [field, asc, desc] of [
+    ['name', [scroll, tie, lava, flame, spell, templar], [templar, spell, flame, lava, scroll, tie]],
+    ['cost', [flame, scroll, tie, spell, templar, lava], [lava, templar, spell, scroll, tie, flame]],
+    ['element', [lava, flame, templar, scroll, tie, spell], [scroll, tie, spell, templar, flame, lava]],
+    ['rarity', [scroll, tie, flame, spell, lava, templar], [lava, templar, spell, scroll, tie, flame]],
+    ['type', [lava, flame, templar, scroll, tie, spell], [spell, scroll, tie, lava, flame, templar]],
+  ]) {
+    check(`Collection ${field} sort works in both directions with stable ties`, () => {
+      select('[data-editor-sort]', field);
+      select('[data-editor-direction]', 'asc');
+      equal(poolIds(), asc, 'ascending order');
+      select('[data-editor-direction]', 'desc');
+      equal(poolIds(), desc, 'descending order');
+      equal(ids('.deck-editor-row'), startingDeckOrder, 'deck order stays the same');
+    });
+  }
+  check('Deck statistics use catalog types, element combinations and base costs for every copy', () => {
+    equal(text('.deck-editor-stat-totals'), '7 cards · 5 unique', 'totals');
+    equal(readBreakdown('.deck-editor-type-stats'), { Creature: '4 (57.14%)', Item: '2 (28.57%)', Spell: '1 (14.29%)', Other: '0 (0%)' }, 'type counts and percentages');
+    equal(readBreakdown('.deck-editor-element-stats'), { 'Earth + Fire': '2 (28.57%)', Fire: '1 (14.29%)', Neutral: '1 (14.29%)', Unassigned: '3 (42.86%)' }, 'element counts and percentages');
+    equal(costCurve(), [['40 C', 1], ['60 C', 2], ['70 C', 1], ['80 C', 1], ['100 C', 2]], 'cost counts');
+    equal(text('.deck-editor-average'), 'Average base cost 72.86 C', 'average');
+  });
+  $('[data-editor-kind="creature"]').click();
+  select('[data-editor-element]', 'Fire');
+  select('[data-editor-sort]', 'cost');
+  check('Sorting preserves active filters and statistics follow the whole draft after edits', () => {
+    equal(poolIds(), [lava, flame], 'only filtered creatures, sorted high to low');
+    equal($('[data-editor-element]').value, 'Fire', 'element filter still active');
+    equal(text('.deck-editor-stat-totals'), '7 cards · 5 unique', 'filter leaves statistics intact');
+    $(`.deck-editor-grid [data-card-id="${flame}"][data-step="add"]`).click();
+    equal(text('.deck-editor-stat-totals'), '8 cards · 5 unique', 'add updates count immediately');
+    equal(text('.deck-editor-average'), 'Average base cost 68.75 C', 'add updates cost average');
+    equal(readBreakdown('.deck-editor-element-stats').Fire, '2 (25%)', 'add updates element count');
+    $(`.deck-editor-list [data-card-id="${scroll}"][data-step="remove"]`).click();
+    equal(text('.deck-editor-stat-totals'), '7 cards · 5 unique', 'remove updates count immediately');
+    equal(readBreakdown('.deck-editor-type-stats').Item, '1 (14.29%)', 'item remains counted even though filtered out');
+    equal(costCurve(), [['40 C', 2], ['60 C', 1], ['70 C', 1], ['80 C', 1], ['100 C', 2]], 'cost curve reflects both edits');
+    equal(text('.deck-editor-average'), 'Average base cost 70 C', 'remove updates cost average');
+    equal(profile.decks.fixture.cards[flame], 1, 'draft has not been saved');
+    equal(poolIds(), [lava, flame], 'filters and order survive both edits');
+  });
+  editor.cancel();
+  await editor.open('older');
+  check('A saved card missing from the catalog still counts toward deck size', () => {
+    equal(text('.deck-editor-stat-totals'), '3 cards · 2 unique', 'totals include missing copies');
+    equal(readBreakdown('.deck-editor-type-stats').Other, '2 (66.67%)', 'unknown type');
+    equal(readBreakdown('.deck-editor-element-stats').Unassigned, '2 (66.67%)', 'unknown element');
+    equal(text('.deck-editor-unknown-cost'), '2 without a catalog cost', 'missing costs are disclosed');
+    equal(text('.deck-editor-average'), 'Average base cost 40 C', 'average uses known costs');
+  });
+  editor.cancel();
+  await editor.open();
+  check('An empty deck has zero copy counts and no cost buckets', () => {
+    equal(text('.deck-editor-stat-totals'), '0 cards · 0 unique', 'empty totals');
+    equal(readBreakdown('.deck-editor-type-stats'), { Creature: '0 (0%)', Item: '0 (0%)', Spell: '0 (0%)', Other: '0 (0%)' }, 'empty type breakdown');
+    assert(!$('.deck-editor-elements-empty').hidden, 'empty element message');
+    equal(text('.deck-editor-average'), 'Average base cost —', 'empty average');
+    equal(costCurve(), [], 'empty curve');
+  });
+  editor.close();
+}
+
+async function run({ cardsById, decksById }, markup, catalog) {
   const store = memory();
   const initial = createProfile(decksById);
   // A second owned card pool so creation has room beyond the Starter recipe.
@@ -203,6 +291,7 @@ async function run({ cardsById, decksById }, markup) {
     });
     view.close();
     dialog.remove();
+    await checkSortingAndStats(catalog);
   } catch (error) {
     check('Deck editor flow', () => { throw error; });
   } finally {
@@ -215,4 +304,5 @@ async function run({ cardsById, decksById }, markup) {
 Promise.all([
   loadFixedDecks(),
   fetch('./index.html').then(r => r.text()).then(html => new DOMParser().parseFromString(html, 'text/html')),
-]).then(([reference, markup]) => run(reference, markup)).catch(fail);
+  loadPlayableCatalog(),
+]).then(([reference, markup, catalog]) => run(reference, markup, catalog)).catch(fail);

@@ -5,7 +5,7 @@ import { checkCommandSite, checkSummon, checkSummonSite, getLandingDecision, HAN
 import { legalTerritoryCommands, TERRITORY_ACTIONS } from './territory-view.js';
 import { cardNode as node } from './card-detail.js';
 import { movementRule } from './movement-status.js';
-import { createDieSquare, settleDiceRow } from './dice-roll-view.js';
+import { createDieSquare } from './dice-roll-view.js';
 import { getParticipantStatuses, statusDeadline, statusDefinition, statusEffectText } from './shared-status.js';
 import { enteringCombatStatus, equipmentSelectionBlockReason } from './status-rule-gates.js';
 import { affinityLabel } from './affinities.js';
@@ -330,7 +330,7 @@ export function renderStatus(el, state, cardsById) {
 const renderedParticipantStats = new WeakMap();
 const formatNumber = value => value.toLocaleString('en-US');
 
-export function renderParticipantPanels(el, state) {
+export function renderParticipantPanels(el, state, visibleDice = participant => state.participants[participant].diceBag?.dice) {
   const { participants } = deriveEconomy(state);
   const local = matchViewActor(state);
   const localPanel = el.querySelector(`[data-participant="${local}"]`);
@@ -363,23 +363,15 @@ export function renderParticipantPanels(el, state) {
     }
     if (previous?.wallet !== wallet) stats.querySelector('.wallet-row b').textContent = `${formatNumber(wallet)} C`;
     if (previous?.totalPower !== totalPower) stats.querySelector('.power-row b').textContent = formatNumber(totalPower);
-    const dice = player.diceBag?.dice;
-    const selectable = local === participant;
-    const diceKey = dice && JSON.stringify([selectable, dice]);
+    const dice = visibleDice(participant);
+    const diceKey = dice && JSON.stringify(dice);
     if (previous?.diceKey !== diceKey) {
       const row = stats.querySelector('.participant-dice');
-      settleDiceRow(row);
-      delete row.dataset.stage;
       row.hidden = !dice;
       if (!dice?.length) row.textContent = dice ? 'Dice bag empty' : '';
       else row.replaceChildren(...dice.map((die, index) => {
-        const square = createDieSquare(die, index, { selectable });
+        const square = createDieSquare(die, index);
         square.classList.add('public-die');
-        if (selectable) {
-          square.disabled = true;
-          square.setAttribute('aria-haspopup', 'dialog');
-          square.setAttribute('aria-controls', 'die-selection-dialog');
-        }
         return square;
       }));
     }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CONFIG } from '../../config.js';
+import { CONFIG, INITIAL_PLAYTEST_RULES_VERSION } from '../../config.js';
+import { initializeDiceBags } from '../../dice-bag.js';
 import { startingDecks } from '../../opening-deal.js';
 import { PHASES, chooseTurnOrder, commitRoll, commitSpell, endTurn, getPrivatePileDecision,
   previewSpell, stepMovement, summonCreature } from '../../rules.js';
@@ -10,8 +11,8 @@ import { decodeMatchState, encodeMatchState } from '../engine-state.js';
 import { applyMatchAction, initializeMatch } from '../runtime.js';
 import { authoritativeTwin, cardsById, constantRandomness, decksById, insertCard, occupy, other } from './engine-fixtures.js';
 
-function fixture(matchId, actor = 'player') {
-  const state = createInitialState({ matchId, postMovementActions: true });
+function fixture(matchId, actor = 'player', rulesVersion) {
+  const state = createInitialState({ matchId, postMovementActions: true, rulesVersion });
   chooseTurnOrder(state, () => actor === 'player' ? 0 : 0.75);
   startingDecks(state, decksById);
   for (const participant of Object.values(state.participants)) {
@@ -132,12 +133,15 @@ test('private Fate Cut restores the exact inspected copies and its post-movement
   game.compare();
 });
 
-test('a summoned Raider resumes its Quick action and charges once for the upgrade', () => {
+test('a version-41 Raider resumes its Quick action and charges once for the upgrade', () => {
   const actor = 'rival';
-  const state = fixture('quick-command', actor);
+  const state = fixture('quick-command', actor, INITIAL_PLAYTEST_RULES_VERSION);
   const raider = insertCard(state, actor, 'card_62', 'raider');
+  initializeDiceBags(state, [], () => 0);
+  const dieIds = [state.participants[actor].diceBag.dice[0].id];
   const game = twin(state);
-  enterPostMovement(game, actor);
+  game.play(actor, { type: 'pass-spell' });
+  game.play(actor, { type: 'roll', dieIds });
   game.play(actor, { type: 'summon', instanceId: raider });
   pauseAt(game, 'quick-action', actor);
   assert.equal(state.quickAction.instanceId, raider);
@@ -148,7 +152,9 @@ test('a summoned Raider resumes its Quick action and charges once for the upgrad
   game.reject(actor, action);
   assert.equal(state.quickAction, null);
   assert.equal(state.territories[1].level, 2);
-  assert.equal(state.participants[actor].crystals, before - 100);
+  assert.equal(state.participants[actor].crystals, before - 200);
+  assert.equal(state.turnAllowances.territory, false);
+  assert.equal(state.territories[1].creature.readiness.controller, actor);
 });
 
 for (const spellFirst of [true, false]) {

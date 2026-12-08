@@ -2,14 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { quoteAttachment } from '../attachments.js';
 import { combatEffectText, describeMovementCombat, prepareCombat, resolveCombat } from '../combat.js';
-import { PHASE_40_RULES_VERSION, PLAYTEST_RULES_VERSION } from '../config.js';
+import { INITIAL_PLAYTEST_RULES_VERSION, PHASE_40_RULES_VERSION, PLAYTEST_RULES_VERSION } from '../config.js';
 import { transformBoardCreature } from '../creature-transformations.js';
 import { destroyBoardCreature } from '../destruction.js';
 import { catalog } from '../multiplayer/catalog.js';
 import { decodeMatchState, encodeMatchState } from '../multiplayer/engine-state.js';
 import { checkEquipment } from '../equipment.js';
 import { projectMatch } from '../multiplayer/projection.js';
-import { PHASES, commitAttachment, commitEquipment, commitInvasion, completeInvasion,
+import { equipmentPlan } from '../rival-evaluator.js';
+import { rivalPublicState } from '../rival-public.js';
+import { PHASES, checkInvasion, commitAttachment, commitEquipment, commitInvasion, completeInvasion,
   executeTerritoryCommand } from '../rules.js';
 import { createInitialState } from '../state.js';
 
@@ -53,8 +55,11 @@ function invade(state, cardId = 'card_16') {
   const landing = Object.freeze({ id: 1, visitor: 'rival', spaceId });
   Object.assign(state, { activeParticipant: 'rival', phase: PHASES.LANDING_DECISION, lastLanding: landing, turnAllowances: {} });
   state.participants.rival.position = spaceId;
-  const result = commitInvasion(state, 'rival', landing, invader.instanceId, cardsById);
+  const preview = checkInvasion(state, 'rival', invader.instanceId, cardsById);
+  assert(preview.ok, preview.reason);
+  const result = commitInvasion(state, 'rival', landing, invader.instanceId, cardsById, undefined, preview);
   assert(result.ok, result.reason);
+  return preview.encounter;
 }
 
 function choose(state, actor, instance) {
@@ -250,11 +255,61 @@ test('terrain shields physical damage and physical-only rewards count only physi
   const strike = fight.strikes[0];
   assert.deepEqual(componentsOf(strike), [['physical', 40, 40, 40], ['scroll', 20, 20, 20]]);
   assert.deepEqual(strike.components.map(component => component.damage), [
-    { terrainBonusHealth: 25, temporaryBonusHealth: 0, exposedBaseHealth: 15 },
+    { terrainBonusHealth: 40, temporaryBonusHealth: 0, exposedBaseHealth: 0 },
     { terrainBonusHealth: 0, temporaryBonusHealth: 0, exposedBaseHealth: 20 },
   ]);
-  assert.equal(fight.defender.exposedBaseHealth, 15);
+  assert.equal(fight.defender.exposedBaseHealth, 30);
   assert.equal(fight.cashGains.find(gain => gain.controller === 'rival')?.amount, 200);
+});
+
+test('terrain Health from preview to settlement across all levels and a mismatched defender', () => {
+  for (const [level, element, terrainHealth] of [[1, 'Fire', 10], [2, 'Fire', 20], [3, 'Fire', 30],
+    [4, 'Fire', 40], [5, 'Fire', 50], [5, 'Air', 0]]) {
+    const state = fixture('card_96', PLAYTEST_RULES_VERSION);
+    const tile = state.territories[spaceId];
+    Object.assign(tile, { level, element });
+    Object.assign(tile.creature, { attack: 0, health: 39, maxHealth: 40 });
+    const preview = invade(state);
+    const projected = rivalPublicState(state);
+    const { battle } = projected.equipmentDecision;
+    const forecast = resolveCombat(prepareCombat(battle), options);
+    assert.equal(preview.defender.terrainBonusHealth, terrainHealth);
+    assert.equal(battle.defender.terrainBonusHealth, terrainHealth);
+
+    choose(state, 'rival');
+    choose(state, 'player');
+    const { fight } = complete(state);
+    const [strike] = fight.strikes;
+    assert.equal(strike.damage.terrainBonusHealth, Math.min(40, terrainHealth));
+    assert.deepEqual(fight.strikes.map(({ damage }) => damage), forecast.strikes.map(({ damage }) => damage));
+    assert.equal(fight.defender.alive, forecast.defender.alive);
+    assert.equal(fight.defender.alive, Boolean(terrainHealth));
+    assert.equal(state.territories[spaceId].creature.health, terrainHealth ? Math.min(39, terrainHealth - 1) : 40);
+  }
+});
+
+test('Rival equips for the restored terrain Health when a historical defender would fall without help', () => {
+  for (const [rulesVersion, expectedTerrain, shouldEquip] of [[INITIAL_PLAYTEST_RULES_VERSION, 25, false],
+    [PLAYTEST_RULES_VERSION, 40, true]]) {
+    const state = fixture('card_96', rulesVersion);
+    const tile = state.territories[spaceId];
+    Object.assign(tile, { level: 4, element: 'Fire' });
+    Object.assign(tile.creature, { attack: 0, health: 10, maxHealth: 40 });
+    const axe = insert(state, 'rival', 'card_254');
+    assert.equal(invade(state).defender.terrainBonusHealth, expectedTerrain);
+    const projected = rivalPublicState(state);
+    const { battle } = projected.equipmentDecision;
+    const plan = equipmentPlan(projected, battle, 'invader', cardsById);
+    assert.equal(plan.instanceId, shouldEquip ? axe.instanceId : null);
+    const forecast = resolveCombat(prepareCombat(battle, { invader: plan.equipment }), options);
+
+    choose(state, 'rival', shouldEquip ? axe : null);
+    choose(state, 'player');
+    const { fight, outcome } = complete(state);
+    assert.equal(outcome, 'captured');
+    assert.equal(fight.defender.alive, forecast.defender.alive);
+    assert.deepEqual(fight.strikes[0].damage, forecast.strikes[0].damage);
+  }
 });
 
 test('successful physical hit effects run once using only physical damage dealt', () => {

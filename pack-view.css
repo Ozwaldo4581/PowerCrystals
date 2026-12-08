@@ -20,8 +20,9 @@
 .pack-resources strong { color: #f3d486; }
 .pack-actions { justify-content: flex-end; }
 .pack-history { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-inline-end: auto; }
-.pack-history label { color: #c3cfdf; }
-.pack-history select { max-width: 100%; min-height: 40px; padding-inline: 6px; border: 1px solid #485365; border-radius: 8px; color: #dfe5ee; background: #253142; font: inherit; }
+.pack-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+.pack-history label, .pack-choice { color: #c3cfdf; }
+.pack-history select, .pack-choice select { max-width: 100%; min-height: 40px; padding-inline: 6px; border: 1px solid #485365; border-radius: 8px; color: #dfe5ee; background: #253142; font: inherit; }
 .pack-help, .pack-guide, .pack-status { margin: 0; color: #c3cfdf; }
 .pack-status:empty { display: none; }
 .pack-product {

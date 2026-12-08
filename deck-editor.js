@@ -1,12 +1,14 @@
-import { cardNode as node, KIND_LABEL } from './card-detail.js';
+import { cardNode as node } from './card-detail.js';
 import { renderCardFace } from './card-face.js';
 import { createCardViewer } from './card-viewer.js';
 import { validateDeck, createDeckId } from './profile.js';
 import { describeDeckLegality, describeDeckIssues } from './match-deck.js';
 import { DECK_NAME_MAX, saveDeckDraft } from './deck-management.js';
 import { affinityLabel, catalogAffinities, hasAffinity } from './affinities.js';
+import { cardElementGroup, catalogCardType, CATALOG_CARD_TYPES, createCollectionCardComparator } from './collection-sort.js';
 
 export const NEW_DECK_NAME = 'New Deck';
+const formatDecimal = new Intl.NumberFormat('en', { maximumFractionDigits: 2 }).format;
 
 /**
  * Shared deck building/editing modal. Edits a private draft; nothing touches the
@@ -37,11 +39,35 @@ export function createDeckEditor(cardsById, {
   </div>
   <div class="deck-editor-body">
     <section class="collection-panel deck-editor-pool" aria-labelledby="deck-editor-pool-title">
-      <h3 id="deck-editor-pool-title">Your Collection</h3>
+      <div class="deck-editor-pool-heading">
+        <h3 id="deck-editor-pool-title">Your Collection</h3>
+        <div class="deck-editor-sort" role="group" aria-label="Sort owned cards">
+          <label>Sort by <select class="deck-control" data-editor-sort>
+            <option value="name">Name</option><option value="cost">Base cost</option>
+            <option value="element">Element</option><option value="rarity">Rarity</option><option value="type">Card type</option>
+          </select></label>
+          <label>Order <select class="deck-control" data-editor-direction>
+            <option value="asc">Ascending</option><option value="desc">Descending</option>
+          </select></label>
+        </div>
+      </div>
       <ul class="deck-editor-grid"></ul>
     </section>
     <section class="collection-panel deck-editor-deck" aria-labelledby="deck-editor-list-title">
       <h3 id="deck-editor-list-title">Deck Cards</h3>
+      <details class="deck-editor-statistics">
+        <summary>Deck statistics <span class="deck-editor-stat-totals" aria-live="polite"></span></summary>
+        <div class="deck-editor-breakdowns">
+          <section><h4>Card types</h4><dl class="deck-editor-type-stats"></dl></section>
+          <section><h4>Elements</h4><dl class="deck-editor-element-stats"></dl><p class="deck-editor-elements-empty">No cards</p></section>
+        </div>
+        <section class="deck-editor-cost-stats">
+          <h4>Base crystal cost curve</h4>
+          <p class="deck-editor-average"></p>
+          <ul class="deck-editor-curve"></ul>
+          <p class="deck-editor-unknown-cost" hidden></p>
+        </section>
+      </details>
       <ul class="deck-editor-list"></ul>
       <p class="deck-editor-empty">No cards yet. Use + on a collection card to add it.</p>
     </section>
@@ -51,12 +77,16 @@ export function createDeckEditor(cardsById, {
   const nameInput = $('.deck-editor-name input');
   const count = $('.deck-editor-count');
   const feedback = $('.deck-editor-feedback');
+  const poolPanel = $('.deck-editor-pool');
   const grid = $('.deck-editor-grid');
   const list = $('.deck-editor-list');
   const empty = $('.deck-editor-empty');
   const saveBtn = $('[data-editor-save]');
   const kindButtons = [...dialog.querySelectorAll('[data-editor-kind]')];
   const elementInput = $('[data-editor-element]');
+  const sortInput = $('[data-editor-sort]');
+  const directionInput = $('[data-editor-direction]');
+  const statistics = $('.deck-editor-statistics');
   elementInput.append(...catalogAffinities(cardsById).map(element => new Option(element, element)));
   const viewer = createCardViewer(cardsById, { openModal: d => d.showModal(), closeModal: d => d.close() });
   const order = Object.keys(cardsById);
@@ -95,9 +125,10 @@ export function createDeckEditor(cardsById, {
 
   function renderPool() {
     const element = elementInput.value;
+    const compare = createCollectionCardComparator(`${sortInput.value}-${directionInput.value}`, { tieByName: true });
     const ids = Object.keys(draft.collection).filter(id => owned(id) > 0 && cardsById[id] &&
       (kind === 'all' || cardsById[id].kind === kind) && (element === 'all' || hasAffinity(cardsById[id], element)))
-      .sort((a, b) => rank(a) - rank(b));
+      .sort((a, b) => compare(cardsById[a], cardsById[b]));
     grid.replaceChildren(...ids.map(id => {
       const card = cardsById[id], have = owned(id), used = inDeck(id), left = Math.max(0, have - used);
       const item = node('li', undefined, 'deck-editor-entry');
@@ -107,7 +138,7 @@ export function createDeckEditor(cardsById, {
       face.type = 'button';
       face.dataset.cardId = id;
       face.setAttribute('aria-haspopup', 'dialog');
-      face.setAttribute('aria-label', `Inspect ${card.name}, ${KIND_LABEL[card.kind]}`);
+      face.setAttribute('aria-label', `Inspect ${card.name}, ${catalogCardType(card)}`);
       face.onclick = () => inspect(ids, id);
       const counts = node('dl', undefined, 'deck-editor-counts');
       for (const [label, value, key] of [['Owned', have, 'owned'], ['In deck', used, 'in-deck'], ['Available', left, 'available']]) {
@@ -122,6 +153,51 @@ export function createDeckEditor(cardsById, {
     }));
   }
 
+  function renderStatistics() {
+    const typeCounts = new Map(CATALOG_CARD_TYPES.map(label => [label, 0]));
+    const elementCounts = new Map();
+    const costCounts = new Map();
+    const entries = Object.entries(draft.cards);
+    let total = 0, priced = 0, costTotal = 0;
+    for (const [id, copies] of entries) {
+      const card = cardsById[id];
+      const type = catalogCardType(card);
+      const element = cardElementGroup(card);
+      const cost = card?.costCrystals;
+      total += copies;
+      typeCounts.set(type, typeCounts.get(type) + copies);
+      elementCounts.set(element, (elementCounts.get(element) ?? 0) + copies);
+      if (Number.isFinite(cost)) {
+        costCounts.set(cost, (costCounts.get(cost) ?? 0) + copies);
+        priced += copies;
+        costTotal += cost * copies;
+      }
+    }
+    const percent = count => `${formatDecimal(total ? 100 * count / total : 0)}%`;
+    $('.deck-editor-stat-totals').textContent = `${total} cards · ${entries.length} unique`;
+    $('.deck-editor-type-stats').replaceChildren(...[...typeCounts].flatMap(([label, count]) =>
+      [node('dt', label), node('dd', `${count} (${percent(count)})`)]));
+    $('.deck-editor-element-stats').replaceChildren(...[...elementCounts].sort(([a], [b]) => a.localeCompare(b, 'en'))
+      .flatMap(([label, count]) => [node('dt', label), node('dd', `${count} (${percent(count)})`)]));
+    $('.deck-editor-elements-empty').hidden = total > 0;
+    $('.deck-editor-average').textContent = priced ? `Average base cost ${formatDecimal(costTotal / priced)} C` : 'Average base cost —';
+    const peak = Math.max(...costCounts.values());
+    $('.deck-editor-curve').replaceChildren(...[...costCounts].sort(([a], [b]) => a - b).map(([cost, count]) => {
+      const bucket = node('li');
+      const track = node('span', undefined, 'deck-editor-curve-track');
+      const bar = node('span');
+      track.setAttribute('aria-hidden', 'true');
+      bar.style.blockSize = `${100 * count / peak}%`;
+      track.append(bar);
+      bucket.title = `${count} ${count === 1 ? 'card' : 'cards'} at ${cost} C`;
+      bucket.append(node('strong', count), track, node('span', `${cost} C`));
+      return bucket;
+    }));
+    const unknown = $('.deck-editor-unknown-cost');
+    unknown.hidden = priced === total;
+    unknown.textContent = `${total - priced} without a catalog cost`;
+  }
+
   function renderDeck() {
     const ids = Object.keys(draft.cards).sort((a, b) => rank(a) - rank(b));
     list.replaceChildren(...ids.map(id => {
@@ -134,7 +210,7 @@ export function createDeckEditor(cardsById, {
       label.type = 'button';
       label.disabled = !card;
       label.setAttribute('aria-haspopup', 'dialog');
-      const description = card ? [KIND_LABEL[card.kind], affinityLabel(card)].filter(Boolean).join(' · ') : 'Not in catalog';
+      const description = card ? [catalogCardType(card), affinityLabel(card)].filter(Boolean).join(' · ') : 'Not in catalog';
       label.append(node('strong', name), node('span', description));
       label.onclick = () => inspect(ids, id);
       const qty = node('span', `×${used}`, 'deck-editor-row-qty');
@@ -155,6 +231,7 @@ export function createDeckEditor(cardsById, {
     if (elementInput.disabled) elementInput.value = 'all';
     renderPool();
     renderDeck();
+    renderStatistics();
     count.textContent = describeDeckLegality(result);
     count.dataset.valid = String(result.valid);
     const messages = [];
@@ -190,11 +267,14 @@ export function createDeckEditor(cardsById, {
       $('#deck-editor-title').textContent = saved ? 'Edit Deck' : 'Create New Deck';
       kind = 'all';
       elementInput.value = 'all';
+      sortInput.value = 'name';
+      directionInput.value = 'asc';
+      statistics.open = !window.matchMedia('(max-width: 640px)').matches;
       notice = '';
       saving = false;
       render();
       dialog.showModal();
-      grid.parentElement.scrollTop = 0;
+      poolPanel.scrollTop = 0;
       list.parentElement.scrollTop = 0;
       nameInput.focus();
       nameInput.select();
@@ -265,8 +345,12 @@ export function createDeckEditor(cardsById, {
   saveBtn.addEventListener('click', () => save());
   $('[data-editor-cancel]').addEventListener('click', cancel);
   dialog.addEventListener('cancel', event => { event.preventDefault(); cancel(); });
-  for (const b of kindButtons) b.addEventListener('click', () => { kind = b.dataset.editorKind; if (draft) { render(); grid.parentElement.scrollTop = 0; } });
-  elementInput.addEventListener('change', () => { if (draft) { renderPool(); grid.parentElement.scrollTop = 0; } });
+  for (const b of kindButtons) b.addEventListener('click', () => { kind = b.dataset.editorKind; if (draft) { render(); poolPanel.scrollTop = 0; } });
+  for (const input of [elementInput, sortInput, directionInput]) input.addEventListener('change', () => {
+    if (!draft) return;
+    renderPool();
+    poolPanel.scrollTop = 0;
+  });
 
   return { dialog, open, close, refresh, save, cancel, isOpen: () => dialog.open };
 }

@@ -45,6 +45,7 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
     const position = () => $('.token[title="Player"]').closest('.space').dataset.spaceId;
     const hand = $('#public-hands');
     const modal = $('#participant-dialog');
+    let dice;
     const selected = () => $('.hand-card[aria-pressed="true"]');
     const details = id => $(`.participant-panel[data-participant="${id}"] .participant-details`);
     const anchorSelectors = ['#board', '.center', '.participant-panel', '.inspector-panel', '#inspector-scroll', '#public-hands', '.space'];
@@ -70,6 +71,23 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
         assert(box.height > 0 && box.top >= panel.top && box.bottom <= panel.bottom, `${el.textContent.trim()} fits in the panel`);
       }
     }
+    function checkDiceLayout() {
+      const { x, y, width: w, height: h } = dice.getBoundingClientRect();
+      assert(Math.abs(x + w / 2 - width / 2) < 1 && Math.abs(y + h / 2 - height / 2) < 1, 'dice modal is centered in the viewport');
+      assert(x >= 0 && y >= 0 && x + w <= width && y + h <= height, 'dice modal fits the viewport');
+      const faces = [...dice.querySelectorAll('.dice-face')];
+      assert(faces.length > 0, 'dice faces are visible');
+      for (const face of faces) {
+        const rect = face.getBoundingClientRect();
+        equal([rect.width, rect.height], [86, 86], 'each die keeps its original size');
+        assert(rect.left >= x && rect.right <= x + w && rect.top >= y && rect.bottom <= y + h, 'each die fits in the dialog');
+      }
+      const rows = new Set(faces.map(face => face.getBoundingClientRect().top)).size;
+      assert(h <= (rows === 1 ? 310 : 485), 'the dialog grows with its dice instead of taking the full viewport height');
+      if (width === 320 && faces.length === 3) {
+        assert(rows > 1, 'dice wrap on a narrow screen');
+      }
+    }
     // Keep a Fire landing at space 1 and a Player-first turn. Rival's conversion, if any,
     // samples the last eligible territory. Seed one Roll 1 for each spell opportunity.
     const recipe = decksById.starter_fire_earth.recipe;
@@ -93,7 +111,16 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
       Math.floor(wordScale * (pile.lastIndexOf('card_389') + .5) / (pile.length - 1)));
     $('#setup-token-dialog input[value="skip"]').click();
     $('#setup-confirm-token').click();
-    await until(() => !$('#spells-btn').hidden, `${size} first Player turn did not start`, 12000);
+    await until(() => {
+      dice = $('#dice-roll-dialog');
+      return dice?.open && dice.dataset.mode === 'bag';
+    }, `${size} setup dice modal did not open`, 12000);
+    check(`${size}: setup dice stay centered at full size and panel dice stay static`, () => {
+      checkDiceLayout();
+      assert(!$('#status').getAnimations({ subtree: true }).length, 'the participant panels do not animate dice');
+      equal($$('#status button[data-die-id]').length, 0, 'panel dice are read-only');
+    });
+    await until(() => !dice.open && !$('#spells-btn').hidden, `${size} first Player turn did not start`, 12000);
     await doc.fonts.ready;
     const baseline = layout();
     check(`${size}: fixed participant panels fit large wallet and power values`, () => {
@@ -167,7 +194,20 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
       }
       assert(!$('#turn-controls').textContent.match(/Spent|No legal command/i), 'controls have short labels');
     });
-    if (hudOnly) return;
+    if (hudOnly) {
+      check(`${size}: settled dice remain selectable without moving the match layout`, () => {
+        $('#pass-spells-btn').click();
+        $('#roll-btn').click();
+        assert(dice.open && dice.dataset.mode === 'selection' && dice.dataset.stage === 'result', 'the dice open settled for selection');
+        checkDiceLayout();
+        const first = dice.querySelector('button[data-die-id]');
+        first.click();
+        equal(dice.querySelector('button[aria-pressed="true"]')?.dataset.dieId, first.dataset.dieId, 'the full-size die selects directly');
+        sameLayout(baseline, 'selecting dice does not move the shell');
+        dice.querySelector('[data-cancel-dice]').click();
+      });
+      return;
+    }
     check(`${size}: centered crystal, title and Turn Controls fit without scrolling`, () => {
       equal($$('#turn-info .row > span').map(el => el.textContent), ['Active', 'Round', 'Phase', 'Last die', 'Turn order'], 'all five labels rendered');
       assert($('#turn-info .needs')?.textContent, 'turn prompt is present');
@@ -258,7 +298,6 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
     });
     if (cast.open) await until(() => !cast.open, `${size} spell presentation did not dismiss`);
 
-    const dice = $('#dice-roll-dialog');
     check(`${size}: the spell and Roll keep the match shell fixed and the turn contents visible`, () => {
       const pass = $('#pass-spells-btn');
       if (!pass.hidden) pass.click();
@@ -266,20 +305,19 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
       checkBoardCenter();
       assert(!$('#roll-btn').disabled, 'Player may roll');
       $('#roll-btn').click();
-      const selection = $('#die-selection-dialog');
-      const diceIds = () => [...selection.querySelectorAll('[data-die-id]')].map(button => button.dataset.dieId);
-      assert(selection.open && position() === '0', 'bag opens before the first hop');
+      const diceIds = () => [...dice.querySelectorAll('button[data-die-id]')].map(button => button.dataset.dieId);
+      assert(dice.open && dice.dataset.mode === 'selection' && dice.dataset.stage === 'result' && position() === '0', 'settled bag opens before the first hop');
+      checkDiceLayout();
       const bag = diceIds();
       assert(new Set(bag).size === 3, 'all three recurring dice are individually available');
-      selection.querySelector('[data-die-id]').click();
-      selection.querySelector('[data-cancel-dice]').click();
+      dice.querySelector('button[data-die-id]').click();
+      dice.querySelector('[data-cancel-dice]').click();
       $('#roll-btn').click();
       equal(diceIds(), bag, 'cancel preserves committed bag identities');
-      selection.querySelector('[data-die-id]').click();
-      selection.querySelector('#commit-dice-btn').click();
-      assert(dice.open && position() === '0', 'confirmed dice reveal before the first hop');
-      const { x, y, width: w, height: h } = dice.getBoundingClientRect();
-      assert(Math.abs(x + w / 2 - width / 2) < 1 && Math.abs(y + h / 2 - height / 2) < 1, 'dice modal is centered in the viewport');
+      dice.querySelector('button[data-die-id]').click();
+      dice.querySelector('#commit-dice-btn').click();
+      assert(dice.open && dice.dataset.mode === 'movement' && dice.dataset.stage === 'result' && position() === '0', 'confirmed result reveals without another tumble');
+      checkDiceLayout();
       sameLayout(baseline, 'during dice playback');
       checkBoardCenter();
     });

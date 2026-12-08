@@ -616,6 +616,7 @@ export function createCombatView(dialog, session, cardsById, {
     const entryStatus = statusDefinition(quote.entryStatusId);
     if (entryStatus) body.append(node('p', `On capture · Entry Status ${entryStatus.name}.`, 'combat-notice'));
     if (quote.grantsQuickAction) body.append(node('p', 'On capture · Quick action offers one immediate command here.', 'combat-notice'));
+    if (quote.readyOnEntry) body.append(node('p', 'On capture · Quick Action readies this creature immediately.', 'combat-notice'));
     let approval = quote.awaitingDiscards ? null : quote;
     const feedback = node('div', '', 'combat-notice');
     feedback.setAttribute('role', 'status');

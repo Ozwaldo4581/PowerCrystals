@@ -25,7 +25,10 @@ test('the Phase 40 register gives every card one disposition and matches live co
     assert.equal(previous, card.printedText, `${id}: historical printed text`);
     assert.ok(ruling && owner && example, `${id}: ruling, owner and acceptance case`);
     assert.equal(cardRulesText(card, false), card.printedText, `${id}: historical display`);
-    if (disposition === 'Direct') assert.equal(cardRulesText(card), ruling, `${id}: current display`);
+    if (disposition === 'Direct') {
+      const currentRuling = ruling.replace(/^Quick action: after a qualifying hand entry, you may immediately improve or change the new creature’s territory if legal\. This uses the local Quick opportunity\./, 'Quick Action');
+      assert.equal(cardRulesText(card), currentRuling, `${id}: current display`);
+    }
     else {
       assert.equal(disposition, 'Shared', `${id}: disposition`);
       assert.equal(cardRulesText(card), card.printedText, `${id}: shared rule preserves card text`);
