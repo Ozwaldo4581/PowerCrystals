@@ -3,7 +3,7 @@ import { cardRulesText } from './phase-40-card-text.js';
 import { usesPhase40 } from './config.js';
 import { checkInvasion, getLandingDecision, PHASES } from './rules.js';
 import { ABILITY, getCreatureAbility, hasAbility, INITIATIVE, INVASION, combatEffectText } from './combat.js';
-import { combatAttackBlockReason, combatEffectSuppressed, combatPredicateText, combatScroll, combatSuppressionSource,
+import { addsPhysicalToScroll, combatAttackBlockReason, combatEffectSuppressed, combatPredicateText, combatScroll, combatSuppressionSource,
   effectiveCreatureAbility } from './combat-abilities.js';
 import { hitTransformationTargetId, survivingEquipmentTransformationTargetId } from './combat-followups.js';
 import { combatReplacementDefinition } from './combat-replacements.js';
@@ -28,7 +28,7 @@ function equipmentConflictEffect({ operation, categories, requiresEmptySlot }) {
   return 'Can give its equipment to the opponent and force them to use it';
 }
 
-function equipmentEffects(item, cardName, hostCardId) {
+function equipmentEffects(item, cardName, hostCardId, battle) {
   if (item.assist) {
     const fusion = golemFusionTargetId(hostCardId, equipmentCardId(item));
     return fusion ? `Can fuse into ${cardName(fusion)} if this assist stays equipped` :
@@ -47,7 +47,9 @@ function equipmentEffects(item, cardName, hostCardId) {
     rank === INITIATIVE.FIRST && 'First strike',
     rank === INITIATIVE.LAST && 'Last strike',
     item.attacksTwice && 'Attacks twice',
-    item.scrollAttack != null && `Scroll ${item.scrollAttack}${scrollCritical} · Ignores terrain HP`,
+    item.scrollAttack != null && (addsPhysicalToScroll(battle, item) ?
+      `Adds ${item.scrollAttack} scroll damage${scrollCritical} · Scroll damage bypasses terrain HP` :
+      `Scroll ${item.scrollAttack}${scrollCritical} · Ignores terrain HP`),
     item.scrollStatus && `Applies ${statusDefinition(item.scrollStatus)?.name ?? item.scrollStatus} on a scroll connection`,
     item.scrollRelocation && `${item.scrollRelocation}% chance to relocate on a scroll connection`,
     item.hitStatus && `Applies ${statusDefinition(item.hitStatus)?.name ?? item.hitStatus} on a damaging physical hit`,
@@ -217,7 +219,7 @@ export function createCombatView(dialog, session, cardsById, {
   const hasEquipment = fighters => roles.some(role => fighters.originalItems?.[role]?.length ??
     (fighters.originalEquipment ? fighters.originalEquipment[role] : fighterItems(fighters[role]).length));
   function strikeCues(event, run) {
-    sfx(event.damageType === 'scroll' ? 'combat_scroll' : event.criticalHit ? 'combat_critical' : 'combat_attack');
+    sfx(event.damageType !== 'physical' ? 'combat_scroll' : event.criticalHit ? 'combat_critical' : 'combat_attack');
     if (event.defeated) return;
     const follow = event.immunity || event.paidImmunity || event.reduction || event.absorbed || event.reflected ||
       event.scrollPayload?.reflected || event.scrollPayload?.outcome === 'blocked' ? 'combat_block' :
@@ -457,9 +459,10 @@ export function createCombatView(dialog, session, cardsById, {
       scroll?.status ? ['Scroll payload', statusDefinition(scroll.status)?.name ?? scroll.status] :
       scroll ? [scroll.source === 'intrinsic' ? 'Intrinsic scroll damage' : 'Base scroll damage', scroll.attack] :
         ['Combat ATK', prepared ? fighter.combatAttack : '—'];
+    const physicalStat = addsPhysicalToScroll(renderingState, scroll?.equipment) ? [['Combat ATK', fighter.combatAttack]] : [];
     const formStat = prepared && fighter.currentBaseAttack != null ? [['Form ATK', fighter.currentBaseAttack]] : [];
     for (const [label, value] of [['Permanent ATK', fighter.permanentAttack], ...formStat,
-      ['Adjacency ATK', `+${fighter.adjacencyAttack}`], ['Terrain HP bonus', `+${fighter.terrainBonusHealth}`], strikeStat]) {
+      ['Adjacency ATK', `+${fighter.adjacencyAttack}`], ['Terrain HP bonus', `+${fighter.terrainBonusHealth}`], ...physicalStat, strikeStat]) {
       const stat = node('div');
       stat.append(node('dt', label), node('dd', value));
       stats.append(stat);
@@ -473,7 +476,7 @@ export function createCombatView(dialog, session, cardsById, {
       for (const item of items) {
         const category = item.assist ? 'Creature assist: ' : item.equipmentCreature ? 'Equipment creature: ' : '';
         const effects = fighter.combatEffectsDisabled ? 'Effects suppressed' :
-          equipmentEffects(item, cardName, !prepared ? fighter.cardId : undefined);
+          equipmentEffects(item, cardName, !prepared ? fighter.cardId : undefined, renderingState);
         const changed = originalEquipment !== undefined && equipmentIdentity(originalEquipment) !== equipmentIdentity(item);
         const cost = item.carried ? `${item.pricePaid} C prepaid` :
           (fighter.combatItems ? item.transferred : changed) ? '0 C transfer cost' : `${item.cost ?? 0} C`;
@@ -683,7 +686,7 @@ export function createCombatView(dialog, session, cardsById, {
       const use = node('button', benefit?.assist ? `Assist with ${card.name}` : `Equip ${card.name}`, 'deck-control');
       use.type = 'button';
       use.onclick = () => commit(copy.instanceId, legal);
-      const effect = benefit ? (effectFree ? 'Equipment effects suppressed' : equipmentEffects(benefit, cardName, battle[role].cardId)) : legal.reason;
+      const effect = benefit ? (effectFree ? 'Equipment effects suppressed' : equipmentEffects(benefit, cardName, battle[role].cardId, battle)) : legal.reason;
       entry.append(details, node('p', effect, legal.ok ? 'equipment-benefit' : 'combat-notice'));
       if (legal.ok) entry.append(gameplayControl(use));
       grid.append(entry);
@@ -743,7 +746,8 @@ export function createCombatView(dialog, session, cardsById, {
       if (event.source?.kind === 'equipment') return 'Wearer Transformation';
     }
     if (event.type !== 'strike') return eventTitle[event.type];
-    const strike = `${roleName(event.role)} ${event.damageType === 'scroll' ? 'Scroll' : 'Physical'} Strike`;
+    const type = { mixed: 'Physical + Scroll', scroll: 'Scroll', physical: 'Physical' }[event.damageType];
+    const strike = `${roleName(event.role)} ${type} Strike`;
     return event.attackCount > 1 ? `${strike} ${event.attempt} of ${event.attackCount}` : strike;
   }
 

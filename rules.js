@@ -1,5 +1,5 @@
 // Authoritative rules layer. Every action validates legality and returns { ok, reason?, ... }.
-import { MAP, SPACE_TYPES, CONFIG, usesPhase40, victoryTarget } from './config.js';
+import { MAP, SPACE_TYPES, CONFIG, usesPhase40, usesPlaytestRules, victoryTarget } from './config.js';
 import { buildDrawPile, createMatchCard, startingDecks } from './opening-deal.js';
 import { nextMatchSequence } from './match-identities.js';
 import { CHAIN_ELEMENTS, deriveEconomy, landingToll, ownedTerrainCount, ownedTerritoryCount, territoryOwner } from './economy.js';
@@ -18,15 +18,16 @@ import { attachmentOptions, discardAttachment, quoteAttachment } from './attachm
 import { generalCreaturePoolIssue, sampleCreatureOutcome } from './general-creature-pool.js';
 import { quoteCardUseRequirements } from './card-use-requirements.js';
 import { CARD_USE, quoteCardCost } from './card-costs.js';
+import { matchCardDefinition } from './playtest-cards.js';
 import { checkDeployment, exchangeDeployedCreature, payDeployment } from './creature-deployment.js';
 import { movementDirectionOptions, movementModifiers, movementRollRule, makeMovementStatus, statusDeadline } from './movement-status.js';
 import { applyDiceBagEffect, fillEmptyDiceBag, quoteDiceBagEffect, sampleDiceIndex, selectBagDice, spendBagDice } from './dice-bag.js';
 import { planMovementRoute } from './participant-movement.js';
-import { transportationTargets } from './transportation-spells.js';
+import { pendingSetupJump, transportationTargets } from './transportation-spells.js';
 import { applyStatus, clearStatus, consumeStatus, expirePhaseStatuses, finishStatusTurn, getParticipantStatus, hasParticipantStatus,
   statusDefinition, statusEffectText } from './shared-status.js';
 import { sameParticipantStatusRemovals } from './status-spell-effects.js';
-import { DIRECT_SPELL_FAMILIES, spellCanTargetAffinity, spellEffect, spellTargetLabel } from './spell-effects.js';
+import { DIRECT_SPELL_FAMILIES, lapSpellMultiplier, spellCanTargetAffinity, spellEffect, spellTargetLabel } from './spell-effects.js';
 import { AFTER_PAYMENT, checkStatusTarget, instantPlayerTargetRestriction, quoteAutomaticProtection,
   resolveAutomaticProtection, territoryProtectionReason } from './status-protections.js';
 import { DEFAULT_HAND_LIMIT, PRIVATE_PILE_LIMIT, SHATTER_HAND_EFFECT, addFreshHandCard, applyCardEffectDraw, applyHandSpell,
@@ -171,7 +172,7 @@ export function isSpellPhase(phase) {
 
 function prepareMovementDice(state, { rng = Math.random, project = false } = {}) {
   const actor = state.activeParticipant;
-  if (project || !usesPhase40(state) || !canRoll(state, actor)) return;
+  if (project || !usesPhase40(state) || !canRoll(state, actor) || pendingSetupJump(state, actor)) return;
   const dice = fillEmptyDiceBag(state.participants[actor], rng);
   if (dice.length) log(state, `${name(state, actor)} refilled their dice bag: ${dice.map(die => die.value).join(', ')}.`, 'dice-refill');
 }
@@ -1134,7 +1135,7 @@ function spellTargets(state, actor, spell, cardsById, options) {
   if (effect === 'movement-status') return Object.values(state.participants).map(p => ({
     id: p.id, label: p.name, previousStatus: getParticipantStatus(p, spell.statusId),
   }));
-  if (effect === 'lap') return [{ id: actor, label: caster.name, gain: caster.lapsCompleted * spell.amount }];
+  if (effect === 'lap') return [{ id: actor, label: caster.name, gain: lapSpellMultiplier(state, actor) * spell.amount }];
   if (effect === 'wallet') {
     const targets = scope === 'caster' ? [caster] : Object.values(state.participants);
     return targets.filter(p => scope !== 'opposing-player' || p.id !== actor)
@@ -1177,10 +1178,13 @@ export function checkSpell(state, actor, instanceId, cardsById, discardInstanceI
     turnAllowanceReason(state, 'spell')) || 'Spells can only be cast during a spell phase on your turn.');
   const caster = state.participants[actor];
   const instance = caster.hand.find(card => card.instanceId === instanceId);
-  const definition = cardsById?.[instance?.cardId];
+  const definition = matchCardDefinition(state, cardsById?.[instance?.cardId]);
   if (definition?.kind !== 'spell') return reject('Choose a spell from your hand.');
   const spell = spellEffect(definition.id);
   if (!spell) return reject('This spell does not have a registered effect.');
+  if (usesPlaytestRules(state) && spell.oncePerTurn && state.turnAllowances?.[spell.oncePerTurn]) {
+    return reject(`${definition.name} has already been cast this turn.`);
+  }
   const poolIssue = spell.randomCreature && generalCreaturePoolIssue(cardsById);
   if (poolIssue) return reject(poolIssue);
   const targetRestriction = instantPlayerTargetRestriction(state, spell, { channel: 'spell', definition });
@@ -1233,7 +1237,11 @@ function spellSummary(state, actor, spell, status, target) {
       const previous = statusDefinition(target.previousStatus?.id);
       return `${statusEffectText(state, status.id)} ${statusDeadline(status, state.participants, state)}.${previous ? ` Replaces ${previous.name}.` : ''}`;
     }
-    case 'lap': return `Gain ${target.gain} C from the bank (${state.participants[actor].lapsCompleted} completed laps × ${spell.amount} C).`;
+    case 'lap': {
+      const laps = state.participants[actor].lapsCompleted;
+      const formula = usesPlaytestRules(state) ? `${spell.amount} C × (1 + ${laps} qualifying laps)` : `${laps} completed laps × ${spell.amount} C`;
+      return `Gain ${target.gain} C from the bank (${formula}).`;
+    }
     case 'wallet': {
       const { casterAfterCost, casterAfter, transfer, targetAfter, targetBefore } = target.wallet;
       const casterBalance = `Caster wallet after payment: ${casterAfterCost} → ${casterAfter} C.`;
@@ -1448,6 +1456,7 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
   caster.crystals -= cost;
   discardHandCard(state, actor, instanceId);
   for (const copy of discards) discardHandCard(state, actor, copy.instanceId);
+  if (usesPlaytestRules(state) && spell.oncePerTurn) spendTurnAllowance(state, spell.oncePerTurn);
   let effectResult;
   const shortages = [];
   const discardDecisions = [];
@@ -1499,6 +1508,7 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
     discardHandCard(state, target.controller, target.instance.instanceId);
   } else if (effect === 'lap') {
     caster.crystals += target.gain;
+    if (usesPlaytestRules(state)) effectResult = { ok: true, gain: target.gain, summary: `Gained ${target.gain} C from the bank.` };
   } else if (effect === 'wallet') {
     caster.crystals = target.wallet.casterAfter;
     if (target.wallet.transfer) state.participants[target.id].crystals = target.wallet.targetAfter;
@@ -1534,7 +1544,8 @@ export function commitSpell(state, actor, instanceId, targetId, cardsById, expec
     sourceCardId: definition.id, sourceInstanceId: instanceId,
     ...(phase === PHASES.POST_MOVE && { postMovementExtra }),
     ...(usesPhase40(state) && phase === PHASES.POST_MOVE && !postMovementExtra && { turnAllowance: 'spell', actor }),
-    ...(spellMovement && { spellMovement }) };
+    ...(spellMovement && { spellMovement }),
+    ...(effect === 'lap' && effectResult?.gain !== undefined && { spellGain: effectResult.gain }) };
   log(state, `${caster.name} cast ${definition.name} for ${cost} C${discardCost} → ${target.label}. ${effectResult?.summary ?? effectResult?.reason ?? summary}${extraCast && !awaitsPrivatePileChoice && !awaitsPrivateHand ? ' Extra cast available.' : ''}`, 'spell',
     phaseDetails ? { ...spellDetails, ...phaseDetails } : spellDetails);
   for (const { spaceId, controller } of defeated) {
@@ -2086,8 +2097,13 @@ export function executeTerritoryCommand(state, actor, command, cardsById, option
   if (options.project && options.projectResultCardId !== undefined &&
     !plan.target?.transformationOutcomes?.includes(options.projectResultCardId)) return reject('Invalid projected transformation result.');
   const participant = state.participants[actor];
+  let creatureExchange;
   if (plan.exchange) {
-    exchangeDeployedCreature(state, command.spaceId, plan.exchange);
+    const { outgoing } = exchangeDeployedCreature(state, command.spaceId, plan.exchange);
+    if (!options.project) {
+      const { cardId, instanceId } = outgoing;
+      creatureExchange = { actor, spaceId: command.spaceId, cardId, instanceId };
+    }
   } else participant.crystals -= plan.cost;
   const quick = state.quickAction;
   const actionDetails = quick ? { quickAction: true, ...quick } : state.postMovementActions ? { postMovementEvent: 'board', actor,
@@ -2124,7 +2140,8 @@ export function executeTerritoryCommand(state, actor, command, cardsById, option
   log(state, `${participant.name} ${plan.description} for ${plan.cost} crystals${plan.exchange ? discardSummary(plan.exchange) : ''}.`, 'command', actionDetails);
   if (plan.exchange) resolveNormalEntry(state, actor, command.spaceId, plan.exchange.definition, PHASES.LANDING);
   finishLandingActions(state);
-  return { ok: true, ...(plan.sourceCardId && { sourceCardId: plan.sourceCardId }), ...(movement && { creatureMovement: movement }) };
+  return { ok: true, ...(plan.sourceCardId && { sourceCardId: plan.sourceCardId }),
+    ...(movement && { creatureMovement: movement }), ...(creatureExchange && { creatureExchange }) };
 }
 
 function resolveMovementArrival(state, actor, spaceId, { deferVictory = false, allowCommand = true } = {}) {
@@ -2172,6 +2189,7 @@ function diceMovementDetails(state, actor, selectedDice) {
 /** Both seats can forecast the same public choices without sampling or spending dice. */
 export function previewDiceMovement(state, actor, dieIds) {
   if (!usesPhase40(state) || !canRoll(state, actor)) return reject('Dice selection is not available now.');
+  if (pendingSetupJump(state, actor)) return reject('Your setup Jump replaces dice selection.');
   const selection = selectBagDice(state, actor, dieIds);
   if (!selection.ok) return selection;
   const { roll, directions } = diceMovementDetails(state, actor, selection.selectedDice);
@@ -2181,13 +2199,27 @@ export function previewDiceMovement(state, actor, dieIds) {
     sourceName: roll.name, directions, routes, ...(roll.firstDieFaces && { firstDieFaces: roll.firstDieFaces }) };
 }
 
-/** Commit all selected dice before the route, including a fixed zero or direction decision. */
+export function previewSetupJump(state, actor) {
+  return canRoll(state, actor) ? pendingSetupJump(state, actor) : null;
+}
+
+/** Commit the setup teleport or select all dice before the ordinary route. */
 export function commitRoll(state, actor, rng = Math.random, dieIds) {
   if (!canRoll(state, actor)) return { ok: false, reason: 'Roll not legal now' };
+  const participant = state.participants[actor];
+  const jump = pendingSetupJump(state, actor);
+  if (jump) {
+    if (dieIds !== undefined) return reject('Your setup Jump replaces dice selection.');
+    const transport = { participant: actor, from: participant.position, to: jump.destination };
+    delete participant.setupJumpElement;
+    state.hasRolled = true;
+    log(state, `${participant.name} used ${jump.element} Jump to teleport to space ${jump.destination}.`, 'route', { setupJump: jump });
+    const matchResult = settleTransportation(state, actor, transport, { skipRoll: true });
+    return { ok: true, transport, movement: state.movement, ...(matchResult && { matchResult }) };
+  }
   const selection = usesPhase40(state) && selectBagDice(state, actor, dieIds);
   if (selection && !selection.ok) return selection;
   const { selectedDice } = selection || {};
-  const participant = state.participants[actor];
   const { modifiers, directionStatus, roll, directions } = diceMovementDetails(state, actor, selectedDice);
   const directionRule = statusDefinition(directionStatus?.id);
   const { id: dieSource, name: dieName, results, status: dieStatus } = roll;

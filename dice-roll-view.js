@@ -4,6 +4,61 @@ import { statusDefinition } from './shared-status.js';
 // Presentation cadence only. Cycling the public faces never samples the game RNG.
 export const FLIP_DELAYS = Object.freeze([55, 58, 62, 68, 75, 84, 94, 107, 120, 135, 150, 170, 190]);
 const EXTRA_RESULT_HOLD_MS = 1000;
+const restingFace = { transform: 'none', opacity: 1 };
+const turningFace = rotation => ({ transform: `translateY(-16%) rotateX(42deg) rotateZ(${rotation}deg)`, opacity: .52 });
+const flipFrames = [turningFace(-10), restingFace];
+
+export function createDieSquare(die, index, { selectable = false, order } = {}) {
+  const square = document.createElement(selectable ? 'button' : 'span');
+  if (selectable) square.type = 'button';
+  else square.setAttribute('role', 'img');
+  square.className = 'die-square';
+  square.dataset.dieId = die.id;
+  square.toggleAttribute('data-temporary', die.temporary);
+  const selection = order === undefined ? '' : order === 1 ? ', selected first' : ', selected second';
+  square.setAttribute('aria-label', `Die ${index + 1}, showing ${die.value}${die.temporary ? ', temporary' : ''}${selection}`);
+  if (die.temporary) square.title = 'Temporary die';
+  square.textContent = die.value;
+  if (order !== undefined) square.dataset.order = order;
+  return square;
+}
+
+const rollingRows = new WeakMap();
+
+export function settleDiceRow(row) {
+  const animations = rollingRows.get(row);
+  rollingRows.delete(row);
+  for (const animation of animations ?? []) animation.cancel();
+  if (row.dataset.stage === 'rolling') row.dataset.stage = 'result';
+}
+
+export function tumbleDiceRow(row, { reduce, fast } = {}) {
+  settleDiceRow(row);
+  row.dataset.stage = 'result';
+  if (reduce) return;
+  const delays = FLIP_DELAYS.slice(0, 8);
+  const duration = delays.reduce((total, delay) => total + delay, 0);
+  const animations = [...row.querySelectorAll('.die-square')].map((square, index) => {
+    let elapsed = 0;
+    const frames = delays.flatMap(delay => {
+      const start = elapsed / duration;
+      elapsed += delay;
+      return [{ ...restingFace, offset: start }, {
+        ...turningFace(index % 2 ? 10 : -10),
+        offset: start + delay / duration * .42,
+      }, { ...restingFace, offset: elapsed / duration }];
+    });
+    return square.animate(frames, { duration: fast ? duration * .25 : duration });
+  });
+  if (!animations.length) return;
+  row.dataset.stage = 'rolling';
+  rollingRows.set(row, animations);
+  animations[0].onfinish = () => {
+    if (rollingRows.get(row) !== animations) return;
+    rollingRows.delete(row);
+    row.dataset.stage = 'result';
+  };
+}
 
 export function createDiceRollView(cardsById, {
   fastRival = () => false,
@@ -109,7 +164,7 @@ export function createDiceRollView(cardsById, {
     function flip(index) {
       if (index === FLIP_DELAYS.length) { reveal(); return; }
       const delay = FLIP_DELAYS[index] * pace;
-      showFace(results[index % results.length], [{ transform: 'translateY(-16%) scaleY(.7)', opacity: .52 }, { transform: 'none', opacity: 1 }], Math.min(delay, 125));
+      showFace(results[index % results.length], flipFrames, Math.min(delay, 125));
       sfx('dice_tick'); // registry cooldown thins ticks at fast-Rival pace
       wait(() => flip(index + 1), delay);
     }

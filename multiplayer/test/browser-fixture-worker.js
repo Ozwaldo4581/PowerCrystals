@@ -41,6 +41,14 @@ function battleWithPrepaidGear(state) {
   insertCard(state, 'player', 'card_288', 'fresh-sword');
 }
 
+function creatureExchange(state) {
+  Object.assign(state, { phase: PHASES.POST_MOVE, hasRolled: true, commandSpaces: [3] });
+  state.participants.player.position = 3;
+  occupy(state, 3, 'player', 'card_16');
+  insertCard(state, 'player', 'card_50', 'incoming-skeleton-guard');
+  insertCard(state, 'player', 'card_409', 'private-force-bolt');
+}
+
 function landingCombat(state) {
   const spaceId = 9;
   Object.assign(state, { phase: PHASES.LANDING_DECISION, hasRolled: true,
@@ -63,11 +71,40 @@ function roundLimit(state, crystals) {
   for (const [actor, wallet] of Object.entries(crystals)) state.participants[actor].crystals = wallet;
 }
 
+function countdownWithAttachment(state) {
+  Object.assign(state, { phase: PHASES.POST_MOVE, hasRolled: true, commandSpaces: [] });
+  state.participants.player.position = 12;
+  occupy(state, 3, 'player', 'card_16');
+  insertCard(state, 'player', 'card_258', 'countdown-disc');
+}
+
+function publicDiceChoice(state) {
+  Object.assign(state, { phase: PHASES.MOVE, activeParticipant: 'rival', turnIndex: 1, extraDieFor: 'rival' });
+  const { diceBag } = state.participants.rival;
+  diceBag.dice = [
+    { id: 'rival-die-11', value: 4, sides: 6, faceMin: 1, temporary: false },
+    { id: 'rival-die-12', value: 4, sides: 6, faceMin: 1, temporary: false },
+    { id: 'rival-die-13', value: 7, sides: 3, faceMin: 6, temporary: true },
+  ];
+  diceBag.nextId = 13;
+}
+
+function emptyMovementBag(state) {
+  Object.assign(state, { phase: PHASES.SPELL, activeParticipant: 'rival', turnIndex: 1, extraDieFor: null });
+  state.participants.rival.diceBag.dice = [];
+}
+
 const fixtures = Object.freeze({
   'spell-quick-pile': openingSpellAndQuickAction,
   'substitute-private-hand': substituteFromPrivateHand,
   'prepaid-equipped-scroll': battleWithPrepaidGear,
+  'creature-exchange': creatureExchange,
   'oracle-combat': landingCombat,
+  'countdown-attachment': countdownWithAttachment,
+  'countdown-pass': state => { state.phase = PHASES.SPELL; },
+  'countdown-end': state => Object.assign(state, { phase: PHASES.END, hasRolled: true }),
+  'dice-bag-choice': publicDiceChoice,
+  'dice-bag-refill': emptyMovementBag,
   'round-limit-draw': state => roundLimit(state, { player: 4250, rival: 4250 }),
   'round-limit-win': state => roundLimit(state, { player: 525, rival: 390 }),
 });

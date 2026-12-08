@@ -1,5 +1,6 @@
 import { activeGlobalSources, deployedCreatureSources } from './deployed-effects.js';
 import { getParticipantStatus, hasParticipantStatus } from './shared-status.js';
+import { matchCardDefinition } from './playtest-cards.js';
 
 export const CARD_USE = Object.freeze({ DEPLOYMENT: 'deployment', EQUIPMENT: 'equipment', SPELL: 'spell' });
 
@@ -15,7 +16,7 @@ function freeSummonsSpaces(state, definition, cardsById) {
 
 /** Quote crystals only. Ownership and discard requirements use the separate card-use rules. */
 export function quoteCardCost(state, actor, definition, cardsById, usage, adjustment = 0) {
-  const printedCost = definition.costCrystals;
+  const printedCost = matchCardDefinition(state, definition).costCrystals;
   const participant = state.participants[actor];
   const rarity = definition.rarity;
   const titheFactor = rarity === 'Uncommon' ? 1.5 : rarity === 'Rare' || rarity === 'Special' ? 2 : 1;

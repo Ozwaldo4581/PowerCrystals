@@ -5,6 +5,7 @@ import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
 import { cardNode as node } from './card-detail.js';
 import { renderCardFace } from './card-face.js';
 import { cardRulesText } from './phase-40-card-text.js';
+import { matchCardDefinition } from './playtest-cards.js';
 import { usesPhase40 } from './config.js';
 import { createMatchConnectionNotice, matchViewActor, matchViewInputBlocked, sameOnlineDecision } from './match-view-state.js';
 
@@ -46,6 +47,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
   let shownPileChoice;
   let selectedPileCard;
   const actor = () => matchViewActor(state);
+  const definition = cardId => matchCardDefinition(state, cardsById[cardId]);
   const option = (label, value) => new Option(label, value);
   const selectedCard = () => spells[cardInput.selectedIndex - 1];
   const destinations = target => target?.destinations ?? (target?.destination ? [target.destination] : []);
@@ -158,7 +160,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
     discardPicker.replaceChildren();
     discardPicker.hidden = true;
     const spell = selectedCard();
-    const card = spell && cardsById[spell.cardId];
+    const card = spell && definition(spell.cardId);
     const price = card && quoteCardCost(state, actor(), card, cardsById, CARD_USE.SPELL);
     const modifiers = cardPriceExplanation(price);
     printed.textContent = card ? cardRulesText(card, usesPhase40(state)) + (modifiers ? ` · ${modifiers}` : '') : '';
@@ -207,7 +209,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
         pending.effect === 'exchange' ? 'Deploy selected creature' : pending.effect === 'erase' ? 'Erase selected spell' : 'Destroy selected card';
       pileConfirm.disabled = true;
       const options = pending.cards.map(({ instanceId, optionId, cardId }, index) => {
-        const card = cardsById[cardId];
+        const card = definition(cardId);
         const button = renderCardFace(node('button'), card, { phase40: usesPhase40(state) });
         button.type = 'button';
         button.setAttribute('aria-label', `Position ${index + 1}, ${card.name}`);
@@ -251,7 +253,7 @@ export function createSpellView(dialog, opener, pass, roll, end, session, cardsB
       cardsById[copy.cardId]?.kind === 'spell' && (!available || available.has(copy.instanceId)) ? [{ ...copy, slot }] : []);
     if (!spells.length) return;
     cardInput.replaceChildren(option('Choose a spell…', ''), ...spells.map(copy => {
-      const card = cardsById[copy.cardId];
+      const card = definition(copy.cardId);
       const price = quoteCardCost(state, actor(), card, cardsById, CARD_USE.SPELL);
       return option(`Slot ${copy.slot + 1} · ${card.name} · ${cardPriceLabel(price, card.costCrystals)}`, copy.instanceId);
     }));

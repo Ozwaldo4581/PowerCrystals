@@ -1,18 +1,23 @@
 export const RULES_PROFILE = 'foundation_v0_1';
 export const PHASE_40_RULES_VERSION = 40;
+export const PLAYTEST_RULES_VERSION = 41;
 export const PHASE_40_VICTORY_TARGET = 3000;
 export const SHARE_ELEMENTS = Object.freeze(['Fire', 'Water', 'Earth', 'Air']);
 
 export function usesPhase40(state) {
-  return state?.rulesVersion === PHASE_40_RULES_VERSION;
+  return state?.rulesVersion === PHASE_40_RULES_VERSION || usesPlaytestRules(state);
+}
+
+export function usesPlaytestRules(state) {
+  return state?.rulesVersion === PLAYTEST_RULES_VERSION;
 }
 
 export function victoryTarget(state) {
   return usesPhase40(state) ? PHASE_40_VICTORY_TARGET : CONFIG.victoryTarget;
 }
 
-const territoryLevel = (value, upgradePrice, terrainHealth, tollNumerator, tollDenominator) =>
-  Object.freeze({ value, upgradePrice, terrainHealth, tollNumerator, tollDenominator });
+const territoryLevel = (tollBase, upgradePrice, terrainHealth, tollNumerator, tollDenominator) =>
+  Object.freeze({ tollBase, upgradePrice, terrainHealth, tollNumerator, tollDenominator });
 
 export const PHASE_40_TERRITORY_LEVELS = Object.freeze([
   null,
@@ -22,6 +27,8 @@ export const PHASE_40_TERRITORY_LEVELS = Object.freeze([
   territoryLevel(500, 400, 25, 3, 5),
   territoryLevel(850, 500, 30, 150, 187),
 ]);
+
+export const PLAYTEST_TERRITORY_VALUES = Object.freeze([null, 100, 300, 600, 1000, 1500]);
 
 export const CONFIG = {
   startingCrystals: 200,

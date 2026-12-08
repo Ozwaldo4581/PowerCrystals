@@ -1,4 +1,4 @@
-import { CONFIG, PHASE_40_RULES_VERSION, usesPhase40, victoryTarget } from './config.js';
+import { CONFIG, usesPhase40, victoryTarget } from './config.js';
 
 export const MATCH_REWARD_RULES_VERSION = 1;
 
@@ -45,7 +45,7 @@ export function isMatchReward(reward) {
     isIdentity(reward.matchId) && isParticipant(reward.participantId) && normalReasons.has(reward.reason) &&
     (reward.outcome === 'victory' || reward.outcome === 'defeat' ||
       (reward.outcome === 'draw' && reward.reason === 'round-limit')) &&
-    (reward.matchRulesVersion === undefined || reward.matchRulesVersion === PHASE_40_RULES_VERSION) &&
+    (reward.matchRulesVersion === undefined || usesPhase40({ rulesVersion: reward.matchRulesVersion })) &&
     (reward.reason !== 'base-victory' || reward.outcome !== 'victory' ||
       reward.finalTotalPower >= victoryTarget({ rulesVersion: reward.matchRulesVersion })) &&
     isAmount(reward.finalTotalPower) && reward.cr === Math.floor(reward.finalTotalPower / 100) &&

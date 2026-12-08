@@ -1,4 +1,4 @@
-import { MAP, SPACE_TYPES, circuitDistance } from './config.js';
+import { MAP, SPACE_TYPES, circuitDistance, nextSpaceId, usesPlaytestRules } from './config.js';
 import { getParticipantStatuses } from './shared-status.js';
 
 function jump(search, label, element) {
@@ -14,6 +14,23 @@ export const TRANSPORTATION_SPELLS = Object.freeze({
   card_463: jump('special', 'Nearest Base, checkpoint, or Exchange'),
   card_480: Object.freeze({ effect: 'transport', scope: 'player', search: 'base', skipRoll: true }),
 });
+
+export function facingElementDestination(territories, origin, direction, element) {
+  let id = origin;
+  for (let distance = 1; distance <= MAP.spaces.length; distance++) {
+    id = nextSpaceId(id, direction);
+    if (territories[id]?.element === element) return id;
+  }
+  return undefined;
+}
+
+export function pendingSetupJump(state, actor) {
+  const participant = state.participants[actor];
+  const element = participant?.setupJumpElement;
+  if (!usesPlaytestRules(state) || !element) return null;
+  const destination = facingElementDestination(state.territories, participant.position, participant.direction, element);
+  return destination === undefined ? null : { element, destination };
+}
 
 function qualifies(state, spell, space) {
   const tile = state.territories[space.id];

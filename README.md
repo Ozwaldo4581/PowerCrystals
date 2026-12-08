@@ -24,9 +24,9 @@ Open the URL printed by Vite, normally `http://localhost:5173/`. Choose **Play M
 - **Skip** adds 50 C to your starting wallet. Each participant starts with 200 C, or 250 C if they Skip.
 - **Reroll Board** is available to the second placer. It shuffles territory elements again and preserves their current counts.
 
-Select a token to see its effect, then use **Confirm Token** to commit it. **Cancel Setup** returns to the title menu and leaves saved progress intact. After both tokens resolve, both sides receive four opening cards, and the coin-flip winner takes the first normal turn. Dice faces are public. Elemental shares open at 10 C and reprice as territory comes under ownership. [Phase 40 rules](docs/PHASE_40_PROPOSAL.md)
+Select a token to see its effect, then use **Confirm Token** to commit it. **Cancel Setup** returns to the title menu and leaves saved progress intact. After both tokens resolve, both sides receive four opening cards, and the coin-flip winner takes the first normal turn. Dice faces are public. Elemental shares open at 10 C and reprice as territory comes under ownership. [Private playtest rules](docs/RULES_OVERRIDES.md#crystal-circuit-private-playtest)
 
-After the first spell window, select a die from your public bag and confirm. Sprint and Sky Llama can let you commit a second die. After settling the landing, use one Summon, Spell, Territory command and Equipment action in any legal order. New creatures can defend and receive equipment immediately. They become ready to move or activate on their controller's next turn. [Turn rules and examples](docs/PHASE_40_PROPOSAL.md#turn-and-information)
+After the first spell window, choose movement. Click a public die and confirm, or use your pending setup Jump. Sprint adds two temporary dice, and Sky Llama can let you commit a second die. After settling the landing, use one Summon, Spell, Territory command and Equipment action in any legal order. New creatures can defend and receive equipment immediately. They become ready to move or activate on their controller's next turn. [Turn rules and examples](docs/PHASE_40_PROPOSAL.md#turn-and-information)
 
 ### Private multiplayer
 

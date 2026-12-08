@@ -3,6 +3,7 @@ import { grantCrystals } from './direct-economy-effects.js';
 import { unmetOwnedTerrainThreshold } from './economy.js';
 import { usesPhase40 } from './config.js';
 import { handSize } from './hand-visibility.js';
+import { matchCardDefinition } from './playtest-cards.js';
 
 export const DEFAULT_HAND_LIMIT = 6;
 const FULL_RECIPE_SIZE = 50;
@@ -17,7 +18,7 @@ export const HAND_SPELLS = Object.freeze({
   card_340: handEffect('replace-pile', 'opposing-player', { count: 2, replacementCardId: 'card_19' }),
   card_348: handEffect('destroy-filtered', 'all-hands', { kind: 'item' }),
   card_362: handEffect('destroy-duplicates', 'all-hands'),
-  card_370: handEffect('draw', 'caster', { count: 1, createdCardId: 'card_370' }),
+  card_370: handEffect('draw', 'caster', { count: 1, createdCardId: 'card_370', oncePerTurn: 'cantrip' }),
   card_374: handEffect('inspect-take', 'caster'),
   card_379: handEffect('draw', 'player', { count: 1, crystals: 100 }),
   card_396: handEffect('draw', 'caster', { count: 6, ownedTerrainThreshold: { terrains: Object.freeze(['Water', 'Air']), count: 5 } }),
@@ -102,7 +103,7 @@ function filteredHandSnapshot(state, hands, spell, cardsById) {
     return ids.flatMap(id => hands[id].filter(card => counts.get(card.cardId) >= 2).map(card => ({ id, card })));
   }
   return ids.flatMap(id => hands[id].filter(card => {
-    const definition = cardsById[card.cardId];
+    const definition = matchCardDefinition(state, cardsById[card.cardId]);
     return definition && (spell.kind ? definition.kind === spell.kind : definition.costCrystals >= spell.minimumCost);
   }).map(card => ({ id, card })));
 }
@@ -112,7 +113,7 @@ function eligibleHandOptions(state, actor, spell, hands, cardsById) {
     if (spell.scope === 'opposing-hand' && controller === actor) return [];
     const participant = state.participants[controller];
     return hands[controller].flatMap(instance => {
-      const definition = cardsById[instance.cardId];
+      const definition = matchCardDefinition(state, cardsById[instance.cardId]);
       if (!definition || (spell.kind && definition.kind !== spell.kind) || (spell.nonCreature && definition.kind === 'creature')) return [];
       const slot = participant.hand.findIndex(card => card.instanceId === instance.instanceId) + 1;
       const replacement = spell.replacementDraw ? ` ${participant.name} draws one replacement from the current pile if possible.` : '';

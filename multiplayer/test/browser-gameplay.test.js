@@ -19,7 +19,7 @@ async function openLobby(client) {
   await client.page.locator('#multiplayer-lobby[open]').waitFor();
 }
 
-async function startMatch(t, { beforePlayer, beforeRival } = {}) {
+async function startMatch(t, { beforePlayer, beforeRival, setupTokens = ['skip', 'skip'] } = {}) {
   const player = await harness.page(t, { width: 1366, height: 768 });
   const rival = await harness.page(t, { width: 393, height: 852 }, { mobile: true });
   await Promise.all([beforePlayer?.(player), beforeRival?.(rival)]);
@@ -47,7 +47,7 @@ async function startMatch(t, { beforePlayer, beforeRival } = {}) {
     const room = await waitForRoom(player, candidate => candidate.match?.decision.kind === 'setup-token' &&
       candidate.match.state.setup.choices.length === index, `setup placement ${index + 1}`);
     const { page } = clients[room.match.decision.actor];
-    await page.locator(`${setupDialog}[data-stage="selection"] input[value="skip"]`).check();
+    await page.locator(`${setupDialog}[data-stage="selection"] input[value="${setupTokens[index]}"]`).check();
     await page.locator('#setup-confirm-token').click();
   }
   await Promise.all(Object.values(clients).map(async client => {
@@ -94,6 +94,231 @@ async function resumeAfterReload(client, before) {
   assert.equal(room.match.decision.id, before.match.decision.id);
   return room;
 }
+
+test('creature exchange presents the outgoing public card once for each seat', { timeout: 75_000 }, async t => {
+  async function countExchangeOpenings({ page }) {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.addInitScript(() => {
+      window.exchangeOpenings = 0;
+      document.addEventListener('DOMContentLoaded', () => {
+        new MutationObserver(records => {
+          for (const { target } of records) {
+            if (target.matches('.summon-dialog[data-action="creature-exchange"][open]')) window.exchangeOpenings++;
+          }
+        }).observe(document.body, { attributes: true, attributeFilter: ['open'], subtree: true });
+      });
+    });
+  }
+
+  const match = await startMatch(t, { beforePlayer: countExchangeOpenings, beforeRival: countExchangeOpenings });
+  const { player, rival } = match;
+  const initial = await prepare('creature-exchange', match);
+  const oldCard = initial.match.state.territories[3].creature.instance;
+  const { hand } = initial.match.state.participants.player;
+  const [newCard, privateCard] = hand;
+  const command = '#territory-dialog[open]';
+  const playback = '.summon-dialog[data-action="creature-exchange"][open]';
+  const cell = 'button[data-space-id="3"] .cell-creature';
+  const beforeCommands = player.commands.length;
+  const beforeWallet = initial.match.state.participants.player.crystals;
+  async function preview() {
+    await player.page.locator('#turn-commands').click();
+    await player.page.locator(command + ' #command-kind').selectOption('exchange');
+    await selectMatching(player.page.locator(command + ' #command-target'), /Skeleton Guard/);
+  }
+
+  await preview();
+  await player.page.locator(command + ' #command-cancel').click();
+  assert.equal(player.commands.length, beforeCommands);
+  assert.equal(roomNow(player).revision, initial.revision);
+  assert.equal(await player.page.locator(cell).textContent(), 'Mercenary');
+  assert.equal(await player.page.locator(playback).count(), 0);
+  assert(await rival.page.locator('#turn-commands').isDisabled());
+
+  await preview();
+  await player.page.locator(command + ' #command-confirm').evaluate(button => { button.click(); button.click(); });
+  const exchanged = await waitForRoom(player, room => room.match.state.presentation?.type === 'creature-exchange', 'committed creature exchange');
+  const publicExchange = await waitForRoom(rival, room => room.revision === exchanged.revision, 'the opponent’s exchange');
+  assert.equal(player.commands.length, beforeCommands + 1);
+  assert.deepEqual(publicExchange.match.state.presentation, exchanged.match.state.presentation);
+  assert.deepEqual(exchanged.match.state.presentation.card, oldCard);
+  for (const snapshot of [exchanged, publicExchange]) {
+    assert.deepEqual(snapshot.match.state.territories[3].creature.instance, newCard);
+    assert.equal(snapshot.match.state.participants.player.crystals, beforeWallet - 30);
+  }
+  assert(exchanged.match.state.participants.player.hand.some(card => card.instanceId === oldCard.instanceId));
+  assert.deepEqual(publicExchange.match.state.participants.player.hand, []);
+  assert(!JSON.stringify(publicExchange).includes(privateCard.instanceId));
+  await Promise.all([player, rival].map(async client => {
+    await client.page.locator(playback + ' .hand-name').filter({ hasText: 'Mercenary' }).waitFor();
+    assert.equal(await client.page.locator(cell).textContent(), 'Mercenary');
+    await client.page.locator(playback).waitFor({ state: 'hidden' });
+    assert.equal(await client.page.locator(cell).textContent(), 'Skeleton Guard');
+    assert.equal(await client.page.evaluate(() => window.exchangeOpenings), 1);
+  }));
+
+  const recovered = await resumeAfterReload(rival, publicExchange);
+  assert.deepEqual(recovered.match.state.presentation, exchanged.match.state.presentation);
+  await rival.page.locator(cell).filter({ hasText: /^Skeleton Guard$/ }).waitFor();
+  assert.equal(await rival.page.locator(playback).count(), 0);
+  assert.equal(await rival.page.evaluate(() => window.exchangeOpenings), 0);
+  assert.deepEqual(player.messages, []);
+  assert.deepEqual(rival.messages, []);
+});
+
+test('the sole human Pass or End Turn uses one deadline across re-render, disconnect and reload', { timeout: 75_000 }, async t => {
+  const match = await startMatch(t, { beforePlayer: ({ page }) => page.addInitScript(() => {
+    const send = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (message) {
+      if (window.holdCountdownEnd && JSON.parse(message).action?.type === 'end-turn') {
+        window.holdCountdownEnd = false;
+        window.releaseCountdownEnd = () => send.call(this, message);
+        return;
+      }
+      return send.call(this, message);
+    };
+  }) });
+  const { player, rival } = match;
+  const { page } = player;
+  const clock = page.clock;
+  await clock.install({ time: new Date('2027-07-01T00:00:00Z') });
+  await clock.pauseAt(new Date('2027-07-01T00:00:05Z'));
+  const pass = page.locator('#pass-spells-btn');
+  const passTimer = pass.locator('.turn-countdown');
+  const endTimer = page.locator('#end-btn .turn-countdown');
+
+  const attachment = await prepare('countdown-attachment', match);
+  assert.equal(attachment.match.decision.kind, 'post-movement');
+  assert(await page.locator('#turn-equip').isEnabled());
+  assert(await pass.isEnabled());
+  assert(!await passTimer.isVisible());
+  assert(!await endTimer.isVisible());
+  await clock.runFor(12_000);
+  assert.equal(roomNow(player).revision, attachment.revision, 'a hand attachment is a legal alternative');
+
+  const first = await prepare('countdown-pass', match);
+  const opponentCommandsBefore = rival.commands.length;
+  await passTimer.filter({ hasText: /^10s$/ }).waitFor();
+  assert(!await rival.page.locator('#pass-spells-btn .turn-countdown').isVisible());
+  await clock.runFor(7100);
+  await page.locator('button[data-space-id="3"]').click();
+  assert.equal(await passTimer.textContent(), '3s');
+  await rival.context.setOffline(true);
+  try {
+    await waitForRoom(player, room => room.revision === first.revision && !room.seats[1].connected, 'countdown pause');
+    await passTimer.waitFor({ state: 'hidden' });
+    await clock.runFor(20_000);
+    assert.equal(roomNow(player).revision, first.revision);
+  } finally {
+    await rival.context.setOffline(false);
+  }
+  await waitForRoom(player, room => room.revision === first.revision && connected(room), 'countdown resume');
+  await passTimer.filter({ hasText: /^3s$/ }).waitFor();
+  await resumeAfterReload(player, first);
+  await passTimer.filter({ hasText: /^3s$/ }).waitFor();
+
+  await clock.runFor(2850);
+  assert.equal(await passTimer.textContent(), '1s');
+  const commandsBefore = player.commands.length;
+  await pass.evaluate(button => { button.click(); button.click(); });
+  const movedOn = await waitForRoom(player, room => room.match?.decision?.kind === 'roll', 'manual Pass before expiry');
+  assert.equal(movedOn.revision, first.revision + 1);
+  assert.deepEqual(player.commands.slice(commandsBefore).map(message => message.action.type), ['pass-spell']);
+  assert.equal(rival.commands.length, opponentCommandsBefore, 'only the acting seat submits a turn command');
+
+  const end = await prepare('countdown-end', match);
+  await endTimer.filter({ hasText: /^10s$/ }).waitFor();
+  await clock.runFor(75);
+  assert.equal(roomNow(player).revision, end.revision, 'the previous Pass expiry is stale');
+  await clock.runFor(9925);
+  const advanced = await waitForRoom(player, room => room.match?.state.activeParticipant === 'rival', 'automatic End Turn');
+  const observer = await waitForRoom(rival, room => room.revision === advanced.revision, 'both seats agree on the countdown outcome');
+  assert.equal(advanced.revision, end.revision + 1);
+  assert.equal(observer.match.decision.id, advanced.match.decision.id);
+  assert.deepEqual(player.commands.slice(commandsBefore).map(message => message.action.type), ['pass-spell', 'end-turn']);
+
+  const retry = await prepare('countdown-end', match);
+  await endTimer.filter({ hasText: /^10s$/ }).waitFor();
+  await page.evaluate(() => { window.holdCountdownEnd = true; });
+  await clock.runFor(10_000);
+  assert.equal(await page.evaluate(() => typeof window.releaseCountdownEnd), 'function');
+  await rival.context.setOffline(true);
+  try {
+    await waitForRoom(player, room => !room.seats[1].connected, 'peer disconnect before the in-flight expiry reaches the room');
+    await page.evaluate(() => window.releaseCountdownEnd());
+    await waitForCondition(() => player.messages.includes('paused'), 'the room to reject the in-flight expiry');
+    assert.equal(roomNow(player).revision, retry.revision);
+  } finally {
+    await rival.context.setOffline(false);
+  }
+  await waitForRoom(player, room => connected(room) && room.revision === retry.revision, 'the same End Turn decision after rejection');
+  const beforeRetry = player.commands.length;
+  await clock.runFor(15_000);
+  assert.equal(player.commands.length, beforeRetry, 'reconnect cannot replay a rejected expiry');
+  await page.locator('#end-btn').click();
+  const retried = await waitForRoom(rival, room => room.revision === retry.revision + 1, 'the same End Turn decided by manual retry');
+  assert.equal(retried.match.state.activeParticipant, 'rival');
+  assert.deepEqual(player.commands.slice(beforeRetry).map(message => message.action.type), ['end-turn']);
+});
+
+test('both seats see dice identities and faces through cancel, reconnect, ordered selection and refill', { timeout: 75_000 }, async t => {
+  const match = await startMatch(t);
+  const { player, rival } = match;
+  const before = await prepare('dice-bag-choice', match);
+  assert.equal(before.match.decision.actor, 'rival');
+  assert.equal(before.match.decision.kind, 'roll');
+  const bag = before.match.state.participants.rival.diceBag.dice;
+  const faces = client => client.page.locator('#status [data-participant="rival"] .public-die');
+  const picker = rival.page.locator('#die-selection-dialog[open]');
+  const observedFaces = client => faces(client).evaluateAll(squares => squares.map(square =>
+    [square.dataset.dieId, Number(square.textContent), square.hasAttribute('data-temporary')]));
+  const expectedFaces = bag.map(die => [die.id, die.value, die.temporary]);
+  assert.deepEqual(await observedFaces(player), expectedFaces);
+  assert.deepEqual(await observedFaces(rival), expectedFaces);
+  assert.equal(await player.page.locator('#status [data-participant="rival"] button.public-die').count(), 0);
+  assert.equal(await player.page.locator('#roll-btn').isEnabled(), false);
+
+  const priorCommandCount = rival.commands.length;
+  await faces(rival).nth(1).press('Enter');
+  await picker.waitFor();
+  assert.equal(await picker.locator('[aria-pressed="true"]').getAttribute('data-die-id'), bag[1].id);
+  await picker.locator('[data-cancel-dice]').click();
+  assert.deepEqual(await observedFaces(rival), expectedFaces);
+  assert.equal(roomNow(rival).revision, before.revision);
+  assert.equal(rival.commands.length, priorCommandCount);
+  await faces(rival).nth(0).click();
+  await picker.waitFor();
+
+  await resumeAfterReload(rival, before);
+  assert.deepEqual(await observedFaces(rival), expectedFaces);
+  assert.deepEqual(await observedFaces(player), expectedFaces);
+  assert.equal(await picker.count(), 0);
+  await faces(rival).nth(2).click();
+  await picker.locator(`[data-die-id="${bag[0].id}"]`).press('Space');
+  assert.deepEqual(await picker.locator('[aria-pressed="true"]').evaluateAll(squares => squares.map(square =>
+    [square.dataset.dieId, Number(square.dataset.order)])), [[bag[0].id, 2], [bag[2].id, 1]]);
+  await picker.locator('#commit-dice-btn').click();
+  const after = await Promise.all([player, rival].map(client => waitForRoom(client, room =>
+    room.match.state.lastRoll?.selectedDice?.length === 2, 'the two-die commitment')));
+  for (const { match: { state } } of after) {
+    assert.deepEqual(state.lastRoll.selectedDice, [bag[2], bag[0]]);
+    assert.deepEqual(state.participants.rival.diceBag.dice, [bag[1]]);
+    assert.equal(state.participants.rival.position, 11);
+  }
+
+  await rival.page.emulateMedia({ reducedMotion: 'no-preference' });
+  await prepare('dice-bag-refill', match);
+  const tray = rival.page.locator('#status [data-participant="rival"] .participant-dice');
+  await tray.getByText('Dice bag empty').waitFor();
+  await rival.page.locator('#pass-spells-btn').click();
+  await rival.page.locator('#status [data-participant="rival"] .participant-dice[data-stage="rolling"]').waitFor();
+  assert.equal(await tray.evaluate(row => row.getAnimations({ subtree: true }).length), 3);
+  const refilled = await waitForRoom(rival, room => room.match.decision?.kind === 'roll', 'the committed refill');
+  await rival.page.locator('#status [data-participant="rival"] .participant-dice[data-stage="result"]').waitFor();
+  const refillFaces = refilled.match.state.participants.rival.diceBag.dice.map(die => [die.id, die.value, die.temporary]);
+  assert.deepEqual(await observedFaces(rival), refillFaces);
+  assert.deepEqual(await observedFaces(player), refillFaces);
+});
 
 test('production spell windows, Quick upgrade and private Fate Cut survive a browser refresh', { timeout: 75_000 }, async t => {
   const match = await startMatch(t);
@@ -283,13 +508,18 @@ test('prepaid gear and a fresh Scroll appear and settle together across two brow
   const { player, rival } = match;
   const before = await prepare('prepaid-equipped-scroll', match);
   const wallet = before.match.state.participants.player.crystals;
-  await player.page.locator('#turn-equip').click();
+  const hand = player.page.locator('#public-hands');
+  const inspectorEquip = player.page.locator('#inspector-equip');
+  await hand.locator('.hand-card').filter({ hasText: 'Fire Scroll' }).click();
+  assert.equal(await inspectorEquip.isVisible(), false);
+  await hand.locator('.hand-card').filter({ hasText: 'Returning Disc' }).click();
+  await inspectorEquip.click();
   const attachmentDialog = player.page.locator('#attachment-dialog[open]');
   const targets = attachmentDialog.locator('#attachment-target');
   await selectMatching(targets, /Returning Disc/);
   await attachmentDialog.locator('#attachment-cancel').click();
   assert.equal(roomNow(player).revision, before.revision);
-  await player.page.locator('#turn-equip').click();
+  await inspectorEquip.click();
   await selectMatching(targets, /Returning Disc/);
   assert.equal(await targets.locator('option').filter({ hasText: /Fire Scroll/ }).count(), 0);
   await attachmentDialog.locator('#attachment-confirm').click();
@@ -299,7 +529,7 @@ test('prepaid gear and a fresh Scroll appear and settle together across two brow
   assert.equal(publicGear.match.state.participants.player.crystals, wallet - attachment.pricePaid);
   await rival.page.locator('button[data-space-id="3"]').click();
   await rival.page.locator('#inspector').getByText(/Returning Disc.*40 C paid/).waitFor();
-  await player.page.locator('#turn-equip').filter({ hasText: /Spent/ }).waitFor();
+  await player.page.locator('#turn-equip').filter({ hasText: /^Equip$/ }).waitFor();
   assert.equal(await player.page.locator('#turn-equip').isDisabled(), true);
 
   await player.page.locator('#turn-commands').click();
@@ -332,7 +562,10 @@ test('prepaid gear and a fresh Scroll appear and settle together across two brow
   const settlement = events.find(event => event.type === 'settlement');
   const dispositions = settlement.equipmentDispositions;
   assert.equal(territories[4].owner, 'player');
-  assert.equal(strike.attackType ?? strike.damageType, 'scroll');
+  assert.equal(strike.damageType, 'mixed');
+  assert.deepEqual(strike.components.map(({ type, outgoing }) => [type, outgoing]), [['physical', 60], ['scroll', 45]]);
+  const rivalResult = await waitForRoom(rival, room => room.revision === complete.revision, 'the same public strike');
+  assert.deepEqual(rivalResult.match.state.combatResult.record.events.find(event => event.type === 'strike'), strike);
   assert.equal(dispositions.length, 2);
   assert.equal(dispositions.find(item => item.cardId === 'card_274').to, 'spent');
   const returned = dispositions.find(item => item.cardId === 'card_258');
@@ -479,4 +712,54 @@ test('a recovered reward stays visible after the closed room acknowledges it', {
   assert.equal(await player.page.locator('#result-restart').isDisabled(), true);
   await player.page.locator('#result-title-btn').click();
   await expectTitleEconomy(player.page, credited);
+});
+
+test('setup Fire Jump belongs to the chooser and survives a pending movement reload in two browsers', { timeout: 75_000 }, async t => {
+  const match = await startMatch(t, { setupTokens: ['d4', 'jump-fire'] });
+  const ready = roomNow(match.player);
+  const actor = ready.match.state.activeParticipant;
+  const other = actor === 'player' ? 'rival' : 'player';
+  const owner = match[actor];
+  const opponent = match[other];
+  const move = owner.page.getByRole('button', { name: 'Fire Jump', exact: true });
+  assert.equal(ready.match.state.participants[actor].setupJumpElement, 'Fire');
+  assert.equal(ready.match.state.participants[other].setupJumpElement, undefined);
+  const bags = Object.fromEntries(Object.entries(ready.match.state.participants).map(([id, participant]) => [id, participant.diceBag]));
+  assert.deepEqual(bags[other].recipe, [6, 6, 6, 4]);
+  await owner.page.getByRole('button', { name: /^Pass(?: \d+s)?$/ }).click();
+  const pending = await waitForRoom(owner, room => room.match?.decision?.kind === 'roll', 'the first movement opportunity');
+  const destination = Number(Object.entries(pending.match.state.territories).find(([, tile]) => tile.element === 'Fire')[0]);
+  await move.waitFor();
+  assert.equal(await move.getAttribute('title'), `Teleport to space ${destination}`);
+  assert.equal(await opponent.page.locator('#roll-btn').isDisabled(), true);
+
+  const recovered = await resumeAfterReload(owner, pending);
+  await move.waitFor();
+  assert.equal(recovered.match.state.participants[actor].setupJumpElement, 'Fire');
+  assert.deepEqual(recovered.match.state.participants[other].diceBag, bags[other]);
+  const privateHand = recovered.match.state.participants[actor].hand.map(card => card.instanceId);
+  const ownerCommands = owner.commands.length;
+  const opponentCommands = opponent.commands.length;
+  await move.evaluate(button => { button.click(); button.click(); });
+  const snapshots = await Promise.all([owner, opponent].map(client => waitForRoom(client,
+    room => room.revision === pending.revision + 1, 'one committed Jump for both seats')));
+  for (const { match: { state } } of snapshots) {
+    assert.equal(state.participants[actor].position, destination);
+    assert.equal(state.participants[actor].setupJumpElement, undefined);
+    assert.equal(state.participants[actor].lapsCompleted, 0);
+    assert.deepEqual(state.participants[actor].checkpoints, { A: false, B: false });
+    assert.deepEqual(state.participants[actor].diceBag, bags[actor]);
+    assert.deepEqual(state.participants[other].diceBag, bags[other]);
+    assert.deepEqual(state.presentation.transport, { actor, from: 0, to: destination });
+    assert.equal(state.presentation.roll, undefined);
+    assert.deepEqual(state.presentation.hops, []);
+    assert.equal(state.log.filter(entry => entry.kind === 'land').length, 1);
+  }
+  assert.deepEqual(owner.commands.slice(ownerCommands).map(message => message.action), [{ type: 'roll' }]);
+  assert.equal(opponent.commands.length, opponentCommands);
+  assert.deepEqual(snapshots[1].match.state.participants[actor].hand, []);
+  assert(privateHand.every(instanceId => !JSON.stringify(snapshots[1].match).includes(instanceId)));
+  assert.equal(await owner.page.locator('#dice-roll-dialog[open], #die-selection-dialog[open]').count(), 0);
+  assert.deepEqual(owner.messages, []);
+  assert.deepEqual(opponent.messages, []);
 });

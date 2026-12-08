@@ -178,7 +178,7 @@ test('Reroll is second-only and preserves converted counts, coin order and walle
   assert.equal(commit('reroll').ok, false);
   assert.ok(commit('air', () => word(0)).ok);
   const before = getPublicSetup(state);
-  assert.deepEqual(before.legalTokens, Object.values(SETUP_TOKENS).filter(token => token.id !== 'd4'));
+  assert.deepEqual(before.legalTokens, Object.values(SETUP_TOKENS).filter(token => token.id !== 'd4' && !token.jumpElement));
   const result = commit('reroll', seeded(9776));
   assert.ok(result.ok);
   const after = getPublicSetup(state);

@@ -70,9 +70,14 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
 #game-screen .turn-panel h3 { font-size: 1.08em; line-height: 1.15; text-align: center; }
 #game-screen #turn-info .row { padding-block: .13em; overflow-wrap: anywhere; }
 #turn-info .needs { margin-top: .5em; line-height: 1.22; }
-#game-screen .turn-panel .btns { justify-content: center; margin-top: .6em; gap: .45em; }
+#game-screen .turn-panel .btns { justify-content: center; margin-top: .55em; gap: .35em; }
 #turn-controls[hidden] { display: none; }
-#game-screen .turn-panel .btn.small { font-size: .94em; line-height: 1.1; padding: .64em .9em; border-radius: .6em; }
+#game-screen .turn-panel .btn.small { font-size: .94em; line-height: 1.1; padding: .55em .72em; border-radius: .6em; }
+.turn-countdown {
+  padding-inline-start: .15em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 #game-screen .board-actions.debt-active .turn-panel .btns { display: none; }
 /* During mandatory liquidation, only the sale preview scrolls. */
 #board .center:has(.liquidating) { gap: var(--gap); }
@@ -104,7 +109,7 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
 .participant-details.has-status { color: #e0ceff; border-color: #bca7e8; }
 .participant-status-count { min-inline-size: 1.25em; color: #eadcff; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
 .participant-panel:hover .participant-select { filter: brightness(1.23); }
-.participant-stats { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); min-inline-size: 0; }
+.participant-stats { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)) auto; min-inline-size: 0; }
 #status .participant-stats .row {
   display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content); align-content: center; align-items: baseline;
   gap: 0 .5em; font-size: .95em; line-height: 1.12;
@@ -114,6 +119,10 @@ body:has(#game-screen:not([hidden])) { touch-action: auto; }
 @container (max-width: 174px) {
   #status .participant-stats .row { grid-template-columns: minmax(0, 1fr); font-size: .88em; }
   #status .participant-stats .row b { font-size: clamp(12px, 10cqi, 17px); text-align: left; }
+  #status .participant-stats:has(.participant-dice:not([hidden])) .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  }
+  #status .participant-stats:has(.participant-dice:not([hidden])) .row b { text-align: right; }
 }
 :is(#inspector-scroll, #participant-info, #log) { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #495d78 #191f2a; touch-action: pan-y; }
 :is(#inspector-scroll, #participant-info) { scrollbar-gutter: stable; }

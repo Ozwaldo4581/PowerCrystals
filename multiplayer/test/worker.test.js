@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CONFIG, PHASE_40_RULES_VERSION, victoryTarget } from '../../config.js';
+import { CONFIG, PLAYTEST_RULES_VERSION, victoryTarget } from '../../config.js';
 import { PRIVATE_PILE_LIMIT } from '../../direct-hand-effects.js';
 import { deriveEconomy } from '../../economy.js';
 import { MATCH_REWARD_RULES_VERSION } from '../../match-rewards.js';
@@ -501,6 +501,8 @@ describe('Durable gameplay commands', () => {
     expect(room.match.decision.kind).toBe('exchange');
     room = await commit(pair, room, { type: 'exchange', trade: { kind: 'buy', element: 'Fire', quantity: 1 } });
     expect(room.match.state.participants.rival.shares.Fire).toBe(1);
+    expect(room.match.state.presentation.type).toBe('exchange');
+    expect(room.match.state.presentation.card).toBeUndefined();
     expect(room.match.state.lastRoll.value).toBe(rolled);
     expect(room.match.state.log.filter(event => event.kind === 'roll')).toHaveLength(1);
   });
@@ -821,7 +823,7 @@ describe('Phase 39 authoritative reward entitlements', () => {
       const own = views[actor].rewardEntitlements;
       expect(own).toEqual([{
         eligible: true, seat: seatIndex + 1, profileBinding: profileBindings[seatIndex], acknowledged: false,
-        matchRulesVersion: PHASE_40_RULES_VERSION,
+        matchRulesVersion: PLAYTEST_RULES_VERSION,
         receiptId: expect.any(String), matchId: result.matchId, participantId: actor, rulesVersion: MATCH_REWARD_RULES_VERSION,
         reason: 'round-limit', outcome: winner === null ? 'draw' : winner === actor ? 'victory' : 'defeat',
         finalTotalPower: totals[actor], cr: Math.floor(totals[actor] / 100), packCount: Number(winner === actor),

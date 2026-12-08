@@ -1,6 +1,6 @@
 import { loadPlayableCatalog } from './playable-catalog.js';
 import { simulateMatch, POLICY_LABEL, FIRST_SIMULATION_SEED } from './match-simulation.js';
-import { PHASE_40_RULES_VERSION } from './config.js';
+import { PLAYTEST_RULES_VERSION } from './config.js';
 
 const form = document.querySelector('#simulation-form');
 const seedField = document.querySelector('#simulation-seed');
@@ -100,7 +100,7 @@ form.addEventListener('submit', async event => {
       status.textContent = `Match ${i + 1}/${count} · seed ${matchSeed}`;
       await pause();
       const runner = simulateMatch(matchSeed, reference, undefined,
-        { initialization: 'randomized', rulesVersion: PHASE_40_RULES_VERSION });
+        { initialization: 'randomized', rulesVersion: PLAYTEST_RULES_VERSION });
       let step = runner.next();
       while (!step.done) {
         status.textContent = `Match ${i + 1}/${count} · seed ${matchSeed} · round ${step.value.round} · ${step.value.operations} operations`;

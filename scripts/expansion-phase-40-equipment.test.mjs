@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { quoteAttachment } from '../attachments.js';
-import { PHASE_40_RULES_VERSION } from '../config.js';
+import { combatEffectText, describeMovementCombat, prepareCombat, resolveCombat } from '../combat.js';
+import { PHASE_40_RULES_VERSION, PLAYTEST_RULES_VERSION } from '../config.js';
 import { transformBoardCreature } from '../creature-transformations.js';
 import { destroyBoardCreature } from '../destruction.js';
 import { catalog } from '../multiplayer/catalog.js';
 import { decodeMatchState, encodeMatchState } from '../multiplayer/engine-state.js';
+import { checkEquipment } from '../equipment.js';
 import { projectMatch } from '../multiplayer/projection.js';
 import { PHASES, commitAttachment, commitEquipment, commitInvasion, completeInvasion,
   executeTerritoryCommand } from '../rules.js';
@@ -22,8 +24,8 @@ function insert(state, actor, cardId) {
   return instance;
 }
 
-function fixture(cardId = 'card_16') {
-  const state = createInitialState({ postMovementActions: true, rulesVersion: PHASE_40_RULES_VERSION });
+function fixture(cardId = 'card_16', rulesVersion = PHASE_40_RULES_VERSION) {
+  const state = createInitialState({ postMovementActions: true, rulesVersion });
   Object.assign(state, { activeParticipant: 'player', phase: PHASES.POST_MOVE, hasRolled: true, commandSpaces: [spaceId] });
   for (const participant of Object.values(state.participants)) participant.crystals = 1500;
   const instance = Object.freeze({ instanceId: 'bearer', cardId });
@@ -197,4 +199,129 @@ test('replacement and incompatible form changes discard one attachment while a c
   assert.equal(state.territories[spaceId].creature.instance.instanceId, bearer);
   destroyBoardCreature(state, spaceId);
   assert.deepEqual(zones(state, sword), ['player/spent']);
+});
+
+function forecastFixture(targetId, { bearerId = 'card_16', weaponId = null, scrollId = 'card_310', level = 1 } = {}) {
+  const state = fixture(bearerId, PLAYTEST_RULES_VERSION);
+  const bearer = state.territories[spaceId].creature;
+  bearer.attack = 30;
+  if (weaponId) attach(state, weaponId);
+  const target = Object.freeze({ instanceId: 'target', cardId: targetId });
+  const destination = 5;
+  Object.assign(state.territories[destination], { owner: 'rival', element: cardsById[targetId].element, level,
+    creature: { instance: target, attack: 0, health: 50, maxHealth: 50 } });
+  const battle = describeMovementCombat(state, spaceId, destination, 'player', bearer, cardsById);
+  const scroll = insert(state, 'player', scrollId);
+  const checked = checkEquipment(state.participants.player, bearerId, scroll.instanceId, cardsById, state, null, bearer.attachment);
+  return { battle, checked };
+}
+
+const componentsOf = strike => strike.components.map(({ type, outgoing, receivedDamage, dealt }) =>
+  [type, outgoing, receivedDamage, dealt]);
+
+test('a fresh 20-damage scroll adds to 30 Attack and a carried +10 rather than replacing them', () => {
+  for (const { cardId, physical, scroll } of [
+    { cardId: 'card_16', physical: 40, scroll: 20 },
+    { cardId: 'card_6', physical: 40, scroll: 0 },
+    { cardId: 'card_2', physical: 0, scroll: 20 },
+  ]) {
+    const { battle, checked } = forecastFixture(cardId, { weaponId: 'card_308' });
+    assert(checked.ok, checked.reason);
+    const encounter = prepareCombat(battle, { invader: { ...checked.equipment, scrollAttack: 20 } });
+    const fight = resolveCombat(encounter, options);
+    assert.equal(encounter.invader.equipmentAttack, 10);
+    const [strike] = fight.strikes.filter(event => event.role === 'invader');
+    assert.equal(strike.damageType, 'mixed');
+    assert.equal(strike.outgoing, 60);
+    assert.deepEqual(componentsOf(strike), [['physical', 40, physical, physical], ['scroll', 20, scroll, Math.min(50 - physical, scroll)]]);
+    assert.equal(fight.events.filter(event => event.type === 'strike' && event.role === 'invader').length, 1);
+    const line = combatEffectText({ type: 'strike', ...strike }, fight);
+    assert.match(line, /40 physical damage .* \+ 20 scroll damage/);
+    if (!physical) assert.match(line, /blocked 40 physical damage/);
+    if (!scroll) assert.match(line, /blocked 20 scroll damage/);
+  }
+});
+
+test('terrain shields physical damage and physical-only rewards count only physical damage', () => {
+  const { battle, checked } = forecastFixture('card_121', { weaponId: 'card_308', level: 4 });
+  assert(checked.ok, checked.reason);
+  const encounter = prepareCombat(battle, { invader: { ...checked.equipment, scrollAttack: 20 } });
+  const fight = resolveCombat(encounter, options);
+  const strike = fight.strikes[0];
+  assert.deepEqual(componentsOf(strike), [['physical', 40, 40, 40], ['scroll', 20, 20, 20]]);
+  assert.deepEqual(strike.components.map(component => component.damage), [
+    { terrainBonusHealth: 25, temporaryBonusHealth: 0, exposedBaseHealth: 15 },
+    { terrainBonusHealth: 0, temporaryBonusHealth: 0, exposedBaseHealth: 20 },
+  ]);
+  assert.equal(fight.defender.exposedBaseHealth, 15);
+  assert.equal(fight.cashGains.find(gain => gain.controller === 'rival')?.amount, 200);
+});
+
+test('successful physical hit effects run once using only physical damage dealt', () => {
+  for (const [targetId, amount] of [['card_16', 60], ['card_2', 0]]) {
+    const { battle, checked } = forecastFixture(targetId, { bearerId: 'card_4' });
+    const fight = resolveCombat(prepareCombat(battle, { invader: checked.equipment }), options);
+    const effects = fight.events.filter(event => event.type === 'hit_effect' && event.effect === 'steal-crystals');
+    assert.deepEqual(effects.map(event => event.amount), amount ? [amount] : []);
+  }
+});
+
+test('the defender can reflect each eligible component at the same strike opportunity', () => {
+  const { battle, checked } = forecastFixture('card_32', { weaponId: 'card_308' });
+  assert(checked.ok, checked.reason);
+  const reflector = { instance: { cardId: 'card_265', instanceId: 'mirror' }, category: 'Tool', physicalReflection: true };
+  const encounter = prepareCombat(battle, { invader: { ...checked.equipment, scrollAttack: 20 }, defender: reflector });
+  const fight = resolveCombat(encounter, options);
+  const strike = fight.strikes[0];
+  assert.deepEqual(componentsOf(strike), [['physical', 40, 0, 0], ['scroll', 20, 0, 0]]);
+  assert.deepEqual(strike.components.map(component => [component.reflected.dealt, component.reflected.source.attackType]),
+    [[40, 'physical'], [20, 'scroll']]);
+  assert.equal(fight.attackTotals.invader.received.reflection, 60);
+  assert.equal(fight.attackTotals.invader.scrollReflectionReceived, 20);
+});
+
+test('Twin Batons resolves two combined strikes, with one fresh Scroll settlement and identical seat projections', () => {
+  const state = fixture('card_16', PLAYTEST_RULES_VERSION);
+  state.territories[spaceId].creature.attack = 15;
+  const batons = attach(state, 'card_320');
+  const scroll = insert(state, 'player', 'card_310');
+  invade(state);
+  choose(state, 'rival', insert(state, 'rival', 'card_261'));
+  const { encounter } = choose(state, 'player', scroll);
+  const forecast = resolveCombat(encounter, options);
+  const battle = complete(state);
+  const strikes = hits => hits.filter(strike => strike.role === 'defender').map(strike => [strike.attempt, componentsOf(strike)]);
+  const expected = [
+    [1, [['physical', 15, 15, 15], ['scroll', 30, 30, 30]]],
+    [2, [['physical', 15, 15, 15], ['scroll', 30, 30, 10]]],
+  ];
+  assert.deepEqual(strikes(forecast.strikes), expected);
+  assert.deepEqual(strikes(battle.fight.strikes), expected);
+  assert.deepEqual(zones(state, batons), ['player/spent']);
+  assert.deepEqual(zones(state, scroll), ['player/hand']);
+  assert.equal(battle.equipmentDispositions.filter(item => item.instanceId === scroll.instanceId).length, 1);
+  for (const seat of ['player', 'rival']) {
+    const events = projectMatch(state, seat, cardsById).state.combatResult.record.events;
+    assert.deepEqual(strikes(events.filter(event => event.type === 'strike')), expected);
+  }
+});
+
+test('a status-only fresh Scroll and an intrinsic scroll keep their existing attack modes', () => {
+  const state = fixture('card_16', PLAYTEST_RULES_VERSION);
+  attach(state, 'card_308');
+  const sleep = insert(state, 'player', 'card_307');
+  invade(state);
+  choose(state, 'rival');
+  choose(state, 'player', sleep);
+  const statusFight = complete(state).fight;
+  const [strike] = statusFight.strikes;
+  assert.deepEqual([strike.role, strike.damageType, strike.outgoing, strike.dealt, strike.components],
+    ['defender', 'scroll', 0, 0, undefined]);
+  assert.deepEqual([strike.scrollPayload.status, strike.scrollPayload.applied], ['sleep', true]);
+  assert.deepEqual(zones(state, sleep), ['player/spent']);
+
+  const { battle } = forecastFixture('card_16', { bearerId: 'card_34' });
+  const [intrinsic] = resolveCombat(prepareCombat(battle), options).strikes;
+  assert.deepEqual([intrinsic.attack, intrinsic.damageType, intrinsic.outgoing, intrinsic.dealt, intrinsic.scrollSource, intrinsic.components],
+    [30, 'scroll', 20, 20, 'intrinsic', undefined]);
 });

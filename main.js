@@ -1,16 +1,17 @@
-import { HAND_LIMIT, canDiscard, checkSummon } from './rules.js';
-import { attachmentOptions } from './attachments.js';
-import { turnAllowanceReason, turnAllowanceStatus } from './turn-allowances.js';
+import { HAND_LIMIT, canDiscard, checkSummon, previewSetupJump } from './rules.js';
+import { turnAllowanceReason } from './turn-allowances.js';
 import { createSession } from './session.js';
 import { loadPlayableCatalog } from './playable-catalog.js';
+import { currentCardDefinitions, matchCardDefinition } from './playtest-cards.js';
 import { createHandsView } from './hands-view.js';
 import { createCardViewer } from './card-viewer.js';
-import { PHASE_40_RULES_VERSION, usesPhase40 } from './config.js';
+import { PLAYTEST_RULES_VERSION, usesPhase40, usesPlaytestRules } from './config.js';
 import { createTerritoryView } from './territory-view.js';
-import { playerTurnActions } from './turn-action-options.js';
+import { onlyTurnCommand, playerTurnActions } from './turn-action-options.js';
+import { createTurnCountdown } from './turn-countdown.js';
 import { createLiquidationView } from './liquidation-view.js';
 import { createCombatView } from './combat-view.js';
-import { createDiceRollView } from './dice-roll-view.js';
+import { createDiceRollView, settleDiceRow, tumbleDiceRow } from './dice-roll-view.js';
 import { createDiceSelectionView } from './dice-selection-view.js';
 import { createSetupView } from './setup-view.js';
 import { createMovementDirectionView } from './movement-direction-view.js';
@@ -92,7 +93,7 @@ async function getEditor() {
     onSaved: () => { audio.playSfx('deck_save'); profileChanged(); } });
   return sharedEditor;
 }
-const loadDeckCards = async () => (await loadPlayableCatalog()).deckCardsById;
+const loadDeckCards = async () => currentCardDefinitions((await loadPlayableCatalog()).deckCardsById);
 const collectionView = createCollectionView(document.getElementById('collection-dialog'), {
   ...profileAccess, getEditor, loadCards: loadDeckCards,
   destructionQuote: (...args) => profileStore.destructionQuote(...args),
@@ -105,7 +106,7 @@ let packViews;
 async function getPackViews() {
   const catalog = await profileReady;
   if (!catalog) throw new Error('The card catalogue is unavailable.');
-  packViews ??= createPackViews(catalog.cardsById, {
+  packViews ??= createPackViews(currentCardDefinitions(catalog.cardsById), {
     getProfile: profileAccess.getProfile,
     purchasePack: (...args) => profileStore.purchase(...args),
     openPack: (...args) => profileStore.openPack(...args),
@@ -205,6 +206,7 @@ const summonPanel = document.getElementById('summon-panel');
 const summonBtn = document.getElementById('summon-btn');
 const inspectorInvadeBtn = document.getElementById('inspector-invade');
 const inspectorCastBtn = document.getElementById('inspector-cast-spell');
+const inspectorEquipBtn = document.getElementById('inspector-equip');
 const summonNote = document.getElementById('summon-note');
 const summonCostView = createSummonCostView(document.getElementById('summon-cost-dialog'));
 
@@ -229,6 +231,8 @@ let renderMatchView;
 let renderOnlineMatch;
 let stopOnlinePresentation;
 let closeMatchViews;
+let presentDiceBags;
+let syncTurnCountdown;
 let updateOnlineReward;
 let multiplayerScreen = false;
 let setupView;
@@ -256,6 +260,7 @@ function openPausedModal(dialog) {
   try {
     dialog.showModal();
     pausedModal = dialog;
+    syncTurnCountdown?.();
   }
   catch (error) { session.resumeFromMenu(); throw error; }
   return true;
@@ -265,6 +270,7 @@ function closePausedModal(dialog) {
   dialog.close();
   if (pausedModal === dialog) pausedModal = null;
   session.resumeFromMenu();
+  syncTurnCountdown?.();
 }
 for (const opener of document.querySelectorAll('[data-match-menu]')) {
   opener.addEventListener('click', () => {
@@ -287,6 +293,7 @@ function requestConcession() {
   if (!token) return;
   concessionToken = token;
   concedeDialog.showModal();
+  syncTurnCountdown?.();
 }
 document.addEventListener('click', event => {
   if (event.target instanceof Element && event.target.closest('[data-concede]')) requestConcession();
@@ -300,6 +307,7 @@ function resolveConcession(confirm) {
   else {
     session.cancelConcession(token);
     if (online()) renderOnlineMatch(onlineSession.state);
+    else syncTurnCountdown?.();
   }
 }
 document.getElementById('concede-cancel').onclick = () => resolveConcession(false);
@@ -422,6 +430,8 @@ function showDeckProblem(result) {
 function setSetupActive(active) {
   gameScreen.inert = active;
   gameScreen.toggleAttribute('data-setup-active', active);
+  if (!active && currentState) presentDiceBags?.(currentState);
+  syncTurnCountdown?.();
 }
 
 function releaseLaunch() {
@@ -722,6 +732,8 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     if (id && id === presentedResultFor && rewardView.isOpen()) rewardView.update(multiplayer.getMatchReward(id));
   };
   closeMatchViews = () => {
+    turnCountdown.pause();
+    turnCountdown.reset();
     cardViewer.reset();
     rewardView.reset();
     spellView?.reset();
@@ -748,6 +760,47 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     const button = turnControls.hidden ? null : turnControls.querySelector('button:not([hidden]):not(:disabled)');
     (button ?? turnEl).focus({ preventScroll: true });
   };
+  function turnDecisionKey() {
+    const state = currentState;
+    const actor = localActor();
+    if (!state || state.matchResult || state.activeParticipant !== actor) return null;
+    if (online()) {
+      const decision = state.pvpDecision;
+      if (!decision || !(decision.actors ?? [decision.actor]).includes(actor)) return null;
+    }
+    return JSON.stringify([state.matchId, state.round, state.turnIndex, state.phase, actor, state.pvpDecisionId]);
+  }
+  const countdownBlocked = () => gameScreen.hidden || inputBlocked() || pausedModal?.open || concessionToken ||
+    (online() && !onlineSession.canPlay());
+  function commitTurnCommand(key, command, automatic) {
+    if (!key || key !== turnDecisionKey() || countdownBlocked()) return false;
+    const legal = playerTurnActions(currentState, cardsById, false, localActor());
+    if (automatic && onlyTurnCommand(legal) !== command) return false;
+    if (command === 'end-turn') return legal.end && session.end();
+    if (legal.pass !== command) return false;
+    const committed = command === 'pass-post-movement' ? session.passPostMovement() : session.passSpell();
+    if (committed) focusTurn();
+    return committed;
+  }
+  const countdownLabels = [
+    ['pass-spell', passBtn.querySelector('.turn-countdown')],
+    ['end-turn', endBtn.querySelector('.turn-countdown')],
+  ];
+  const turnCountdown = createTurnCountdown({ commit: commitTurnCommand, render(command, seconds) {
+    for (const [type, label] of countdownLabels) {
+      label.hidden = type !== command;
+      if (!label.hidden) label.textContent = seconds + 's';
+      else label.textContent = '';
+    }
+  } });
+  syncTurnCountdown = () => {
+    const key = turnDecisionKey();
+    if (!key || !usesPlaytestRules(currentState)) turnCountdown.reset();
+    else if (countdownBlocked()) turnCountdown.pause(key);
+    else turnCountdown.update(key, onlyTurnCommand(actions), online());
+  };
+  window.addEventListener('pagehide', () => turnCountdown.pause());
+  window.addEventListener('pageshow', syncTurnCountdown);
   function openSummon(instanceId = playerSelection()) {
     if (inputBlocked()) return;
     const state = currentState;
@@ -804,10 +857,12 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     const summon = actions.summons.get(id);
     const invade = actions.invasions.get(id);
     const spell = actions.spells.get(id);
+    const equipment = actions.equipment.filter(option => option.instance.instanceId === id);
     showAction(summonBtn, summon, () => openSummon(id));
     showAction(inspectorInvadeBtn, invade, () => openInvasion(id));
     showAction(inspectorCastBtn, spell?.ok, () => spellView.open(id));
-    summonPanel.hidden = !(summon || invade || spell);
+    showAction(inspectorEquipBtn, equipment.length > 0, () => chooseAttachment(equipment));
+    summonPanel.hidden = !(summon || invade || spell || equipment.length);
     summonNote.textContent = spell?.reason ?? '';
     summonNote.hidden = !summonNote.textContent;
     if (summon) {
@@ -838,6 +893,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     }
   }
   function chooseAttachment(options) {
+    if (inputBlocked() || attachmentDialog.open || !options.length) return;
     attachmentFeedback.textContent = '';
     attachmentTarget.replaceChildren(...options.map(({ spaceId, instance, bearer, cost }, index) =>
       new Option(`${cardsById[bearer.cardId].name} · Space ${spaceId} · ${cardsById[instance.cardId].name} · ${cost} C`, index)));
@@ -856,6 +912,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
       attachmentPrice.textContent = `Pay ${quote.cost} C to attach ${cardsById[quote.instance.cardId].name}.${replacement}` +
         (modifiers ? ` ${modifiers}.` : '');
       attachmentConfirm.onclick = () => {
+        if (!attachmentDialog.open) return;
         if (session.confirmAttachment(quote)) attachmentDialog.close();
         else attachmentFeedback.textContent = 'This attachment changed. Choose another option or reopen the dialog.';
       };
@@ -866,25 +923,24 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     attachmentTarget.focus();
   }
   function renderTurnActions(legalSpells) {
-    const { roll, end, postMove, passSpell, passPostMove, discard, landing, quick, allowances } = actions;
+    const { roll, end, postMove, pass, passSpell, discard, landing, quick, equipment } = actions;
     const canCast = legalSpells.size > 0;
     const canSummon = actions.summons.size > 0;
-    const label = (name, reason) => reason ? `${name} · ${reason.replace(/\.$/, '')}` : name;
-    turnSummonBtn.textContent = label('Summon', allowances?.summon);
-    castBtn.textContent = label('Cast Spell', allowances?.spell);
-    territoryBtn.textContent = label('Territory', allowances?.territory);
-    const useBag = usesPhase40(currentState);
-    rollBtn.textContent = useBag ? 'Choose Dice' : 'Roll';
-    rollBtn.setAttribute('aria-controls', useBag ? 'die-selection-dialog' : 'dice-roll-dialog');
+    const key = turnDecisionKey();
+    const jump = roll && previewSetupJump(currentState, localActor());
+    const useBag = usesPhase40(currentState) && !jump;
+    rollBtn.textContent = jump ? `${jump.element} Jump` : useBag ? 'Choose Movement' : 'Roll';
+    rollBtn.title = jump ? `Teleport to space ${jump.destination}` : '';
+    if (jump) rollBtn.removeAttribute('aria-controls');
+    else rollBtn.setAttribute('aria-controls', useBag ? 'die-selection-dialog' : 'dice-roll-dialog');
     showAction(rollBtn, roll, () => useBag ? diceSelection.open(currentState, localActor()) : session.roll());
     diceSelection.render(currentState, localActor(), useBag && roll);
-    showAction(endBtn, end, () => session.end());
-    showAction(castBtn, canCast, () => spellView.open(), postMove || canCast);
+    for (const square of statusEl.querySelectorAll('button.public-die')) square.disabled = !(useBag && roll);
+    showAction(endBtn, end, () => turnCountdown.choose(key, 'end-turn'), postMove || end);
+    showAction(castBtn, canCast, () => spellView.open(), postMove || passSpell || canCast);
     showAction(turnSummonBtn, canSummon, () => openSummon(), postMove || canSummon);
     passBtn.title = postMove ? 'Give up your remaining optional actions' : 'Proceed to movement';
-    showAction(passBtn, passSpell || passPostMove, () => {
-      if (postMove ? session.passPostMovement() : session.passSpell()) focusTurn();
-    });
+    showAction(passBtn, pass, () => turnCountdown.choose(key, pass), postMove || pass);
     showAction(turnInvadeBtn, actions.invasions.size > 0, () => openInvasion());
     showAction(turnTollBtn, landing, () => session.payToll(landing.landing));
     if (landing) turnTollBtn.textContent = landing.toll ? `Pay Toll · ${landing.toll} C` : 'Continue · No toll';
@@ -895,24 +951,20 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     showAction(quickBtn, quick && actions.territory.has(quick.spaceId), () => openTerritory(currentState, quick.spaceId, 'commands'));
     showAction(declineQuickBtn, quick, () => { if (session.declineQuickAction(quick)) focusTurn(); });
     const canCommand = !quick && actions.territory.size > 0;
-    showAction(territoryBtn, canCommand, chooseTerritory, canCommand || (postMove && (!quick || Boolean(allowances))));
+    showAction(territoryBtn, canCommand, chooseTerritory, canCommand || postMove);
     const showEquipment = postMove && usesPhase40(currentState);
-    const canEquip = showEquipment && !quick && !inputBlocked() && (!online() || onlineSession.canPlay());
-    const equipment = canEquip ? attachmentOptions(currentState, localActor(), cardsById) : [];
-    const equipStatus = turnAllowanceStatus(currentState, 'equipment') ??
-      (quick ? 'Resolve Quick action' : !canEquip ? 'Resolve current decision' : !equipment.length ? 'No legal item and bearer' : null);
-    turnEquipBtn.textContent = equipStatus ? `Equipment · ${equipStatus}` : 'Equipment';
     turnEquipBtn.title = turnAllowanceReason(currentState, 'equipment') ??
       (!equipment.length ? 'You need an owned creature and an affordable, compatible non-scroll item.' : '');
     showAction(turnEquipBtn, equipment.length > 0, () => chooseAttachment(equipment), showEquipment);
     if (!equipment.length && attachmentDialog.open) attachmentDialog.close();
     turnControls.hidden = !turnControls.querySelector('button:not([hidden])');
+    syncTurnCountdown();
   }
   const viewButtons = [...document.querySelectorAll('[data-inspect-hand]')];
   for (const button of viewButtons) {
     button.onclick = () => {
       const { id, name, hand } = currentState.participants[button.dataset.inspectHand];
-      cardViewer.open({ id, name, hand, phase40: usesPhase40(currentState) });
+      cardViewer.open({ id, name, hand, phase40: usesPhase40(currentState), rulesVersion: currentState.rulesVersion });
     };
   }
   const panels = [...statusEl.querySelectorAll('[data-participant]')];
@@ -925,7 +977,13 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
   }
   for (const panel of panels) {
     const id = panel.dataset.participant;
-    panel.addEventListener('click', () => selectHand(id));
+    panel.addEventListener('click', event => {
+      const die = event.target.closest('button.public-die');
+      if (!die) { selectHand(id); return; }
+      if (!die.disabled && id === localActor() && actions?.roll && !inputBlocked()) {
+        diceSelection.open(currentState, id, die.dataset.dieId);
+      }
+    });
     panel.querySelector('.participant-details').addEventListener('click', event => {
       event.stopPropagation();
       if (!currentState || participantDialog.open) return;
@@ -943,6 +1001,35 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     onCancel: () => { if (matchLaunch) returnToTitle(); } });
   const rollView = createDiceRollView(cardsById, { fastRival, reducedMotion, sfx: id => audio.playSfx(id) });
   const diceSelection = createDiceSelectionView(dieIds => session.roll(dieIds));
+  let previousBags;
+  let pendingSetupDice;
+  presentDiceBags = state => {
+    const finalized = state.setup?.status === 'finalized';
+    const counts = Object.fromEntries(panels.map(({ dataset: { participant } }) =>
+      [participant, state.participants[participant].diceBag?.dice.length ?? 0]));
+    const previous = previousBags?.matchId === state.matchId ? previousBags : null;
+    previousBags = { matchId: state.matchId, finalized, counts };
+    if (!previous || state.pvpCatchUp || state.pvpConnected === false || gameScreen.hidden) {
+      pendingSetupDice = undefined;
+      for (const panel of panels) settleDiceRow(panel.querySelector('.participant-dice'));
+      return;
+    }
+    if (finalized && !previous.finalized) pendingSetupDice = state.matchId;
+    if (gameScreen.inert) return;
+    const setupRoll = pendingSetupDice === state.matchId;
+    pendingSetupDice = undefined;
+    for (const panel of panels) {
+      const { participant } = panel.dataset;
+      const dice = state.participants[participant].diceBag?.dice;
+      // Recurring dice only enter an empty bag via setup or the authoritative refill.
+      const refill = finalized && previous.finalized && previous.counts[participant] === 0 && dice?.every(die => !die.temporary);
+      if (counts[participant] && (setupRoll || refill)) {
+        tumbleDiceRow(panel.querySelector('.participant-dice'), {
+          reduce: reducedMotion(), fast: !setupRoll && participant === 'rival' && fastRival(),
+        });
+      }
+    }
+  };
   const summonView = createSummonView({ fastRival, reducedMotion,
     sfx: id => {
       // Payoff cues stand in for the territory/status cue of the commit rendered next.
@@ -1009,6 +1096,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     const generation = ++onlineAnimationGeneration;
     playingOnlineEvent = true;
     onlineSession.setPresentationBlocked(true);
+    turnCountdown.reset();
     turnControls.hidden = true;
     inspectorScroll.inert = handsEl.inert = true;
     const valid = () => generation === onlineAnimationGeneration && online();
@@ -1051,9 +1139,10 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     if (event.roll) {
       rollView.play({ ...event.roll, participant: actor, name, colorActor: accentActor(actor) }, animateHops);
     } else if (event.card && cardsById[event.card.cardId]) {
-      const card = { actor, name, instanceId: event.card.instanceId, definition: cardsById[event.card.cardId],
+      const card = { actor, name, instanceId: event.card.instanceId, definition: matchCardDefinition(state, cardsById[event.card.cardId]),
         colorActor: accentActor(actor), phase40: usesPhase40(state) };
       if (event.type === 'summon') summonView.play({ ...card, spaceId: event.destination.id }, animateHops);
+      else if (event.type === 'creature-exchange') summonView.playExchange({ ...card, spaceId: event.destination.id }, animateHops);
       else summonView.playSpell({ ...card, target: event.destination }, animateHops, () => drawPosition());
     } else animateHops();
   }
@@ -1085,6 +1174,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     gameplayAudio.observeMovement(state, tokenPulse, { quiet: state.pvpCatchUp });
     // Move the token into view, but don't expose any new landing controls yet.
     if (tokenPulse?.stage === 'arrival') {
+      turnCountdown.reset();
       turnControls.hidden = true;
       inspectorScroll.inert = handsEl.inert = true;
       renderBoard(boardEl, state, selectSpace, cardsById, tokenPulse);
@@ -1115,6 +1205,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     territoryUpgradeView.observe(state);
     presentBoardCreatureMovement(state, fresh);
     renderParticipantPanels(statusEl, state);
+    presentDiceBags(state);
     renderMenuTurn(menuTurn, state);
     const presenting = session.isActionPresentationPending();
     inspectorScroll.inert = handsEl.inert = presenting;
@@ -1122,7 +1213,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     const legalSpells = new Set([...actions.spells].flatMap(([id, quote]) => quote.ok ? [id] : []));
     const summonable = new Set(actions.summons.keys());
     const publicHands = Object.values(state.participants).map(({ id, name, hand, handCount, drawPile, drawCount }) => ({
-      id, name, hand, handCount, remaining: drawCount ?? drawPile.length, phase40: usesPhase40(state),
+      id, name, hand, handCount, remaining: drawCount ?? drawPile.length, phase40: usesPhase40(state), rulesVersion: state.rulesVersion,
     }));
     renderInspection(state, publicHands);
     updateHand = () => {
@@ -1189,7 +1280,7 @@ function setupSession({ cardsById, deckCardsById, decksById }) {
     }
     if (!state.matchResult) presentedResultFor = null;
   };
-  offlineSession = createSession({ decksById, cardsById, deckCardsById, shuffleRng, fastRival, reducedMotion, rollView, summonView, rulesVersion: PHASE_40_RULES_VERSION,
+  offlineSession = createSession({ decksById, cardsById, deckCardsById, shuffleRng, fastRival, reducedMotion, rollView, summonView, rulesVersion: PLAYTEST_RULES_VERSION,
     animateTokens: true, chunkRival: true, render: renderMatchView });
   session = offlineSession;
   const gameplayDialogs = ['territory-dialog', 'movement-direction-dialog', 'exchange-dialog', 'combat-dialog', 'spell-dialog', 'die-selection-dialog', 'attachment-dialog']

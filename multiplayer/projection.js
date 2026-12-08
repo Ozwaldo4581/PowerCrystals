@@ -39,8 +39,11 @@ const eventFields = fields(`type role target targets attackerRole sourceRole kin
   applied provisionalDefeat attack formula modifiers stage element quantity price priceAfter controller pairedController
   targetController creditor debtor remaining paid bankruptcy resolution payment amountDue forgiven prevented available
   eligibleDestinations lethal reduction toCombatAttack fromCombatAttack persistentHealth escaped relocatedTo alive currentFrom
-  currentTo criticalHit criticalMatch scrollCriticalHit scrollCriticalAffinity scrollCriticalWearerAffinity scrollAttack
+  currentTo criticalHit criticalMatch scrollCriticalHit scrollCriticalAffinity scrollCriticalWearerAffinity scrollAttack physicalDamage
   gentleChant physicalHalving immunity immunityMatch paidImmunity terrainBypass receivedDamage response absorption relocations`);
+
+const strikeComponentFields = fields(`type outgoing terrainBypass receivedDamage immunity immunityMatch absorbed response absorption
+  paidImmunity reduction damage dealt overkill defeated reflected`);
 
 const bothFighters = (fighters, transform) => fighters && {
   invader: transform(fighters.invader), defender: transform(fighters.defender),
@@ -55,6 +58,7 @@ function projectEvent(event) {
   return {
     ...pick(event, eventFields),
     ...(event.source && { source: pick(event.source, sourceFields) }),
+    ...(event.components && { components: event.components.map(component => pick(component, strikeComponentFields)) }),
     ...(event.obligation && { obligation: projectObligation(event.obligation) }),
     ...(event.fighters && { fighters: bothFighters(event.fighters, fighter) }),
     ...(event.effect === 'redraw-hand' && { discardedCount: event.discardedCount ?? event.discarded?.length ?? 0,
@@ -96,10 +100,11 @@ function projectChoice(choice, actor) {
 }
 
 function projectLog(entries) {
-  return entries.map(({ round, kind, text, creatureMovement, spellActor, sourceCardId, spellEvent, spellMovement }) => ({
+  return entries.map(({ round, kind, text, creatureMovement, spellActor, sourceCardId, spellEvent, spellMovement, spellGain }) => ({
     round, kind, text,
     ...(creatureMovement && { creatureMovement: pick(creatureMovement, fields('originId destinationId retainsOrigin controller originalInstance movingInstance stats activeTurnOwner source')) }),
     ...(spellEvent && { spellActor, sourceCardId, spellEvent, spellMovement }),
+    ...(spellGain !== undefined && { spellGain }),
   }));
 }
 

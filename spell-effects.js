@@ -7,6 +7,7 @@ import { HAND_SPELLS, handSpellTargets, applyHandSpell } from './direct-hand-eff
 import { STATUS_SPELLS, statusSpellTargets, applyStatusSpell } from './status-spell-effects.js';
 import { STRUCTURAL_SPELLS, structuralSpellTargets, applyStructuralSpell } from './structural-spells.js';
 import { TRANSPORTATION_SPELLS } from './transportation-spells.js';
+import { usesPlaytestRules } from './config.js';
 
 export const DIRECT_SPELL_FAMILIES = Object.freeze({
   board: { definitions: BOARD_SPELLS, targets: boardSpellTargets, apply: applyBoardSpell },
@@ -58,6 +59,10 @@ export function spellEffect(cardId) {
 
 export function spellCanTargetAffinity(spell, card) {
   return !spell.affinities?.length || matchesAnyAffinity(card, spell.affinities);
+}
+
+export function lapSpellMultiplier(state, caster) {
+  return state.participants[caster].lapsCompleted + Number(usesPlaytestRules(state));
 }
 
 const TARGET_LABELS = {

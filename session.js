@@ -292,7 +292,15 @@ export function createSession({ render: renderView, observeAuthority, rng = Math
     }
     const resume = () => continueAfterDiscards(() => finishEntry(onDone ?? (() => render(state))));
     if (state.matchResult || result.blocked || result.turnEnded) finishLanding(result, resume);
-    else resume();
+    else if (result.creatureExchange && summonView?.playExchange) {
+      const { actor, spaceId, cardId, instanceId } = result.creatureExchange;
+      cardPresentationPending = true;
+      summonView.playExchange(Object.freeze({ actor, name: state.participants[actor].name, spaceId, instanceId,
+        definition: cardsById[cardId], phase40: usesPhase40(state) }), guardWork(() => {
+        cardPresentationPending = false;
+        resume();
+      }));
+    } else resume();
   }
 
   function presentTokenPulse(actor, stage, onDone) {
@@ -427,7 +435,7 @@ export function createSession({ render: renderView, observeAuthority, rng = Math
   }
 
   function continueTransportation(result, onDone) {
-    const transport = result.effectResult?.transport;
+    const transport = result.transport ?? result.effectResult?.transport;
     const resume = () => {
       render(state);
       if (result.movement) animateMovement(onDone);
@@ -477,6 +485,10 @@ export function createSession({ render: renderView, observeAuthority, rng = Math
     const { name } = state.participants[actor];
     const committed = commitRoll(state, actor, rng, dieIds);
     if (!committed.ok) return false;
+    if (committed.transport) {
+      continueTransportation(committed, onDone);
+      return true;
+    }
 
     function beginMovement() {
       rollPending = false;

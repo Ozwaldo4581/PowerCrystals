@@ -1,4 +1,6 @@
+import { PHASE_40_RULES_VERSION, PLAYTEST_RULES_VERSION } from './config.js';
 import { loadFixedDecks } from './fixed-decks.js';
+import { currentCardDefinitions } from './playtest-cards.js';
 import { createCardViewer } from './card-viewer.js';
 import { cardRulesText } from './phase-40-card-text.js';
 import { createCheckReport, reportType } from './check-report.js';
@@ -12,7 +14,7 @@ if (fixture) {
   try {
     const { cardsById } = await loadFixedDecks();
     await Promise.all([document.fonts.load('700 24px Oxanium'), document.fonts.load('600 18px Rajdhani'), document.fonts.load('700 18px Rajdhani')]).catch(() => {});
-    const cards = Object.values(cardsById);
+    const cards = Object.values(currentCardDefinitions(cardsById));
     let pauses = 0, resumes = 0;
     const view = createCardViewer(cardsById, {
       openModal(dialog) { dialog.showModal(); pauses++; },
@@ -35,7 +37,7 @@ if (fixture) {
     check('All 32 foundation definitions are loaded', () => equal(cards.length, 32, 'catalog size'));
     for (const card of cards) check(`${card.name}: complete detail and artwork well fit`, () => {
       try {
-        view.open({ name: 'Player', hand: copies([card.id]) });
+        view.open({ name: 'Player', hand: copies([card.id]), phase40: true, rulesVersion: PLAYTEST_RULES_VERSION });
         const face = slot.firstElementChild;
         const art = face.querySelector('.hand-art');
         const fields = [...detail.querySelectorAll('dt')];
@@ -48,12 +50,20 @@ if (fixture) {
         assert(Math.abs(portrait.width / portrait.height - 2 / 3) < .015, 'portrait ratio');
         assert([dialog, face, detail, ...detail.querySelectorAll('section, dl, p, dd')].every(noOverflow), 'no content overflow');
         assert(art.childElementCount === 0 && art.getBoundingClientRect().height >= 75, 'empty reserved artwork well');
+        equal(detail.querySelector('h2').textContent, card.name, 'matches the card name');
         equal(field('Crystal cost'), `${card.costCrystals} crystals`, 'matches printed cost');
         if (card.kind === 'creature') equal([field('Printed Attack'), field('Printed Health'), field('Max Health')],
           [card.attack, card.health, card.maxHealth].map(String), 'matches printed stats, including zero');
         equal(detail.querySelector('.printed-text').textContent, cardRulesText(card) || 'No printed abilities.', 'entire current rules');
         assert(prev.disabled && next.disabled, 'single-card arrows disabled');
       } finally { close.click(); }
+    });
+    check('The spell viewer uses the rules version of the loaded match', () => {
+      for (const [rulesVersion, label] of [[PHASE_40_RULES_VERSION, 'Lap Bonus'], [PLAYTEST_RULES_VERSION, 'Resonance']]) {
+        view.open({ name: 'Player', hand: copies(['card_410']), phase40: true, rulesVersion });
+        try { equal(detail.querySelector('h2').textContent, label, 'versioned spell name'); }
+        finally { close.click(); }
+      }
     });
     check('Seven physical copies, duplicate instances, boundary arrows and explicit exit', () => {
       const hand = copies(['card_18', 'card_18', 'card_16', 'card_347', 'card_289', 'card_261', 'card_308']);

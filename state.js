@@ -1,4 +1,4 @@
-import { CONFIG, MAP, PHASE_40_RULES_VERSION, SPACE_TYPES, RULES_PROFILE } from './config.js';
+import { CONFIG, MAP, usesPhase40, SPACE_TYPES, RULES_PROFILE } from './config.js';
 import { deriveEconomy } from './economy.js';
 import { emptyHoldings } from './shares.js';
 
@@ -38,7 +38,7 @@ export function createInitialState({ legacySingleSpellPhase = false, postMovemen
     rulesProfile: RULES_PROFILE,
     ...(rulesVersion !== undefined && { rulesVersion }),
     matchId: matchId ?? globalThis.crypto?.randomUUID?.() ?? `match-${Date.now()}-${++matchSequence}`,
-    ...((matchId !== undefined || rulesVersion === PHASE_40_RULES_VERSION) && { matchSequences: {},
+    ...((matchId !== undefined || usesPhase40({ rulesVersion })) && { matchSequences: {},
       identityKey: Array.from(identityKey ?? globalThis.crypto.getRandomValues(new Uint32Array(4))) }),
     matchResult: null,
     ...(legacySingleSpellPhase && { legacySingleSpellPhase }),

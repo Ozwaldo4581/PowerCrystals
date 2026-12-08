@@ -9,7 +9,7 @@ import { captureCreatureIdentity, creatureWithPrintedStats, transformCombatCreat
 import { activeGlobalSources, hasGlobalEffect } from './deployed-effects.js';
 import { captureCombatSetup, combatDeployedSources, defenderTerrainHealth, prepareCombatants, healCombatHealth, restoreCombatHealth,
   survivingHealth } from './combat-preparation.js';
-import { ABILITY, INITIATIVE, activeCombatEquipment, getCreatureAbility, hasAbility, matchingCombatPredicate, combatMatchText,
+import { ABILITY, INITIATIVE, activeCombatEquipment, addsPhysicalToScroll, getCreatureAbility, hasAbility, matchingCombatPredicate, combatMatchText,
   combatAttackBlockReason, combatAttackCount, combatEffectSuppressed, combatEquipmentForEffects, combatEquipmentItems, combatScroll,
   combatSuppressionSource, effectiveCreatureAbility } from './combat-abilities.js';
 import { selectDefensiveResponse } from './combat-responses.js';
@@ -188,38 +188,9 @@ function confusionRecoil(fighters, role, dealt, attempt) {
     cardId: status.sourceCardId, instanceId: attacker.instanceId, statusId: status.id, appliedBy: status.appliedBy, attempt });
 }
 
-function resolveStrike(fighters, role, attempt, attackCount, context) {
-  const other = opposingRole(role);
-  const attacker = fighters[role], target = fighters[other];
-  const scroll = combatScroll(attacker);
-  const equipment = scroll?.equipment ?? combatEquipmentForEffects(attacker);
-  const scrollAttack = scroll?.attack ?? null;
-  const statusPayload = scroll?.status;
-  const relocationChance = scroll?.relocation;
-  const statusOnly = statusPayload || relocationChance != null;
-  const scrollAffinities = equipment?.scrollCriticalAffinities;
-  const matchingScrollAffinity = scrollAttack === null ? null : scrollAffinities?.find(element => hasAffinity(target, element));
-  const matchingScrollWearerAffinity = scrollAttack === null ? null : equipment?.scrollCriticalWearerAffinities?.find(element => hasAffinity(attacker, element));
-  const scrollCriticalHit = scrollAttack !== null && Boolean(effectiveCreatureAbility(attacker, ABILITY.SCROLL_CRITICAL) ||
-    matchingScrollAffinity || matchingScrollWearerAffinity);
-  const critical = scroll ? null : matchingCombatPredicate([
-    effectiveCreatureAbility(attacker, ABILITY.CRITICAL_HIT), equipment?.physicalCritical,
-  ], attacker, target);
-  const criticalHit = Boolean(critical);
-  const attack = attacker.combatAttack;
-  const terrainBypass = !scroll && physicalTerrainBypass(attacker, target);
-  const gentleChant = attacker.playerStatuses?.some(status => status.id === 'gentle-chant') && !combatEffectSuppressed(attacker, 'player');
-  const physicalHalving = !scroll && Boolean(matchingCombatPredicate([
-    effectiveCreatureAbility(attacker, ABILITY.OUTGOING_PHYSICAL_HALVING),
-  ], attacker, target));
-  const outgoing = statusOnly ? 0 : Math.floor((scrollAttack ?? attack) * (criticalHit || scrollCriticalHit ? 1.5 : 1) *
-    (gentleChant ? 0.5 : 1) * (physicalHalving ? 0.5 : 1));
+function strikeComponent(attacker, target, type, outgoing, terrainBypass, statusOnly, context) {
+  const scroll = type === 'scroll';
   const response = selectDefensiveResponse(attacker, target, { scroll, terrainBypass, outgoing });
-  if (scroll?.equipment) context.useEquipment(scroll.equipment.instance.instanceId);
-  if (!scroll && equipment &&
-    ((criticalHit && matchingCombatPredicate([equipment.physicalCritical], attacker, target) === critical) ||
-      (terrainBypass && (equipment.terrainBypass === true ||
-        matchingCombatPredicate([equipment.terrainBypass], attacker, target))))) context.useEquipment(equipment.instance?.instanceId);
   if (response?.source.kind === 'equipment' && (outgoing > 0 || statusOnly)) context.useEquipment(response.source.instanceId);
   const immunity = response?.kind === 'immunity';
   const immunityMatch = immunity ? response.match : null;
@@ -232,41 +203,120 @@ function resolveStrike(fighters, role, attempt, attackCount, context) {
   const reflectedAmount = response?.kind === 'reflection' ? outgoing : reflects ? Math.floor(outgoing / 2) : 0;
   const receivedDamage = immunity || response?.kind === 'absorption' || paidImmunity ? 0 :
     reduction ? Math.floor(outgoing / 2) : outgoing - reflectedAmount;
-  const bypassesTerrain = Boolean(scroll) || terrainBypass;
+  return { type, outgoing, terrainBypass, bypassesTerrain: scroll || terrainBypass, receivedDamage, immunity, immunityMatch, absorbed,
+    ...(response && { response }), ...(absorption && { absorption }), ...(paidImmunity && { paidImmunity }),
+    reduction, reflects, reflectedAmount };
+}
+
+function strikeDamageAcrossComponents(target, components) {
+  // Physical reaches terrain first. The scroll can reach the Health behind any remaining terrain.
+  const remaining = { ...target };
+  const totalDamage = { terrainBonusHealth: 0, temporaryBonusHealth: 0, exposedBaseHealth: 0 };
+  for (const component of components) {
+    const { damage, dealt, overkill, defeated } = strikeDamage(remaining, component.receivedDamage, component.bypassesTerrain);
+    Object.assign(component, { damage, dealt, overkill, defeated });
+    if (dealt > 0) commitDamage(remaining, damage, component.bypassesTerrain);
+    for (const pool of Object.keys(damage)) totalDamage[pool] += damage[pool];
+  }
+  const defeated = !remaining.alive;
+  const dealt = components.reduce((total, component) => total + component.dealt, 0);
+  const overkill = components.reduce((total, component) => total + component.overkill, 0);
+  return { damage: Object.freeze(totalDamage), dealt, overkill, defeated, ...(defeated && { previousStats: persistentStats(target) }) };
+}
+
+function resolveStrike(fighters, role, attempt, attackCount, context) {
+  const other = opposingRole(role);
+  const attacker = fighters[role], target = fighters[other];
+  const scroll = combatScroll(attacker);
+  const physicalEquipment = combatEquipmentForEffects(attacker);
+  const scrollEquipment = scroll?.equipment ?? physicalEquipment;
+  const scrollAttack = scroll?.attack ?? null;
+  const statusPayload = scroll?.status;
+  const relocationChance = scroll?.relocation;
+  const statusOnly = statusPayload || relocationChance != null;
+  const hasPhysical = !scroll || addsPhysicalToScroll(context.encounter, scroll.equipment);
+  const scrollAffinities = scrollEquipment?.scrollCriticalAffinities;
+  const matchingScrollAffinity = scrollAttack === null ? null : scrollAffinities?.find(element => hasAffinity(target, element));
+  const matchingScrollWearerAffinity = scrollAttack === null ? null : scrollEquipment?.scrollCriticalWearerAffinities?.find(element => hasAffinity(attacker, element));
+  const scrollCriticalHit = scrollAttack !== null && Boolean(effectiveCreatureAbility(attacker, ABILITY.SCROLL_CRITICAL) ||
+    matchingScrollAffinity || matchingScrollWearerAffinity);
+  const critical = hasPhysical ? matchingCombatPredicate([
+    effectiveCreatureAbility(attacker, ABILITY.CRITICAL_HIT), physicalEquipment?.physicalCritical,
+  ], attacker, target) : null;
+  const criticalHit = Boolean(critical);
+  const attack = attacker.combatAttack;
+  const terrainBypass = hasPhysical && physicalTerrainBypass(attacker, target);
+  const gentleChant = attacker.playerStatuses?.some(status => status.id === 'gentle-chant') && !combatEffectSuppressed(attacker, 'player');
+  const physicalHalving = hasPhysical && Boolean(matchingCombatPredicate([
+    effectiveCreatureAbility(attacker, ABILITY.OUTGOING_PHYSICAL_HALVING),
+  ], attacker, target));
+
+  if (scroll?.equipment) context.useEquipment(scroll.equipment.instance.instanceId);
+  if (hasPhysical && physicalEquipment &&
+    ((criticalHit && matchingCombatPredicate([physicalEquipment.physicalCritical], attacker, target) === critical) ||
+      (terrainBypass && (physicalEquipment.terrainBypass === true ||
+        matchingCombatPredicate([physicalEquipment.terrainBypass], attacker, target))))) {
+    context.useEquipment(physicalEquipment.instance?.instanceId);
+  }
+  const chantModifier = gentleChant ? 0.5 : 1;
+  const physical = hasPhysical ? strikeComponent(attacker, target, 'physical',
+    Math.floor(attack * (criticalHit ? 1.5 : 1) * chantModifier * (physicalHalving ? 0.5 : 1)),
+    terrainBypass, false, context) : null;
+  const magic = scroll ? strikeComponent(attacker, target, 'scroll',
+    statusOnly ? 0 : Math.floor(scrollAttack * (scrollCriticalHit ? 1.5 : 1) * chantModifier),
+    false, statusOnly, context) : null;
+  const components = [physical, magic].filter(Boolean);
+  const combined = components.length > 1;
+  const primary = magic ?? physical;
+  const damageType = combined ? 'mixed' : primary.type;
+  const sum = field => components.reduce((total, component) => total + component[field], 0);
+  const { response, immunityMatch } = primary;
+  const immunity = components.some(component => component.immunity);
+  const { absorption, paidImmunity } = physical ?? {};
   const packet = { role, target: other, attempt, attackCount, attack, criticalHit,
     criticalMatch: critical ? combatMatchText(critical, attacker, target) : null,
     scrollAttack, scrollCriticalHit, scrollCriticalAffinity: matchingScrollAffinity ?? null,
     ...(matchingScrollWearerAffinity && { scrollCriticalWearerAffinity: matchingScrollWearerAffinity }),
     scrollSource: scroll?.source ?? null,
     ...(scroll?.equipment && { equipmentSource: scroll.equipment.instance }),
-    terrainBypass, damageType: scroll ? 'scroll' : 'physical',
-    physicalDamage: scroll ? null : outgoing, outgoing, ...(gentleChant && { gentleChant }), ...(physicalHalving && { physicalHalving }),
-    immunity, immunityMatch, absorbed,
+    terrainBypass, damageType, physicalDamage: physical?.outgoing ?? null, outgoing: sum('outgoing'),
+    ...(gentleChant && { gentleChant }), ...(physicalHalving && { physicalHalving }),
+    immunity, immunityMatch, absorbed: physical?.absorbed ?? 0,
     ...(response && { response }), ...(absorption && { absorption }), ...(paidImmunity && { paidImmunity }),
-    reduction, receivedDamage, ...strikeDamage(target, receivedDamage, bypassesTerrain) };
+    reduction: physical?.reduction ?? false, receivedDamage: sum('receivedDamage'),
+    ...strikeDamageAcrossComponents(target, components) };
+  if (combined) packet.components = components;
   const noteProvisionalDefeat = packet.defeated ? () => { packet.provisionalDefeat = true; } : undefined;
   const resolveHit = reserveSuccessfulHit(fighters, packet, context, noteProvisionalDefeat);
-  if (packet.dealt > 0) commitDamage(target, packet.damage, bypassesTerrain);
-  const reflector = reflects ? reflectionSource(target, response.source, packet.damageType, attempt) : null;
-  if (reflects && !statusOnly) {
-    packet.reflected = terminalDamage(fighters, other, role, reflectedAmount, reflector);
+  if (packet.dealt > 0) {
+    commitDamage(target, packet.damage, components.some(component => component.bypassesTerrain && component.dealt > 0));
+  }
+
+  for (const component of components) {
+    if (!component.reflects || statusOnly) continue;
+    const reflector = reflectionSource(target, component.response.source, component.type, attempt);
+    component.reflected = terminalDamage(fighters, other, role, component.reflectedAmount, reflector);
+    if (!packet.reflected || component.reflected.defeated) packet.reflected = component.reflected;
   }
   const recoil = confusionRecoil(fighters, role, packet.dealt, attempt);
   if (recoil) packet.recoil = recoil;
-  if (statusPayload) {
+  if (statusOnly) {
+    const reflects = primary.reflects;
     const recipient = reflects ? role : other;
-    const sourceCardId = equipment?.instance?.cardId;
-    const applied = !immunity && Boolean(context.applyStatus(reflects ? other : role, recipient, statusPayload, sourceCardId));
-    packet.scrollPayload = Object.freeze({ status: statusPayload, target: recipient, applied, reflected: reflects,
-      sourceCardId, ...(reflector && { source: Object.freeze(reflector) }) });
+    const sourceCardId = scrollEquipment?.instance?.cardId;
+    const reflector = reflects ? reflectionSource(target, response.source, 'scroll', attempt) : null;
+    const reflectedSource = reflector && { source: Object.freeze(reflector) };
+    if (statusPayload) {
+      const applied = !immunity && Boolean(context.applyStatus(reflects ? other : role, recipient, statusPayload, sourceCardId));
+      packet.scrollPayload = Object.freeze({ status: statusPayload, target: recipient, applied, reflected: reflects,
+        sourceCardId, ...reflectedSource });
+    } else {
+      const relocation = immunity ? { outcome: 'blocked' } : context.resolveRelocationDestination(recipient, relocationChance);
+      packet.scrollPayload = Object.freeze({ type: 'relocation', target: recipient, reflected: reflects, chance: relocationChance,
+        sourceCardId, applied: relocation.destinationId !== undefined, ...relocation, ...reflectedSource });
+    }
   }
-  if (relocationChance != null) {
-    const recipient = reflects ? role : other;
-    const relocation = immunity ? { outcome: 'blocked' } : context.resolveRelocationDestination(recipient, relocationChance);
-    packet.scrollPayload = Object.freeze({ type: 'relocation', target: recipient, reflected: reflects, chance: relocationChance,
-      sourceCardId: equipment?.instance?.cardId, applied: relocation.destinationId !== undefined, ...relocation,
-      ...(reflector && { source: Object.freeze(reflector) }) });
-  }
+  if (combined) packet.components = Object.freeze(components.map(Object.freeze));
   const strike = Object.freeze({ ...packet, health: healthFrame(fighters) });
   return { strike, resolveHit };
 }
@@ -275,7 +325,7 @@ function strikeSource(attacker, strike) {
   const cardId = attacker.cardId ?? attacker.instance?.cardId;
   return { kind: 'combat-strike', actor: attacker.controller, cardId,
     instanceId: attacker.instanceId, equipmentCardId: strike.equipmentSource?.cardId ?? combatEquipmentForEffects(attacker)?.instance?.cardId ?? null,
-    attackType: strike.damageType, attempt: strike.attempt };
+    attackType: strike.components?.find(component => component.defeated)?.type ?? strike.damageType, attempt: strike.attempt };
 }
 
 function paymentSource(fighter, source, item) {
@@ -708,8 +758,10 @@ function* combatSteps(encounter, { shareState, getShareState = () => shareState,
       const lethalStrikeSource = strike.defeated ? strikeSource(attacker, strike) : null;
       strikes.push(strike);
       attack.strike(strike);
-      if (strike.reflected) attack.damage({ source: strike.reflected.role, target: role, type: 'reflection',
-        attackType: strike.damageType, actual: strike.reflected.dealt });
+      const reflections = strike.components?.flatMap(component => component.reflected ? [component.reflected] : []) ??
+        (strike.reflected ? [strike.reflected] : []);
+      for (const reflected of reflections) attack.damage({ source: reflected.role, target: role, type: 'reflection',
+        attackType: reflected.source.attackType, actual: reflected.dealt });
       if (strike.recoil) attack.damage({ source: role, target: role, type: 'recoil', actual: strike.recoil.dealt });
       emit({ type: 'strike', ...strike });
       if (strike.scrollPayload?.type === 'relocation' && strike.scrollPayload.applied) relocateCombatant(strike);
@@ -930,6 +982,41 @@ export function combatEffectText(event, fighters, includePools = false, cardName
     const result = scrollPayload.applied ? `${recipient.cardName} received ${status}.` : `${recipient.cardName} resisted ${status}.`;
     return `${heading}${reflection} ${result}`;
   }
+  const terminal = (packet, description) => {
+    if (!packet?.amount) return '';
+    const recipient = fighters[packet.target].cardName;
+    const explanation = includePools ? ` Terrain bypassed, ${packet.damage.temporaryBonusHealth} absorbed by temporary Health, ` +
+      `${packet.damage.exposedBaseHealth} lost from persistent Health.` : '';
+    return ` ${description} removed ${packet.dealt} Health from ${recipient}.` +
+      (packet.overkill ? ` ${packet.overkill} overkill.` : '') + explanation + (packet.defeated ? ` ${recipient} reached zero Health.` : '');
+  };
+  if (event.components) {
+    const [physical, scroll] = event.components;
+    const typedDamage = component => `${component.outgoing} ${component.type} damage`;
+    const defense = component => {
+      const { response, type, outgoing, receivedDamage, absorbed, absorption, paidImmunity, reflected } = component;
+      const source = sourceName(response?.source) ?? target.cardName;
+      if (component.immunity) return ` ${source} blocked ${outgoing} ${type} damage with immunity.`;
+      if (reflected) return ` ${source} reflected ${reflected.amount} ${type} damage.` + terminal(reflected, 'Reflection');
+      if (absorbed) {
+        const healing = includePools ? ` Restored ${absorption.base} persistent Health and gained ${absorption.temporary} temporary Health.` : '';
+        return ` ${source} converted ${absorbed} physical damage into Health.${healing}`;
+      }
+      if (paidImmunity) return ` ${source} prevented ${outgoing} physical damage and incurred a ${paidImmunity.amount} C obligation.`;
+      if (component.reduction) return ` ${source} reduced physical damage from ${outgoing} to ${receivedDamage}.`;
+      return '';
+    };
+    const physicalBase = criticalHit ? `ATK ${attack} × 1.5 Critical Hit` : `ATK ${attack}`;
+    const scrollBase = scrollCriticalHit ? `base ${scrollAttack} × 1.5 Scroll Critical Hit` : `base ${scrollAttack}`;
+    const chant = gentleChant ? ' × 0.5 Gentle Chant' : '';
+    const halving = physicalHalving ? ` × 0.5 ${actor.cardName}` : '';
+    const pools = includePools ? ` ${damage.terrainBonusHealth} absorbed by terrain, ` +
+      `${damage.temporaryBonusHealth} absorbed by temporary Health, ${damage.exposedBaseHealth} lost from persistent Health.` : '';
+    return `${actor.cardName}${strike} → ${target.cardName}: ${typedDamage(physical)} (${physicalBase}${chant}${halving}) + ` +
+      `${typedDamage(scroll)} (${scrollBase}${chant}).${defense(physical)}${defense(scroll)} ` +
+      `${dealt} Health removed.${overkill ? ` ${overkill} overkill.` : ''}${pools}` +
+      terminal(recoil, 'Confusion recoil') + (defeated ? ` ${target.cardName} reached zero Health.` : '');
+  }
   const scrollCriticalMatch = scrollCriticalWearerAffinity ? ` with ${scrollCriticalWearerAffinity} wearer` :
     scrollCriticalAffinity ? ` vs ${scrollCriticalAffinity}` : '';
   const formula = gentleChant || physicalHalving ? (scroll ? `base ${scrollAttack}` : `ATK ${attack}`) +
@@ -946,14 +1033,6 @@ export function combatEffectText(event, fighters, includePools = false, cardName
       reduction ? ` Physical damage reduction: floor(${outgoing} ÷ 2) = ${receivedDamage}.` : '');
   const pools = includePools ? ` ${scroll || terrainBypass ? 'Terrain bypassed' : `${damage.terrainBonusHealth} absorbed by terrain`}, ` +
     `${damage.temporaryBonusHealth} absorbed by temporary Health, ${damage.exposedBaseHealth} lost from persistent Health.` : '';
-  const terminal = (packet, description) => {
-    if (!packet?.amount) return '';
-    const recipient = fighters[packet.target].cardName;
-    const explanation = includePools ? ` Terrain bypassed, ${packet.damage.temporaryBonusHealth} absorbed by temporary Health, ` +
-      `${packet.damage.exposedBaseHealth} lost from persistent Health.` : '';
-    return ` ${description} removed ${packet.dealt} Health from ${recipient}.` +
-      (packet.overkill ? ` ${packet.overkill} overkill.` : '') + explanation + (packet.defeated ? ` ${recipient} reached zero Health.` : '');
-  };
   const bypass = !includePools && terrainBypass ? ' Terrain bypass.' : '';
   return `${actor.cardName}${strike} → ${target.cardName}: ${outgoing} ${damageType} damage (${formula}).${protection}${bypass} ` +
     `${dealt} Health removed.${overkill ? ` ${overkill} overkill.` : ''}${pools}` +

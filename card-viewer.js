@@ -5,6 +5,9 @@ import { spellEffect, spellTargetLabel } from './spell-effects.js';
 import { ABILITY, hasAbility } from './combat.js';
 import { affinityLabel } from './affinities.js';
 import { cardRulesText, equipmentUseLabel } from './phase-40-card-text.js';
+import { PLAYTEST_RULES_VERSION, usesPlaytestRules } from './config.js';
+import { equipmentBonuses } from './equipment.js';
+import { matchCardDefinition } from './playtest-cards.js';
 
 const SPELL_NOTES = {
   shatter: 'The chosen copy goes to the spent pile. This does not destroy a creature or use your board action.',
@@ -30,7 +33,7 @@ function facts(heading, fields) {
   return section;
 }
 
-function renderDetails(detail, card, phase40) {
+function renderDetails(detail, card, phase40, playtest) {
   const identity = [['Card type', KIND_LABEL[card.kind]], ['Rarity', card.rarity], ['Crystal cost', `${card.costCrystals} crystals`]];
   let secondary;
   const notes = [];
@@ -49,7 +52,9 @@ function renderDetails(detail, card, phase40) {
     secondary = facts('Equipment use', [['Used by', 'A creature allowed to equip this category'],
       ['When', phase40 ? equipmentUseLabel(card) : 'During combat']]);
     if (card.itemType === 'Scroll') {
-      notes.push('Sets the wearer’s attack mode and bypasses terrain Health and physical defenses.');
+      notes.push(playtest && equipmentBonuses(card.id)?.scrollAttack > 0
+        ? 'Adds scroll damage to the physical strike. Scroll damage bypasses terrain Health and checks scroll defenses.'
+        : 'Sets the wearer’s attack mode and bypasses terrain Health and physical defenses.');
     } else if (phase40) {
       notes.push('Carried gear stays attached until used, replaced or removed. Used gear follows its discard or return rule after combat.');
     } else notes.push('Equipment bonuses apply during combat only.');
@@ -66,7 +71,7 @@ function renderDetails(detail, card, phase40) {
       notes.push(rule.effect, 'Replaces the target’s existing movement status.');
     } else if (spell) {
       if (spell.extraCast) use.push(['Extra cast', 'Cast again or pass']);
-      if (SPELL_NOTES[spell.effect]) notes.push(SPELL_NOTES[spell.effect]);
+      if (SPELL_NOTES[spell.effect] && !(playtest && spell.effect === 'lap')) notes.push(SPELL_NOTES[spell.effect]);
     }
     secondary = facts('Casting', use);
   }
@@ -101,13 +106,14 @@ export function createCardViewer(cardsById, { openModal, closeModal }) {
   const detail = dialog.querySelector('.viewer-detail');
   const close = dialog.querySelector('.viewer-close');
   const [prev, next] = dialog.querySelectorAll('.viewer-arrow');
-  let hand = [], index = 0, phase40 = true;
+  let hand = [], index = 0, phase40 = true, rulesVersion;
 
   function render() {
-    const card = cardsById[hand[index].cardId];
+    const rules = { rulesVersion };
+    const card = matchCardDefinition(rules, cardsById[hand[index].cardId]);
     position.textContent = `Card ${index + 1} of ${hand.length}`;
     slot.replaceChildren(renderCardFace(node('article', undefined, 'viewer-face'), card, { large: true, phase40 }));
-    renderDetails(detail, card, phase40);
+    renderDetails(detail, card, phase40, usesPlaytestRules(rules));
     const focused = document.activeElement;
     prev.disabled = index === 0;
     next.disabled = index === hand.length - 1;
@@ -137,6 +143,7 @@ export function createCardViewer(cardsById, { openModal, closeModal }) {
       if (index < 0) return;
       hand = owner.hand.slice();
       phase40 = owner.phase40 ?? true;
+      rulesVersion = owner.phase40 === undefined ? PLAYTEST_RULES_VERSION : owner.rulesVersion;
       title.textContent = owner.title ?? `${owner.name} Hand`;
       dialog.querySelector('.viewer-scope').textContent = owner.scope ?? 'this hand';
       render();

@@ -86,7 +86,9 @@ export function createAttackAccounting() {
       result.prevented += outgoing - receivedDamage;
       result.overkill += overkill;
       result.dealt += dealt;
-      damage({ source: role, target, type: damageType, actual: dealt });
+      for (const component of event.components ?? [{ type: damageType, dealt }]) {
+        damage({ source: role, target, type: component.type, actual: component.dealt });
+      }
     },
     lock() {
       for (const total of Object.values(totals)) {

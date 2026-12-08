@@ -10,7 +10,7 @@ const { assert, equal, check, finish, fail } = createCheckReport();
 const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
 
 function run({ cardsById }) {
-  function fixture(actor, { fast = false, reduce = false } = {}, verify) {
+  function fixture(actor, { fast = false, reduce = false, exchange = false } = {}, verify) {
     const host = document.createElement('div');
     host.style.cssText = 'position:absolute;left:-10000px;width:400px';
     host.innerHTML = '<div class="fixture-board"></div><div class="fixture-hand"><span id="hands-title"></span><span class="hand-count"></span></div><div class="fixture-origin"></div>';
@@ -22,6 +22,7 @@ function run({ cardsById }) {
     const cell = () => board.querySelector('[data-space-id="1"]');
     const [copy, other] = expandRecipe(actor === 'player' ? { card_72: 1, card_18: 1 } : { card_94: 1, card_18: 1 });
     const definition = cardsById[copy.cardId];
+    const [outgoing] = exchange ? expandRecipe({ card_16: 1 }) : [];
     const animations = [], tasks = [];
     let hold, state, done, renders = 0, flips = 0;
     const realAnimate = Element.prototype.animate;
@@ -47,11 +48,19 @@ function run({ cardsById }) {
     const dialog = document.querySelector('.summon-dialog');
     const game = createSession({ cardsById,
       fastRival: () => fast,
-      summonView: { ...view, play(event, callback) {
-        equal([event.actor, event.instanceId, event.definition.id, event.spaceId], [actor, copy.instanceId, copy.cardId, 1], 'presentation receives the committed copy and cell');
-        done = callback;
-        view.play(event, callback);
-      } },
+      summonView: {
+        ...view,
+        play(event, callback) {
+          equal([event.actor, event.instanceId, event.definition.id, event.spaceId], [actor, copy.instanceId, copy.cardId, 1], 'presentation receives the committed copy and cell');
+          done = callback;
+          view.play(event, callback);
+        },
+        playExchange(event, callback) {
+          equal([event.actor, event.instanceId, event.definition.id, event.spaceId], [actor, outgoing.instanceId, outgoing.cardId, 1], 'presentation receives the outgoing copy and its original cell');
+          done = callback;
+          view.playExchange(event, callback);
+        },
+      },
       rng: () => flips++ === 0 && actor === 'rival' ? .9 : 0,
       schedule(fn, ms) { tasks.push({ fn, ms }); },
       render(s) {
@@ -72,6 +81,17 @@ function run({ cardsById }) {
     try {
       game.start();
       state.participants.player.hand = actor === 'player' ? [copy, other] : [other];
+      if (outgoing) {
+        const { attack, health, maxHealth } = cardsById[outgoing.cardId];
+        Object.assign(state.territories[1], { owner: actor, level: 1,
+          creature: { instance: outgoing, attack, health, maxHealth } });
+        assert(game.passSpell() && game.roll(), 'Player moves normally to their occupied territory');
+        step(300);
+        game.inspect(1);
+        verify({ game, dialog, animations, cell, copy, outgoing, definition, state,
+          get done() { return done; }, get hold() { return hold; }, get renders() { return renders; } });
+        return;
+      }
       if (actor === 'player') {
         assert(game.passSpell(), 'Player passes spells');
         assert(!game.summon(copy.instanceId, 1) && !dialog.open, 'unavailable summon does not play');
@@ -148,6 +168,38 @@ function run({ cardsById }) {
       equal([h.dialog.dataset.stage, h.animations.length, h.hold.ms], ['reveal', 0, 1050], 'static review, no flights');
       h.hold.fn();
       assert(!h.dialog.open && h.cell().classList.contains('owned'), 'auto-dismiss reveals the claimed territory');
+    });
+  });
+
+  check('Creature exchange animates the prior board copy after confirmation and replaces it once', () => {
+    fixture('player', { exchange: true }, h => {
+      const { game, dialog, animations, cell, copy, outgoing, definition, state } = h;
+      const participant = state.participants.player;
+      const request = { kind: 'exchange', spaceId: 1, target: copy.instanceId };
+      const quote = game.previewCommand(request);
+      assert(quote.ok, 'legal creature exchange');
+      game.cancelCommand();
+      assert(!game.confirmCommand(quote) && !dialog.open, 'cancelling the quote prevents presentation');
+      equal([participant.crystals, state.territories[1].creature.instance], [200, outgoing], 'cancel preserves wallet and occupant');
+      const approved = game.previewCommand(request);
+      assert(game.confirmCommand(approved), 'confirmed exchange');
+      assert(!game.confirmCommand(approved) && !game.end(), 'repeat input is blocked during presentation');
+      equal([dialog.dataset.action, cell().querySelector('.cell-creature.summon-source').textContent,
+        dialog.querySelector('.hand-name').textContent], ['creature-exchange', 'Mercenary', 'Mercenary'], 'animation uses the outgoing board card');
+      equal(state.territories[1].creature.instance, copy, 'replacement is already committed');
+      const [departure] = animations;
+      equal(departure.options.duration, 420, 'existing departure timing');
+      assert(departure.frames[0].transform.startsWith('translate(-310px, -200px)'), 'playback starts from the occupied territory');
+      departure.onfinish();
+      equal(h.hold.ms, 1550, 'existing card reveal timing');
+      h.hold.fn();
+      assert(animations[2].frames[1].transform.startsWith('translate(300px, -230px)'), 'outgoing creature flies toward its owner’s panel');
+      animations[2].onfinish();
+      const rendered = h.renders;
+      h.done();
+      equal(h.renders, rendered, 'duplicate completion is ignored');
+      equal([dialog.open, cell().querySelector('.cell-creature').textContent, participant.crystals, participant.hand.filter(card => card === outgoing).length],
+        [false, definition.name, 200 - definition.costCrystals, 1], 'new creature, single payment and returned copy');
     });
   });
 

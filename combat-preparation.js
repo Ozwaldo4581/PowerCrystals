@@ -1,5 +1,5 @@
 import { affinitiesOf, hasTerrainAffinity, isOrdinaryElement, matchesAnyAffinity, sameAffinities } from './affinities.js';
-import { ABILITY, combatAttackCount, combatEffectSuppressed, combatInitiative, equipmentScroll, effectiveCreatureAbility,
+import { ABILITY, addsPhysicalToScroll, combatAttackCount, combatEffectSuppressed, combatInitiative, equipmentScroll, effectiveCreatureAbility,
   hasAbility } from './combat-abilities.js';
 import { resolveBeforeCombat as resolveOriginalSources } from './combat-equipment-conflicts.js';
 import { resolveTemporaryCombatForms } from './combat-forms.js';
@@ -151,7 +151,9 @@ function creatureLayer(fighter, role) {
     { kind: 'combat-preparation', actor: controller, cardId, instanceId });
 }
 
-function equipmentLayers(fighter, items, role, scroll) {
+function equipmentLayers(battle, fighter, items, role) {
+  const scroll = usesPhase40(battle) && equipmentScroll(items);
+  const scrollOnly = scroll && !addsPhysicalToScroll(battle, scroll);
   return items.flatMap((equipment, index) => {
     const cardId = equipmentCardId(equipment);
     const name = cardId ?? 'Equipment';
@@ -161,7 +163,7 @@ function equipmentLayers(fighter, items, role, scroll) {
     const configured = configuredEquipmentStats(equipment);
     const entries = [...statEntries(configured, 'equipment', name, role, attribution, keyLayer),
       ...flatStatEntries(equipment.attack, equipment.health, 'equipment', name, role, attribution)];
-    if (!scroll) return entries;
+    if (!scrollOnly) return entries;
     return entries.flatMap(entry => {
       const { health } = entry.modifier.changes;
       return health ? [{ ...entry, modifier: { ...entry.modifier, changes: { health } } }] : [];
@@ -203,7 +205,7 @@ function randomDescriptors(battle, { equipment, combatForms, suppression, items:
       equipment: equipmentCardId(item) };
     const items = combatItems?.[role] ?? (item ? [item] : empty);
     const entries = [...creature, ...status.creature, ...status.player,
-      ...equipmentLayers(fighter, items, role, Boolean(combatItems && equipmentScroll(items)))];
+      ...equipmentLayers(battle, fighter, items, role)];
     return entries.flatMap(({ modifier, layer, source, key }) => {
       return ['when', 'value'].flatMap(field => {
         const formula = modifier[field];
@@ -337,7 +339,6 @@ export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = re
     const equipment = suppression ? null : equipped;
     const combatItems = items?.[role];
     const activeItems = suppression ? empty : combatItems ?? (equipment ? [equipment] : empty);
-    const scroll = combatItems && equipmentScroll(activeItems);
     const usedEquipment = combatItems && new Set(beforeCombat.usedEquipment);
     for (const event of formEvents) {
       if (event.role === role && event.layer === 'equipment') usedEquipment?.add(event.sourceInstanceId);
@@ -363,7 +364,7 @@ export function prepareCombatants(battle, loadout, setupRolls, beforeCombat = re
       applyLayer(stats, contributions, context, status.player);
     }
     const beforeEquipment = { ...stats };
-    applyLayer(stats, contributions, context, equipmentLayers(fighter, activeItems, role, Boolean(scroll)));
+    applyLayer(stats, contributions, context, equipmentLayers(battle, fighter, activeItems, role));
     const equipmentAttack = stats.attack - beforeEquipment.attack;
     const equipmentHealth = stats.health - beforeEquipment.health;
     if (!suppression) applyLayer(stats, contributions, context, auraLayer(snapshot, fighter, role));

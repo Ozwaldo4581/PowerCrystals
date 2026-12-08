@@ -173,7 +173,7 @@ For a Pages upload, check that the build is within 20,000 files and 25 MiB per f
 - A room expires after 24 hours without meaningful activity. Creation, joining, deck and readiness changes, and committed gameplay extend the deadline. Opening idle sockets, reconnecting without gameplay, failed requests, and disconnects do not extend it. Room cleanup deletes the match and credentials and keeps the reason for up to another 24 hours.
 - Closing a browser disconnects it. Conceding awards the win to the other seat. Before the match begins and after it finishes, explicitly leaving closes the room for both seats. An unfinished match requires concession before the room can close.
 - Both seats can keep or change their legal recipe and agree to a rematch in the same room. A rematch starts a fresh match identity with new setup, hands and gameplay state. A previous match's action cannot advance the new match.
-- The match stores its rule version with its engine state. New matches and rematches use Phase 40. Older active checkpoints resume their original rules and a completed match retains its existing result and receipts.
+- The match stores its rule version with its engine state. New matches and rematches use private playtest rules version 41. Older active checkpoints resume their original rules and a completed match retains its existing result and receipts.
 
 ## Match rewards and recovery
 

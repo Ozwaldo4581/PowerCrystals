@@ -243,7 +243,7 @@ export function* simulateMatch(seed, { cardsById, decksById }, observe, {
       for (const actor of setup.placementOrder) {
         action = `commit ${actor} setup token`;
         // Paired runs retain the original token selection pool on both rules versions.
-        const legalTokens = includeDiceSetupToken ? setup.legalTokens : setup.legalTokens.filter(({ id }) => id !== 'd4');
+        const legalTokens = includeDiceSetupToken ? setup.legalTokens : setup.legalTokens.filter(({ id, jumpElement }) => id !== 'd4' && !jumpElement);
         const tokenId = actor === PLAYER ? legalTokens[Math.floor(policy() * legalTokens.length)].id :
           chooseSetupToken({ ...setup, legalTokens }, rivalRecipe, cardsById);
         const committed = game.commitSetupToken(setup.id, actor, tokenId);
