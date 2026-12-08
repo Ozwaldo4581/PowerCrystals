@@ -1,4 +1,6 @@
-// Current display copy. The historical catalog remains the source for printed definitions.
+import { usesPlaytestRules } from './config.js';
+
+// Phase 40 display copy. The historical catalog remains the source for printed definitions.
 const PHASE_40_CARD_TEXT = Object.freeze({
   card_10: 'Quick action: after a qualifying hand entry, you may immediately improve or change the new creature’s territory if legal. This uses the local Quick opportunity. / Activated ability (30 C): Target player chooses clockwise or counterclockwise for their next committed movement.',
   card_25: 'Defensive / Global effect: At movement commitment, replace the designated first die’s value with a uniformly chosen 6, 7 or 8. A fixed final distance takes precedence. Additional Stride Stones have no extra effect.',
@@ -56,7 +58,7 @@ const PHASE_40_CARD_TEXT = Object.freeze({
 });
 
 export function cardRulesText(card, phase40 = true) {
-  if (phase40 && Object.hasOwn(PHASE_40_CARD_TEXT, card?.id)) return PHASE_40_CARD_TEXT[card.id];
+  if (phase40 && !usesPlaytestRules(card) && Object.hasOwn(PHASE_40_CARD_TEXT, card?.id)) return PHASE_40_CARD_TEXT[card.id];
   return card?.printedText ?? '';
 }
 

@@ -168,9 +168,13 @@ const equipmentInstantDeath = Object.freeze({
 });
 
 const noHitEffects = () => {};
+const physicalStrikeDamage = strike => strike.components?.find(component => component.type === 'physical')?.dealt ??
+  (strike.damageType === 'physical' ? strike.dealt : 0);
 
 export function reserveSuccessfulHit(fighters, strike, context, noteProvisionalDefeat) {
-  if (strike.damageType !== 'physical' || !(strike.dealt >= 1)) return noHitEffects;
+  const dealt = physicalStrikeDamage(strike);
+  if (!(dealt >= 1)) return noHitEffects;
+  const hit = strike.components ? { ...strike, dealt } : strike;
   const { role, target, attempt } = strike;
   const fighter = fighters[role];
   const targetAtReserve = fighters[target];
@@ -189,7 +193,7 @@ export function reserveSuccessfulHit(fighters, strike, context, noteProvisionalD
 
   return () => {
     for (const { id: sourceCardId, instanceId, effect } of sources) {
-      const result = effect?.(fighters, role, target, sourceCardId, context, strike);
+      const result = effect?.(fighters, role, target, sourceCardId, context, hit);
       if (result) {
         if (instanceId) context.useEquipment?.(instanceId);
         context.emit({ type: 'hit_effect', role, sourceCardId, attempt, ...result });
@@ -300,7 +304,7 @@ const creatureAfterCombat = Object.freeze({
   card_121: (_fighters, role, _source, context) => {
     const totals = context.attackTotals?.[role];
     const damage = totals ? sumAttackDamage(totals.received, 'scroll') - (totals.scrollReflectionReceived ?? 0) : context.strikes.reduce((total, strike) =>
-      total + (strike.target === role && strike.damageType !== 'scroll' ? strike.dealt : 0), 0);
+      total + (strike.target === role ? physicalStrikeDamage(strike) : 0), 0);
     const amount = damage * 5;
     if (!amount) return null;
     context.credit(role, amount);

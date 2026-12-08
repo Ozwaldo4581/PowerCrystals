@@ -6,7 +6,7 @@ import { activatedAbility } from './activated-abilities.js';
 import { movementDirectionOptions, movementDirectionStatus, movementModifiers, movementRollRule } from './movement-status.js';
 import { movementDiceChoices } from './dice-bag.js';
 import { handSize } from './hand-visibility.js';
-import { spellCanTargetAffinity, spellEffect } from './spell-effects.js';
+import { lapSpellMultiplier, spellCanTargetAffinity, spellEffect } from './spell-effects.js';
 import { ABILITY, INVASION, hasAbility, defenderTerrainHealth, combatTerritory, combatRelocationTerritories, combatFormOutcomes, combatSetupOutcomes,
   equipmentReturnDestination, landingCaptureEntryDefinition, prepareCombat, resolveCombat } from './combat.js';
 import { combatAttackBlockReason, combatEffectSuppressed, combatSuppressionSource } from './combat-abilities.js';
@@ -33,6 +33,7 @@ import { handCardUse, quoteCardCost } from './card-costs.js';
 import { entryStatusFor, hasQuickAction, resolveNormalEntry } from './entry-actions.js';
 import { projectObligations } from './obligations.js';
 import { creatureMovementOptions } from './creature-movement.js';
+import { pendingSetupJump } from './transportation-spells.js';
 
 // Crystal-equivalent tuning, not legal restrictions or additional rules.
 export const RIVAL_WEIGHTS = Object.freeze({
@@ -306,7 +307,7 @@ function projectedBoardPhase(state) {
     postMovementSpellUsed: false, postMovementExtraCast: false } : { phase: PHASES.LANDING };
 }
 
-function routeScore(s, pid, steps, cards, economy, { statuses, offset = 0, direction, landingOnly = false, committedRoll = false } = {}) {
+function routeScore(s, pid, steps, cards, economy, { statuses, offset = 0, direction, landingOnly = false, committedRoll = false, jump } = {}) {
   const simulated = forkPublic(s), p = simulated.participants[pid], before = p.crystals;
   const opponent = simulated.participants[other(pid)], opponentBefore = opponent.crystals;
   const projectingRoll = !landingOnly && !committedRoll;
@@ -321,12 +322,13 @@ function routeScore(s, pid, steps, cards, economy, { statuses, offset = 0, direc
       if (tile.status?.id === 'snare' && !statusAtRoll(s, pid, tile.status, offset)) delete tile.status;
     }
   }
-  const route = landingOnly ? { path: [], destination: p.position } :
+  const route = jump ? { path: [], destination: jump.destination } : landingOnly ? { path: [], destination: p.position } :
     planMovementRoute(simulated, pid, steps, { direction });
   const { path, destination: end, stopSpaceId, stopReason } = route;
   const land = simulated.territories[end];
   const arrivals = landingOnly ? [] : path.length ? path : [end];
-  if (projectingRoll) p.statuses = p.statuses.filter(status => status.expiry?.kind !== 'next-roll');
+  if (jump) delete p.setupJumpElement;
+  else if (projectingRoll) p.statuses = p.statuses.filter(status => status.expiry?.kind !== 'next-roll');
   for (const id of arrivals) {
     processArrival(simulated, pid, id);
     if (id === 0 && deriveEconomy(simulated).participants[pid].totalPower >= victoryTarget(simulated)) {
@@ -370,10 +372,12 @@ function bestRoute(s, pid, steps, cards, economy, statuses, offset = 0) {
 
 function routeExpectation(s, pid, statuses, cards, econ, duration) {
   const firstStatuses = statusesAtRoll(s, pid, statuses);
-  const results = movementRollRule(s, pid, firstStatuses).results;
-  const choices = usesPhase40(s) ? movementDiceChoices(s, pid) : [];
+  const jump = pendingSetupJump(s, pid);
+  const results = jump ? [0] : movementRollRule(s, pid, firstStatuses).results;
+  const choices = usesPhase40(s) && !jump ? movementDiceChoices(s, pid) : [];
   const routes = new Map(results.map(steps => {
-    const { score, won, simulated, economy } = bestRoute(s, pid, steps, cards, econ, firstStatuses);
+    const { score, won, simulated, economy } = jump ? routeScore(s, pid, steps, cards, econ, { statuses: firstStatuses, jump }) :
+      bestRoute(s, pid, steps, cards, econ, firstStatuses);
     if (won || duration < 2) return [steps, score];
     const secondStatuses = statusesAtRoll(s, pid, getParticipantStatuses(simulated.participants[pid]), 1);
     const second = movementRollRule(simulated, pid, secondStatuses).results;
@@ -384,6 +388,7 @@ function routeExpectation(s, pid, statuses, cards, econ, duration) {
 }
 
 export function chooseMovementDice(state, actor, cards) {
+  if (pendingSetupJump(state, actor)) return undefined;
   const choices = movementDiceChoices(state, actor);
   if (!choices.length) return undefined;
   const economy = deriveEconomy(state);
@@ -444,7 +449,7 @@ function cardValue(s, pid, copy, cards, econ) {
   } else {
     const spell = spellEffect(def.id);
     switch (spell?.effect) {
-      case 'lap': value = H.lapBase + Math.min(H.maxLapBonus, p.lapsCompleted * H.lapPerRound); break;
+      case 'lap': value = H.lapBase + Math.min(H.maxLapBonus, lapSpellMultiplier(s, pid) * H.lapPerRound); break;
       case 'heal': value = H.heal + (own.some(([id]) => s.territories[id].creature.health < s.territories[id].creature.maxHealth &&
         checkStatusTarget({ state: s, target: id, kind: 'creature' }).ok && !territoryProtectionReason(s, id, 'healing')) ? H.injured : 0); break;
       case 'destroy':

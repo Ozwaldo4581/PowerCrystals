@@ -15,8 +15,9 @@ const publicLogEntries = new WeakMap();
 
 export function visibleLogEntry(entry) {
   if (publicLogEntries.has(entry)) return publicLogEntries.get(entry);
-  const { round, kind, text, actor, action, sourceCardId, spellActor, spellEvent, spellMovement, creatureMovement, turnAllowance } = entry;
-  const publicEntry = { round, kind, text, actor, action, sourceCardId, spellActor, spellEvent, spellMovement, creatureMovement, turnAllowance };
+  const { round, kind, text, actor, action, sourceCardId, spellActor, spellEvent, spellMovement, spellGain, creatureMovement, turnAllowance } = entry;
+  const publicEntry = { round, kind, text, actor, action, sourceCardId, spellActor, spellEvent, spellMovement, creatureMovement, turnAllowance,
+    ...(spellGain !== undefined && { spellGain }) };
   publicLogEntries.set(entry, publicEntry);
   return publicEntry;
 }

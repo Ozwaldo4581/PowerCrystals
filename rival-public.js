@@ -109,6 +109,7 @@ export function rivalPublicState(state, viewer = 'rival') {
       id: p.id, name: p.name, position: p.position, direction: p.direction, crystals: p.crystals, shares: { ...p.shares },
       checkpoints: { ...p.checkpoints }, lapsCompleted: p.lapsCompleted,
       ...(p.diceBag && { diceBag: publicDiceBag(p.diceBag) }),
+      ...(p.setupJumpElement && { setupJumpElement: p.setupJumpElement }),
       ...(p.turnsStarted !== undefined && { turnsStarted: p.turnsStarted }),
       statuses: Object.freeze(getParticipantStatuses(p).map(status => {
         const copied = copyStatus(status);

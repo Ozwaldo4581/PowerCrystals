@@ -1,5 +1,6 @@
 import { createCheckReport } from './check-report.js';
 import { createHandsView } from './hands-view.js';
+import { cardRulesText } from './phase-40-card-text.js';
 import { loadFixedDecks } from './fixed-decks.js';
 import { makeStatus } from './shared-status.js';
 import { createInitialState } from './state.js';
@@ -155,6 +156,17 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
         } finally { stage.scrollTop = scrollTop; }
       } finally { fixture.replaceWith(status); }
     });
+    check(`${size}: available and disabled turn controls fit`, () => {
+      const panel = $('.turn-panel').getBoundingClientRect();
+      const controls = $$('#turn-controls button:not([hidden])');
+      assert(controls.some(button => !button.disabled), 'a legal command is accessible');
+      for (const button of controls) {
+        const box = button.getBoundingClientRect();
+        assert(box.width > 0 && box.height > 0 && box.left >= panel.left - 1 && box.right <= panel.right + 1 &&
+          box.top >= panel.top - 1 && box.bottom <= panel.bottom + 1, `${button.textContent.trim()} fits`);
+      }
+      assert(!$('#turn-controls').textContent.match(/Spent|No legal command/i), 'controls have short labels');
+    });
     if (hudOnly) return;
     check(`${size}: centered crystal, title and Turn Controls fit without scrolling`, () => {
       equal($$('#turn-info .row > span').map(el => el.textContent), ['Active', 'Round', 'Phase', 'Last die', 'Turn order'], 'all five labels rendered');
@@ -206,13 +218,15 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
     check(`${size}: Details opens without selecting that hand or clearing the Inspector`, () => {
       const rivalPanel = $('.participant-panel[data-participant="rival"]');
       rivalPanel.click();
-      $('.hand-card').click();
+      assert(hand.dataset.owner === 'rival' && !hand.querySelector('.hand-card'), 'Rival shows only the public hand count');
+      $('.participant-panel[data-participant="player"]').click();
+      hand.querySelector('.hand-card[aria-pressed="false"]').click();
       const card = selected(), inspector = $('#inspector').textContent;
-      assert(card && hand.dataset.owner === 'rival', 'Rival hand and selection active');
-      details('player').click();
+      assert(card && hand.dataset.owner === 'player', 'own hand and selection active');
+      details('rival').click();
       try {
         assert(modal.open, 'participant modal open');
-        equal($('#participant-title').textContent, 'Player Details', 'details display Player');
+        equal($('#participant-title').textContent, 'Rival Details', 'details display Rival');
         const info = $('#participant-info');
         for (const label of ['Owned land value', 'Share value', 'Shares:', 'Territories owned', 'Laps completed', 'Checkpoint A', 'Checkpoint B', 'Position', 'Active statuses']) {
           assert(info.textContent.includes(label), `${label} preserved`);
@@ -220,7 +234,7 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
         assert(info.querySelector('.goal-progress') && info.querySelector('.chain-counts'), 'goal progress and chain counts preserved');
         sameLayout(baseline, 'modal does not shift match');
       } finally { $('#participant-close').click(); }
-      assert(!modal.open && hand.dataset.owner === 'rival' && selected() === card, 'close retains hand and highlighted copy');
+      assert(!modal.open && hand.dataset.owner === 'player' && selected() === card, 'close retains hand and highlighted copy');
       equal($('#inspector').textContent, inspector, 'close retains Inspector');
     });
 
@@ -239,7 +253,7 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
       assert(!confirm.disabled, 'Rival is a legal target');
       confirm.click();
       assert(cast.open && cast.dataset.action === 'spell' && !picker.open, 'live session opens only the cast modal');
-      equal(cast.querySelector('.hand-summary').textContent, cardsById.card_389.printedText, 'complete spell effect shown');
+      equal(cast.querySelector('.hand-summary').textContent, cardRulesText(cardsById.card_389), 'complete spell effect shown');
       sameLayout(baseline, 'cast does not move the match layout');
     });
     if (cast.open) await until(() => !cast.open, `${size} spell presentation did not dismiss`);
@@ -252,7 +266,18 @@ async function verify(width, height, { cardsById, decksById }, { hudOnly = false
       checkBoardCenter();
       assert(!$('#roll-btn').disabled, 'Player may roll');
       $('#roll-btn').click();
-      assert(dice.open && position() === '0', 'dice modal opens before the first hop');
+      const selection = $('#die-selection-dialog');
+      const diceIds = () => [...selection.querySelectorAll('[data-die-id]')].map(button => button.dataset.dieId);
+      assert(selection.open && position() === '0', 'bag opens before the first hop');
+      const bag = diceIds();
+      assert(new Set(bag).size === 3, 'all three recurring dice are individually available');
+      selection.querySelector('[data-die-id]').click();
+      selection.querySelector('[data-cancel-dice]').click();
+      $('#roll-btn').click();
+      equal(diceIds(), bag, 'cancel preserves committed bag identities');
+      selection.querySelector('[data-die-id]').click();
+      selection.querySelector('#commit-dice-btn').click();
+      assert(dice.open && position() === '0', 'confirmed dice reveal before the first hop');
       const { x, y, width: w, height: h } = dice.getBoundingClientRect();
       assert(Math.abs(x + w / 2 - width / 2) < 1 && Math.abs(y + h / 2 - height / 2) < 1, 'dice modal is centered in the viewport');
       sameLayout(baseline, 'during dice playback');

@@ -28,6 +28,7 @@ function elementValues(container, values, suffix = '') {
 }
 
 function describeToken(token) {
+  if (token.jumpElement) return `On your first movement, teleport to the next ${token.jumpElement} territory in your facing direction.`;
   if (token.element) return `Convert one random territory of a different eligible element to ${token.element}.`;
   if (token.id === 'skip') return 'Gain 50 starting crystals and keep the current board.';
   if (token.id === 'd4') return 'Add one D4 to your recurring dice, alongside the three D6s.';
@@ -223,8 +224,9 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
 
   function showPreview(token) {
     preview.dataset.token = token?.id ?? '';
-    preview.style.setProperty('--element-color', token?.element ? SPACE_TYPES[token.element.toLowerCase()].color : '');
-    previewFace.textContent = ({ skip: '+50 C', reroll: '↻', d4: 'D4' })[token?.id] ?? (token?.element ? '+1' : '◇');
+    const element = token?.element ?? token?.jumpElement;
+    preview.style.setProperty('--element-color', element ? SPACE_TYPES[element.toLowerCase()].color : '');
+    previewFace.textContent = ({ skip: '+50 C', reroll: '↻', d4: 'D4' })[token?.id] ?? (token?.jumpElement ? '↗' : token?.element ? '+1' : '◇');
     previewName.textContent = token?.label ?? '';
     previewDescription.textContent = token ? describeToken(token) : 'Select a token to preview.';
   }
@@ -257,6 +259,7 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
     if (conversion) return `Space ${conversion.spaceId} changed from ${conversion.from} to ${conversion.to}.`;
     if (tokenId === 'reroll') return 'Territories reshuffled. Element counts stayed the same.';
     if (tokenId === 'd4') return 'Added a D4 to the recurring dice bag.';
+    if (tokenId.startsWith('jump-')) return 'Ready for the chooser’s first movement.';
     if (actor === onlineActor) return `You gained ${bonus} starting crystals.`;
     return `+${bonus} starting crystals for ${participantName(actor)}.`;
   }
@@ -290,7 +293,8 @@ export function createSetupView({ boardElement, playCue = () => {}, onCancel = (
         input.name = 'setup-token';
         input.value = token.id;
         input.dataset.sfx = 'click';
-        if (token.element) label.style.setProperty('--element-color', SPACE_TYPES[token.element.toLowerCase()].color);
+        const element = token.element ?? token.jumpElement;
+        if (element) label.style.setProperty('--element-color', SPACE_TYPES[element.toLowerCase()].color);
         label.append(input, node('span', token.label));
         return label;
       }));

@@ -1,6 +1,7 @@
 // Development-only observer. Match state remains owned by the production session.
-import { MAP, SPACE_TYPES, CONFIG, usesPhase40, victoryTarget } from './config.js';
+import { MAP, SPACE_TYPES, CONFIG, usesPhase40, usesPlaytestRules, victoryTarget } from './config.js';
 import { PHASES, HAND_LIMIT, creatureNeighbors } from './rules.js';
+import { SETUP_TOKENS } from './prematch.js';
 import { deriveEconomy } from './economy.js';
 import { hasGlobalEffect } from './deployed-effects.js';
 import { SHARE_ELEMENTS, deriveShareMarket } from './shares.js';
@@ -116,7 +117,7 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
   const debts = new Map(), tolls = new Set(), encounters = new Set(), exchanges = new WeakSet();
   const pendingBattles = [];
   const pacing = { turns: 0, completedTurns: 0, laps: 0, tolls: 0, tollC: 0, dividendsC: 0, extraDieSelections: 0,
-    summonActions: 0, spellActions: 0, territoryActions: 0, equipmentActions: 0 };
+    summonActions: 0, spellActions: 0, territoryActions: 0, equipmentActions: 0, resonanceCasts: 0, resonanceGainC: 0 };
   const allowanceKeys = { summon: 'summonActions', spell: 'spellActions', territory: 'territoryActions', equipment: 'equipmentActions' };
   const spentAllowances = new Set();
   // Raise Land and Forge Giant can improve an already-vacant territory.
@@ -309,15 +310,23 @@ export function createMatchAudit(cards, { twoSpellPhases = false, postMovementAc
           if (!postPassed && !turnBankrupt) postMovement[side].naturalEnds++;
         }
       }
-      if (kind === 'roll') {
+      if (kind === 'roll' || entry.setupJump) {
         check(++turnRolls === 1 && !lateLanding && (!spells || (firstSpellClosed && !secondSpellClosed)),
-          'Normal roll was repeated or committed outside the primary movement phase');
-        if (phase40) {
+          'Movement was repeated or committed outside the primary movement phase');
+        if (entry.setupJump) {
+          const { element, destination } = entry.setupJump;
+          check(usesPlaytestRules(s) && s.territories[destination]?.element === element && !entry.selectedDice,
+            'Setup Jump targeted an incorrect element or spent dice');
+        } else if (phase40) {
           const { selectedDice } = entry;
           check([1, 2].includes(selectedDice?.length) && new Set(selectedDice.map(die => die.id)).size === selectedDice.length,
             'Movement committed an invalid set of dice');
           if (selectedDice.length === 2) pacing.extraDieSelections++;
         }
+      }
+      if (entry.spellEvent === 'cast' && entry.sourceCardId === 'card_410' && Number.isInteger(entry.spellGain)) {
+        pacing.resonanceCasts++;
+        pacing.resonanceGainC += entry.spellGain;
       }
       if (kind === 'income' && / completed lap \d+ at Base:/.test(text)) {
         pacing.laps++;
@@ -542,8 +551,8 @@ export function createRandomizedAudit() {
         layout[spaceId] === to && to === token.element && from !== before.protectedElement, 'Invalid committed conversion or protected source');
     } else if (token.id === 'reroll') {
       check(choices.length === 1 && same(countElements(layout), countElements(finalLayout)), 'Reroll changed the element distribution');
-    } else if (token.id === 'd4') {
-      check(phase40 && !outcome.bonus && same(layout, finalLayout), 'The recurring D4 token changed the board or wallet');
+    } else if (token.id === 'd4' || token.jumpElement) {
+      check(phase40 && !outcome.bonus && same(layout, finalLayout), 'The movement token changed the board or wallet');
     } else {
       check(token.id === 'skip' && outcome.bonus === 50 && same(layout, finalLayout), 'Skip changed the circuit or granted an incorrect bonus');
     }
@@ -568,7 +577,7 @@ export function createRandomizedAudit() {
       check(choices.length === 2 && state.round === 1 && state.activeParticipant === first && state.turnOrder[0] === first &&
         same(layoutOf(state.territories), finalLayout), 'Finalization changed the board or the committed first turn');
       for (const side of sides) {
-        const { crystals, hand, drawPile, diceBag } = state.participants[side];
+        const { crystals, hand, drawPile, diceBag, setupJumpElement } = state.participants[side];
         const choice = choices.find(({ actor }) => actor === side);
         const bonus = choice?.bonus ?? 0;
         check(crystals === CONFIG.startingCrystals + bonus && hand.length === 4 + Number(side === first) &&
@@ -579,6 +588,7 @@ export function createRandomizedAudit() {
             diceBag.dice.every(die => !die.temporary && die.faceMin === 1 && die.value >= 1 && die.value <= die.sides),
             'Incorrect recurring dice after setup');
         }
+        check(setupJumpElement === SETUP_TOKENS[choice?.tokenId]?.jumpElement, 'Jump did not belong to its chooser');
       }
       check(SHARE_ELEMENTS.every(element => market[element].price === 10 + (phase40 ? 0 : counts[element])),
         'Incorrect prices on the final circuit');
@@ -591,8 +601,9 @@ export function createRandomizedAudit() {
     if (logIndex < state.log.length) {
       const board = JSON.stringify(Object.values(state.territories));
       for (; logIndex < state.log.length; logIndex++) {
-        const { kind, text, transformations, transformation } = state.log[logIndex];
+        const { kind, text, transformations, transformation, setupJump } = state.log[logIndex];
         if (kind === 'roll') count('movementRolls');
+        if (setupJump) count('setupJumps');
         if (kind === 'toll') count('tollsSettled');
         if (kind === 'income' && / reached Checkpoint [AB]:/.test(text)) count('checkpoints');
         if (kind === 'income' && / completed lap \d+ at Base:/.test(text)) count('completedLaps');

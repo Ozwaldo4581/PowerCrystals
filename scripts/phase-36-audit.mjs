@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { CONFIG, PHASE_40_RULES_VERSION } from '../config.js';
+import { CONFIG, PLAYTEST_RULES_VERSION } from '../config.js';
 import { validateFixedDecks } from '../fixed-decks.js';
 import { FIRST_SIMULATION_SEED, simulateMatch } from '../match-simulation.js';
 import { createPlayableCatalog, validateExpansionCards, validateGeneratedCards, validateRivalOnlyCards } from '../playable-catalog.js';
@@ -33,7 +33,7 @@ export function createRandomizedSummary() {
       const { seed, finalRound, completedRounds } = match;
       const sum = key => Object.values(stats).reduce((total, side) => total + side[key], 0);
       pacingBySeed.push({ seed, finalRound, completedRounds, reason, winner, ...pacing,
-        liquidations: sum('liquidations'), bankruptcies: sum('bankruptcies') });
+        improvements: sum('improvements'), liquidations: sum('liquidations'), bankruptcies: sum('bankruptcies') });
     }
     summary.completed++;
     add(summary.winners, winner ?? 'draw');
@@ -144,7 +144,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   assert(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff);
   assert(Number.isSafeInteger(matches) && matches > 0);
   const options = process.argv.slice(4);
-  const rulesVersion = options.includes('--legacy') ? undefined : PHASE_40_RULES_VERSION;
+  const rulesVersion = options.includes('--legacy') ? undefined : PLAYTEST_RULES_VERSION;
   const pacingFile = options.find(option => option.startsWith('--pacing-out='))?.slice('--pacing-out='.length);
   const catalog = loadSimulationCatalog();
   const { record, summary, pacingBySeed } = createRandomizedSummary();

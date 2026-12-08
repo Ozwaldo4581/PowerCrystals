@@ -55,9 +55,37 @@
 
 .dice-selection-instructions, .dice-selection-preview { font-size: .9em; }
 .dice-selection-options, .dice-selection-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.dice-selection-options button[aria-pressed="true"] { border-color: #e8c46a; background: #423c35; color: #fff0b4; }
 .dice-selection-actions { justify-content: flex-end; }
-.participant-dice { display: flex; flex-wrap: wrap; gap: 4px; color: #b1bed1; font-size: .76em; }
-.public-die { display: inline-flex; align-items: baseline; gap: 3px; padding: 2px 4px; border: 1px solid #485c76; border-radius: 4px; }
-.public-die strong { color: #fff; font-variant-numeric: tabular-nums; }
-.public-die small { font-size: .8em; }
+.die-square {
+  --die-size: 44px;
+  position: relative; display: inline-grid; place-items: center; flex: none;
+  box-sizing: border-box; inline-size: var(--die-size); block-size: var(--die-size); padding: 0;
+  border: 1px solid #597394; border-radius: 6px;
+  background: #263850; color: #f2f6ff;
+  font: 700 calc(var(--die-size) * .55)/1 'Oxanium', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+button.die-square:not(:disabled) { cursor: pointer; }
+button.die-square:not(:disabled):hover { border-color: #a3def0; }
+.die-square:focus-visible { outline: 2px solid #a3def0; outline-offset: -3px; }
+.die-square[data-temporary] { border-style: dashed; border-color: #e3b474; }
+.die-square[data-temporary]::before {
+  content: ''; position: absolute; inset: 3px 3px auto auto;
+  inline-size: 4px; block-size: 4px; border-radius: 50%; background: #e3b474;
+}
+.die-square[aria-pressed="true"] { border-color: #efd48d; background: #534638; color: #fff0b4; }
+.die-square[data-order]::after {
+  content: attr(data-order); position: absolute; inset: auto 3px 2px auto;
+  border-radius: 3px; padding: 1px 3px; background: #efd48d; color: #292114;
+  font: 700 10px/1 system-ui, sans-serif;
+}
+.dice-selection-options .die-square:disabled { opacity: .5; }
+.participant-dice {
+  display: flex; align-items: center; gap: 4px; min-inline-size: 0; padding-block: 3px 1px;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+  color: #b1bed1; font-size: .76em;
+}
+.participant-dice[hidden] { display: none; }
+.participant-dice .die-square { --die-size: clamp(19px, 15cqi, 25px); }
+.participant-dice[data-stage="rolling"] { overflow: visible; }
+.participant-dice[data-stage="result"] .die-square { border-color: #e3b474; }

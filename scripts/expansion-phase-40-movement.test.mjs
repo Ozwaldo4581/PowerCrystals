@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PHASE_40_RULES_VERSION } from '../config.js';
+import { PHASE_40_RULES_VERSION, PLAYTEST_RULES_VERSION, SHARE_ELEMENTS } from '../config.js';
 import { hasParticipantStatus, makeStatus, applyStatus } from '../shared-status.js';
 import { createMatchCard } from '../opening-deal.js';
-import { commitMatchSetupToken, finalizeMatchSetup, flipMatchSetupCoin, getPublicSetup, startMatchSetup } from '../prematch.js';
+import { commitMatchSetupToken, finalizeMatchSetup, flipMatchSetupCoin, getPublicSetup, SETUP_TOKENS, startMatchSetup } from '../prematch.js';
 import { checkActivatedAbility, chooseMovementDirection, commitExchange, commitRoll, commitSpell, endTurn, executeTerritoryCommand,
-  passSpell, PHASES, previewDiceMovement, previewSpell, previewTerritoryCommand, stepMovement } from '../rules.js';
+  passSpell, PHASES, previewDiceMovement, previewSetupJump, previewSpell, previewTerritoryCommand, stepMovement } from '../rules.js';
 import { createInitialState } from '../state.js';
 import { markCreatureEntry } from '../turn-allowances.js';
 import { sampleDiceIndex } from '../dice-bag.js';
@@ -13,6 +13,8 @@ import { catalog } from '../multiplayer/catalog.js';
 import { applyAction, createMatch, restoreMatch } from '../multiplayer/match.js';
 import { projectMatch } from '../multiplayer/projection.js';
 import { describeMatchDecision } from '../multiplayer/runtime.js';
+import { chooseMovementDice } from '../rival-evaluator.js';
+import { rivalPublicState } from '../rival-public.js';
 
 const { cardsById, decksById } = catalog;
 const options = { cardsById };
@@ -28,18 +30,18 @@ test('dice sampling rejects an incomplete bucket without biasing the first or fi
   assert.equal(sampleDiceIndex(5, () => .99), 4);
 });
 
-function setup({ d4 = true, faces = .36 } = {}) {
-  const state = createInitialState({ postMovementActions: true, rulesVersion: PHASE_40_RULES_VERSION });
+function setup({ d4 = true, token = d4 ? 'd4' : 'skip', faces = .36, rulesVersion = PHASE_40_RULES_VERSION } = {}) {
+  const state = createInitialState({ postMovementActions: true, rulesVersion });
   assert.ok(startMatchSetup(state, () => .5).ok);
   const setupId = state.setup.id;
   assert.ok(flipMatchSetupCoin(state, setupId, () => 0).ok);
   assert.ok(getPublicSetup(state).legalTokens.some(token => token.id === 'd4'));
   let samples = 0;
   assert.ok(commitMatchSetupToken(state, setupId, 'rival', 'skip', noRandomness).ok);
-  assert.ok(commitMatchSetupToken(state, setupId, 'player', d4 ? 'd4' : 'skip', noRandomness).ok);
+  assert.ok(commitMatchSetupToken(state, setupId, 'player', token, noRandomness).ok);
   assert.equal(samples, 0);
   assert.ok(finalizeMatchSetup(state, setupId, { setupRng: () => { samples++; return faces; }, rng: noRandomness }).ok);
-  assert.equal(samples, d4 ? 7 : 6);
+  assert.equal(samples, token === 'd4' ? 7 : 6);
   return state;
 }
 
@@ -351,4 +353,233 @@ test('private room reconnect restores both public bags and forecasts; invalid se
   assert.deepEqual(next.lastRoll.selectedDice, diceFor(state, actor).slice(0, 1));
   assert.equal(projectMatch(next, actor).state.lastRoll.possibleDistances[0], next.lastRoll.value);
   assert(!applyAction(checkpoint, actor, { type: 'roll', dieIds }, { decisionId: decision.id }).ok);
+});
+
+test('all Jump elements are offered in legal randomized arrangements and version 40 keeps the old choices', () => {
+  assert.equal(SETUP_TOKENS.d4.label, 'Add D4 to your bag;');
+  for (const rulesVersion of [PHASE_40_RULES_VERSION, PLAYTEST_RULES_VERSION]) {
+    for (let seed = 20270701; seed < 20270801; seed++) {
+      let entropy = seed;
+      const rng = () => (entropy = (Math.imul(1664525, entropy) + 1013904223) >>> 0) / 2 ** 32;
+      const state = createInitialState({ rulesVersion });
+      const setupId = state.matchId;
+      assert.ok(startMatchSetup(state, rng).ok);
+      assert.ok(flipMatchSetupCoin(state, setupId, rng).ok);
+      function checkOffered() {
+        const { legalTokens, counts } = getPublicSetup(state);
+        const elements = legalTokens.filter(token => token.jumpElement).map(token => token.jumpElement);
+        assert.deepEqual(elements, rulesVersion === PLAYTEST_RULES_VERSION ? SHARE_ELEMENTS : []);
+        assert(elements.every(element => counts[element] > 0));
+      }
+      checkOffered();
+      assert.ok(commitMatchSetupToken(state, setupId, state.setup.actor, 'air', rng).ok);
+      checkOffered();
+    }
+  }
+});
+
+for (const element of SHARE_ELEMENTS) {
+  for (const [direction, from, to] of [['clockwise', 21, 2], ['counterclockwise', 7, 4]]) {
+    test(`${element} Jump faces ${direction} across special spaces without paying their income`, () => {
+      const state = setup({ token: `jump-${element.toLowerCase()}`, faces: 0, rulesVersion: PLAYTEST_RULES_VERSION });
+      const actor = 'player';
+      const player = state.participants[actor];
+      assert.equal(player.setupJumpElement, element);
+      assert.equal(state.participants.rival.setupJumpElement, undefined);
+      player.position = from;
+      player.direction = direction;
+      player.checkpoints = { A: direction === 'clockwise', B: true };
+      const checkpoints = { ...player.checkpoints };
+      const wallet = player.crystals;
+      const bag = structuredClone(player.diceBag);
+      const anotherElement = SHARE_ELEMENTS.find(value => value !== element);
+      for (const [id, tile] of Object.entries(state.territories)) tile.element = Number(id) === to ? element : anotherElement;
+      // The departure tile also qualifies. Searching starts with the next tile instead.
+      state.territories[from].element = element;
+      assert.ok(passSpell(state, actor, { rng: noRandomness }).ok);
+      assert.deepEqual(previewSetupJump(state, actor), { element, destination: to });
+      assert.equal(chooseMovementDice(rivalPublicState(state, actor), actor, cardsById), undefined);
+      assert(!previewDiceMovement(state, actor, [bag.dice[0].id]).ok);
+      assert(!commitRoll(state, actor, noRandomness, [bag.dice[0].id]).ok);
+      assert.equal(player.setupJumpElement, element);
+      const committed = commitRoll(state, actor, noRandomness);
+      assert.deepEqual(committed.transport, { participant: actor, from, to });
+      assert.equal(state.lastRoll, null);
+      assert(!commitRoll(state, actor, noRandomness).ok);
+      finishMovement(state);
+      assert.equal(state.lastLanding.spaceId, to);
+      assert.equal(state.log.filter(entry => entry.kind === 'land').length, 1);
+      assert.equal(player.direction, direction);
+      assert.deepEqual(player.checkpoints, checkpoints);
+      assert.equal(player.crystals, wallet);
+      assert.equal(player.lapsCompleted, 0);
+      assert.equal(player.setupJumpElement, undefined);
+      assert.deepEqual(player.diceBag, bag);
+
+      assert.ok(endTurn(state, actor, options).ok);
+      assert.ok(passSpell(state, 'rival', { rng: noRandomness }).ok);
+      assert.ok(commitRoll(state, 'rival', noRandomness, [diceFor(state, 'rival')[0].id]).ok);
+      finishMovement(state);
+      assert.ok(endTurn(state, 'rival', options).ok);
+      assert.ok(passSpell(state, actor, { rng: noRandomness }).ok);
+      assert.equal(previewSetupJump(state, actor), null);
+      assert.equal(commitRoll(state, actor, noRandomness, [bag.dice[0].id]).value, 1);
+      finishMovement(state);
+      assert.deepEqual(diceFor(state, actor), bag.dice.slice(1));
+    });
+  }
+}
+
+test('Jump survives skipped movement and a missing element, then commits without refilling an empty bag', () => {
+  const state = setup({ token: 'jump-fire', faces: 0, rulesVersion: PLAYTEST_RULES_VERSION });
+  const player = state.participants.player;
+  const bag = structuredClone(player.diceBag);
+  cast(state, 'card_480', 'rival', noRandomness);
+  assert.equal(state.movement.kind, 'skipped');
+  finishMovement(state);
+  assert.equal(player.setupJumpElement, 'Fire');
+  assert.deepEqual(player.diceBag, bag);
+  assert.ok(endTurn(state, 'player', options).ok);
+  assert.ok(passSpell(state, 'rival', { rng: noRandomness }).ok);
+  assert.ok(commitRoll(state, 'rival', noRandomness, [diceFor(state, 'rival')[0].id]).ok);
+  finishMovement(state);
+  assert.ok(endTurn(state, 'rival', options).ok);
+
+  for (const tile of Object.values(state.territories)) tile.element = 'Water';
+  assert.ok(passSpell(state, 'player', { rng: noRandomness }).ok);
+  assert.equal(previewSetupJump(state, 'player'), null);
+  assert(!commitRoll(state, 'player', noRandomness).ok);
+  assert.equal(commitRoll(state, 'player', noRandomness, [bag.dice[0].id]).value, 1);
+  finishMovement(state);
+  assert.equal(player.setupJumpElement, 'Fire');
+  assert.ok(endTurn(state, 'player', options).ok);
+  assert.ok(passSpell(state, 'rival', { rng: noRandomness }).ok);
+  assert.ok(commitRoll(state, 'rival', noRandomness, [diceFor(state, 'rival')[0].id]).ok);
+  finishMovement(state);
+  assert.ok(endTurn(state, 'rival', options).ok);
+  state.territories[3].element = 'Fire';
+  player.diceBag.dice = [];
+  assert.ok(passSpell(state, 'player', { rng: noRandomness }).ok);
+  assert.deepEqual(previewSetupJump(state, 'player'), { element: 'Fire', destination: 3 });
+  assert.ok(commitRoll(state, 'player', noRandomness).ok);
+  finishMovement(state);
+  assert.equal(player.position, 3);
+  assert.equal(player.setupJumpElement, undefined);
+  assert.deepEqual(player.diceBag.dice, []);
+});
+
+for (const [draws, shown] of [[[0, .5], [6, 7]], [[.99, .99], [8, 8]]]) {
+  test(`playtest Sprint commits independent temporary faces ${shown.join(' and ')} without granting a second selection`, () => {
+    const state = setup({ faces: 0, rulesVersion: PLAYTEST_RULES_VERSION });
+    const actor = 'player';
+    const initial = structuredClone(diceFor(state, actor));
+    const remainingDraws = [...draws];
+    const { quote } = cast(state, 'card_384', actor, () => {
+      assert(remainingDraws.length, 'The cast must sample exactly twice.');
+      return remainingDraws.shift();
+    });
+    assert.deepEqual(remainingDraws, []);
+    assert.match(quote.summary, /two temporary dice.*6 to 8/);
+    const added = diceFor(state, actor).slice(-2);
+    assert.deepEqual(added.map(die => die.value), shown);
+    assert(added.every(die => die.temporary));
+    assert.equal(new Set(ids(diceFor(state, actor))).size, 6);
+    assert.deepEqual(diceFor(state, actor).slice(0, -2), initial);
+    assert.equal(state.extraDieFor, undefined);
+    assert(!previewDiceMovement(state, actor, ids(added)).ok);
+    assert(!commitRoll(state, actor, noRandomness, ids(added)).ok);
+    assert.equal(commitRoll(state, actor, noRandomness, [added[1].id]).value, shown[1]);
+    finishMovement(state);
+    assert.deepEqual(diceFor(state, actor), [...initial, added[0]]);
+    assert.deepEqual(state.participants[actor].diceBag.recipe, [6, 6, 6, 4]);
+  });
+}
+
+test('Sprint and Sky Llama preserve ordered first-die replacement and one ordinary route', () => {
+  const state = setup({ rulesVersion: PLAYTEST_RULES_VERSION });
+  const actor = 'player';
+  state.participants[actor].position = 2;
+  occupy(state, 2, actor, 'card_207');
+  occupy(state, 9, 'rival', 'card_25');
+  cast(state, 'card_384', actor, () => .99);
+  const sprint = diceFor(state, actor).at(-1);
+  const command = { kind: 'activate', spaceId: 2, target: actor };
+  const expected = previewTerritoryCommand(state, actor, command, cardsById);
+  assert.equal(expected.cost, 30);
+  assert.ok(executeTerritoryCommand(state, actor, command, cardsById, { expected, rng: () => .5 }).ok);
+  const llama = diceFor(state, actor).at(-1);
+  const ordered = [sprint.id, llama.id];
+  assert.deepEqual([sprint.value, llama.value], [8, 4]);
+  assert.deepEqual(previewDiceMovement(state, actor, ordered).possibleDistances, [10, 11, 12]);
+  assert.deepEqual(previewDiceMovement(state, actor, [...ordered].reverse()).possibleDistances, [14, 15, 16]);
+  let samples = 0;
+  const committed = commitRoll(state, actor, () => { samples++; return .5; }, ordered);
+  assert.deepEqual(committed.selectedDice, [sprint, llama]);
+  assert.equal(committed.value, 11);
+  assert.equal(samples, 1);
+  finishMovement(state);
+  assert.equal(state.lastLanding.spaceId, 13);
+  assert.equal(state.log.filter(entry => entry.kind === 'land').length, 1);
+});
+
+test('Jump keeps Sprint and Llama dice, and ignores fixed values, direction modifiers and Stride without consuming them', () => {
+  const state = setup({ token: 'jump-fire', rulesVersion: PLAYTEST_RULES_VERSION });
+  const actor = 'player';
+  const player = state.participants[actor];
+  player.position = 2;
+  player.direction = 'clockwise';
+  state.territories[3].element = 'Fire';
+  occupy(state, 2, actor, 'card_207');
+  occupy(state, 9, 'rival', 'card_25');
+  applyStatus(state, makeStatus('roll-zero', 'card_388', actor, 'rival', state));
+  applyStatus(state, makeStatus('reverse-step', 'card_332', actor, 'rival', state));
+  cast(state, 'card_384', actor, () => .99);
+  const command = { kind: 'activate', spaceId: 2, target: actor };
+  const expected = previewTerritoryCommand(state, actor, command, cardsById);
+  assert.match(expected.summary, /without gaining a selection/);
+  assert.ok(executeTerritoryCommand(state, actor, command, cardsById, { expected, rng: () => .5 }).ok);
+  const bag = structuredClone(player.diceBag);
+  assert.deepEqual(bag.dice.slice(-3).map(die => die.value), [8, 8, 4]);
+  assert.deepEqual(commitRoll(state, actor, noRandomness).transport, { participant: actor, from: 2, to: 3 });
+  finishMovement(state);
+  assert.deepEqual(player.diceBag, bag);
+  assert.ok(hasParticipantStatus(player, 'roll-zero'));
+  assert.ok(hasParticipantStatus(player, 'reverse-step'));
+  assert.equal(state.log.filter(entry => entry.kind === 'land').length, 1);
+});
+
+test('a pending setup Jump survives room checkpoint reconnect and only the acting seat can commit', () => {
+  let checkpoint = createMatch({ matchId: 'playtest-jump-reconnect', decksById, rulesVersion: PLAYTEST_RULES_VERSION });
+  function play(action) {
+    const { actor, id } = describeMatchDecision(restoreMatch(checkpoint));
+    const next = applyAction(checkpoint, actor, action, { decisionId: id });
+    assert.ok(next.ok, next.reason);
+    checkpoint = next.checkpoint;
+    return restoreMatch(checkpoint);
+  }
+  play({ type: 'setup-token', tokenId: 'jump-earth' });
+  play({ type: 'setup-token', tokenId: 'jump-water' });
+  const state = play({ type: 'pass-spell' });
+  const { actor, id } = describeMatchDecision(state);
+  const other = actor === 'player' ? 'rival' : 'player';
+  const ownerView = projectMatch(state, actor).state;
+  const otherView = projectMatch(restoreMatch(checkpoint), other).state;
+  const bag = ownerView.participants[actor].diceBag;
+  assert.equal(ownerView.participants[actor].setupJumpElement, 'Water');
+  assert.equal(ownerView.participants[other].setupJumpElement, 'Earth');
+  const jump = previewSetupJump(ownerView, actor);
+  assert.deepEqual(jump, previewSetupJump(otherView, actor));
+  assert.deepEqual(bag, otherView.participants[actor].diceBag);
+  assert(!applyAction(checkpoint, other, { type: 'roll' }, { decisionId: id }).ok);
+  const offset = checkpoint.randomness.game.offset;
+  const next = play({ type: 'roll' });
+  assert.equal(checkpoint.randomness.game.offset, offset);
+  assert.equal(next.participants[actor].position, jump.destination);
+  assert.equal(next.participants[actor].setupJumpElement, undefined);
+  assert.equal(next.presentation.roll, undefined);
+  assert.deepEqual(next.presentation.transport, { actor, from: 0, to: jump.destination });
+  assert.deepEqual(next.presentation.hops, []);
+  assert.deepEqual(projectMatch(next, actor).state.participants[actor].diceBag, bag);
+  assert.deepEqual(projectMatch(next, actor).state.presentation, projectMatch(next, other).state.presentation);
+  assert(!applyAction(checkpoint, actor, { type: 'roll' }, { decisionId: id }).ok);
 });

@@ -50,18 +50,18 @@ export function createSummonView({ handCard, participantPanel, territoryCell, pa
     source = card = undefined;
   }
 
-  function play({ actor, name, instanceId, spaceId, definition, target, colorActor = actor, phase40 = false }, onDone, onImpact) {
+  function play({ actor, name, instanceId, spaceId, definition, target, colorActor = actor, phase40 = false, exchange = false }, onDone, onImpact) {
     reset();
     const current = generation;
     const cast = definition.kind === 'spell';
     const fast = actor === 'rival' && fastRival();
-    source = handCard(actor, instanceId);
-    // The other hand can stay selected: use the actor's status panel as the origin.
-    const origin = bounds(source) ?? bounds(participantPanel(actor));
+    const territory = exchange ? territoryCell(spaceId) : null;
+    source = exchange ? territory?.querySelector('.cell-creature') : handCard(actor, instanceId);
+    const origin = bounds(territory ?? source) ?? bounds(participantPanel(actor));
     dialog.dataset.participant = actor;
     dialog.style.setProperty('--summon-accent', colorActor === 'rival' ? '#e86a6a' : '#5fd3f3');
-    dialog.dataset.action = cast ? 'spell' : 'summon';
-    const caption = `${name} ${cast ? 'casts' : 'summons'}`;
+    dialog.dataset.action = exchange ? 'creature-exchange' : cast ? 'spell' : 'summon';
+    const caption = `${name} ${exchange ? 'exchanges' : cast ? 'casts' : 'summons'}`;
     dialog.setAttribute('aria-label', `${caption} ${definition.name}`);
     card = renderCardFace(node('article', undefined, 'viewer-face summon-card'), definition, { large: true, phase40 });
     card.prepend(node('span', caption, 'summon-caption'));
@@ -74,6 +74,7 @@ export function createSummonView({ handCard, participantPanel, territoryCell, pa
     const duration = fast ? 190 : 420;
 
     function destination() {
+      if (exchange) return participantPanel(actor);
       if (!cast) return territoryCell(spaceId);
       if (target?.kind === 'territory') return territoryCell(target.id);
       if (target?.kind === 'token') return participantToken?.(target.id) ?? participantPanel(target.id);
@@ -126,8 +127,8 @@ export function createSummonView({ handCard, participantPanel, territoryCell, pa
     }
     if (still) { hold(); return; }
     dialog.dataset.stage = 'departure';
-    fly(pose(bounds(card), origin, source ? .9 : .25), 'none', [0, 1], hold);
+    fly(pose(bounds(card), origin, source && !exchange ? .9 : .25), 'none', [0, 1], hold);
   }
 
-  return { play, playSpell: play, reset };
+  return { play, playSpell: play, playExchange: (event, onDone) => play({ ...event, exchange: true }, onDone), reset };
 }

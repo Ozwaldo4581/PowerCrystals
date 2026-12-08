@@ -5,9 +5,10 @@ import { movementRule } from './movement-status.js';
 import { OPENING_HAND_SIZE } from './opening-deal.js';
 import { eligibleConversionTerritories } from './prematch.js';
 import { deriveShareMarket, SHARE_ELEMENTS } from './shares.js';
+import { facingElementDestination } from './transportation-spells.js';
 
 // Setup-only preferences in crystal equivalents. Put the guaranteed bonus first on ties.
-const TOKEN_ORDER = ['skip', 'fire', 'water', 'earth', 'air', 'd4', 'reroll'];
+const TOKEN_ORDER = ['skip', 'fire', 'water', 'earth', 'air', 'd4', 'reroll', ...SHARE_ELEMENTS.map(element => `jump-${element.toLowerCase()}`)];
 const WEIGHTS = {
   deployable: 75, affinity: 85, requirement: 120,
   openingDeployable: 120, openingAffinity: 55, openingSecond: 0.75,
@@ -95,9 +96,14 @@ export function rankSetupTokens(setup, recipe, cardsById) {
   const currentOpening = openingScore(territories, preferences);
   const currentValue = boardScore(territories, counts, preferences) + openingWeight * currentOpening;
   return legalTokens.flatMap(token => {
-    const { id, element, bonus } = token;
+    const { id, element, bonus, jumpElement } = token;
     if (id === 'skip') return [{ id, score: bonus }];
     if (id === 'd4') return [{ id, score: openingWeight * extraD4OpeningValue(territories, preferences) }];
+    if (jumpElement) {
+      const destination = facingElementDestination(territories, 0, 'clockwise', jumpElement);
+      const jumpOpening = preferences[territories[destination]?.element]?.openingScore ?? 0;
+      return [{ id, score: openingWeight * (jumpOpening - currentOpening) }];
+    }
     if (id === 'reroll') return [{ id, score: openingWeight *
       (expectedShuffledOpeningScore(territories, counts, preferences) - currentOpening) }];
     const targets = eligibleConversionTerritories(territories, element, protectedElement);

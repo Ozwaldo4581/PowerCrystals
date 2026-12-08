@@ -1,11 +1,17 @@
-import { usesPhase40 } from './config.js';
+import { usesPhase40, usesPlaytestRules } from './config.js';
+import { pendingSetupJump } from './transportation-spells.js';
 
 const defaultRecipe = Object.freeze([6, 6, 6]);
 const dieEffects = Object.freeze({
-  sprint: { sides: 5, faceMin: 8 },
-  'sky-llama': { sides: 6, faceMin: 1 },
+  sprint: { count: 1, sides: 5, faceMin: 8, grantsSelection: true },
+  'sky-llama': { count: 1, sides: 6, faceMin: 1, grantsSelection: true },
 });
+const playtestSprint = Object.freeze({ count: 2, sides: 3, faceMin: 6, grantsSelection: false });
 const randomWordCount = 2 ** 32;
+
+function diceGrant(state, effect) {
+  return effect === 'sprint' && usesPlaytestRules(state) ? playtestSprint : dieEffects[effect];
+}
 
 /** Equal-sized buckets keep every face equally likely with the checkpoint RNG. */
 export function sampleDiceIndex(length, rng) {
@@ -63,7 +69,7 @@ export function dieDescription({ sides, faceMin, temporary }) {
 }
 
 export function canSelectExtraDie(state, actor) {
-  return state.activeParticipant === actor && !state.hasRolled && !state.movement && state.extraDieFor === actor;
+  return state.activeParticipant === actor && !state.hasRolled && !state.movement && state.extraDieFor === actor && !pendingSetupJump(state, actor);
 }
 
 export function selectBagDice(state, actor, ids) {
@@ -98,14 +104,23 @@ export function movementDiceChoices(state, actor) {
 export function quoteDiceBagEffect(state, actor, id, effect, canMoveThisTurn) {
   const target = state.participants[id];
   const dice = target.diceBag?.dice ?? [];
-  const extra = id === actor && canMoveThisTurn;
+  const grant = diceGrant(state, effect);
+  const extra = Boolean(grant?.grantsSelection && id === actor && canMoveThisTurn && !pendingSetupJump(state, id));
   const name = target.name;
   const subject = id === actor ? 'You' : name;
-  const description = effect === 'drag' ? `Convert and reroll ${dice.length} available ${dice.length === 1 ? 'die' : 'dice'} as D4s. Future refills use the usual recipe.` :
-    `Add one temporary ${effect === 'sprint' ? 'die with a value from 8 to 12' : 'D6'} to ${id === actor ? 'your' : `${name}’s`} bag. ` +
+  const bag = id === actor ? 'your bag' : `${name}’s bag`;
+  let summary;
+  if (effect === 'drag') {
+    summary = `Convert and reroll ${dice.length} available ${dice.length === 1 ? 'die' : 'dice'} as D4s. Future refills use the usual recipe.`;
+  } else if (grant.count === 2) {
+    summary = `Add two temporary dice to ${bag}. Each shows a value from ${grant.faceMin} to ${grant.faceMin + grant.sides - 1}. Both stay until spent.`;
+  } else {
+    const die = effect === 'sprint' ? `die with a value from ${grant.faceMin} to ${grant.faceMin + grant.sides - 1}` : 'D6';
+    summary = `Add one temporary ${die} to ${bag}. ` +
       (extra ? 'You may select up to two dice this movement.' : `${subject} will keep the die without gaining a selection this turn.`);
-  return { id, label: name, destination: { kind: 'token', id }, diceEffect: effect, extra,
-    summary: description, commitKey: JSON.stringify([extra, dice.map(({ id, sides, faceMin, value, temporary }) =>
+  }
+  return { id, label: name, destination: { kind: 'token', id }, diceEffect: effect, extra, summary,
+    commitKey: JSON.stringify([extra, dice.map(({ id, sides, faceMin, value, temporary }) =>
       [id, sides, faceMin, value, temporary])]) };
 }
 
@@ -120,9 +135,12 @@ export function applyDiceBagEffect(state, target, { rng = Math.random, project =
       'The target’s bag was empty.';
     return { ok: true, summary, diceEffect };
   }
-  const [die] = addDice(participant, [{ ...dieEffects[diceEffect], temporary: true }], rng, project);
+  const grant = diceGrant(state, diceEffect);
+  const dice = addDice(participant, Array(grant.count).fill({ ...grant, temporary: true }), rng, project);
   if (extra) state.extraDieFor = id;
-  const summary = project ? target.summary : `Added a temporary die showing ${die.value}.` +
-    (extra ? ' One extra die may be selected this movement.' : ' The die stays in the bag for a future movement.');
+  const summary = project ? target.summary : dice.length === 2 ?
+    `Added two temporary dice showing ${dice.map(die => die.value).join(' and ')}. Both stay until spent.` :
+    `Added a temporary die showing ${dice[0].value}.` +
+      (extra ? ' One extra die may be selected this movement.' : ' The die stays in the bag for a future movement.');
   return { ok: true, summary, diceEffect };
 }

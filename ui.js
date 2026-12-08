@@ -1,11 +1,11 @@
-import { MAP, SPACE_TYPES, CONFIG, RULES_PROFILE, PHASE_40_RULES_VERSION, usesPhase40, victoryTarget } from './config.js';
+import { MAP, SPACE_TYPES, CONFIG, RULES_PROFILE, PHASE_40_RULES_VERSION, usesPhase40, usesPlaytestRules, victoryTarget } from './config.js';
 import { cardRulesText } from './phase-40-card-text.js';
 import { CHAIN_ELEMENTS, deriveEconomy, ownedTerritoryCount, territoryOwner } from './economy.js';
 import { checkCommandSite, checkSummon, checkSummonSite, getLandingDecision, HAND_LIMIT, PHASES } from './rules.js';
 import { legalTerritoryCommands, TERRITORY_ACTIONS } from './territory-view.js';
 import { cardNode as node } from './card-detail.js';
 import { movementRule } from './movement-status.js';
-import { dieDescription } from './dice-bag.js';
+import { createDieSquare, settleDiceRow } from './dice-roll-view.js';
 import { getParticipantStatuses, statusDeadline, statusDefinition, statusEffectText } from './shared-status.js';
 import { enteringCombatStatus, equipmentSelectionBlockReason } from './status-rule-gates.js';
 import { affinityLabel } from './affinities.js';
@@ -18,13 +18,6 @@ const opposingSide = id => id === 'player' ? 'rival' : 'player';
 const participantName = (state, id) => state.localParticipant && state.participants[id] ?
   (id === state.localParticipant ? 'You' : 'Opponent') : state.participants[id]?.name;
 const participantColor = (state, id) => TOKEN_COLORS[id === matchViewActor(state) ? 'player' : 'rival'];
-
-function diceBagMarkup(bag) {
-  if (!bag) return '';
-  const faces = bag.dice.map(die => `<span class="public-die" title="${dieDescription(die)}" aria-label="${dieDescription(die)} showing ${die.value}">
-    <strong>${die.value}</strong><small>${die.faceMin === 1 ? `D${die.sides}` : `${die.faceMin}–${die.faceMin + die.sides - 1}`}${die.temporary ? ' temp' : ''}</small></span>`);
-  return `<div class="participant-dice" role="group" aria-label="Available dice">${faces.length ? faces.join('') : '<span>Dice bag empty</span>'}</div>`;
-}
 
 function localizeText(state, text) {
   if (!state.localParticipant) return text;
@@ -362,12 +355,35 @@ export function renderParticipantPanels(el, state) {
       details.classList.toggle('has-status', count > 0);
       details.setAttribute('aria-label', `${possessive} details${count ? `, ${count} active ${count === 1 ? 'status' : 'statuses'}` : ''}`);
     }
-    const html = `<div class="row wallet-row"><span>Wallet</span><b>${formatNumber(wallet)} C</b></div>
-      <div class="row power-row"><span>Total Power</span><b>${formatNumber(totalPower)}</b></div>${diceBagMarkup(player.diceBag)}`;
-    if (renderedParticipantStats.get(stats) !== html) {
-      stats.innerHTML = html;
-      renderedParticipantStats.set(stats, html);
+    const previous = renderedParticipantStats.get(stats);
+    if (!previous) {
+      stats.innerHTML = `<div class="row wallet-row"><span>Wallet</span><b></b></div>
+        <div class="row power-row"><span>Total Power</span><b></b></div>
+        <div class="participant-dice" role="group" aria-label="Available dice" hidden></div>`;
     }
+    if (previous?.wallet !== wallet) stats.querySelector('.wallet-row b').textContent = `${formatNumber(wallet)} C`;
+    if (previous?.totalPower !== totalPower) stats.querySelector('.power-row b').textContent = formatNumber(totalPower);
+    const dice = player.diceBag?.dice;
+    const selectable = local === participant;
+    const diceKey = dice && JSON.stringify([selectable, dice]);
+    if (previous?.diceKey !== diceKey) {
+      const row = stats.querySelector('.participant-dice');
+      settleDiceRow(row);
+      delete row.dataset.stage;
+      row.hidden = !dice;
+      if (!dice?.length) row.textContent = dice ? 'Dice bag empty' : '';
+      else row.replaceChildren(...dice.map((die, index) => {
+        const square = createDieSquare(die, index, { selectable });
+        square.classList.add('public-die');
+        if (selectable) {
+          square.disabled = true;
+          square.setAttribute('aria-haspopup', 'dialog');
+          square.setAttribute('aria-controls', 'die-selection-dialog');
+        }
+        return square;
+      }));
+    }
+    renderedParticipantStats.set(stats, { wallet, totalPower, diceKey });
   }
 }
 
@@ -474,10 +490,12 @@ export function renderInspector(el, state, cardsById, onCommands, commandsBySpac
     const valuation = deriveEconomy(state).territories[id];
     group('Territory', [...spaceFields, ['Owner', valuation ? participantName(state, valuation.owner) : 'None (vacant)'], ['Level', territory.level]]);
     const values = usesPhase40(state) ? [] : [['Base value', `${territory.baseValue} crystals`]];
-    if (valuation) values.push(['Unchained value', `${valuation.unchainedValue} crystals`], ['Current value', `${valuation.value} crystals`],
-      ['Chain count', valuation.chainSize], ['Chain multiplier', `×${(valuation.multiplierTenths / 10).toFixed(1)}`],
-      ['Toll rate', `${valuation.tollPercent.toLocaleString('en-US', { maximumFractionDigits: 2 })}%`],
-      ['Current toll', `${valuation.toll} crystals`]);
+    if (valuation) {
+      values.push(['Unchained value', `${valuation.unchainedValue} crystals`], ['Current value', `${valuation.value} crystals`],
+        ['Chain count', valuation.chainSize], ['Chain multiplier', `×${(valuation.multiplierTenths / 10).toFixed(1)}`]);
+      if (!usesPlaytestRules(state)) values.push(['Toll rate', `${valuation.tollPercent.toLocaleString('en-US', { maximumFractionDigits: 2 })}%`]);
+      values.push(['Current toll', `${valuation.toll} crystals`]);
+    }
     const economy = group('Value & toll', values);
     if (!valuation) economy.append(node('p', 'No collectible toll or owned value.', 'hint'));
     const { creature } = territory;

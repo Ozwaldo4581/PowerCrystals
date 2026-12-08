@@ -276,8 +276,9 @@ export function createTerritoryView(dialog, session, cardsById, inspector, showT
     if (!quote?.ok || quote.awaitingDiscards || matchViewInputBlocked(selection?.state)) return;
     const invasion = Boolean(quote.battle);
     const online = Boolean(selection.state.localParticipant);
+    const exchanging = kind.value === 'exchange';
     if (session.confirmCommand(quote)) {
-      if (online && dialog.open) close();
+      if ((online || exchanging) && dialog.open) close();
       if (!invasion) inspector.focus({ preventScroll: true });
     } else {
       confirm.disabled = true;

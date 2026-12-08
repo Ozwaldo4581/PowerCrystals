@@ -2,7 +2,7 @@ import { PHASE_40_TERRITORY_LEVELS, usesPhase40 } from './config.js';
 import { SHARE_ELEMENTS, deriveShareMarket, shareValue } from './shares.js';
 import { territoryTollMultiplier } from './status-rule-gates.js';
 import { hasParticipantStatus } from './shared-status.js';
-import { deriveTerritoryValues, territoryOwner } from './territory-values.js';
+import { chainedLandAmount, deriveTerritoryValues, territoryOwner } from './territory-values.js';
 
 export const CHAIN_ELEMENTS = SHARE_ELEMENTS;
 const TOLL_PERCENT = [20, 30, 40, 60, 80];
@@ -44,8 +44,9 @@ export function deriveEconomy(state) {
     const curve = phase40 ? PHASE_40_TERRITORY_LEVELS[tile.level] : null;
     const numerator = curve?.tollNumerator ?? TOLL_PERCENT[tile.level - 1];
     const denominator = curve?.tollDenominator ?? 100;
+    const tollBasis = curve ? chainedLandAmount(curve.tollBase, land.multiplierTenths) : value;
     land.tollPercent = numerator * 100 / denominator;
-    land.toll = Math.floor(value * numerator * territoryTollMultiplier(state, tile, owner) / denominator);
+    land.toll = Math.floor(tollBasis * numerator * territoryTollMultiplier(state, tile, owner) / denominator);
     totals.ownedValue += value;
     totals.totalPower += value;
   }

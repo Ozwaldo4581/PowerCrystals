@@ -1,4 +1,4 @@
-import { CONFIG, MAP, SPACE_TYPES, usesPhase40 } from './config.js';
+import { CONFIG, MAP, SPACE_TYPES, usesPhase40, usesPlaytestRules } from './config.js';
 import { initializeDiceBags } from './dice-bag.js';
 import { dealOpeningHands } from './opening-deal.js';
 import { beginFirstTurn, commitTurnOrder, PHASES } from './rules.js';
@@ -16,7 +16,11 @@ export const SETUP_TOKENS = Object.freeze({
     return [id, Object.freeze({ id, label: `+1 ${element}`, element })];
   })),
   skip: Object.freeze({ id: 'skip', label: 'Skip (+50 C)', bonus: 50 }),
-  d4: Object.freeze({ id: 'd4', label: 'Recurring D4' }),
+  d4: Object.freeze({ id: 'd4', label: 'Add D4 to your bag;' }),
+  ...Object.fromEntries(SHARE_ELEMENTS.map(jumpElement => {
+    const id = `jump-${jumpElement.toLowerCase()}`;
+    return [id, Object.freeze({ id, label: `${jumpElement} Jump`, jumpElement })];
+  })),
   reroll: Object.freeze({ id: 'reroll', label: 'Reroll Board', secondOnly: true }),
 });
 
@@ -118,6 +122,7 @@ function legalSetupTokens(state) {
   if (setup.status !== 'placing-tokens' || setup.entitlements[setup.actor] !== 1) return [];
   return Object.values(SETUP_TOKENS).filter(token =>
     (token.id !== 'd4' || usesPhase40(state)) &&
+    (!token.jumpElement || (usesPlaytestRules(state) && ORDINARY_IDS.some(id => territories[id].element === token.jumpElement))) &&
     (!token.secondOnly || setup.choices.length === 1) &&
     (!token.element || eligibleConversionTerritories(territories, token.element, setup.protectedElement).length > 0));
 }
@@ -138,6 +143,8 @@ export function commitMatchSetupToken(state, setupId, actor, tokenId, rng = secu
     const territory = territories[spaceId];
     outcome.conversion = Object.freeze({ spaceId, from: territory.element, to: token.element });
     territory.element = token.element;
+  } else if (token.jumpElement) {
+    state.participants[actor].setupJumpElement = token.jumpElement;
   } else if (token.id === 'reroll') {
     setElements(territories, shuffle(ORDINARY_IDS.map(id => territories[id].element), rng));
   } else if (token.bonus !== undefined) {

@@ -3,6 +3,7 @@ import { renderCardFace } from './card-face.js';
 import { handCardUse, quoteCardCost } from './card-costs.js';
 import { cardPriceExplanation, cardPriceLabel } from './card-price-view.js';
 import { usesPhase40 } from './config.js';
+import { matchCardDefinition } from './playtest-cards.js';
 
 export function createHandsView(container, inspector, costLabel) {
   const title = container.querySelector('#hands-title');
@@ -23,17 +24,18 @@ export function createHandsView(container, inspector, costLabel) {
       return card.width && card.height && card.right > view.left && card.left < view.right &&
         card.bottom > view.top && card.top < view.bottom ? button : null;
     },
-    show({ id, name, hand, handCount, remaining, phase40 = false }, cardsById, inspectedId, onInspect, summonable) {
+    show(owner, cardsById, inspectedId, onInspect, summonable) {
+      const { id, name, hand, handCount, remaining, phase40 = false, rulesVersion } = owner;
       const label = `${name} Hand`;
       if (title.textContent !== label) title.textContent = label;
       count.textContent = `${handCount ?? hand.length} in hand · ${remaining} in draw pile`;
       container.dataset.owner = id;
-      const next = `${id}:${phase40}:${handCount ?? ''}:${hand.map(copy => copy.instanceId).join(',')}`;
+      const next = `${id}:${phase40}:${rulesVersion}:${handCount ?? ''}:${hand.map(copy => copy.instanceId).join(',')}`;
       if (next !== signature) {
         signature = next;
         grid.classList.toggle('overflow-hand', hand.length > 6);
         buttons = hand.map((copy, index) => {
-          const card = cardsById[copy.cardId];
+          const card = matchCardDefinition(owner, cardsById[copy.cardId]);
           const slot = node('div', undefined, 'hand-slot');
           const button = renderCardFace(node('button'), card, { phase40 });
           button.type = 'button';
@@ -68,8 +70,8 @@ export function createHandsView(container, inspector, costLabel) {
       }
       const index = owner.hand.findIndex(copy => copy.instanceId === selectedId);
       const phase40 = usesPhase40(state);
-      const key = `${owner.id}:${selectedId}:${index}:${phase40}`;
-      const card = cardsById[owner.hand[index].cardId];
+      const key = `${owner.id}:${selectedId}:${index}:${phase40}:${state?.rulesVersion}`;
+      const card = matchCardDefinition(state, cardsById[owner.hand[index].cardId]);
       if (inspected !== key) {
         renderHandCardDetail(inspector, card, owner.name, index + 1, phase40);
         inspected = key;

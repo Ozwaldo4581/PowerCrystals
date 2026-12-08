@@ -1,4 +1,5 @@
 import { affinityLabel, matchesAnyAffinity } from './affinities.js';
+import { usesPlaytestRules } from './config.js';
 import { enteringCombatStatus, hasBareKnuckles, isParalyzed } from './status-rule-gates.js';
 import { combatRoles } from './combat-events.js';
 
@@ -195,6 +196,8 @@ export const combatEquipmentForEffects = fighter => combatEffectSuppressed(fight
 export const combatEquipmentItems = fighter => fighter.combatItems ?? (fighter.equipment ? [fighter.equipment] : []);
 export const activeCombatEquipment = fighter => combatEffectSuppressed(fighter, 'equipment') ? [] : combatEquipmentItems(fighter);
 export const equipmentScroll = items => items.find(item => item.scrollStatus || item.scrollRelocation != null || item.scrollAttack != null);
+export const addsPhysicalToScroll = (battle, item) => usesPlaytestRules(battle) &&
+  item?.category === 'Scroll' && !item.carried && !item.scrollStatus && item.scrollRelocation == null && item.scrollAttack != null;
 export const effectiveCreatureAbility = (fighter, ability) =>
   combatEffectSuppressed(fighter, 'creature') ? undefined : getCreatureAbility(fighter.cardId, ability);
 export const combatAttackBlockReason = fighter =>

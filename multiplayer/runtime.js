@@ -1,4 +1,4 @@
-import { MAP, PHASE_40_RULES_VERSION } from '../config.js';
+import { MAP, PLAYTEST_RULES_VERSION } from '../config.js';
 import { createInitialState } from '../state.js';
 import { startMatchSetup, flipMatchSetupCoin, commitMatchSetupToken, finalizeMatchSetup } from '../prematch.js';
 import {
@@ -14,7 +14,7 @@ const ok = () => ({ ok: true });
 const reject = reason => ({ ok: false, reason });
 
 export function initializeMatch({ matchId, identityKey, decksById, cardsById, rng, shuffleRng, setupRng,
-  rulesVersion = PHASE_40_RULES_VERSION }) {
+  rulesVersion = PLAYTEST_RULES_VERSION }) {
   if (typeof matchId !== 'string' || !matchId || !decksById?.starter_fire_earth?.recipe || !decksById?.rival_fixed?.recipe ||
       !cardsById || [rng, shuffleRng, setupRng].some(stream => typeof stream !== 'function')) {
     throw new TypeError('A match requires an identity, two recipes, a catalogue and three random streams.');
@@ -232,7 +232,10 @@ function finishAutomaticWork(state, options) {
 function recordPresentation(state, actor, action, result, hops) {
   const { type, instanceId } = action;
   const event = { id: `${state.matchId}:action:${state.onlineActionSequence}`, type, actor, hops };
-  if (type === 'roll') {
+  if (type === 'roll' && result.transport) {
+    const { participant, from, to } = result.transport;
+    if (from !== to) event.transport = { actor: participant, from, to };
+  } else if (type === 'roll') {
     const { value, source, sourceCardId, dieSource, directionStatusId, directionSourceCardId, selectedDice, possibleDistances } = result;
     event.roll = { value, source, ...(sourceCardId && { sourceCardId }),
       ...(selectedDice && { selectedDice, possibleDistances }),
@@ -241,6 +244,11 @@ function recordPresentation(state, actor, action, result, hops) {
     const id = state.participants[actor].position;
     event.card = { instanceId, cardId: state.territories[id].creature.instance.cardId };
     event.destination = { kind: 'territory', id };
+  } else if (result.creatureExchange) {
+    const { spaceId, cardId, instanceId: outgoingId } = result.creatureExchange;
+    event.type = 'creature-exchange';
+    event.card = { cardId, instanceId: outgoingId };
+    event.destination = { kind: 'territory', id: spaceId };
   } else if (type === 'spell') {
     event.card = { instanceId, cardId: result.definition.id };
     if (result.destination) {

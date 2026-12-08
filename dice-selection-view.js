@@ -1,5 +1,8 @@
-import { canSelectExtraDie, dieDescription } from './dice-bag.js';
+import { canSelectExtraDie } from './dice-bag.js';
+import { createDieSquare } from './dice-roll-view.js';
 import { previewDiceMovement } from './rules.js';
+
+const decisionKey = state => JSON.stringify([state.matchId, state.round, state.turnIndex, state.pvpDecisionId]);
 
 export function createDiceSelectionView(onCommit) {
   const dialog = document.createElement('dialog');
@@ -7,7 +10,7 @@ export function createDiceSelectionView(onCommit) {
   dialog.className = 'match-dialog dice-selection';
   dialog.setAttribute('aria-labelledby', 'die-selection-title');
   dialog.innerHTML = `
-    <h2 id="die-selection-title">Choose Movement Dice</h2>
+    <h2 id="die-selection-title">Choose Movement</h2>
     <p class="dice-selection-instructions"></p>
     <div class="dice-selection-options" role="group" aria-label="Available dice"></div>
     <p class="dice-selection-preview" role="status" aria-atomic="true"></p>
@@ -23,10 +26,12 @@ export function createDiceSelectionView(onCommit) {
   const commit = dialog.querySelector('#commit-dice-btn');
   let current;
   let selected = [];
+  let renderedDice;
 
   function close() {
     current = undefined;
     selected = [];
+    renderedDice = undefined;
     if (dialog.open) dialog.close();
   }
 
@@ -34,23 +39,26 @@ export function createDiceSelectionView(onCommit) {
     const { state, actor } = current;
     const extra = canSelectExtraDie(state, actor);
     instructions.textContent = extra ? 'Choose one or two dice. The first one you choose is committed first.' : 'Choose one available die.';
-    options.replaceChildren(...state.participants[actor].diceBag.dice.map(die => {
-      const button = document.createElement('button');
-      const order = selected.indexOf(die.id);
-      button.type = 'button';
-      button.className = 'deck-control';
-      button.dataset.dieId = die.id;
-      button.setAttribute('aria-pressed', String(order >= 0));
-      button.disabled = extra && order < 0 && selected.length >= 2;
-      button.textContent = `${die.value} · ${dieDescription(die)}${order >= 0 && extra ? (order === 0 ? ' · first' : ' · second') : ''}`;
-      button.onclick = () => {
-        if (order >= 0) selected = selected.filter(id => id !== die.id);
-        else if (!extra) selected = [die.id];
-        else if (selected.length < 2) selected = [...selected, die.id];
-        update(die.id);
-      };
-      return button;
-    }));
+    const dice = state.participants[actor].diceBag.dice;
+    const diceKey = JSON.stringify([dice, selected, extra]);
+    if (diceKey !== renderedDice) {
+      const focusedDie = focused ?? document.activeElement?.dataset.dieId;
+      options.replaceChildren(...dice.map((die, index) => {
+        const order = selected.indexOf(die.id);
+        const button = createDieSquare(die, index, { selectable: true, order: extra && order >= 0 ? order + 1 : undefined });
+        button.setAttribute('aria-pressed', String(order >= 0));
+        button.disabled = extra && order < 0 && selected.length >= 2;
+        button.onclick = () => {
+          if (order >= 0) selected = selected.filter(id => id !== die.id);
+          else if (!extra) selected = [die.id];
+          else if (selected.length < 2) selected = [...selected, die.id];
+          update(die.id);
+        };
+        return button;
+      }));
+      renderedDice = diceKey;
+      [...options.children].find(option => option.dataset.dieId === focusedDie)?.focus();
+    }
     const quote = previewDiceMovement(state, actor, selected);
     commit.disabled = !quote.ok;
     const range = quote.possibleDistances?.join(', ');
@@ -59,7 +67,6 @@ export function createDiceSelectionView(onCommit) {
     preview.textContent = quote.ok ?
       `${quote.sourceName} · ${override}${range} ${quote.possibleDistances.length === 1 && quote.possibleDistances[0] === 1 ? 'step' : 'steps'}. ` +
       (destinations.length === 1 ? `Landing at space ${destinations[0]}.` : `Possible landing spaces ${destinations.join(', ')}.`) : '';
-    if (focused) options.querySelector(`[data-die-id="${focused}"]`)?.focus();
   }
 
   dialog.querySelector('[data-cancel-dice]').onclick = close;
@@ -73,22 +80,23 @@ export function createDiceSelectionView(onCommit) {
   };
 
   return {
-    open(state, actor) {
-      current = { state, actor };
-      selected = [];
+    open(state, actor, dieId) {
+      if (dialog.open) return;
+      current = { state, actor, key: decisionKey(state) };
+      selected = state.participants[actor].diceBag.dice.some(die => die.id === dieId) ? [dieId] : [];
       update();
       dialog.showModal();
-      options.firstElementChild?.focus();
+      (options.querySelector('[aria-pressed="true"]') ?? options.firstElementChild)?.focus();
     },
     render(state, actor, available) {
       if (!current) return;
-      if (!available || current.state.matchId !== state.matchId || current.actor !== actor) {
+      if (!available || current.key !== decisionKey(state) || current.actor !== actor) {
         close();
         return;
       }
       const dice = state.participants[actor].diceBag.dice;
       selected = selected.filter(id => dice.some(die => die.id === id));
-      current = { state, actor };
+      current.state = state;
       update();
     },
     close,
