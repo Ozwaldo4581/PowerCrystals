@@ -1,9 +1,10 @@
 import {
-  PROFILE_KEY, STANDARD_PACK_COMPOSITION, createProfile, createProfileOperationId, createStandardPack,
-  defaultStorage, initializeProfile, loadProfile, saveProfile, starterCardQuantities, validateDeck, validateProfile,
+  PROFILE_KEY, PROFILE_VERSION, STANDARD_PACK_COMPOSITION, createProfile, createProfileOperationId, createStandardPack,
+  defaultStorage, initializeProfile, loadProfile, migrateProfile, saveProfile, starterCardQuantities, validateDeck, validateProfile,
 } from './profile.js';
 import { createIndexedProfileStorage } from './profile-indexed-db.js';
 import { isMatchReward } from './match-rewards.js';
+import { getPromotionPackCount, normalizePromotionCode } from './promotion-codes.js';
 
 export { STANDARD_PACK_COMPOSITION, createProfileOperationId };
 export const STANDARD_PACK_PRICE = 200;
@@ -142,7 +143,10 @@ export function createProfileStore(options) {
     try {
       result = await indexed.write(raw => {
         if (raw !== undefined) {
-          const profile = validateProfile(raw);
+          const profile = migrateProfile(raw, idFactory);
+          if (raw.version !== PROFILE_VERSION) {
+            return { write: profile, result: { status: 'migrated', profile, persisted: true } };
+          }
           return { result: { status: 'loaded', profile, persisted: true } };
         }
         legacy = stored();
@@ -156,7 +160,7 @@ export function createProfileStore(options) {
       result = { status: 'unavailable', error };
     }
     if (result.persisted) {
-      if (result.status === 'migrated') {
+      if (result.status === 'migrated' && legacy?.status === 'loaded') {
         // A failed cleanup cannot affect the already committed canonical profile.
         try { if (storage.getItem(key) === legacy.storageText) storage.removeItem(key); }
         catch { /* Keep the original bytes if legacy storage is unavailable. */ }
@@ -217,9 +221,10 @@ export function createProfileStore(options) {
     });
   }
 
-  function addPack(profile, source, timestamp, sourceId) {
-    const pack = createStandardPack(idFactory(), source, new Date(timestamp).toISOString(), sourceId);
-    return { pack, next: { ...profile, packs: [...profile.packs, pack] } };
+  function addPacks(profile, source, timestamp, sourceId, count = 1) {
+    const acquiredAt = new Date(timestamp).toISOString();
+    const packs = Array.from({ length: count }, () => createStandardPack(idFactory(), source, acquiredAt, sourceId));
+    return { packs, next: { ...profile, packs: [...profile.packs, ...packs] } };
   }
 
   return {
@@ -269,11 +274,30 @@ export function createProfileStore(options) {
         }
         assertCurrentRevision(current, expected);
         if (current.crystalShards < STANDARD_PACK_PRICE) throw new Error('You need 200 CR to buy a standard pack.');
-        const { pack, next } = addPack(current, 'purchase', now(), requestId);
+        const { packs: [pack], next } = addPacks(current, 'purchase', now(), requestId);
         next.crystalShards -= STANDARD_PACK_PRICE;
         next.economyTransactions = { ...current.economyTransactions, [requestId]: { type: 'purchase', packId: pack.id } };
         return { next, pack, already: false };
       });
+    },
+    async redeemCode(value) {
+      const code = normalizePromotionCode(value);
+      const packCount = getPromotionPackCount(code);
+      if (!packCount) return { status: 'invalid-code' };
+
+      const { profile, persisted } = await readLatest();
+      if (!persisted) return { status: 'unavailable' };
+      try {
+        return await transact(profile.profileId, current => {
+          if (current.redeemedCodes.includes(code)) return { status: 'already-redeemed' };
+
+          const { next } = addPacks(current, 'promotion', now(), code, packCount);
+          next.redeemedCodes = [...current.redeemedCodes, code];
+          return { next, status: 'redeemed', packCount, persisted: true };
+        }, { status: 'unavailable' });
+      } catch {
+        return { status: 'save-failed' };
+      }
     },
     async openPack(expected, packId) {
       return transact(expected?.profileId, current => {
@@ -329,10 +353,10 @@ export function createProfileStore(options) {
           return { ...receipt, receipt, status: 'already-credited' };
         }
         const timestamp = now();
-        const { pack, next } = packCount ? addPack(current, 'victory', timestamp, matchId) : { next: { ...current } };
+        const { packs, next } = packCount ? addPacks(current, 'victory', timestamp, matchId) : { packs: [], next: { ...current } };
         const receipt = { type: 'match', receiptId: matchId, eligible: true, matchId, participantId, rulesVersion, reason,
           ...(matchRulesVersion !== undefined && { matchRulesVersion }),
-          outcome, finalTotalPower, cr, packCount, packId: pack?.id ?? null };
+          outcome, finalTotalPower, cr, packCount, packId: packs[0]?.id ?? null };
         next.matchRewards = { ...current.matchRewards,
           [matchId]: { matchId, completedAt: new Date(timestamp).toISOString(), reward: receipt } };
         next.crystalShards += cr;

@@ -78,6 +78,8 @@ The verification runner also links to the manual liquidation, Exchange, and matc
 
 Run `npm run validate:catalog` to verify the design catalog, reference IDs, and current playable definitions and recipes. Run `npm run test:expansion` for deterministic coverage of expanded abilities, prerequisites, the persistent economy, saved decks, pre-match setup, both spell phases and participant status interactions. [Design references](docs/README.md) · [Phase 37B verification](docs/PHASE_37B_COMPLETION.md#verification)
 
+Run `node scripts/check-redeem-code-browser.mjs` against the production preview to verify promotional redemptions across tabs, reloads, profile deletion and storage failures. Set `PLAYWRIGHT_MODULE` to use an existing Playwright installation and `CHROMIUM_PATH` to use an installed Chromium executable. The script accepts a preview URL and an optional screenshot directory.
+
 Run `node scripts/simulate-expansion-a.mjs 20270701 100` to exercise the Prompt 33A additions in two test-only 50-card recipes. The simulator alternates recipes between the Player and Rival and reports which additions each participant draws and plays.
 
 Run `node scripts/simulate-expansion-b.mjs 20270701 120` for the Increment 3 combat roster. It rotates the test recipes and reports observed deployments, attacks and equipment use separately for the Player and Rival.
@@ -144,14 +146,16 @@ The title shows your Crystal Shards (CR) and unopened packs. Match crystals (C) 
 
 In **Pack Store**, confirm a purchase to spend 200 CR for one standard pack. From the title menu or match results, choose **Open Packs**, select an unopened pack, and reveal cards individually or use **Reveal All**. Each pack grants five Common, three Uncommon and one Rare card, sampled uniformly per rarity with replacement from the ordinary collectible catalog. Results are saved when you open a pack and can be revisited after leaving the reveal or reloading the game.
 
+Use **Redeem Code** on the title menu to claim free standard packs from a promotional code. Each code can be used once per saved profile. Redeemed packs appear in **Open Packs**.
+
 In **Card Collection**, filter owned cards, search by name or ID, and sort by name, numerical ID or printed crystal cost in either direction. You can destroy surplus copies for 5 CR per Common, 10 CR per Uncommon and 15 CR per Rare. The quantity protected for each ID is the larger of its original starter quantity and the greatest quantity in any one saved deck. Saved decks share the same collection, and illegal recipes still protect their copies.
 
 In **Deck Management**, create, edit or copy saved decks. In **Edit Deck**, sort the collection by name, base crystal cost, element, rarity or card type. The deck statistics update as you edit and show card totals, type and element breakdowns, and the base cost curve. A playable deck has exactly 50 cards and uses available definitions within your owned quantities. **Select Deck** lists legal recipes. An illegal or deleted selection must be replaced with a legal deck before play.
 
 ## Persistent storage
 
-The game stores a version 2 profile under `power-crystals.profile` in the browser's IndexedDB. It holds the collection, saved decks and selection, settings, match reward receipts, Crystal Shards, pack inventory and opening records. Existing localStorage profiles migrate after a successful database commit. Version 1 profiles keep their progress and start the persistent economy with zero CR and zero packs. When storage is unavailable, single-player can continue in read-only practice.
+The game stores a version 3 profile under `power-crystals.profile` in the browser's IndexedDB. It holds the collection, saved decks and selection, settings, match reward receipts, Crystal Shards, pack inventory, opening records and promotional code history. Existing localStorage profiles migrate after a successful database commit. Version 1 profiles keep their progress and start the persistent economy with zero CR and zero packs. Version 2 profiles keep their saved progress and start with an empty code history. When storage is unavailable, single-player can continue in read-only practice.
 
 Storage belongs to the browser and origin, which includes the protocol, hostname, and port. A profile on the original hosted game stays there. Local development, build preview, and a new deployment each use their own profile whenever their origins differ.
 
-Use **Settings → Delete Profile** to start over. Two confirmations precede the permanent replacement of your profile with a fresh starter profile. Pending match rewards belong to the original profile. Pack openings and match reward credits are confirmed after the IndexedDB commit. [Profile schema](docs/PHASE_35_COMPLETION.md#persistence) · [Reward recovery limits](docs/PHASE_39_COMPLETION.md#compatibility-and-recovery-limits)
+Use **Settings → Delete Profile** to start over. Two confirmations precede the permanent replacement of your profile with a fresh starter profile, clearing its code redemption history along with other progress. Pending match rewards belong to the original profile. Pack openings, match reward credits and promotional redemptions are confirmed after the IndexedDB commit. [Profile schema](docs/PHASE_35_COMPLETION.md#persistence) · [Reward recovery limits](docs/PHASE_39_COMPLETION.md#compatibility-and-recovery-limits)
