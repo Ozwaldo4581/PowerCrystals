@@ -351,15 +351,15 @@
     </dialog>
     <dialog class="match-dialog" id="redeem-code-dialog" aria-labelledby="redeem-code-title">
       <h2 id="redeem-code-title">Redeem Code</h2>
-      <form id="redeem-code-form">
+      <div id="redeem-code-controls">
         <label for="redeem-code-input">Promotional code</label>
-        <input id="redeem-code-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus />
+        <input id="redeem-code-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
         <p id="redeem-code-status" role="status"></p>
         <div class="command-buttons">
           <button class="deck-control" id="redeem-code-cancel" type="button">Cancel</button>
-          <button class="deck-control" id="redeem-code-submit" type="submit">Redeem</button>
+          <button class="deck-control" id="redeem-code-submit" type="button">Redeem</button>
         </div>
-      </form>
+      </div>
     </dialog>
     <dialog class="match-dialog" id="delete-profile-dialog" aria-labelledby="delete-profile-title" aria-describedby="delete-profile-description">
       <h2 id="delete-profile-title">Delete Profile?</h2>

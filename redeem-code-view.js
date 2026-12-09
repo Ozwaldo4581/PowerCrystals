@@ -6,7 +6,6 @@ const failureMessages = {
 const saveFailure = 'Code could not be saved. Please try again.';
 
 export function createRedeemCodeView(dialog, { redeemCode, onRedeemed }) {
-  const form = dialog.querySelector('#redeem-code-form');
   const input = dialog.querySelector('#redeem-code-input');
   const submit = dialog.querySelector('#redeem-code-submit');
   const cancel = dialog.querySelector('#redeem-code-cancel');
@@ -24,10 +23,7 @@ export function createRedeemCodeView(dialog, { redeemCode, onRedeemed }) {
     submit.disabled = cancel.disabled = pending;
   }
 
-  cancel.addEventListener('click', () => { if (!busy) dialog.close(); });
-  dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
+  async function submitCode() {
     if (busy || !dialog.open) return;
 
     setBusy(true);
@@ -44,21 +40,32 @@ export function createRedeemCodeView(dialog, { redeemCode, onRedeemed }) {
     }
 
     if (result.status === 'redeemed' && result.persisted) {
-      form.reset();
+      input.value = '';
       const packLabel = result.packCount === 1 ? 'Standard Pack' : 'Standard Packs';
       showStatus(`Code Redeemed! You received ${result.packCount} ${packLabel}.`, 'success');
       onRedeemed();
     } else {
       showStatus(failureMessages[result.status] ?? saveFailure, 'error');
     }
+  }
+
+  cancel.addEventListener('click', () => { if (!busy) dialog.close(); });
+  dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+  submit.addEventListener('click', submitCode);
+  // The game can run in a sandboxed iframe that disables native form submission.
+  input.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || event.repeat) return;
+    event.preventDefault();
+    submitCode();
   });
 
   return {
     open() {
       if (dialog.open || busy) return;
-      form.reset();
+      input.value = '';
       showStatus('');
       dialog.showModal();
+      input.focus();
     },
     close() {
       if (dialog.open) dialog.close();

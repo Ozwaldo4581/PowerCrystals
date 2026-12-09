@@ -47,13 +47,13 @@ body:has(#title-screen:not([hidden])) { touch-action: auto; }
 .delete-profile-status { color: #ffb1a4; }
 #redeem-code-dialog { width: min(440px, calc(100vw - 28px)); padding: clamp(16px, 4vw, 26px); }
 #redeem-code-dialog h2 { font-size: clamp(25px, 6vw, 34px); }
-#redeem-code-form { display: grid; gap: 8px; margin-top: 16px; }
+#redeem-code-controls { display: grid; gap: 8px; margin-top: 16px; }
 #redeem-code-input {
   box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; color: #eef4fc;
   background: #101823; border: 1px solid #62718a; border-radius: 8px; font: 700 20px 'Rajdhani', system-ui, sans-serif;
 }
-#redeem-code-form :is(input, button):focus-visible { outline: 2px solid #5fd3f3; outline-offset: 2px; }
-#redeem-code-form button { min-height: 44px; }
+#redeem-code-controls :is(input, button):focus-visible { outline: 2px solid #5fd3f3; outline-offset: 2px; }
+#redeem-code-controls button { min-height: 44px; }
 #redeem-code-submit:not(:disabled) { color: #151923; background: #e8c46a; border-color: #e8c46a; }
 #redeem-code-submit:not(:disabled):hover { background: #f6d992; }
 #redeem-code-status { min-height: 1.25em; margin: 0; color: #c3cfdf; }

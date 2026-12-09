@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { mkdir } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 
 // Run against npm run preview. PLAYWRIGHT_MODULE may point to an existing installation.
@@ -13,8 +15,8 @@ const unavailable = 'Saved profile is unavailable. Progress cannot be saved.';
 const failed = 'Code could not be saved. Please try again.';
 const success = count => `Code Redeemed! You received ${count} Standard Packs.`;
 
-const packsCount = (page, count) => page.waitForFunction(count =>
-  document.querySelector('#title-screen [data-unopened-packs]')?.textContent === String(count), count);
+const packsCount = (page, count) => page.locator('#title-screen [data-unopened-packs]')
+  .and(page.getByText(String(count), { exact: true })).waitFor();
 const redeemDialog = page => page.getByRole('dialog', { name: 'Redeem Code', exact: true });
 const codeInput = page => redeemDialog(page).getByRole('textbox', { name: 'Promotional code' });
 const redeemButton = page => redeemDialog(page).getByRole('button', { name: 'Redeem', exact: true });
@@ -96,8 +98,8 @@ async function checkRedemption() {
       assert.equal(await redeemButton(first).isDisabled(), true);
       assert.equal(await redeemButton(second).isDisabled(), true);
       await codeInput(first).evaluate(input => {
-        input.form.requestSubmit();
-        input.form.requestSubmit();
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       });
     } finally {
       await first.evaluate(() => window.releaseTestProfileTransaction());
@@ -179,6 +181,44 @@ async function checkRedemption() {
     console.log('PASS deleting the whole profile allows both codes on the replacement profile');
   } finally {
     await context.close();
+  }
+}
+
+async function checkEmbeddedRedemption() {
+  const source = new URL(base).href.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+  const wrapper = createServer((request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html><title>Power Crystals embed test</title>
+      <iframe title="Power Crystals" style="width:100%;height:95vh;border:0"
+        sandbox="allow-scripts allow-same-origin" src="${source}"></iframe>`);
+  });
+  wrapper.listen(0, '127.0.0.1');
+  await once(wrapper, 'listening');
+  try {
+    const page = await browser.newPage();
+    try {
+      await page.goto(`http://127.0.0.1:${wrapper.address().port}/`);
+      const game = page.frameLocator('iframe');
+      await packsCount(game, 2);
+      await openRedeem(game);
+      await submitCode(game, 'PENTA');
+      await statusText(game, success(5));
+      await codeInput(game).fill('OZWALDO');
+      await redeemButton(game).click();
+      await statusText(game, success(10));
+      await packsCount(game, 17);
+
+      await page.reload();
+      await packsCount(game, 17);
+      await openRedeem(game);
+      await submitCode(game, 'PENTA');
+      await statusText(game, duplicate);
+      console.log('PASS Enter and click both redeem in a sandboxed iframe without form permission');
+    } finally {
+      await page.close();
+    }
+  } finally {
+    await new Promise(resolve => wrapper.close(resolve));
   }
 }
 
@@ -265,6 +305,7 @@ async function checkUnavailableStorage() {
 try {
   if (screenshots) await mkdir(screenshots, { recursive: true });
   await checkRedemption();
+  await checkEmbeddedRedemption();
   await checkProfileUpgrade();
   await checkFailedSave();
   await checkUnavailableStorage();

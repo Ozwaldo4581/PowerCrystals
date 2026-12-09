@@ -78,7 +78,7 @@ The verification runner also links to the manual liquidation, Exchange, and matc
 
 Run `npm run validate:catalog` to verify the design catalog, reference IDs, and current playable definitions and recipes. Run `npm run test:expansion` for deterministic coverage of expanded abilities, prerequisites, the persistent economy, saved decks, pre-match setup, both spell phases and participant status interactions. [Design references](docs/README.md) · [Phase 37B verification](docs/PHASE_37B_COMPLETION.md#verification)
 
-Run `node scripts/check-redeem-code-browser.mjs` against the production preview to verify promotional redemptions across tabs, reloads, profile deletion and storage failures. Set `PLAYWRIGHT_MODULE` to use an existing Playwright installation and `CHROMIUM_PATH` to use an installed Chromium executable. The script accepts a preview URL and an optional screenshot directory.
+Run `node scripts/check-redeem-code-browser.mjs` against the production preview to verify promotional redemptions across tabs, reloads, sandboxed embeds, profile deletion and storage failures. Set `PLAYWRIGHT_MODULE` to use an existing Playwright installation and `CHROMIUM_PATH` to use an installed Chromium executable. The script accepts a preview URL and an optional screenshot directory.
 
 Run `node scripts/simulate-expansion-a.mjs 20270701 100` to exercise the Prompt 33A additions in two test-only 50-card recipes. The simulator alternates recipes between the Player and Rival and reports which additions each participant draws and plays.
 
