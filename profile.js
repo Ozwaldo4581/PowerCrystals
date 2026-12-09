@@ -1,9 +1,10 @@
 import { isMatchReward } from './match-rewards.js';
+import { normalizePromotionCode } from './promotion-codes.js';
 
 // Persistent local player profile. Kept separate from match state: matches copy
 // recipes into fresh card instances and never write back to the collection.
 export const PROFILE_KEY = 'power-crystals.profile';
-export const PROFILE_VERSION = 2;
+export const PROFILE_VERSION = 3;
 export const STARTER_DECK_ID = 'starter-deck';
 export const STARTER_DECK_NAME = 'Starter Deck';
 export const STANDARD_PACK_COMPOSITION = Object.freeze({ Common: 5, Uncommon: 3, Rare: 1 });
@@ -50,7 +51,7 @@ function validatePacks(packs, revision) {
   const openingRevisions = new Set();
   for (const pack of packs) {
     if (!plain(pack) || !presentString(pack.id) || ids.has(pack.id) || pack.type !== STANDARD_PACK_TYPE ||
-        !['starter', 'purchase', 'victory'].includes(pack.source) || !presentString(pack.acquiredAt) ||
+        !['starter', 'purchase', 'victory', 'promotion'].includes(pack.source) || !presentString(pack.acquiredAt) ||
         (pack.source === 'starter' ? pack.sourceId !== null : !presentString(pack.sourceId))) {
       throw new Error('Invalid pack inventory record.');
     }
@@ -110,6 +111,11 @@ export function validateProfile(profile) {
   if (!nonnegativeInteger(profile.crystalShards)) throw new Error('Invalid Crystal Shards balance.');
   validatePacks(profile.packs, profile.revision);
   validateEconomyTransactions(profile.economyTransactions);
+  const { redeemedCodes } = profile;
+  if (!Array.isArray(redeemedCodes) || [...redeemedCodes].some(code => !code || code !== normalizePromotionCode(code)) ||
+      new Set(redeemedCodes).size !== redeemedCodes.length) {
+    throw new Error('Invalid promotional code history.');
+  }
   const next = structuredClone(profile);
   if (!plain(next.decks)) throw new Error('Profile decks must be an object.');
   next.decks = Object.fromEntries(Object.entries(next.decks).map(([id, deck]) => [id, cleanDeck(deck, id)]));
@@ -137,7 +143,8 @@ export function migrateProfile(raw, idFactory = createProfileOperationId) {
   if (!plain(raw) || !Number.isInteger(raw.version)) throw new Error('Profile has no version.');
   if (raw.version > PROFILE_VERSION) throw new Error(`Profile version ${raw.version} is newer than this build.`);
   if (raw.version === 1) return validateProfile({ ...raw, version: PROFILE_VERSION, profileId: idFactory(), revision: 0,
-    crystalShards: 0, packs: [], economyTransactions: {} });
+    crystalShards: 0, packs: [], economyTransactions: {}, redeemedCodes: [] });
+  if (raw.version === 2) return validateProfile({ ...raw, version: PROFILE_VERSION, redeemedCodes: [] });
   return validateProfile(raw);
 }
 
@@ -162,6 +169,7 @@ export function createProfile(decksById, now = Date.now(), idFactory = createPro
     crystalShards: 200,
     packs: Array.from({ length: 2 }, () => createStandardPack(idFactory(), 'starter', createdAt)),
     economyTransactions: {},
+    redeemedCodes: [],
   });
 }
 

@@ -212,6 +212,121 @@ test('Competing tabs on one revision cannot commit distinct stale purchases or o
   assert.equal(getUnopenedPacks(saved).length, 3);
 });
 
+test('PENTA and OZWALDO each commit their exact standard pack award and one history entry', async () => {
+  const storage = memory();
+  const store = createStore(storage);
+  const { profile: starterProfile } = await store.initialize();
+  let profile = starterProfile;
+  for (const [input, code, expected] of [['  pEnTa\t', 'PENTA', 5], ['ozwaldo', 'OZWALDO', 10]]) {
+    const writes = storage.writes;
+    const result = await store.redeemCode(input);
+    assert.deepEqual([result.status, result.packCount, result.persisted], ['redeemed', expected, true]);
+    assert.equal(storage.writes, writes + 1);
+    assert.equal(result.profile.revision, profile.revision + 1);
+    assert.deepEqual(result.profile.redeemedCodes, [...profile.redeemedCodes, code]);
+    const packs = getUnopenedPacks(result.profile).slice(profile.packs.length);
+    assert.equal(packs.length, expected);
+    assert(packs.every(pack => pack.type === 'standard' && pack.source === 'promotion' && pack.sourceId === code));
+    assert.equal(new Set(packs.map(pack => pack.id)).size, expected);
+    assert.equal(result.profile.crystalShards, profile.crystalShards);
+    assert.deepEqual(result.profile.collection, profile.collection);
+    assert.deepEqual(JSON.parse(storage.getItem(PROFILE_KEY)), result.profile);
+    profile = result.profile;
+  }
+  const reopened = createStore(storage);
+  assert.deepEqual((await reopened.initialize()).profile, profile);
+  for (const code of ['PENTA', '  OzWALDo  ']) {
+    assert.equal((await reopened.redeemCode(code)).status, 'already-redeemed');
+  }
+  for (const code of ['wrong', '', '__proto__']) {
+    assert.equal((await reopened.redeemCode(code)).status, 'invalid-code');
+  }
+  assert.equal(storage.writes, 3);
+  assert.deepEqual(reopened.read(), profile);
+  assert.equal(getUnopenedPacks(profile).length, 17);
+});
+
+test('Version 2 migration preserves existing progress and adds empty promotional code history', async () => {
+  const store = createStore(memory(), { rng: () => 0 });
+  const { profile } = await store.initialize();
+  const claimed = await store.claimMatchReward(profile.profileId, victory);
+  const opened = await store.openPack(claimed.profile, claimed.packId);
+  const { redeemedCodes, ...progressed } = await store.update(opened.profile, next =>
+    saveDeck(setAudioSettings(next, { muted: true }), { id: 'custom', name: 'Workshop', cards: starter }));
+  assert.deepEqual(redeemedCodes, []);
+  const storage = memory({ [PROFILE_KEY]: JSON.stringify({ ...progressed, version: 2 }) });
+  const legacyStore = createStore(storage);
+  const migrated = await legacyStore.initialize();
+  assert.deepEqual(migrated, { status: 'migrated', persisted: true, profile: { ...progressed, redeemedCodes: [] } });
+  assert.equal((await legacyStore.redeemCode('PENTA')).status, 'redeemed');
+});
+
+test('Rapid redemption retries from one or more stores award a code once', async () => {
+  const storage = memory();
+  const locks = serialLocks();
+  const first = createStore(storage, { locks });
+  const second = createStore(storage, { locks });
+  await Promise.all([first.initialize(), second.initialize()]);
+  const results = await Promise.all([first.redeemCode('PENTA'), first.redeemCode('penta'), second.redeemCode(' PENTA ')]);
+  assert.deepEqual(results.map(result => result.status).sort(), ['already-redeemed', 'already-redeemed', 'redeemed']);
+  assert.equal(storage.writes, 2);
+  assert.equal(getUnopenedPacks(second.read()).length, 7);
+  assert.deepEqual(second.read().redeemedCodes, ['PENTA']);
+});
+
+test('Unavailable storage and failed writes cannot award packs or claim a successful redemption', async () => {
+  const unavailable = createStore(null);
+  assert.equal((await unavailable.initialize()).persisted, false);
+  assert.deepEqual(await unavailable.redeemCode('PENTA'), { status: 'unavailable' });
+
+  const storage = memory();
+  const store = createStore(storage);
+  const { profile } = await store.initialize();
+  const raw = storage.getItem(PROFILE_KEY);
+  storage.failWrites = true;
+  assert.deepEqual(await store.redeemCode('OZWALDO'), { status: 'save-failed' });
+  assert.equal(storage.getItem(PROFILE_KEY), raw);
+  assert.deepEqual(store.read(), profile);
+  storage.failWrites = false;
+  const result = await store.redeemCode('OZWALDO');
+  assert.equal(result.status, 'redeemed');
+  assert.equal(getUnopenedPacks(result.profile).length, 12);
+  assert.deepEqual(result.profile.redeemedCodes, ['OZWALDO']);
+});
+
+test('Opening all promotional packs and editing decks preserve code history until profile deletion', async () => {
+  const storage = memory();
+  const store = createStore(storage, { rng: () => 0 });
+  const { profile: original } = await store.initialize();
+  await store.redeemCode('PENTA');
+  let { profile } = await store.redeemCode('OZWALDO');
+  const packs = getUnopenedPacks(profile).filter(pack => pack.source === 'promotion');
+  assert.equal(packs.length, 15);
+  for (const pack of packs) {
+    const result = await store.openPack(profile, pack.id);
+    assert.deepEqual(countRarities(result.opening.cards), rarities);
+    profile = result.profile;
+  }
+  assert.equal(getUnopenedPacks(profile).length, 2);
+  assert.equal(total(profile.collection), total(original.collection) + 15 * 9);
+  const edited = await store.update(profile, next => saveDeck(next, { id: 'custom', name: 'Workshop', cards: starter }));
+  assert.equal(edited.decks.custom.name, 'Workshop');
+  assert.deepEqual(edited.redeemedCodes, ['PENTA', 'OZWALDO']);
+  for (const code of edited.redeemedCodes) assert.equal((await store.redeemCode(code)).status, 'already-redeemed');
+
+  const { profile: replacement } = await store.reset(edited);
+  assert.notEqual(replacement.profileId, original.profileId);
+  assert.deepEqual(replacement.redeemedCodes, []);
+  assert.deepEqual(replacement.collection, original.collection);
+  assert.deepEqual(replacement.decks, original.decks);
+  assert.equal(replacement.crystalShards, original.crystalShards);
+  assert.equal(getUnopenedPacks(replacement).length, 2);
+  const reopened = createStore(storage);
+  await reopened.initialize();
+  assert.equal((await reopened.redeemCode('PENTA')).packCount, 5);
+  assert.equal((await reopened.redeemCode('OZWALDO')).packCount, 10);
+});
+
 test('Purchase then open all three new-player packs, adding 15 Common, 9 Uncommon and 3 Rare copies', async () => {
   const storage = memory();
   const store = createStore(storage, { rng: () => 0 });

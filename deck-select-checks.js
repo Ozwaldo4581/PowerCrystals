@@ -110,7 +110,7 @@ async function run({ cardsById, decksById }) {
       equal(saved.version, PROFILE_VERSION, 'live startup reads a current profile');
       equal(indicator.textContent, saved.decks[saved.selectedDeckId].name, 'indicator matches saved selection');
       equal([...doc.querySelectorAll('#title-screen .title-actions button, #title-screen .title-settings button')].map(b => b.textContent),
-        ['Card Collection', 'Deck Management', 'Pack Store', 'Open Packs', 'How to Play', 'Settings', 'Audio'], 'menu destinations');
+        ['Card Collection', 'Deck Management', 'Pack Store', 'Open Packs', 'Redeem Code', 'How to Play', 'Settings', 'Audio'], 'menu destinations');
       equal(doc.querySelector('#deck-select-dialog .deck-select-row[data-selected]')?.dataset.deckId, saved.selectedDeckId, 'modal highlight');
       const box = doc.querySelector('#deck-select-dialog').getBoundingClientRect();
       assert(box.width <= 1280 && box.height <= 720, 'fits the viewport');

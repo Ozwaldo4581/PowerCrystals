@@ -5,7 +5,7 @@ import { createProfileOperationId, getLatestOpening, getUnopenedPacks,
   STANDARD_PACK_COMPOSITION, STANDARD_PACK_PRICE } from './profile-store.js';
 import './pack-view.css';
 
-const packSources = { starter: 'Starter pack', purchase: 'Purchase', victory: 'Victory reward' };
+const packSources = { starter: 'Starter pack', purchase: 'Purchase', victory: 'Victory reward', promotion: 'Promotional code' };
 
 function createPackDialog(id, title, content) {
   const dialog = node('dialog', undefined, 'collection-dialog pack-dialog');

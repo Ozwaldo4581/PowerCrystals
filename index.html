@@ -30,6 +30,7 @@
             <button class="btn small" id="manage-decks-btn" type="button" aria-haspopup="dialog">Deck Management</button>
             <button class="btn small" id="pack-store-btn" type="button" aria-haspopup="dialog">Pack Store</button>
             <button class="btn small" id="open-packs-btn" type="button" aria-haspopup="dialog">Open Packs</button>
+            <button class="btn small" id="redeem-code-btn" type="button" aria-haspopup="dialog" aria-controls="redeem-code-dialog">Redeem Code</button>
           </nav>
           <nav class="title-settings" aria-label="Help and settings">
             <button class="deck-control" type="button" aria-haspopup="dialog" data-reference-dialog="rules-dialog">How to Play</button>
@@ -346,6 +347,18 @@
       <div class="command-buttons">
         <button class="deck-control" type="button" aria-haspopup="dialog" data-audio-settings>Audio Settings</button>
         <button class="deck-control profile-danger" id="delete-profile-btn" type="button" aria-haspopup="dialog">Delete Profile</button>
+      </div>
+    </dialog>
+    <dialog class="match-dialog" id="redeem-code-dialog" aria-labelledby="redeem-code-title">
+      <h2 id="redeem-code-title">Redeem Code</h2>
+      <div id="redeem-code-controls">
+        <label for="redeem-code-input">Promotional code</label>
+        <input id="redeem-code-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+        <p id="redeem-code-status" role="status"></p>
+        <div class="command-buttons">
+          <button class="deck-control" id="redeem-code-cancel" type="button">Cancel</button>
+          <button class="deck-control" id="redeem-code-submit" type="button">Redeem</button>
+        </div>
       </div>
     </dialog>
     <dialog class="match-dialog" id="delete-profile-dialog" aria-labelledby="delete-profile-title" aria-describedby="delete-profile-description">

@@ -18,7 +18,7 @@ export function createProfileResetView({ dialog, opener, canOpen = () => true, g
     first.hidden = false;
     final.hidden = true;
     status.hidden = true;
-    description.textContent = 'Deleting this profile permanently removes your card collection progress, custom decks, CR, unopened packs, reward history and saved settings.';
+    description.textContent = 'Deleting this profile permanently removes your card collection progress, custom decks, CR, unopened packs, reward and code redemption history, and saved settings.';
     try {
       expectedProfile = await getProfile();
     } catch (error) {

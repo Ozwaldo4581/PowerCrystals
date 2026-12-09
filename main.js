@@ -29,6 +29,7 @@ import { calculateMatchReward, MATCH_REWARD_RULES_VERSION } from './match-reward
 import { createProfileStore, getUnopenedPacks } from './profile-store.js';
 import { createRewardView } from './reward-view.js';
 import { createPackViews } from './pack-view.js';
+import { createRedeemCodeView } from './redeem-code-view.js';
 import { createCollectionView } from './collection-view.js';
 import { createDeckEditor } from './deck-editor.js';
 import { createDeckSelectView } from './deck-select-view.js';
@@ -102,6 +103,13 @@ const collectionView = createCollectionView(document.getElementById('collection-
 });
 const deckSelectView = createDeckSelectView({ ...profileAccess, getEditor, loadDeckCards,
   onChange: () => { audio.playSfx('deck_select'); profileChanged(); }, onManaged: profileChanged });
+const redeemCodeView = createRedeemCodeView(document.getElementById('redeem-code-dialog'), {
+  async redeemCode(code) {
+    await profileReady;
+    return profileStore ? profileStore.redeemCode(code) : { status: 'unavailable' };
+  },
+  onRedeemed: profileChanged,
+});
 let packViews;
 async function getPackViews() {
   const catalog = await profileReady;
@@ -144,6 +152,7 @@ function profileChanged() {
 renderProfileSummary();
 document.getElementById('select-deck-btn').addEventListener('click', () => { if (!matchLaunch) deckSelectView.open(); });
 document.getElementById('manage-decks-btn').addEventListener('click', () => { if (!matchLaunch) deckSelectView.open({ manage: true }); });
+document.getElementById('redeem-code-btn').addEventListener('click', () => { if (!matchLaunch) redeemCodeView.open(); });
 for (const [id, method] of [['pack-store-btn', 'openStore'], ['open-packs-btn', 'openPacks']]) {
   document.getElementById(id).addEventListener('click', async () => {
     if (matchLaunch) return;
@@ -166,6 +175,7 @@ function closeProfileDialogs() {
   deckSelectView.close();
   collectionView.close();
   packViews?.close();
+  redeemCodeView.close();
 }
 
 const titleScreen = document.getElementById('title-screen');

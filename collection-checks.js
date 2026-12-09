@@ -145,7 +145,8 @@ async function run(reference, markup) {
     await until(() => doc.querySelectorAll('#collection-grid .collection-entry').length, 'collection did not render');
     const after = await storage.read();
     check('Title shows Card Collection matching the saved profile; fixed deck displays are gone', () => {
-      equal(labels('#title-screen .title-actions button'), ['Card Collection', 'Deck Management', 'Pack Store', 'Open Packs'], 'main menu buttons');
+      equal(labels('#title-screen .title-actions button'),
+        ['Card Collection', 'Deck Management', 'Pack Store', 'Open Packs', 'Redeem Code'], 'main menu buttons');
       equal(labels('#title-screen .title-settings button'), ['How to Play', 'Settings', 'Audio'], 'help and settings buttons');
       assert(!doc.querySelector('#deck-dialog, [data-view-decks], [data-deck-id="rival_fixed"]'), 'no fixed Player/Rival deck display');
       equal(before.version, PROFILE_VERSION, 'live startup reads a current profile');
