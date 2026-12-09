@@ -185,7 +185,10 @@ async function checkRedemption() {
 }
 
 async function checkEmbeddedRedemption() {
-  const source = new URL(base).href.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+  const preview = new URL(base);
+  // Separate ports exercise a cross-origin sandbox without depending on third-party storage policy.
+  const wrapperHost = preview.hostname === 'localhost' ? 'localhost' : '127.0.0.1';
+  const source = preview.href.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
   const wrapper = createServer((request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     response.end(`<!doctype html><title>Power Crystals embed test</title>
@@ -197,7 +200,7 @@ async function checkEmbeddedRedemption() {
   try {
     const page = await browser.newPage();
     try {
-      await page.goto(`http://127.0.0.1:${wrapper.address().port}/`);
+      await page.goto(`http://${wrapperHost}:${wrapper.address().port}/`);
       const game = page.frameLocator('iframe');
       await packsCount(game, 2);
       await openRedeem(game);
